@@ -165,6 +165,8 @@ def _required_attrs(kind: ExpertLayoutKind, present: set[str]) -> set[str]:
         return set(SEPARATE_MLP_PROJECTIONS)
     if kind not in _FUSED_GATE_UP_KINDS:
         raise ValueError(f"No streaming-merge attribute set for expert layout kind {kind.name}.")
+    if "gate_up_proj_gmm" in present:
+        return {"gate_up_proj_gmm", "down_proj"}
     halves = [attr for attr in ("gate_proj", "up_proj") if attr in present or f"{attr}_gmm" in present]
     if halves:
         suffix = "_gmm" if any(attr.endswith("_gmm") for attr in present) else ""
@@ -180,13 +182,14 @@ def _with_zero_partners(layout: ExpertLayout, banks: dict[str, torch.Tensor]) ->
         experts = bank.shape[0]
         if attr == "down_proj":
             inter, hidden = bank.shape[1], bank.shape[2]
-        elif attr == "gate_up_proj":
+        elif attr in ("gate_up_proj", "gate_up_proj_gmm"):
             hidden, inter = bank.shape[1], bank.shape[2] // 2
         else:
             hidden, inter = bank.shape[1], bank.shape[2]
     shapes = {
         "down_proj": (experts, inter, hidden),
         "gate_up_proj": (experts, hidden, 2 * inter),
+        "gate_up_proj_gmm": (experts, hidden, 2 * inter),
     }
     completed = dict(banks)
     first = next(iter(banks.values()))

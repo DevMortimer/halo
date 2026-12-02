@@ -13,6 +13,8 @@ from types import ModuleType
 
 from liger_kernel.transformers.auto_model import MODEL_TYPE_TO_APPLY_LIGER_FN
 
+from halo.kernels.gpt_oss_flce import install_gpt_oss_fast_flce
+from halo.kernels.gpt_oss_sink_attn import install_fused_peft_lora
 from halo.model_loading.liger.cross_entropy import patch_loss_utils_cross_entropy
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.model_loading.liger.fused_modules import GLU_FLAGS, apply_fused_modules, apply_fused_modules_to_model
@@ -114,6 +116,10 @@ class LigerApplier:
             # Upstream keeps every declared role except the withheld ones; the scoped CE patch below serves the loss.
             upstream_flags = {**flags, **dict.fromkeys(self.withheld, False)}
             ensure_folded_output_classes()
+            if "gpt_oss" in spec.model_types:
+                install_fused_peft_lora()
+                if upstream_flags.get("fused_linear_cross_entropy"):
+                    install_gpt_oss_fast_flce()
             self.upstream(model=model, **upstream_flags)
             on = sorted(name for name, enabled in upstream_flags.items() if enabled)
             patched.append(f"{self.upstream.__name__}({', '.join(on)})")
@@ -165,7 +171,7 @@ def _fire(module: ModuleType) -> None:
             logger.warning(
                 f"Liger Kernel NOT applied to {module.__name__}: it defines {sorted(present)} but "
                 f"not {sorted(set(class_names) - present)}. This revision has renamed a class the "
-                f"family's LigerFamilySpec names — the run trains unfused until the spec is updated."
+                f"family's LigerFamilySpec names - the run trains unfused until the spec is updated."
             )
 
 

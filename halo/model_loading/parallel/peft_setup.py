@@ -20,6 +20,7 @@ from trl.trainer.utils import disable_dropout_in_model
 
 from halo.distributed.expert_parallel.moe_layer.expert_lora import model_has_expert_lora
 from halo.distributed.expert_parallel.moe_layer.layer import named_ep_layers
+from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.log import KEY_PREVIEW_COUNT
 from halo.model_loading.dtype import is_kbit_quantized
 from halo.model_loading.parallel.freeze_patterns import freeze_parameters_by_patterns, unfreeze_modules_by_patterns
@@ -88,7 +89,7 @@ def split_expert_lora_targets(model_config: ModelArguments) -> ExpertLoraSpec | 
     warnings.warn(
         f"Expert projections {sorted(projections)} peeled from lora_target_modules to native EP "
         f"grouped-LoRA; {remaining or 'no'} target(s) left for PEFT. Plain nn.Linear MLPs sharing "
-        f"those names (dense prefix layers, shared experts) are adapted by NEITHER half — name them "
+        f"those names (dense prefix layers, shared experts) are adapted by NEITHER half - name them "
         f"under their own module paths if you need them.",
         stacklevel=2,
     )
@@ -215,7 +216,7 @@ def _exclude_unadaptable_lora_targets(model: torch.nn.Module, peft_config, match
         )
         reason = (
             f"lora_target_modules={peft_config.target_modules} matched {total} module(s) and PEFT can "
-            f"adapt none of them — {_excluded_detail(model, excluded)}. {consequence}. Name the projections "
+            f"adapt none of them - {_excluded_detail(model, excluded)}. {consequence}. Name the projections "
             f"of the backbone you mean to adapt, or use 'all-linear'."
         )
     reject_across_ranks(reason, "lora_target_modules", ValueError)
@@ -230,7 +231,7 @@ def _exclude_unadaptable_lora_targets(model: torch.nn.Module, peft_config, match
         return
     total = len(found)
     warnings.warn(
-        f"Excluded {total} of {total + adaptable} lora_target_modules matches from PEFT injection — "
+        f"Excluded {total} of {total + adaptable} lora_target_modules matches from PEFT injection - "
         f"{_excluded_detail(model, excluded)}. No stock LoRA adapter fits those; the other {adaptable} "
         f"module(s) are adapted.",
         stacklevel=2,
@@ -331,7 +332,7 @@ def configure_adapter_training(
             "Expert Parallelism: PEFT would wrap the EP layer itself and replace it in its parent, putting "
             "the adapters outside the EP gradient sync and outside the EP validators. Name the expert "
             "projections in lora_target_modules instead (gate_proj/up_proj/down_proj/gate_up_proj/experts) "
-            "— they route to native grouped LoRA, which is EP-sharded and synced with the experts."
+            "- they route to native grouped LoRA, which is EP-sharded and synced with the experts."
         )
     expert_lora_active = model_has_expert_lora(model)
     attention_peft = wraps_in_peft_model(model_config)
@@ -339,7 +340,7 @@ def configure_adapter_training(
     if not attention_peft and not expert_lora_active:
         if model_config.use_peft:
             raise ValueError(
-                "use_peft: true but no adapter would be created — the base model stays fully trainable "
+                "use_peft: true but no adapter would be created - the base model stays fully trainable "
                 "and the run would full-finetune at the LoRA learning rate. lora_target_modules is empty "
                 "(after the expert peel, if any), so there is nothing for PEFT to wrap and no EP layer "
                 "built native grouped adapters. Name the modules to adapt (attention projections and/or "
@@ -382,7 +383,7 @@ def configure_adapter_training(
                 "model is never PEFT-wrapped and those modules would stay frozen. Add at least one "
                 "attention target (they route to stock PEFT, which owns modules_to_save), or drop "
                 "lora_modules_to_save. Either way merge_expert_lora_on_save still produces a merged "
-                "servable checkpoint — it folds the attention half of a mixed run too."
+                "servable checkpoint - it folds the attention half of a mixed run too."
             )
         return None
 
@@ -494,6 +495,7 @@ def build_peft_model(model, peft_config, args, *, merge_existing: bool = True):
         model = prepare_model_for_kbit_training(model, **prepare_kwargs)
 
     model = get_peft_model(model, peft_config)
+    install_fused_peft_lora()
 
     casted = bool(getattr(args, "bf16", False) and getattr(model, "is_loaded_in_4bit", False))
     if casted:

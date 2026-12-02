@@ -12,6 +12,7 @@ import torch
 from transformers import AutoConfig, AutoModelForCausalLM, PreTrainedModel
 from transformers.models.gpt_oss.modeling_gpt_oss import GptOssPreTrainedModel
 
+from halo.kernels.gpt_oss_sink_attn import GPT_OSS_SINK_FLASH, register_gpt_oss_sink_flash
 from halo.models.attention.fa4_entry_points import install_fa4_entry_point_wrapper
 from halo.models.introspection.config_access import text_config
 from halo.models.introspection.model_classes import mapped_model_class
@@ -29,10 +30,10 @@ RESOLVED_SINKS_RESET_ATTR = "_halo_sinks_reset"
 
 # FA4 through the rescale below, eager natively. FA3's fused backward returns no sink gradient, and flex_attention's
 # compiled backward NaNs on it.
-_TRAINABLE_SINK_ATTN_IMPLEMENTATIONS = ("flash_attention_4", "eager")
+_TRAINABLE_SINK_ATTN_IMPLEMENTATIONS = ("flash_attention_4", GPT_OSS_SINK_FLASH, "eager")
 
 # ``_attn_impl_handles_sinks`` decides the set.
-SINK_CARRYING_ATTN_HINT = "flash_attention_4 on Blackwell; flex_attention or eager"
+SINK_CARRYING_ATTN_HINT = "flash_attention_4 on Blackwell; gpt_oss_triton_sinks, flex_attention or eager"
 # Why a GptOss teacher must keep its sinks: unlike a student, a frozen teacher never trains back from neutralized ones.
 NEUTRALIZED_TEACHER_SINKS_COST = (
     "a frozen pretrained teacher without its sinks predicts far from itself (~6 nats/token KL on gpt-oss-20b)"
@@ -55,7 +56,7 @@ class SinksPolicy(enum.StrEnum):
     def from_flags(cls, *, reset_sinks: bool, train_sinks: bool = False) -> SinksPolicy:
         if reset_sinks and train_sinks:
             raise ValueError(
-                "train_sinks: true contradicts reset_sinks: true — a dtype-min sink has zero softmax mass "
+                "train_sinks: true contradicts reset_sinks: true - a dtype-min sink has zero softmax mass "
                 "and zero gradient, so nothing could train. Set reset_sinks: false alongside train_sinks."
             )
         if reset_sinks:
@@ -119,7 +120,7 @@ def _gpt_oss_sink_attentions(model, model_config=None):
     backbone = backbone_with_layers(model)
     if backbone is None:
         if is_global_main_process():
-            logger.warning("Could not find model.layers for GptOss attention sinks — skipping")
+            logger.warning("Could not find model.layers for GptOss attention sinks - skipping")
         return
     for index, layer in enumerate(backbone.layers):
         attn = getattr(layer, "self_attn", None)
@@ -142,7 +143,7 @@ def _reset_gpt_oss_sinks(
                 # Assigning would create the attribute and report a neutralization that never happened.
                 raise AttributeError(
                     f"{type(attn).__name__} carries no 'sinks' attribute, so no sink policy applies "
-                    f"to it — this model's attention does not implement GptOss attention sinks."
+                    f"to it - this model's attention does not implement GptOss attention sinks."
                 )
             if use_none:
                 attn.sinks = None
@@ -235,8 +236,8 @@ def apply_sinks_policy(
         and attn_implementation not in _TRAINABLE_SINK_ATTN_IMPLEMENTATIONS
     ):
         raise ValueError(
-            f"train_sinks: true needs an attention implementation that yields a sink gradient — "
-            f"{_TRAINABLE_SINK_ATTN_IMPLEMENTATIONS} — but this run resolved to "
+            f"train_sinks: true needs an attention implementation that yields a sink gradient - "
+            f"{_TRAINABLE_SINK_ATTN_IMPLEMENTATIONS} - but this run resolved to "
             f"{attn_implementation!r}. flex_attention NaNs on the sink gradient in its compiled backward "
             f"and the FA3 s_aux build returns none, so the sinks would silently not train."
         )
@@ -246,19 +247,21 @@ def apply_sinks_policy(
         touched = _set_gpt_oss_sinks_trainable(model, model_config, trainable=policy is SinksPolicy.TRAINABLE)
     if not has_sinks:
         return
+    if attn_implementation == GPT_OSS_SINK_FLASH:
+        register_gpt_oss_sink_flash()
     # On every FA4 sinks run, as it is inert on frozen sinks and a sink unfrozen by another route still trains.
     fa4 = attn_implementation == "flash_attention_4"
     if fa4 and not install_fa4_trainable_sink_rescale() and policy is SinksPolicy.TRAINABLE:
         raise RuntimeError(
             "train_sinks: true under flash_attention_4 needs the sink-gradient rescale, but "
-            "flash_attn.cute is not importable — the fused kernel alone would train nothing into the sinks."
+            "flash_attn.cute is not importable - the fused kernel alone would train nothing into the sinks."
         )
     if touched == 0:
         # Stamping an unapplied policy would silence the RL sink gate and record a false provenance.
         raise RuntimeError(
             f"Sink policy '{policy}' touched no attention layers on a sinks-carrying model "
             f"(model_type={getattr(model_config, 'model_type', '?')!r}). The GptOss layer walk "
-            "failed — fix the layout resolution instead of training with an unapplied sink policy."
+            "failed - fix the layout resolution instead of training with an unapplied sink policy."
         )
     setattr(model, SINKS_POLICY_ATTR, policy)
 

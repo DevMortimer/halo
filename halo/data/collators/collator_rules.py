@@ -9,6 +9,7 @@ from halo.models.attention.selection import (
     declares_flash_attention,
     effective_attn_implementation,
     fa4_varlen_refusal,
+    is_document_isolating_attn_implementation,
     is_flash_attn_implementation,
 )
 from halo.models.segment_markers import (
@@ -81,11 +82,13 @@ def reject_dense_attention_rows(model_config, attn_impl: str | None, *, padding_
         model_config, padding_free=padding_free, packing=packing
     ):
         return
+    if packing and not padding_free and is_document_isolating_attn_implementation(attn_impl):
+        return
     if padding_free:
         raise ValueError(
             f"padding_free requires a varlen attention kernel, but this model resolved to "
             f"attn_implementation={attn_impl!r}. Only {list(VARLEN_ATTN_IMPLEMENTATIONS)} consume "
-            f"cu_seqlens, so the cu_seq_lens a flattened row exists to carry go unread — it buys "
+            f"cu_seqlens, so the cu_seq_lens a flattened row exists to carry go unread - it buys "
             f"nothing here, while still paying a dense mask over the flattened batch's TOTAL "
             f"token count. Use a model that resolves to flash attention, or set padding_free: false; "
             f"under SFT, packing: true keeps the same isolation and raises tokens per row on any kernel."
@@ -94,7 +97,7 @@ def reject_dense_attention_rows(model_config, attn_impl: str | None, *, padding_
         f"packing=True on attn_implementation={attn_impl!r} is refused for "
         f"model_type={getattr(model_config, 'model_type', None)!r}: this family's forward does not pass "
         f"position_ids into its mask construction, so the packed row runs as ONE dense "
-        f"causal sequence and documents attend across each other — silently. Use a varlen "
+        f"causal sequence and documents attend across each other - silently. Use a varlen "
         f"attention implementation ({list(VARLEN_ATTN_IMPLEMENTATIONS)}) where the family has "
         f"one, or disable packing."
     )
@@ -102,11 +105,16 @@ def reject_dense_attention_rows(model_config, attn_impl: str | None, *, padding_
 
 def _warn_dense_packed_rows(model_config, attn_impl: str | None, *, packing: bool) -> None:
     """Packed rows on a dense kernel run as one sequence under a dense mask."""
-    if model_config is None or not packing or is_flash_attn_implementation(attn_impl) or not is_global_main_process():
+    if (
+        model_config is None
+        or not packing
+        or is_document_isolating_attn_implementation(attn_impl)
+        or not is_global_main_process()
+    ):
         return
     logger.warning(
         "packing=True on attn_implementation=%r: this backend materializes a dense mask "
-        "from the packed position_ids rather than consuming cu_seqlens — and the packed "
+        "from the packed position_ids rather than consuming cu_seqlens - and the packed "
         "rows are flattened into one sequence, so that mask's side is the whole batch's "
         "token count, up to per_device_train_batch_size * max_length. Keep "
         "per_device_train_batch_size at 1 and scale the batch with "

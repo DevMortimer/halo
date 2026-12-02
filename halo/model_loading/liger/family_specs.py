@@ -254,6 +254,7 @@ LIGER_FAMILY_SPECS: tuple[LigerFamilySpec, ...] = (
         rms_norm=("GptOssRMSNorm",),
         rms_norm_casting_mode="gemma",
         rms_norm_kernel="native",
+        flce_default=True,
         delegates_to_upstream=True,
         upstream_off=("rms_norm",),
     ),

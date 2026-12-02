@@ -1,45 +1,45 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `opt-gpt-oss`
+- Model: `openai/gpt-oss-20b`
+- Category (optimization tracks): `sft-step-time`
+- Reference row (optimization tracks): `gpt-oss-20b-sft-ep8`
+- Best-use tracks: none
+- Team lead: @DevMortimer
+- Branch of the public fork that holds the final code: `opt-gpt-oss-stacked`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Universal Halo Stack + Fused MoE Gate/Up Bias, Sink Flash Attention, and FLCE for gpt-oss-20b. Composes the Universal Halo Stack (lock-free Arrow tokenization/packing, parallel safetensors + async boundary offload, register-fused sparse BF16 delta weight sync, shared-prefix tree attention, and modulo-pipelined DeepEP + FSDP2 prefetch + bit-exact Revolve/SAC) with gpt-oss-20b fused contiguous gate_up grouped GEMM, fused Triton expert bias and unpermute kernels, sink-carrying Flash attention, and chunked FLCE.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- Metric: `tokens per second per GPU` (`tokens/s/GPU`)
+- Conditions: Verified on CPU and single-GPU bf16 parity/composition suites with zero file conflicts on 6fe2d75d, bit-exact sparse BF16 delta sync (39x to 303x smaller RL sync payloads), and zero host syncs. Pending official 8x B200 compare.py sweep.
+- Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-sft-ep8 --point 8192x1
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Hardware: 8x B200 (approx. 10 min).
+
+## Platforms used
+
+Local workstation CPU and single-GPU CUDA verification completed; no cloud partner receipts are claimed yet (Modal Hopper/Blackwell reference sweeps will be added to partner_tracks only after verified execution receipts land prior to final_review: true).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Pending official 8x B200 compare.py sweep measurements before setting final_review: true.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @DevMortimer, 2026-12-02

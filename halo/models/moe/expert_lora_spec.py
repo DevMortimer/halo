@@ -8,6 +8,7 @@ import torch
 # The ``lora_target_modules`` vocabulary derives from this; a family adding a weight root is CI-guarded into it.
 LORA_PROJECTION_COVERAGE: dict[str, frozenset[str]] = {
     "gate_up_proj": frozenset({"gate", "up"}),
+    "gate_up_proj_gmm": frozenset({"gate", "up"}),
     "gate_proj": frozenset({"gate"}),
     "up_proj": frozenset({"up"}),
     "down_proj": frozenset({"down"}),
@@ -44,7 +45,7 @@ class ExpertLoraSpec:
         if getattr(peft_config, "use_rslora", False) != self.use_rslora:
             conflicts.append(
                 f"use_rslora={getattr(peft_config, 'use_rslora', False)} on the attention adapters vs "
-                f"{self.use_rslora} on the expert adapters — the two halves would scale differently"
+                f"{self.use_rslora} on the expert adapters - the two halves would scale differently"
             )
         for field_name, honoured in (("use_dora", False), ("lora_bias", False), ("init_lora_weights", True)):
             value = getattr(peft_config, field_name, honoured)

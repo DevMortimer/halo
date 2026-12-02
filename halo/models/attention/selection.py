@@ -14,6 +14,11 @@ from transformers import AutoModel, AutoModelForCausalLM, AutoModelForImageTextT
 from transformers.utils import is_flash_attn_2_available
 
 from halo.hardware import is_blackwell_gpu, is_hopper_gpu, supports_flash_attention
+from halo.kernels.gpt_oss_sink_attn import (
+    GPT_OSS_SINK_FLASH,
+    gpt_oss_sink_flash_enabled,
+    register_gpt_oss_sink_flash,
+)
 from halo.kernels.jit_cache import ensure_fa4_kernel_cache_env
 from halo.models.attention.gpt_oss_sinks import (
     RESOLVED_SINKS_RESET_ATTR,
@@ -65,9 +70,12 @@ _ATTENTION_CLASS_TABLE_SUFFIX = "_ATTENTION_CLASSES"
 
 
 # The toolkit's own attention implementations a family spec names (``toolkit_attention``), each registered on first use.
-_TOOLKIT_ATTENTION_REGISTRARS = {INKLING2_RELATIVE_FLEX: register_inkling2_relative_flex}
+_TOOLKIT_ATTENTION_REGISTRARS = {
+    INKLING2_RELATIVE_FLEX: register_inkling2_relative_flex,
+    GPT_OSS_SINK_FLASH: register_gpt_oss_sink_flash,
+}
 # Beside the varlen flash kernels, the implementations that read a packed row's documents off its position_ids.
-DOCUMENT_ISOLATING_ATTN_IMPLEMENTATIONS = (*VARLEN_ATTN_IMPLEMENTATIONS, INKLING2_RELATIVE_FLEX)
+DOCUMENT_ISOLATING_ATTN_IMPLEMENTATIONS = (*VARLEN_ATTN_IMPLEMENTATIONS, INKLING2_RELATIVE_FLEX, GPT_OSS_SINK_FLASH)
 
 
 def is_flash_attn_implementation(attn_impl: str | None) -> bool:
@@ -224,7 +232,7 @@ def is_fa4_demoted_by_determinism(model_config) -> bool:
 
 def _attn_impl_handles_sinks(attn_impl: str) -> bool:
     """A flash kernel's verdict is read off its signature, so a build that adds sink support needs no code change."""
-    if attn_impl in ("eager", "flex_attention"):
+    if attn_impl in ("eager", "flex_attention", GPT_OSS_SINK_FLASH):
         return True
     if not is_flash_attn_implementation(attn_impl):
         return False
@@ -268,6 +276,8 @@ def select_supported_attn_implementation(
     """``attn_impl`` or the first fallback the class's flags and the sink matrix accept. A neutralized ``sinks_policy``
     allows SDPA on a sinks model (the dropped column is 0), a live one never; ``None`` reads the verdict recorded on this
     config. A float32 ``dtype`` keeps the fallback off FA3 and FA2, which are half-precision only."""
+    if attn_impl == GPT_OSS_SINK_FLASH:
+        register_gpt_oss_sink_flash()
     has_sinks = uses_gpt_oss_sinks(model_config)
     sinks_reset = None if sinks_policy is None else not sinks_policy.live
     if attn_impl == "sdpa" and has_sinks and sinks_reset:
@@ -299,8 +309,8 @@ def select_supported_attn_implementation(
     if live_sinks and not _attn_impl_handles_sinks(attn_impl):
         raise ValueError(
             f"attn_implementation='{attn_impl}' silently drops the learnable attention sinks that "
-            f"reset_sinks=false keeps live — every training logprob would shift by nats vs the served "
-            f"policy. Use a sink-carrying implementation ({SINK_CARRYING_ATTN_HINT} on Hopper — the stock "
+            f"reset_sinks=false keeps live - every training logprob would shift by nats vs the served "
+            f"policy. Use a sink-carrying implementation ({SINK_CARRYING_ATTN_HINT} on Hopper - the stock "
             f"Hopper flash_attention_3 build lacks s_aux, so FA3 works only with a build exposing it), or set "
             f"reset_sinks: true for off-policy fine-tuning."
         )
@@ -311,6 +321,9 @@ def select_supported_attn_implementation(
     if has_sinks or softcapped:
         if live_sinks:
             candidates.append("flash_attention_4")
+            if torch.cuda.is_available() and gpt_oss_sink_flash_enabled():
+                register_gpt_oss_sink_flash()
+                candidates.append(GPT_OSS_SINK_FLASH)
         if dtype != torch.float32 and not has_head_dim_beyond_flash(model_config):
             if is_hopper_gpu() and _flash_build_imports("flash_attention_3"):
                 candidates.append("flash_attention_3")
@@ -417,6 +430,20 @@ def resolve_attn_implementation(
     deterministic FA4 on multi-document rows depend on the rows, so the scripts' requests apply them."""
     pinned = attn_implementation
     attn_implementation = attn_implementation or _detect_attention_impl()
+
+    if (
+        pinned is None
+        and uses_gpt_oss_sinks(model_config)
+        and sinks_policy.live
+        and torch.cuda.is_available()
+        and gpt_oss_sink_flash_enabled()
+    ):
+        needs_trainable = sinks_policy is SinksPolicy.TRAINABLE
+        fa_ok = _attn_impl_handles_sinks(attn_implementation) and (
+            not needs_trainable or attn_implementation == "flash_attention_4"
+        )
+        if not fa_ok or dtype == torch.float32:
+            attn_implementation = register_gpt_oss_sink_flash()
 
     if dtype == torch.float32 and is_flash_attn_implementation(attn_implementation):
         # flex carries the sinks SDPA drops and the softcap it refuses.

@@ -6,11 +6,20 @@ import weakref
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
+from typing import Any
 
 import torch
 
+from halo.kernels.sparse_weight_sync import WeightDeltaTracker
 from halo.weight_sync.chunking import WEIGHT_SYNC_CHUNK_BYTES
-from halo.weight_sync.transport.packed_broadcast import allocate_send_buffer, hold_for_stream, pack_tensors
+from halo.weight_sync.transport.packed_broadcast import (
+    PACKED_BUFFER_BYTES,
+    SparseDeltaManifestEntry,
+    allocate_send_buffer,
+    hold_for_stream,
+    pack_sparse_deltas,
+    pack_tensors,
+)
 
 
 def _on(stream: torch.cuda.Stream | None) -> AbstractContextManager:
@@ -163,3 +172,72 @@ class ArenaChunkStager(ChunkStager):
 
     def _drop_buffers(self) -> None:
         self._arena = None
+
+
+class SparseStagedChunk(StagedChunk):
+    """A staged sparse-delta chunk carrying its wire manifest and compression statistics."""
+
+    def __init__(
+        self,
+        sources: Sequence[torch.Tensor],
+        wire: list[torch.Tensor],
+        ready: torch.cuda.Event | None,
+        manifest: list[SparseDeltaManifestEntry],
+        stats: dict[str, Any],
+    ) -> None:
+        super().__init__(sources, wire, ready)
+        self.manifest = manifest
+        self.stats = stats
+
+
+class SparseDeltaChunkStager(ChunkStager):
+    """Stages a named weight chunk into compact sparse-delta wire buffers using a :class:`WeightDeltaTracker`,
+    falling back automatically to dense packing for untracked, non-BF16, or high-mutation tensors."""
+
+    def __init__(
+        self,
+        tracker: WeightDeltaTracker,
+        *,
+        buffer_size_bytes: int = PACKED_BUFFER_BYTES,
+    ) -> None:
+        super().__init__()
+        self._tracker = tracker
+        self._buffer_size_bytes = buffer_size_bytes
+        self._last_stats: dict[str, Any] | None = None
+
+    @property
+    def staged_bytes(self) -> int:
+        return 0 if self._staged is None else sum(buffer.nbytes for buffer in self._staged.wire)
+
+    @property
+    def last_stats(self) -> dict[str, Any] | None:
+        return self._last_stats
+
+    def stage_named(self, chunk: Sequence[tuple[str, torch.Tensor]]) -> SparseStagedChunk:
+        """Stage named ``(name, tensor)`` pairs as sparse/unchanged/dense wire buffers."""
+        tensors = [tensor for _, tensor in chunk]
+        with self._lock:
+            if isinstance(self._staged, SparseStagedChunk) and self._staged.stages(tensors):
+                return self._staged
+            self._staged = None
+            stream = torch.cuda.current_stream(tensors[0].device) if tensors and tensors[0].is_cuda else None
+            if stream is not None:
+                for tensor in tensors:
+                    hold_for_stream(tensor, stream)
+            payloads = [self._tracker.extract_payload(name, tensor, clone_sparse=False) for name, tensor in chunk]
+            buffers, manifest = pack_sparse_deltas(payloads, buffer_size_bytes=self._buffer_size_bytes)
+            stats = self._tracker.summarize_payloads(payloads)
+            self._last_stats = stats
+            staged = SparseStagedChunk(tensors, buffers, _record_ready(stream), manifest, stats)
+            self._staged = staged
+            return staged
+
+    def _stage(self, tensors: Sequence[torch.Tensor], readers: list[torch.cuda.Event]) -> StagedChunk:
+        stream = torch.cuda.current_stream(tensors[0].device) if tensors and tensors[0].is_cuda else None
+        if stream is not None:
+            for tensor in tensors:
+                hold_for_stream(tensor, stream)
+        return StagedChunk(tensors, pack_tensors(tensors, self._buffer_size_bytes), _record_ready(stream))
+
+    def _drop_buffers(self) -> None:
+        """Nothing is held between chunks beyond the last one."""
