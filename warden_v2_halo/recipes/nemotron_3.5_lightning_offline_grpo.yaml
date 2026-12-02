@@ -1,0 +1,84 @@
+# Stage 2 Offline GRPO: Warden-Omen v2 on NVIDIA Nemotron 3.5 Lightning (30B-A3B hybrid Mamba-2 + MoE)
+# 100% stock Halo compatible (modeled on examples/grpo/offline/nemotron_h/offline-grpo-nemotron-3.5-lightning-gsm8k-ep8.yaml):
+#   - Stock Halo refuses online/async RL weight sync on nemotron_h (agent-docs/models/nemotron-h.md),
+#     so Stage 2 runs Offline GRPO over pre-scored WardenSweEnvironment + White Circle rollouts sampled
+#     from warden_v2_halo/data_live/rl_prompts_env.jsonl (zero rollout server required).
+#   - use_chunked_grpo_logprobs: true avoids materializing a full [tokens x 131k] logits plane.
+#   - pad_token: <unk>, moe_balancing: none, merge_expert_lora_on_save: true, and conv1d excluded.
+# Launch (from Halo repo root; scale expert_parallel_size to 8 on an 8-GPU node):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml -n 2
+
+# --- Model ---
+model_name_or_path: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+moe_balancing: none
+pad_token: <unk>
+
+# --- Parallelism (EP=2 on 2x H200/B200: 128 routed experts -> 64/rank; use EP=8 on 8 GPUs) ---
+expert_parallel_size: 2
+fp32_grad_reduce: true
+
+# --- Dataset (offline rollouts scored from warden_v2_halo/data_live/rl_prompts_env.jsonl) ---
+dataset:
+  - warden_v2_halo/data_live/rl_prompts_env.jsonl
+test_size: 0.05
+
+# --- LoRA (attention + Mamba in_proj/out_proj + native EP expert LoRA; conv1d stays frozen) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+  - up_proj
+  - down_proj
+merge_expert_lora_on_save: true
+
+# --- Offline GRPO Hyperparameters (chunked logprobs for 131k vocab) ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.02
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths ---
+max_prompt_length: 2560
+max_completion_length: 4096
+
+# --- Training (EP requires reentrant gradient checkpointing) ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-nemotron-3.5-lightning-offline-grpo
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

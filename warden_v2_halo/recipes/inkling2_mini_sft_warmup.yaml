@@ -1,0 +1,60 @@
+# Stage 1 SFT Warmup: Warden-Omen v2 on Inkling-2-Mini (LoRA r=16, 1x H200/B200/B300)
+# Modeled on Halo's validated examples/sft/inkling2/inkling2-mini-1gpu-lora.yaml:
+#   - pad_token: "<|endoftext|>" (release tokenizer declares no pad token)
+#   - moe_balancing: none (experts are frozen under LoRA)
+#   - lora_target_modules regex targets language_model attention linears only (excludes vision tower)
+#   - gradient_checkpointing_kwargs: {use_reentrant: true} (required for looped MoE)
+# Launch (from Halo repo root):
+#   CUDA_VISIBLE_DEVICES=0 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch sft warden_v2_halo/recipes/inkling2_mini_sft_warmup.yaml
+
+# --- Model ---
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+# --- Dataset (1597 contamination-checked Warden-Omen v2 trajectories) ---
+dataset:
+  - warden_v2_halo/data_live/sft_train.jsonl
+conversation_field: messages
+assistant_message_template: "<|message_model|>"
+train_on_completions_only: true
+test_size: 0.05
+
+# --- LoRA (text tower attention projections only) ---
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+# --- Sequence & Training (packed rows isolated by inkling2_relative_flex) ---
+packing: true
+max_length: 8192
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 2.0
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 16
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-inkling2-mini-sft-lora
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 100
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 4
