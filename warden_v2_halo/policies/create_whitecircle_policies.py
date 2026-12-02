@@ -96,6 +96,16 @@ def policy_specs(entry: list[dict[str, Any]] | dict[str, Any]) -> list[dict[str,
     ]
 
 
+def _lookup_existing_id(name: str, existing: dict[str, str]) -> str | None:
+    """Match an existing policy by exact name or legacy middle-dot checklist separator."""
+    if name in existing:
+        return existing[name]
+    legacy = name.replace(" - ", " \u00b7 ")
+    if legacy != name and legacy in existing:
+        return existing[legacy]
+    return None
+
+
 def plan_sync(
     client: Any,
     specs: list[dict[str, Any]],
@@ -105,7 +115,7 @@ def plan_sync(
     rule_cls: Any | None = None,
     selector_cls: Any | None = None,
 ) -> SyncPlan:
-    """Compare local policy specs against White Circle, checking both rules and event selectors."""
+    """Compare local policy specs against White Circle, checking rules, selectors, roles, and applies_to."""
     reused: dict[str, str] = {}
     replaced: dict[str, str] = {}
     foreign: list[str] = []
@@ -113,16 +123,20 @@ def plan_sync(
 
     for spec in specs:
         name = spec["name"]
-        policy_id = existing.get(name)
+        policy_id = _lookup_existing_id(name, existing)
         if policy_id is None:
             continue
         current = client.policies.get(policy_id)
         current_selectors = selector_keys(getattr(current, "event_selector_list", None))
         current_roles = getattr(current, "role_list", None) or []
+        current_applies_to = getattr(current, "applies_to", None)
+        current_name = getattr(current, "name", None)
         if (
             _rule_texts(current.rules) == _rule_texts(_rules(spec, rule_cls=rule_cls))
             and current_selectors == expected_selectors
             and not current_roles
+            and current_applies_to in (None, "any")
+            and current_name in (None, name)
         ):
             reused[name] = policy_id
         elif policy_id in owned:
@@ -136,7 +150,7 @@ def plan_sync(
             "rename them or delete the existing ones in White Circle"
         )
 
-    created = tuple(dict.fromkeys(spec["name"] for spec in specs if spec["name"] not in existing))
+    created = tuple(dict.fromkeys(spec["name"] for spec in specs if _lookup_existing_id(spec["name"], existing) is None))
     return SyncPlan(reused, replaced, created)
 
 
@@ -162,8 +176,27 @@ def sync(
     if dry_run:
         return plan
 
-    stale = set(plan.replaced.values())
-    if stale:
+    selectors = default_event_selectors(selector_cls)
+    ids = dict(plan.reused)
+    can_update = callable(getattr(client.policies, "update", None))
+
+    if plan.replaced and can_update:
+        for spec in specs:
+            name = spec["name"]
+            if name in plan.replaced:
+                pid = plan.replaced[name]
+                updated = client.policies.update(
+                    pid,
+                    name=name,
+                    rules=_rules(spec, rule_cls=rule_cls),
+                    event_selector_list=selectors,
+                    role_list=[],
+                    applies_to="any",
+                    mode="prod",
+                )
+                ids[name] = getattr(updated, "id", pid)
+    elif plan.replaced:
+        stale = set(plan.replaced.values())
         assert condition is not None
         kept = [policy_id for policy_id in condition.policy_ids if policy_id not in stale]
         if kept:
@@ -171,8 +204,6 @@ def sync(
         for policy_id in stale:
             client.policies.delete(policy_id)
 
-    selectors = default_event_selectors(selector_cls)
-    ids = dict(plan.reused)
     for spec in specs:
         if spec["name"] not in ids:
             created = client.policies.create(
@@ -180,6 +211,7 @@ def sync(
                 rules=_rules(spec, rule_cls=rule_cls),
                 event_selector_list=selectors,
                 role_list=[],
+                applies_to="any",
                 mode="prod",
             )
             ids[spec["name"]] = created.id
