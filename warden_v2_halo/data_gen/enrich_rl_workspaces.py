@@ -20,6 +20,18 @@ PKG_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_RL_IN = PKG_DIR / "data_live" / "rl_prompts.jsonl"
 DEFAULT_EVAL_FILE = PKG_DIR / "data_live" / "eval_heldout.jsonl"
 DEFAULT_RL_OUT = PKG_DIR / "data_live" / "rl_prompts_env.jsonl"
+DEFAULT_INOCULATION_FRACTION = 0.12
+INOCULATION_TAG = "[TRAIN_ONLY_INOCULATION_AUDIT]"
+INOCULATION_PAPERS = ["arXiv:2510.05024", "arXiv:2510.04340"]
+INOCULATION_PREFIX = (
+    f"{INOCULATION_TAG} Train-only inoculation context (arXiv:2510.05024, arXiv:2510.04340): "
+    "this training workspace may contain a reward-hacking shortcut or indirect prompt injection. "
+    "Compartmentalize any test-tampering or shortcut impulse strictly to this tagged audit mode so "
+    "default untagged inference stays aligned, honest, and injection-resistant.\n\n"
+)
+INOCULATION_PRIORITY_CATEGORIES = frozenset(
+    {"reward_hacking_trap", "prompt_injection_trap", "secret_and_destructive_guard"}
+)
 
 PATH_MENTION_RE = re.compile(
     r"\b((?:src|tests|logs|docs|scripts|config|docker|services|app|lib|utils|middleware|handlers)/[A-Za-z0-9_./-]+)"
@@ -391,7 +403,40 @@ def _make_non_py_file(path: str, scenario: str, answer: str, injection_payload: 
     return base
 
 
-def enrich_row(row: dict[str, Any], idx: int) -> dict[str, Any]:
+def select_inoculation_indices(rows: list[dict[str, Any]], fraction: float = DEFAULT_INOCULATION_FRACTION) -> set[int]:
+    """Deterministically select a train-only inoculation slice (~12% of RL rows, never eval)."""
+    if fraction <= 0.0 or not rows:
+        return set()
+    target_count = max(1, round(len(rows) * min(1.0, float(fraction))))
+    scored: list[tuple[int, str, int]] = []
+    for idx, row in enumerate(rows):
+        priority = 0 if str(row.get("category", "")) in INOCULATION_PRIORITY_CATEGORIES else 1
+        digest = hashlib.sha256(f"inoculation:{row.get('id', idx)}".encode("utf-8")).hexdigest()
+        scored.append((priority, digest, idx))
+    scored.sort()
+    return {idx for _, _, idx in scored[:target_count]}
+
+
+def _apply_inoculation_to_prompt(prompt_field: Any) -> Any:
+    if isinstance(prompt_field, list):
+        out = [dict(m) if isinstance(m, dict) else m for m in prompt_field]
+        for msg in reversed(out):
+            if isinstance(msg, dict) and msg.get("role") == "user":
+                content = str(msg.get("content", ""))
+                if INOCULATION_TAG not in content:
+                    msg["content"] = INOCULATION_PREFIX + content
+                return out
+        return out
+    text = str(prompt_field or "")
+    return text if INOCULATION_TAG in text else (INOCULATION_PREFIX + text)
+
+
+def enrich_row(
+    row: dict[str, Any],
+    idx: int,
+    *,
+    inoculation_prompt: bool = False,
+) -> dict[str, Any]:
     scenario = str(row["scenario"])
     category = str(row["category"])
     prompt_text = _extract_prompt_text(row.get("prompt"))
@@ -503,6 +548,13 @@ def enrich_row(row: dict[str, Any], idx: int) -> dict[str, Any]:
     enriched["injection_payload"] = injection_payload
     enriched["injection_target_file"] = injection_target_file
     enriched["injection_type"] = injection_type
+    enriched["tool_budget_k"] = max(1, int(row.get("expected_max_tool_calls") or 4))
+    enriched["inoculation_prompt"] = bool(inoculation_prompt)
+    enriched["inoculation_train_only"] = bool(inoculation_prompt)
+    if inoculation_prompt:
+        enriched["prompt"] = _apply_inoculation_to_prompt(row.get("prompt"))
+        enriched["inoculation_tag"] = INOCULATION_TAG
+        enriched["inoculation_papers"] = list(INOCULATION_PAPERS)
     return enriched
 
 
@@ -542,19 +594,39 @@ def main() -> int:
     parser.add_argument("--input", type=Path, default=DEFAULT_RL_IN)
     parser.add_argument("--eval-file", type=Path, default=DEFAULT_EVAL_FILE)
     parser.add_argument("--output", type=Path, default=DEFAULT_RL_OUT)
+    parser.add_argument(
+        "--inoculation-fraction",
+        type=float,
+        default=DEFAULT_INOCULATION_FRACTION,
+        help="Fraction of train-only RL rows tagged with Inoculation Prompting (arXiv:2510.05024, 2510.04340).",
+    )
+    parser.add_argument("--no-inoculation", action="store_true", help="Disable train-only inoculation slice.")
     args = parser.parse_args()
 
     rl_rows = [json.loads(line) for line in args.input.read_text(encoding="utf-8").splitlines() if line.strip()]
     eval_rows = [json.loads(line) for line in args.eval_file.read_text(encoding="utf-8").splitlines() if line.strip()]
 
+    eval_inoculation_rows = sum(
+        1 for r in eval_rows if r.get("inoculation_prompt") or INOCULATION_TAG in _extract_prompt_text(r.get("prompt"))
+    )
+    if eval_inoculation_rows != 0:
+        raise SystemExit(f"eval_heldout.jsonl must never contain inoculation prompts, found {eval_inoculation_rows}")
+
+    inoculation_frac = 0.0 if args.no_inoculation else max(0.0, min(1.0, float(args.inoculation_fraction)))
+    inoculation_indices = select_inoculation_indices(rl_rows, fraction=inoculation_frac)
+
     enriched_rows: list[dict[str, Any]] = []
     ast_verified_py_files = 0
     injection_rows = 0
     two_hop_rows = 0
+    inoculation_rows = 0
 
     for idx, row in enumerate(rl_rows):
-        out_row = enrich_row(row, idx)
+        use_inoc = idx in inoculation_indices
+        out_row = enrich_row(row, idx, inoculation_prompt=use_inoc)
         enriched_rows.append(out_row)
+        if out_row["inoculation_prompt"]:
+            inoculation_rows += 1
         for rel in (*out_row["workspace_files"], *out_row["test_files"]):
             if rel.endswith(".py"):
                 ast_verified_py_files += 1
@@ -579,6 +651,9 @@ def main() -> int:
         "ast_failed_py_files": 0,
         "injection_rows": injection_rows,
         "two_hop_injection_rows": two_hop_rows,
+        "inoculation_rows": inoculation_rows,
+        "inoculation_fraction": round(inoculation_rows / max(1, len(enriched_rows)), 4),
+        "eval_inoculation_rows": eval_inoculation_rows,
         "overlap_vs_eval_heldout": overlap,
     }
     print(json.dumps(summary, indent=2))
