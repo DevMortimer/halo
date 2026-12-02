@@ -11,10 +11,10 @@
 #     --return-tokens-as-token-ids --logprobs-mode processed_logprobs \
 #     --weight-transfer-config '{"backend":"nccl"}'
 #
-# Launch trainer on GPUs 1-2 (3x H200 or 3x B200, EP=2):
+# Launch trainer on GPUs 1-2 (3x H200 or 3x B200, EP=2, from Halo repo root):
 #   WHITECIRCLE_API_KEY=... BASETEN_API_KEY=... OPENROUTER_API_KEY=... \
 #     CUDA_VISIBLE_DEVICES=1,2 DIST_NCCL_TIMEOUT_MINUTES=60 HALO_WEIGHT_SYNC_PARITY_PROBE=raise \
-#     halo launch grpo/environmental recipes/nemotron_3.5_lightning_env_grpo_whitecircle.yaml -n 2 \
+#     halo launch grpo/environmental warden_v2_halo/recipes/nemotron_3.5_lightning_env_grpo_whitecircle.yaml -n 2 \
 #     --halo-rollout-backend baseten
 
 # --- Model ---
@@ -133,9 +133,9 @@ rewards:
         veto: true
         weight: 0.5
 
-# --- Dataset (grounded data_live/ split: 1297 SFT / 573 RL / 127 held-out eval, 0 scenario overlap) ---
+# --- Dataset (grounded warden_v2_halo/data_live/ split: 1597 SFT / 573 RL / 127 held-out eval, 0 scenario overlap) ---
 dataset:
-  - data_live/rl_prompts_env.jsonl
+  - warden_v2_halo/data_live/rl_prompts_env.jsonl
 prompt_field: prompt
 answer_field: answer
 context_fields:

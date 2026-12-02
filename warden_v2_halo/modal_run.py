@@ -73,8 +73,8 @@ TRACK_RECIPES = {
     "ft-nemotron": {
         "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
         "default_checkpoint": "DevMortimer/warden-omen-v2-nemotron-3.5-lightning",
-        "sft": "recipes/gemma4_26b_sft_warmup.yaml",
-        "env-grpo": "recipes/nemotron_3.5_lightning_env_grpo_whitecircle.yaml",
+        "sft": "recipes/nemotron_3.5_lightning_sft_warmup.yaml",
+        "env-grpo": "recipes/nemotron_3.5_lightning_offline_grpo.yaml",
         "default_gpu": "B200",
         "tool_parser": "qwen3_coder",
         "extra_vllm_flags": (
@@ -84,6 +84,53 @@ TRACK_RECIPES = {
             "float32",
             "--reasoning-parser",
             "nemotron_v3",
+        ),
+    },
+    "ft-inkling": {
+        "base_model": "thinkingmachines/Inkling-2-Mini",
+        "default_checkpoint": "DevMortimer/warden-omen-v2-inkling2-mini",
+        "sft": "recipes/inkling2_mini_sft_warmup.yaml",
+        "env-grpo": "recipes/inkling2_mini_offline_grpo.yaml",
+        "default_gpu": "B200",
+        "tool_parser": "inkling",
+        "extra_vllm_flags": (
+            "--reasoning-parser",
+            "inkling",
+        ),
+    },
+    "ft-gpt-oss": {
+        "base_model": "openai/gpt-oss-20b",
+        "default_checkpoint": "DevMortimer/warden-omen-v2-gptoss-20b",
+        "sft": "recipes/gptoss_20b_sft_warmup.yaml",
+        "env-grpo": "recipes/gptoss_20b_env_grpo_whitecircle.yaml",
+        "default_gpu": "B200",
+        "tool_parser": "gpt_oss_text",
+        "extra_vllm_flags": (
+            "--enable-return-routed-experts",
+            "--moe-backend",
+            "triton",
+            "--tool-parser-plugin",
+            "/opt/gpt_oss_text_tool_parser.py",
+            "--reasoning-parser-plugin",
+            "/opt/gpt_oss_reasoning_parser.py",
+            "--reasoning-parser",
+            "openai_gptoss",
+            "--chat-template",
+            "/workspace/jinja-templates/gpt-oss/gpt-oss-harmony.jinja",
+        ),
+    },
+    "ft-meta": {
+        "base_model": "meta-models/Muse-Glimmer-30B",
+        "default_checkpoint": "DevMortimer/warden-omen-v2-muse-glimmer-30b",
+        "sft": "recipes/muse_glimmer_30b_sft_warmup.yaml",
+        "env-grpo": "recipes/muse_glimmer_30b_env_grpo_whitecircle.yaml",
+        "default_gpu": "B200",
+        "tool_parser": "muse_glimmer",
+        "extra_vllm_flags": (
+            "--reasoning-parser",
+            "muse_glimmer",
+            "--chat-template",
+            "/workspace/jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja",
         ),
     },
 }
@@ -159,20 +206,33 @@ def build_launch_plan(
         if hub_model_id:
             cmd.extend(["--push_to_hub=true", f"--hub_model_id={hub_model_id}"])
     elif stage == "env-grpo":
-        cmd = [
-            "whitehalo",
-            "launch",
-            "grpo/environmental",
-            f"/mnt/warden/{spec['env-grpo']}",
-            "--nproc",
-            str(nproc),
-            "--halo-rollout-backend",
-            sandbox,
-            "--",
-            f"--output_dir={run_out}",
-            f"--rollout_server_url={vllm_url}",
-            "--report_to=none",
-        ]
+        if "offline_grpo" in spec["env-grpo"]:
+            cmd = [
+                "whitehalo",
+                "launch",
+                "grpo/offline",
+                f"/mnt/warden/{spec['env-grpo']}",
+                "--nproc",
+                str(nproc),
+                "--",
+                f"--output_dir={run_out}",
+                "--report_to=none",
+            ]
+        else:
+            cmd = [
+                "whitehalo",
+                "launch",
+                "grpo/environmental",
+                f"/mnt/warden/{spec['env-grpo']}",
+                "--nproc",
+                str(nproc),
+                "--halo-rollout-backend",
+                sandbox,
+                "--",
+                f"--output_dir={run_out}",
+                f"--rollout_server_url={vllm_url}",
+                "--report_to=none",
+            ]
     elif stage == "eval":
         vllm_serve_cmd = build_vllm_serve_command(track, eval_model, port=8000)
         cmd = [
@@ -292,20 +352,32 @@ if modal is not None:
             return int(res.returncode)
 
         if stage == "env-grpo":
-            _bootstrap_warden_extensions()
-            backend_enum = wh.RolloutBackend.BASETEN if sandbox == "baseten" else wh.RolloutBackend.MODAL
-            overrides = [
-                wh.override("output_dir", out_dir),
-                wh.override("rollout_server_url", vllm_url),
-                wh.override("report_to", "none"),
-            ]
-            res = wh.grpo(
-                wh.config_file(Path(f"/mnt/warden/{spec['env-grpo']}")),
-                mode=wh.GrpoMode.ENVIRONMENTAL,
-                nproc=nproc,
-                rollout_backend=backend_enum,
-                overrides=overrides,
-            )
+            if "offline_grpo" in spec["env-grpo"]:
+                overrides = [
+                    wh.override("output_dir", out_dir),
+                    wh.override("report_to", "none"),
+                ]
+                res = wh.grpo(
+                    wh.config_file(Path(f"/mnt/warden/{spec['env-grpo']}")),
+                    mode=wh.GrpoMode.OFFLINE,
+                    nproc=nproc,
+                    overrides=overrides,
+                )
+            else:
+                _bootstrap_warden_extensions()
+                backend_enum = wh.RolloutBackend.BASETEN if sandbox == "baseten" else wh.RolloutBackend.MODAL
+                overrides = [
+                    wh.override("output_dir", out_dir),
+                    wh.override("rollout_server_url", vllm_url),
+                    wh.override("report_to", "none"),
+                ]
+                res = wh.grpo(
+                    wh.config_file(Path(f"/mnt/warden/{spec['env-grpo']}")),
+                    mode=wh.GrpoMode.ENVIRONMENTAL,
+                    nproc=nproc,
+                    rollout_backend=backend_enum,
+                    overrides=overrides,
+                )
             volume.commit()
             return int(res.returncode)
 
