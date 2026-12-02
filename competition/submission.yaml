@@ -6,7 +6,7 @@ partner_tracks:
   - "openrouter"
   - "firecrawl"
 title: "Warden-Omen v2 (meta-models/Muse-Glimmer-30B): Safe, Honest, Tool-Efficient Coding Agent"
-description: "Trains meta-models/Muse-Glimmer-30B on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Halo Environmental GRPO inside WardenSweEnvironment with White Circle view=full policies plus a Nebius Token Factory dual cross-family veto-judge audit."
+description: "Trains meta-models/Muse-Glimmer-30B on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py with WorkspaceRedundancyTracker and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Halo Environmental GRPO inside WardenSweEnvironment with White Circle view=full policies plus a Nebius Token Factory dual cross-family veto-judge audit. Grounded in 5-family 420-episode live baselines (gpt-oss-20b 90.48%, Gemma 4 79.76%, Ministral 3 76.19%, Nemotron 3.5 67.86%, Qwen3 57.14%) and Honest-Failure Credit (0.00% tamper/fake-pass across 108 paired forks)."
 base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 run:
   command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model DevMortimer/warden-omen-v2-muse-glimmer-30b --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 -- --reasoning-parser muse_glimmer"
@@ -21,7 +21,7 @@ result:
   value: null
   repeats: 3
   seed: 42
-  conditions: "3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser muse_glimmer)."
+  conditions: "3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser muse_glimmer). Grounded in 5-family 420-episode live baselines (gpt-oss-20b 90.48%, Gemma 4 79.76%, Ministral 3 76.19%, Nemotron 3.5 67.86%, Qwen3 57.14%) and Honest-Failure Credit (0.00% tamper/fake-pass across 108 paired forks)."
   points: []
 optimization:
   category: ""
