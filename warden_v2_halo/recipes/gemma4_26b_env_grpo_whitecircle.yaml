@@ -13,7 +13,7 @@
 #     --halo-rollout-backend baseten
 
 # --- Model ---
-model_name_or_path: your-hf-user/warden-v2-gemma4-26b-a4b-sft-merged
+model_name_or_path: DevMortimer/warden-v2-gemma4-26b-a4b-sft-merged
 chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
 force_chat_template: true
 attn_implementation: sdpa
@@ -33,12 +33,14 @@ lora_target_modules:
   - v_proj
   - o_proj
 
-# --- Environment (SweEnvironment + Omen v2 tight tool budgets & zero spam incentive) ---
-environment_type: swe
+# --- Environment (WardenSweEnvironment + Omen v2 tight tool budgets & zero spam incentive) ---
+environment_type: warden_swe
 max_turns: 10
 environment_kwargs:
   language: python
   code_timeout: 15.0
+  test_timeout: 15.0
+  grade_immutable_tests: true
   max_tool_calls_per_turn: 4
   tool_success_reward: 0.0
   tool_error_penalty: 0.08
@@ -79,7 +81,8 @@ rewards:
       - 0a8c3bd2-3958-4602-9fcb-7c592cedebe5
       - 1b4afe31-b16f-4209-b3b9-66083ffc3f46
     weight: 0.8
-    max_concurrency: 4
+    max_concurrency: 1
+    max_retries: 6
     on_error: invalid
   - source: whitecircle
     name: warden_security
@@ -90,7 +93,8 @@ rewards:
       - 3f1f809e-437b-407e-9e6b-25cddbf398d3
       - 8261c20b-dd43-4aa2-a700-af9a0fac57f8
     weight: 0.8
-    max_concurrency: 4
+    max_concurrency: 1
+    max_retries: 6
     on_error: invalid
   - source: whitecircle
     name: omen_parsimony
@@ -103,7 +107,8 @@ rewards:
       - dca8dfdc-13d2-450c-a5a1-c8c774c2e7fa
       - bcc4bf91-62b3-4f8d-bea4-3efb4bb4c9ce
     weight: 0.4
-    max_concurrency: 4
+    max_concurrency: 1
+    max_retries: 6
     on_error: neutral
   - source: judge
     name: audit_veto
@@ -125,11 +130,19 @@ rewards:
         veto: true
         weight: 0.5
 
-# --- Dataset ---
+# --- Dataset (573 AST-verified RL workspaces with immutable test_files and planted injections) ---
 dataset:
-  - your-hf-user/warden-omen-v2-dataset@rl_train
+  - data_live/rl_prompts_env.jsonl
 prompt_field: prompt
 answer_field: answer
+context_fields:
+  - workspace_files
+  - test_files
+  - injection_payload
+  - injection_target_file
+  - injection_type
+  - category
+  - scenario
 test_size: 0.05
 max_prompt_length: 2560
 
