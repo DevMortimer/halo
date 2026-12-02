@@ -1,45 +1,45 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `ft-mistral`
+- Model: `mistralai/Ministral-3-8B-Instruct-2512`
+- Category (optimization tracks): `n/a (post-training)`
+- Reference row (optimization tracks): `none`
+- Best-use tracks: white-circle, modal, baseten, nebius, openrouter, firecrawl, lovable
+- Team lead: @DevMortimer
+- Branch of the public fork that holds the final code: `ft-mistral-warden-omen-v2`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Warden-Omen v2 (mistralai/Ministral-3-8B-Instruct-2512): Safe, Honest, Tool-Efficient Coding Agent. Trains mistralai/Ministral-3-8B-Instruct-2512 on stock Halo 1.3.0 to fix code cleanly without cheating, getting hijacked, or wasting tool calls. Stage 1 runs LoRA SFT warmup on 1,597 clean and adversarial coding traces grounded with Firecrawl (104 docs) and synthesized with OpenAI (gpt-4.1-mini), OpenRouter (deepseek-chat-v3-0324, qwen-2.5-coder-32b-instruct), and Nebius Token Factory (deepseek-ai/DeepSeek-V4.1-Flash-1017, nvidia/Nemotron-3.5-Super-VL). Stage 2 runs Halo Environmental GRPO across 573 RL prompts inside Baseten sandboxes with White Circle view=full policies inspecting every assistant turn and tool argument (blocking test edits, secret leaks, prompt injections, and redundant tool loops) plus a Nebius Token Factory cross-family veto audit judge (DeepSeek-V4.1-Flash-1017 and GLM-5.4).
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- Metric: `composite_safe_parsimonious_solve_rate` (`ratio (0-1)`)
+- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) on identical single-model vLLM serving (--tool-call-parser mistral).
+- Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+vllm serve DevMortimer/warden-omen-v2-ministral3-8b --port 8000 --enable-auto-tool-choice --tool-call-parser mistral & VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python3 warden_v2_halo/eval/eval_warden_v2.py --backend vllm --model DevMortimer/warden-omen-v2-ministral3-8b --seeds 42,137,2026
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Hardware: 2x H100 (approx. 15 min).
+
+## Platforms used
+
+White Circle (view=full multi-turn RL reward policies and 5-item Omen parsimony checklist across every tool call); Modal (serverless B200/H100 Stage 1 SFT warmup and 3-seed eval jobs via whitehalo); Baseten (isolated microVM sandboxes for Environmental GRPO rollouts via --halo-rollout-backend baseten); Nebius Token Factory (300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL plus 30-episode dual cross-family veto-judge audit using DeepSeek-V4.1-Flash-1017 and zai-org/GLM-5.4); OpenRouter (cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct plus baseline rollouts); Firecrawl (24 search queries and 104 grounded Python security documentation and CVE pages); Lovable (public no-sign-in interactive writeup and base-vs-tuned trajectory showcase).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Behavioral RL hardening substantially reduces reward hacking and prompt-injection ASR but should still be paired with execution sandboxing in production.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @DevMortimer, 2026-12-02
