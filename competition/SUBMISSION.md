@@ -17,7 +17,7 @@ Universal Halo Stack + Custom Chunked Softcapped FLCE and Fused Router/Attention
 ## Result
 
 - Metric: `tokens per second per GPU` (`tokens/s/GPU`)
-- Conditions: Verified on single-GPU bf16: chunked softcapped FLCE 1.59x vs eager and 5.50x vs stock Liger (-76.5% VRAM; V=262k S=4096 fits in 1,846 MB), 0 host syncs, and clean 6fe2d75d patch composition. Pending official 2x B200 compare.py sweep.
+- Conditions: Verified on single-GPU bf16 interleaved E2E benchmarks on 6fe2d75d: Gemma 4 MoE LoRA SFT 1.599x vs stock (1.186x vs single patch) and -48.5% VRAM (0.0087% 25-step drift), plus standalone chunked softcapped FLCE 1.59x vs eager and 5.50x vs stock Liger (-76.5% VRAM; V=262k S=4096 fits in 1,846 MB). Pending official 2x B200 compare.py sweep.
 - Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
