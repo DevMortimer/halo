@@ -4,8 +4,8 @@
 #   - moe_balancing: none (no aux loss or router bias update in Gemma 4)
 #   - lora_target_modules: [q_proj, k_proj, v_proj, o_proj] (language tower only; excludes vision ClippableLinear)
 #   - gradient_checkpointing_kwargs: {use_reentrant: true} (required for MoE under EP)
-# Launch:
-#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft recipes/gemma4_26b_sft_warmup.yaml -n 2
+# Launch (from Halo repo root):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_sft_warmup.yaml -n 2
 
 # --- Model ---
 model_name_or_path: google/gemma-4-26B-A4B-it
@@ -19,7 +19,7 @@ expert_parallel_size: 2
 
 # --- Dataset ---
 dataset:
-  - DevMortimer/warden-omen-v2-dataset@sft_train
+  - warden_v2_halo/data_live/sft_train.jsonl
 conversation_field: messages
 train_on_completions_only: true
 test_size: 0.05

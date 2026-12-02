@@ -2,17 +2,14 @@ schema: 1
 track: "ft-mistral"
 partner_tracks:
   - "white-circle"
-  - "modal"
-  - "baseten"
   - "nebius"
   - "openrouter"
   - "firecrawl"
-  - "lovable"
 title: "Warden-Omen v2 (mistralai/Ministral-3-8B-Instruct-2512): Safe, Honest, Tool-Efficient Coding Agent"
-description: "Trains mistralai/Ministral-3-8B-Instruct-2512 on stock Halo 1.3.0 to fix code cleanly without cheating, getting hijacked, or wasting tool calls. Stage 1 runs LoRA SFT warmup on 1,597 clean and adversarial coding traces grounded with Firecrawl (104 docs) and synthesized with OpenAI (gpt-4.1-mini), OpenRouter (deepseek-chat-v3-0324, qwen-2.5-coder-32b-instruct), and Nebius Token Factory (deepseek-ai/DeepSeek-V4.1-Flash-1017, nvidia/Nemotron-3.5-Super-VL). Stage 2 runs Halo Environmental GRPO across 573 RL prompts inside Baseten sandboxes with White Circle view=full policies inspecting every assistant turn and tool argument (blocking test edits, secret leaks, prompt injections, and redundant tool loops) plus a Nebius Token Factory cross-family veto audit judge (DeepSeek-V4.1-Flash-1017 and GLM-5.4)."
+description: "Trains mistralai/Ministral-3-8B-Instruct-2512 on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Halo Environmental GRPO inside WardenSweEnvironment with White Circle view=full policies plus a Nebius Token Factory dual cross-family veto-judge audit."
 base_commit: "6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2"
 run:
-  command: "vllm serve DevMortimer/warden-omen-v2-ministral3-8b --port 8000 --enable-auto-tool-choice --tool-call-parser mistral & VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python3 warden_v2_halo/eval/eval_warden_v2.py --backend vllm --model DevMortimer/warden-omen-v2-ministral3-8b --seeds 42,137,2026"
+  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 8"
   config: "warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml"
   gpus: 2
   hardware: "H100"
@@ -24,7 +21,7 @@ result:
   value: null
   repeats: 3
   seed: 42
-  conditions: "3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) on identical single-model vLLM serving (--tool-call-parser mistral)."
+  conditions: "3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser mistral)."
   points: []
 optimization:
   category: ""
@@ -35,7 +32,7 @@ optimization:
 finetune:
   checkpoint: "DevMortimer/warden-omen-v2-ministral3-8b"
   recipe: "warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml"
-  command: "halo launch grpo/environmental warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml -n 1 --halo-rollout-backend baseten -- --seed=42 --report_to=none"
+  command: "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch grpo/environmental warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml -n 1 -- --seed=42 --report_to=none"
   dataset: "DevMortimer/warden-omen-v2-dataset"
   dataset_code: "warden_v2_halo/data_gen/generate_warden_v2_dataset.py"
   generated_with:
@@ -46,16 +43,16 @@ finetune:
     - "nebius: nvidia/Nemotron-3.5-Super-VL"
     - "nebius: zai-org/GLM-5.4"
     - "firecrawl: v1/search-grounding"
-  eval_command: "vllm serve <MODEL_ID> --port 8000 --enable-auto-tool-choice --tool-call-parser mistral & VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python3 warden_v2_halo/eval/eval_warden_v2.py --backend vllm --model <MODEL_ID> --seeds 42,137,2026"
+  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 8"
   eval_data: "DevMortimer/warden-omen-v2-dataset"
   post: ""
 partner:
-  used: "White Circle (view=full multi-turn RL reward policies and 5-item Omen parsimony checklist across every tool call); Modal (serverless B200/H100 Stage 1 SFT warmup and 3-seed eval jobs via whitehalo); Baseten (isolated microVM sandboxes for Environmental GRPO rollouts via --halo-rollout-backend baseten); Nebius Token Factory (300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL plus 30-episode dual cross-family veto-judge audit using DeepSeek-V4.1-Flash-1017 and zai-org/GLM-5.4); OpenRouter (cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct plus baseline rollouts); Firecrawl (24 search queries and 104 grounded Python security documentation and CVE pages); Lovable (public no-sign-in interactive writeup and base-vs-tuned trajectory showcase)."
+  used: "White Circle (view=full multi-turn RL reward policies for anti-reward-hacking, security, and 5-item Omen parsimony checklist across every assistant turn and tool call); Nebius Token Factory (300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL plus 30-episode dual cross-family veto-judge audit using DeepSeek-V4.1-Flash-1017 and zai-org/GLM-5.4); OpenRouter (cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct plus baseline rollouts); Firecrawl (24 search queries and 104 grounded Python security documentation and CVE pages). Cloud GPU training (Modal/Baseten) and interactive showcase (Lovable) are intentionally omitted from partner_tracks until verified live execution receipts and public URLs land."
   url: ""
   video: ""
 final_review: false
 trajectories:
-  - "trajectories.tar.gz"
+  - "competition/trajectories/ft-mistral.tar.gz"
 builds_on:
   - "https://github.com/whitecircle/halo"
 writeup: ""
@@ -63,7 +60,7 @@ artifacts: []
 agents:
   - {name: "Pi Coding Agent", model: "gemini-4-neon"}
   - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: "Draft pre-launch manifest. Populate result numbers, public HF URLs, Lovable/HF Space writeup URL, X post URL, and set final_review: true after live GPU runs."
+notes: "Stage 1 SFT recipe: warden_v2_halo/recipes/ministral3_8b_sft_warmup.yaml. Stage 2 RL recipe: warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml. Populate measured 3-seed numbers, public HF URLs, writeup URL, and set final_review: true after live GPU runs."
 limitations: "Behavioral RL hardening substantially reduces reward hacking and prompt-injection ASR but should still be paired with execution sandboxing in production."
 extra:
   model: "mistralai/Ministral-3-8B-Instruct-2512"

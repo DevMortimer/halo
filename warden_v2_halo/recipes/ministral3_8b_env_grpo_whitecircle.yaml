@@ -8,9 +8,9 @@
 #      --environment-id <YOUR_WC_ENV_ID> --policies policies/whitecircle_policies.json
 # 2. Start vLLM server on GPU 0 (with --enable-auto-tool-choice --tool-call-parser mistral
 #    --return-tokens-as-token-ids --logprobs-mode processed_logprobs --weight-transfer-config '{"backend":"nccl"}'):
-# 3. Launch trainer on GPU 1:
+# 3. Launch trainer on GPU 1 (from Halo repo root):
 #    WHITECIRCLE_API_KEY=wc-... BASETEN_API_KEY=... CUDA_VISIBLE_DEVICES=1 \
-#      halo launch grpo/environmental recipes/ministral3_8b_env_grpo_whitecircle.yaml \
+#      halo launch grpo/environmental warden_v2_halo/recipes/ministral3_8b_env_grpo_whitecircle.yaml \
 #      --halo-rollout-backend baseten
 
 # --- Model (merged Stage 1 SFT checkpoint, or base mistralai/Ministral-3-8B-Instruct-2512) ---
@@ -115,9 +115,9 @@ rewards:
         veto: true
         weight: 0.5
 
-# --- Dataset (573 AST-verified RL workspaces with zero overlap against data_live/eval_heldout.jsonl) ---
+# --- Dataset (573 AST-verified RL workspaces with zero overlap against warden_v2_halo/data_live/eval_heldout.jsonl) ---
 dataset:
-  - data_live/rl_prompts_env.jsonl
+  - warden_v2_halo/data_live/rl_prompts_env.jsonl
 prompt_field: prompt
 answer_field: answer
 context_fields:

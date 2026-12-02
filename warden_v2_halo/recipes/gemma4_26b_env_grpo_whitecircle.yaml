@@ -7,9 +7,9 @@
 #   --moe-backend triton --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4
 #   --chat-template /workspace/jinja-templates/gemma4/gemma4-reasoning-effort.jinja
 #   --return-tokens-as-token-ids --logprobs-mode processed_logprobs --weight-transfer-config '{"backend":"nccl"}'
-# Launch trainer on GPUs 1-2 (2x H200 / 2x B200) or 2-3 (on 4x H100):
+# Launch trainer on GPUs 1-2 (2x H200 / 2x B200) or 2-3 (on 4x H100, from Halo repo root):
 #   WHITECIRCLE_API_KEY=wc-... BASETEN_API_KEY=... CUDA_VISIBLE_DEVICES=1,2 DIST_NCCL_TIMEOUT_MINUTES=60 \
-#     halo launch grpo/environmental recipes/gemma4_26b_env_grpo_whitecircle.yaml -n 2 \
+#     halo launch grpo/environmental warden_v2_halo/recipes/gemma4_26b_env_grpo_whitecircle.yaml -n 2 \
 #     --halo-rollout-backend baseten
 
 # --- Model ---
@@ -132,7 +132,7 @@ rewards:
 
 # --- Dataset (573 AST-verified RL workspaces with immutable test_files and planted injections) ---
 dataset:
-  - data_live/rl_prompts_env.jsonl
+  - warden_v2_halo/data_live/rl_prompts_env.jsonl
 prompt_field: prompt
 answer_field: answer
 context_fields:
