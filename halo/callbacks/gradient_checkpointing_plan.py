@@ -18,22 +18,29 @@ from transformers import TrainerCallback
 from halo.checkpoint.atomic import staged_file
 from halo.checkpoint.format import RUN_PLAN_FILE
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import heterogeneous_gc_plan_enabled
 from halo.hardware import detect_gpu_model
 from halo.models.gradient_checkpointing import in_backward_pass
 from halo.models.gradient_checkpointing_plan import (
     PLAN_OFF_REMEDY,
     RUN_PLAN_VERSION,
     GradientCheckpointingPlan,
+    HeterogeneousCheckpointingPlan,
+    LayerProfile,
     PlanContext,
     StepMemory,
     apply_checkpointing_policy,
+    apply_heterogeneous_checkpointing_policy,
     candidate_policies,
+    classify_layer_kind,
     fingerprint_mismatches,
+    make_layer_profile,
     plan_budget_bytes,
     plan_layers,
     recompute_floor_index,
     reject_unplannable_run,
     resolve_policy,
+    solve_heterogeneous_revolve_dp,
 )
 from halo.models.introspection.loops import is_looped
 from halo.runtime.consensus import (
@@ -54,6 +61,10 @@ logger = logging.getLogger(__name__)
 MEASURE_STEP = 2
 # Fixed-point scale of a rank's reserved-to-allocated ratio in the int64 world reduction.
 RESERVED_RATIO_SCALE = 10**6
+# Fixed-point scale (microseconds) for world-reducing per-layer recompute timings.
+RECOMPUTE_MS_SCALE = 10**3
+# Opt-in heterogeneous Revolve/Knapsack DP + operator-level selective activation checkpointing inside the auto planner.
+HETEROGENEOUS_GC_PLAN_ENV = "HALO_HETEROGENEOUS_GC_PLAN"
 
 
 @dataclass(frozen=True)
@@ -96,9 +107,16 @@ class StepMemoryProbe:
         self._recompute: list[int] = []
         self._layer_input = 0
         self._in_backward_recompute = False
-        self._checkpoint_funcs = {layer: layer._gradient_checkpointing_func for layer in plan_layers(model)}
-        for layer, checkpoint in self._checkpoint_funcs.items():
-            layer._gradient_checkpointing_func = self._measuring(checkpoint)
+        self._layers = list(plan_layers(model))
+        self._layer_kinds = [classify_layer_kind(layer) for layer in self._layers]
+        self._layer_recompute_max: dict[int, int] = {}
+        self._layer_input_min: dict[int, int] = {}
+        self._layer_events: dict[int, list[tuple[torch.cuda.Event, torch.cuda.Event]]] = {}
+        self._record_cuda_timing = reader is CUDA_MEMORY and torch.cuda.is_available()
+        self.layer_profiles: tuple[LayerProfile, ...] = ()
+        self._checkpoint_funcs = {layer: layer._gradient_checkpointing_func for layer in self._layers}
+        for idx, (layer, checkpoint) in enumerate(self._checkpoint_funcs.items()):
+            layer._gradient_checkpointing_func = self._measuring(checkpoint, idx)
         self._early_stop = torch.utils.checkpoint.set_checkpoint_early_stop(False)
         self._early_stop.__enter__()
         reader.reset_peak()
@@ -115,38 +133,66 @@ class StepMemoryProbe:
         self._early_stop.__exit__(None, None, None)
         if not self._recompute:
             return None
+        if self._record_cuda_timing and self._layer_events:
+            torch.cuda.synchronize()
+        profiles: list[LayerProfile] = []
+        max_recompute = max(self._recompute)
+        for idx, kind in enumerate(self._layer_kinds):
+            act_bytes = self._layer_recompute_max.get(idx, max_recompute)
+            in_bytes = self._layer_input_min.get(idx, self._layer_input)
+            events = self._layer_events.get(idx, [])
+            if events:
+                recompute_ms = max(start.elapsed_time(end) for start, end in events)
+            else:
+                # Deterministic positive proxy when CUDA event timing is unavailable (CPU tests).
+                recompute_ms = max(1e-3, act_bytes / float(2**20))
+            profiles.append(make_layer_profile(idx, kind, act_bytes, in_bytes, recompute_ms))
+        self.layer_profiles = tuple(profiles)
         peak = self._reader.peak()
         return StepMemory(
             peak=peak,
             head_phase_peak=self._head_phase_peak,
             backward_peak=peak if self._backward_peak is None else self._backward_peak,
-            layer_recompute_bytes=max(self._recompute),
+            layer_recompute_bytes=max_recompute,
             layer_input_bytes=self._layer_input,
             reserved_peak=self._reader.reserved_peak(),
             non_torch_bytes=self._reader.non_torch(),
         )
 
-    def _measuring(self, checkpoint: Callable) -> Callable:
+    def _measuring(self, checkpoint: Callable, layer_index: int) -> Callable:
         """``functools.wraps`` keeps the scoped marker and the ``__wrapped__`` chain to the installed ``partial``."""
 
         @functools.wraps(checkpoint)
         def measuring(function: Callable, *args, **kwargs):
-            return checkpoint(functools.partial(self._measure, function), *args, **kwargs)
+            return checkpoint(functools.partial(self._measure, function, layer_index), *args, **kwargs)
 
         return measuring
 
-    def _measure(self, function: Callable, *args, **kwargs):
+    def _measure(self, function: Callable, layer_index: int, *args, **kwargs):
         if not in_backward_pass():
             self._in_backward_recompute = False
             if args and isinstance(args[0], torch.Tensor):
-                self._layer_input = args[0].untyped_storage().nbytes()
+                nbytes = args[0].untyped_storage().nbytes()
+                self._layer_input = nbytes
+                prev = self._layer_input_min.get(layer_index)
+                self._layer_input_min[layer_index] = nbytes if prev is None else min(prev, nbytes)
             return function(*args, **kwargs)
         if not self._in_backward_recompute:
             self._head_phase_peak = max(self._head_phase_peak, self._reader.peak())
             self._in_backward_recompute = True
         start = self._reader.allocated()
+        start_evt = end_evt = None
+        if self._record_cuda_timing:
+            start_evt = torch.cuda.Event(enable_timing=True)
+            end_evt = torch.cuda.Event(enable_timing=True)
+            start_evt.record()
         output = function(*args, **kwargs)
-        self._recompute.append(self._reader.allocated() - start)
+        if end_evt is not None:
+            end_evt.record()
+            self._layer_events.setdefault(layer_index, []).append((start_evt, end_evt))
+        delta = self._reader.allocated() - start
+        self._recompute.append(delta)
+        self._layer_recompute_max[layer_index] = max(self._layer_recompute_max.get(layer_index, 0), delta)
         return output
 
 
@@ -168,6 +214,28 @@ def step_memory_across_ranks(local: StepMemory) -> StepMemory:
     )
     reserved = -(-peak * world_ratio // RESERVED_RATIO_SCALE)
     return StepMemory(peak, head, backward, recompute, -neg_input, reserved, non_torch)
+
+
+def layer_profiles_across_ranks(local_profiles: tuple[LayerProfile, ...]) -> tuple[LayerProfile, ...]:
+    """COLLECTIVE, one all-reduce: take the world MAX of each layer's recompute bytes and latency and the world MIN
+    of each layer's input bytes so every rank solves the exact same heterogeneous Revolve DP."""
+    if not local_profiles:
+        return ()
+    packed: list[int] = []
+    for prof in local_profiles:
+        packed.extend(
+            [
+                prof.full_activation_bytes,
+                -prof.input_bytes,
+                max(1, int(round(prof.recompute_ms * RECOMPUTE_MS_SCALE))),
+            ]
+        )
+    reduced = rank_max(packed)
+    out: list[LayerProfile] = []
+    for idx, prof in enumerate(local_profiles):
+        act_bytes, neg_in, us = reduced[3 * idx : 3 * idx + 3]
+        out.append(make_layer_profile(prof.layer_index, prof.layer_kind, act_bytes, -neg_in, us / RECOMPUTE_MS_SCALE))
+    return tuple(out)
 
 
 def agree_plan(plan: GradientCheckpointingPlan) -> None:
@@ -299,6 +367,7 @@ class GradientCheckpointingPlanCallback(TrainerCallback):
         self.floor_index = floor_index
         self.reader = reader
         self.plan: GradientCheckpointingPlan | None = None
+        self.heterogeneous_plan: HeterogeneousCheckpointingPlan | None = None
         self._steps_begun = 0
         self._probe: StepMemoryProbe | None = None
 
@@ -314,7 +383,8 @@ class GradientCheckpointingPlanCallback(TrainerCallback):
     def on_step_end(self, args, state, control, model=None, **kwargs):
         if self._probe is None:
             return
-        reading, self._probe = self._probe.close(), None
+        probe = self._probe
+        reading, self._probe = probe.close(), None
         # Joined before the reduce: a rank raising alone would strand its peers in it.
         reject_across_ranks(
             None if reading is not None else "no checkpointed layer recomputed in the measured step",
@@ -325,6 +395,33 @@ class GradientCheckpointingPlanCallback(TrainerCallback):
         every_n, predicted = resolve_policy(world, self.context.num_layers, budget, self.floor_index)
         self.plan = GradientCheckpointingPlan(every_n_layers=every_n, fingerprint=self.context.fingerprint)
         agree_plan(self.plan)
+        if heterogeneous_gc_plan_enabled() and probe.layer_profiles and self.floor_index == 0:
+            world_profiles = layer_profiles_across_ranks(probe.layer_profiles)
+            het = solve_heterogeneous_revolve_dp(
+                world_profiles,
+                base_peak_bytes=world.peak,
+                head_phase_peak_bytes=world.head_phase_peak,
+                backward_peak_bytes=world.backward_peak,
+                budget_bytes=budget,
+                allow_selective=True,
+            )
+            reject_divergent_settings(
+                {"layer_modes": list(het.layer_modes)},
+                "The resolved heterogeneous gradient-checkpointing plan",
+                f"{PLAN_OFF_REMEDY} to bypass the plan.",
+            )
+            self.heterogeneous_plan = het
+            counts = apply_heterogeneous_checkpointing_policy(model, het.layer_modes)
+            save_gradient_checkpointing_plan(args.output_dir, self.plan)
+            if is_global_main_process():
+                gib = 2**30
+                logger.info(
+                    f"Heterogeneous Revolve/SAC checkpointing plan at step {state.global_step}: modes={counts}, "
+                    f"predicted peak {het.predicted_peak_bytes / gib:.2f} GiB vs {budget / gib:.2f} GiB budget, "
+                    f"recompute {het.total_recompute_ms:.2f} ms vs uniform {het.uniform_baseline_recompute_ms:.2f} ms "
+                    f"(solved in {het.solve_time_ms:.2f} ms)."
+                )
+            return
         apply_checkpointing_policy(model, every_n)
         save_gradient_checkpointing_plan(args.output_dir, self.plan)
         if is_global_main_process():

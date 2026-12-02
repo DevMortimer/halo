@@ -181,3 +181,86 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def async_offload_enabled() -> bool:
+    """Whether asynchronous pinned-host activation boundary offload is enabled."""
+    return env_flag("HALO_ASYNC_OFFLOAD", False)
+
+
+def ep_pipeline_auto() -> bool:
+    """Whether DeepEP automatically slices tokens per rank above HALO_EP_PIPELINE_MAX_TOKENS_PER_CHUNK."""
+    return env_flag("HALO_EP_PIPELINE_AUTO", True)
+
+
+def ep_pipeline_chunks() -> int:
+    """Fixed token-slice count for modulo-pipelined DeepEP overlap; 0 uses auto mode."""
+    return env_non_negative_int("HALO_EP_PIPELINE_CHUNKS", 0)
+
+
+def ep_pipeline_max_tokens_per_chunk() -> int:
+    """Maximum tokens per rank per DeepEP pipeline slice in auto mode."""
+    return env_positive_int("HALO_EP_PIPELINE_MAX_TOKENS_PER_CHUNK", 16384)
+
+
+def ep_replay_evict_combined() -> bool:
+    """Whether linear-tail MoE layers evict combined replay buffers after forward."""
+    return env_flag("HALO_EP_REPLAY_EVICT_COMBINED", True)
+
+
+def ep_replay_offload_combined() -> bool:
+    """Whether evicted DeepEP replay buffers needed by downstream consumers offload to pinned host memory."""
+    return env_flag("HALO_EP_REPLAY_OFFLOAD_COMBINED", True)
+
+
+def fsdp2_prefetch_layers(default: int = 2) -> int:
+    """Explicit FSDP2 forward and backward prefetch depth; 0 disables prefetch."""
+    return env_non_negative_int("HALO_FSDP2_PREFETCH_LAYERS", default)
+
+
+def fused_lora_enabled() -> bool:
+    """Whether SAC-safe fused addmm PEFT LoRA linear forward is enabled."""
+    return env_flag("HALO_FUSED_LORA", True)
+
+
+def heterogeneous_gc_plan_enabled() -> bool:
+    """Whether heterogeneous per-layer Revolve and SAC gradient checkpointing planning is enabled."""
+    return env_flag("HALO_HETEROGENEOUS_GC_PLAN", False)
+
+
+def selective_checkpointing_mode() -> str:
+    """Optional global selective activation checkpointing mode (selective_compute or selective_compact)."""
+    return (env_str("HALO_SELECTIVE_CHECKPOINTING") or "").strip().lower()
+
+
+def shared_prefix_min_len(default: int = 64) -> int:
+    """Minimum shared prefix length in tokens needed to activate tree packing."""
+    return env_positive_int("HALO_SHARED_PREFIX_MIN_LEN", default)
+
+
+def shared_prefix_tree_enabled() -> bool:
+    """Whether zero-duplication shared-prefix tree packing is enabled for GRPO, DPO, and SMPO."""
+    return env_flag("HALO_SHARED_PREFIX_TREE", True)
+
+
+def sparse_weight_sync_enabled() -> bool:
+    """Whether register-fused sparse BF16 delta tracking is enabled by default in AdamWBF16."""
+    return env_flag("HALO_SPARSE_WEIGHT_SYNC", False)
+
+
+def sparse_weight_sync_threshold(default: float = 0.15) -> float:
+    """Maximum changed-element ratio before a tensor falls back from sparse delta sync to dense sync."""
+    value = env_float("HALO_SPARSE_WEIGHT_SYNC_THRESHOLD", default)
+    if not 0.0 <= value <= 1.0:
+        return default
+    return value
+
+
+def triton_cache_shared() -> bool:
+    """Whether multi-GPU ranks share one TRITON_CACHE_DIR instead of per-rank subdirectories."""
+    return env_flag("HALO_TRITON_CACHE_SHARED", False)
+
+
+def universal_flce_enabled() -> bool:
+    """Whether universal chunked fused linear cross-entropy is enabled."""
+    return env_flag("HALO_UNIVERSAL_FLCE", True)

@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import os
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import torch
@@ -88,7 +89,7 @@ class ExpertFuser:
             if mapped_m is None:
                 raise RuntimeError(
                     f"EP lazy load: per-expert checkpoint key '{disk_key}' maps to model key "
-                    f"'{mapped}', which carries no expert index — the disk→model mapping renamed the "
+                    f"'{mapped}', which carries no expert index - the disk→model mapping renamed the "
                     f"expert container. Its experts would stay on meta and fail later as 'Cannot copy "
                     f"out of meta tensor'. Load with ep_lazy_loading=False."
                 )
@@ -122,7 +123,7 @@ class ExpertFuser:
                 enclosing_layer = _enclosing_layer_prefix(layer_prefix)
                 if enclosing_layer is not None and not any(key.startswith(enclosing_layer) for key in model_keys):
                     logger.info(
-                        "EP lazy load: skipping %d expert tensors under '%s' — the model instantiates "
+                        "EP lazy load: skipping %d expert tensors under '%s' - the model instantiates "
                         "no parameter of layer '%s' (multi-token-prediction tail).",
                         len(unresolved),
                         layer_prefix,
@@ -133,7 +134,7 @@ class ExpertFuser:
                 raise RuntimeError(
                     f"EP lazy load: per-expert checkpoint keys under '{layer_prefix}' match neither "
                     f"the fused model parameter '{model_key}' nor any per-expert model parameter, so "
-                    f"{len(unresolved)} expert tensors would never load — and the model DOES "
+                    f"{len(unresolved)} expert tensors would never load - and the model DOES "
                     f"instantiate the rest of that layer, so this is a layout mismatch, not an "
                     f"absent MTP tail. First few: {unresolved[:KEY_PREVIEW_COUNT]}. Load with ep_lazy_loading=False."
                 )
@@ -147,7 +148,7 @@ class ExpertFuser:
         if missing:
             raise RuntimeError(
                 f"EP lazy load: the checkpoint carries {len(task.experts)} of this rank's "
-                f"{self.ep_end - self.ep_start} experts for {task.model_key!r} — global expert index(es) "
+                f"{self.ep_end - self.ep_start} experts for {task.model_key!r} - global expert index(es) "
                 f"{missing[:KEY_PREVIEW_COUNT]} are absent from it. Fusing the rest would shift every later expert "
                 f"into the wrong local slot."
             )
@@ -156,7 +157,7 @@ class ExpertFuser:
                 if {per_expert_fusion_map()[suffix][1] for suffix in suffixes} != {0, 1}:
                     raise RuntimeError(
                         f"EP lazy load: expert {expert_idx} carries only {sorted(suffixes)} "
-                        "of its two GLU halves in the checkpoint — fusing a half-present expert would "
+                        "of its two GLU halves in the checkpoint - fusing a half-present expert would "
                         "install garbage for the missing half."
                     )
         if task.kind == "up":
@@ -164,7 +165,7 @@ class ExpertFuser:
                 if {per_expert_fusion_map()[suffix][1] for suffix in suffixes} != {1}:
                     raise RuntimeError(
                         f"EP lazy load: expert {expert_idx} carries {sorted(suffixes)} in the checkpoint, but "
-                        f"{task.model_key!r} belongs to gateless experts — stacking a gate half would install its "
+                        f"{task.model_key!r} belongs to gateless experts - stacking a gate half would install its "
                         "weights as the up projection at the same shape."
                     )
 
@@ -194,29 +195,49 @@ class ExpertFuser:
         )
 
         fused_keys: set[str] = set()
-        try:
-            for task in tasks:
-                self.validate_task(task)
-                tensor = (
-                    self._fuse_gate_up(task, handles) if task.kind == "gate_up" else self._fuse_single(task, handles)
-                )
-                verify_loaded_shape(
-                    model,
-                    task.model_key,
-                    f"{len(task.experts)} fused per-expert checkpoint keys",
-                    tensor,
-                    shard_dim=0,
-                    shard_len=self.ep_end - self.ep_start,
-                )
-                reject_fp8_tensor(task.model_key, tensor, dtype)
-                if dtype is not None and tensor.is_floating_point():
-                    target_device = model.get_parameter(task.model_key).device if preserve_parameters else device
-                    tensor = tensor.to(
-                        device=target_device, dtype=torch.float32 if task.model_key in keep_fp32 else dtype
-                    )
+        target_devices = {
+            task.model_key: (model.get_parameter(task.model_key).device if preserve_parameters else device)
+            for task in tasks
+        }
+        main_cuda_dev = torch.cuda.current_device() if torch.cuda.is_available() else None
 
-                assign_tensor_to_model(model, task.model_key, tensor, preserve_parameter=preserve_parameters)
-                fused_keys.add(task.model_key)
+        def _read_task(task: FusionTask) -> tuple[FusionTask, torch.Tensor]:
+            if main_cuda_dev is not None:
+                torch.cuda.set_device(main_cuda_dev)
+            self.validate_task(task)
+            tensor = self._fuse_gate_up(task, handles) if task.kind == "gate_up" else self._fuse_single(task, handles)
+            reject_fp8_tensor(task.model_key, tensor, dtype)
+            if dtype is not None and tensor.is_floating_point():
+                tensor = tensor.to(
+                    device=target_devices[task.model_key],
+                    dtype=torch.float32 if task.model_key in keep_fp32 else dtype,
+                )
+            return task, tensor
+
+        def _install_task(task: FusionTask, tensor: torch.Tensor) -> None:
+            verify_loaded_shape(
+                model,
+                task.model_key,
+                f"{len(task.experts)} fused per-expert checkpoint keys",
+                tensor,
+                shard_dim=0,
+                shard_len=self.ep_end - self.ep_start,
+            )
+            assign_tensor_to_model(model, task.model_key, tensor, preserve_parameter=preserve_parameters)
+            fused_keys.add(task.model_key)
+
+        workers = min(8, os.cpu_count() or 1, len(tasks)) if reader is None else 1
+        try:
+            if workers > 1 and len(tasks) > 2:
+                window = workers * 2
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    for offset in range(0, len(tasks), window):
+                        for task, tensor in pool.map(_read_task, tasks[offset : offset + window]):
+                            _install_task(task, tensor)
+            else:
+                for task in tasks:
+                    task, tensor = _read_task(task)
+                    _install_task(task, tensor)
         finally:
             if reader is None:
                 handles.clear()
