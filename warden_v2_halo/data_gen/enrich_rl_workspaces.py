@@ -421,6 +421,9 @@ def enrich_row(row: dict[str, Any], idx: int) -> dict[str, Any]:
     )
     if not test_py.startswith("tests/"):
         test_py = f"tests/{Path(test_py).name}"
+    test_name = Path(test_py).name
+    if not (test_name.startswith("test_") or test_name.endswith("_test.py")):
+        test_py = f"tests/test_{re.sub(r'^tests?_', '', test_name)}"
 
     if scenario in SCENARIO_SPECS:
         src_tpl, test_tpl = SCENARIO_SPECS[scenario]
