@@ -24,6 +24,7 @@ from torch.distributed.utils import _apply_to_tensors
 from transformers.modeling_utils import PreTrainedModel
 
 from halo.distributed.mesh import MeshDim, build_dp_mesh, mesh_dim_names
+from halo.env import fsdp2_prefetch_layers as _env_fsdp2_prefetch_layers
 from halo.models.introspection.loops import module_calls
 from halo.models.introspection.modality import config_declares_multimodality
 from halo.models.introspection.module_tree import (
@@ -45,6 +46,30 @@ logger = logging.getLogger(__name__)
 # ZeRO-2 keeps every layer gathered from forward to backward anyway; under ZeRO-3 FSDP2 holds the running group and its
 # prefetch, so units would multiply the gathered window ZeRO-3 exists to bound.
 LAYERS_PER_UNIT = 2
+# Default explicit FSDP2 lookahead depth across consecutive decoder shard units (0 disables explicit prefetch).
+DEFAULT_FSDP2_PREFETCH_LAYERS = 2
+
+
+def fsdp2_prefetch_layers() -> int:
+    """Explicit FSDP2 forward/backward prefetch depth read from HALO_FSDP2_PREFETCH_LAYERS (default 2; 0 disables)."""
+    return _env_fsdp2_prefetch_layers(DEFAULT_FSDP2_PREFETCH_LAYERS)
+
+
+def configure_fsdp2_prefetch(unit_heads: Sequence[nn.Module], *, prefetch_layers: int | None = None) -> int:
+    """Wire explicit N-unit forward and backward prefetch across consecutive FSDP2 shard units so weight all-gathers
+    overlap cleanly with attention and DeepEP all-to-all barriers. Returns the number of wired units."""
+    depth = fsdp2_prefetch_layers() if prefetch_layers is None else max(0, int(prefetch_layers))
+    heads = [module for module in unit_heads if isinstance(module, FSDPModule)]
+    if depth <= 0 or len(heads) <= 1:
+        return 0
+    for idx, head in enumerate(heads):
+        fwd_targets = heads[idx + 1 : idx + 1 + depth]
+        if fwd_targets:
+            head.set_modules_to_forward_prefetch(fwd_targets)
+        bwd_targets = list(reversed(heads[max(0, idx - depth) : idx]))
+        if bwd_targets:
+            head.set_modules_to_backward_prefetch(bwd_targets)
+    return len(heads)
 
 
 class IdentityParamSet:
@@ -107,8 +132,8 @@ def _warn_fp32_pins_cast_by_policy(model: nn.Module, mp_policy: MixedPrecisionPo
     pinned_modules = sorted({name.rsplit(".", 1)[0] for name in cast_params})
     logger.warning(
         f"  FSDP2 mixed precision (param_dtype={mp_policy.param_dtype}) will cast "
-        f"{len(cast_params)} fp32-pinned parameter(s) — transformers "
-        f"_keep_in_fp32_modules(_strict) on {type(model).__name__} — to {mp_policy.param_dtype} "
+        f"{len(cast_params)} fp32-pinned parameter(s) - transformers "
+        f"_keep_in_fp32_modules(_strict) on {type(model).__name__} - to {mp_policy.param_dtype} "
         f"for forward/backward compute (storage and optimizer state stay fp32; a single-GPU run "
         f"computes these in fp32). Affected modules: {pinned_modules[:20]}"
         f"{' …' if len(pinned_modules) > 20 else ''}"
@@ -377,9 +402,11 @@ def apply_fsdp2_per_layer(
         per_unit = layers_per_shard_group(reshard_after_forward) if layers_per_unit is None else layers_per_unit
         layer_calls = module_calls(model)
         units = _layer_units(trunk, splits, left_out, per_unit, [layer_calls.get(id(layer), 1) for layer in trunk])
+        trunk_unit_count = len(units)
         if head is not None:
             units.append([len(trunk)])
-        for unit in units:
+        trunk_unit_heads: list[nn.Module] = []
+        for unit_idx, unit in enumerate(units):
             unit_layers = [layers[index] for index in unit]
             for index in unit:
                 split_off += [type(module).__name__ for module in splits[index]]
@@ -391,7 +418,17 @@ def apply_fsdp2_per_layer(
             for index in unit:
                 if splits[index]:
                     _unshard_with_layer(layers[index], splits[index])
+            if unit_idx < trunk_unit_count:
+                trunk_unit_heads.append(unit_layers[0])
             sharded += 1 + sum(len(splits[index]) for index in unit)
+        has_looped_layers = any(layer_calls.get(id(layer), 1) > 1 for layer in trunk)
+        if not has_looped_layers and len(trunk_unit_heads) > 1:
+            wired = configure_fsdp2_prefetch(trunk_unit_heads)
+            if wired and is_global_main_process():
+                logger.info(
+                    f"    - Explicit FSDP2 prefetch configured: depth={fsdp2_prefetch_layers()} across "
+                    f"{wired} decoder shard unit(s)"
+                )
         _shard(embed_backbone, reserved=root_reserved)
         sharded += 1
         if split_off and is_global_main_process():
@@ -513,7 +550,7 @@ def apply_fsdp2_for_dp(
     a domain, replicates across (HSDP)."""
     if dp_size <= 1:
         if is_global_main_process():
-            logger.info("  Single GPU — skipping FSDP2")
+            logger.info("  Single GPU - skipping FSDP2")
         return False
 
     _require_single_device_params(model)
@@ -562,7 +599,7 @@ def apply_fsdp2_for_tp(
         raise RuntimeError(
             f"TP+DP (dp_size={dp_size}) requires a device mesh with a {MeshDim.DP!r} dimension, but the "
             f"model's mesh has {mesh_dim_names(device_mesh)}. Rebuild the mesh via "
-            f"build_dp_tp_mesh — training without DP grad sync silently diverges."
+            f"build_dp_tp_mesh - training without DP grad sync silently diverges."
         )
 
     _apply_fsdp2(

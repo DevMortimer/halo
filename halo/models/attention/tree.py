@@ -4,6 +4,7 @@ sequence mixers read their part of the collator's plan, on backends pinned again
 import copy
 import functools
 import logging
+import sys
 from dataclasses import dataclass
 from types import ModuleType, SimpleNamespace
 
@@ -18,13 +19,30 @@ from transformers.models.qwen3_5 import modeling_qwen3_5
 from transformers.models.qwen3_5_moe import modeling_qwen3_5_moe
 from transformers.models.qwen3_moe import modeling_qwen3_moe
 
+from halo.kernels.patch_registry import register_active_patch
+from halo.kernels.prefix_tree import (
+    SHARED_PREFIX_PLAN_KEY,
+    SharedPrefixAttentionPlan,
+    shared_prefix_attention,
+    shared_prefix_enabled,
+)
 from halo.models.attention.backend_setup import WARMUP_MIN_SEQ_LEN
-from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
-from halo.models.attention.layout import resolve_head_dim, resolve_num_key_value_heads
+from halo.models.attention.gpt_oss_sinks import holds_unneutralized_sinks, uses_gpt_oss_sinks
+from halo.models.attention.layout import (
+    compressed_layer_types,
+    declares_linear_layer_groups,
+    has_gated_delta_net_layers,
+    has_latent_attention,
+    has_linear_attention_layers,
+    resolve_head_dim,
+    resolve_num_key_value_heads,
+)
 from halo.models.attention.packed_position_ids import FlashInterfaceViewBase
+from halo.models.attention.prefix_lm import has_prefix_lm_attention
 from halo.models.attention.selection import (
     FA4_DEDICATED_HEAD_DIM,
     effective_attn_implementation,
+    has_attention_logit_softcap,
     uses_fa4_dedicated_head_dim,
 )
 from halo.models.attention.tree_plan import (
@@ -39,7 +57,11 @@ from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.config_access import text_config
 from halo.models.introspection.module_tree import backbone_with_layers, decoder_layers
 from halo.models.introspection.unwrapping import base_transformers_model
-from halo.models.segment_markers import require_linear_attention_kernels
+from halo.models.segment_markers import (
+    find_unmarked_sequence_mixer,
+    require_linear_attention_kernels,
+    segment_markers_for,
+)
 from halo.runtime.ranks import is_global_main_process
 
 logger = logging.getLogger(__name__)
@@ -251,16 +273,25 @@ def _split_form(module, query, key, value, plan, *, dropout=0.0, scaling=None, s
         ),
     )
     index = part["q_index"]
+    k_slice = part.get("k_contiguous_slice")
+    if k_slice is not None:
+        k_anc = k[k_slice[0] : k_slice[1]]
+        v_anc = v[k_slice[0] : k_slice[1]]
+        k_len = k_slice[1] - k_slice[0]
+    else:
+        k_anc = _GatherTokens.apply(k, part["k_index"], 0)
+        v_anc = _GatherTokens.apply(v, part["k_index"], 0)
+        k_len = part["k_index"].shape[0]
     out_anc, lse_anc = varlen(
         q.index_select(0, index),
-        _GatherTokens.apply(k, part["k_index"], 0),
-        _GatherTokens.apply(v, part["k_index"], 0),
+        k_anc,
+        v_anc,
         cu_seqlens_q=part["cu_seqlens_q"],
         cu_seqlens_k=part["cu_seqlens_k"],
         return_lse=True,
         **flash_kwargs(
             query_length=index.shape[0],
-            key_length=part["k_index"].shape[0],
+            key_length=k_len,
             is_causal=False,
             max_seqlen_q=part["max_seqlen_q"],
             max_seqlen_k=part["max_seqlen_k"],
@@ -268,6 +299,189 @@ def _split_form(module, query, key, value, plan, *, dropout=0.0, scaling=None, s
         ),
     )
     return _MergeAncestors.apply(out, lse, out_anc, lse_anc, index).unsqueeze(0), None
+
+
+def _shared_prefix_fa4_form(
+    module, query, key, value, plan: SharedPrefixAttentionPlan, *, dropout=0.0, scaling=None, s_aux=None, softcap=None
+):
+    (_, varlen, *_), (flash_kwargs, _) = flash_utils.lazy_import_flash_attention(_SPLIT_FORM_IMPLEMENTATION)
+    q, k, v = (states[0].transpose(0, 1) for states in (query, key, value))
+    q, k, v = flash_utils.fa_peft_integration_check(q, k, v, get_target_dtype(query, module))
+    if plan.cu_seqlens_self.device != q.device:
+        plan = plan.to(q.device)
+    shared = {"dropout": dropout, "softmax_scale": scaling, "softcap": softcap}
+    out, lse = varlen(
+        q,
+        k,
+        v,
+        cu_seqlens_q=plan.cu_seqlens_self,
+        cu_seqlens_k=plan.cu_seqlens_self,
+        return_lse=True,
+        **flash_kwargs(
+            query_length=q.shape[0],
+            key_length=k.shape[0],
+            is_causal=True,
+            s_aux=None if s_aux is None else s_aux.to(q.dtype),
+            max_seqlen_q=plan.max_seqlen_self,
+            max_seqlen_k=plan.max_seqlen_self,
+            **shared,
+        ),
+    )
+    q_suf = q[plan.n_root :]
+    out_anc, lse_anc = varlen(
+        q_suf,
+        k[: plan.n_shared_root],
+        v[: plan.n_shared_root],
+        cu_seqlens_q=plan.cu_seqlens_q_cross,
+        cu_seqlens_k=plan.cu_seqlens_k_cross,
+        return_lse=True,
+        **flash_kwargs(
+            query_length=q_suf.shape[0],
+            key_length=plan.n_shared_root,
+            is_causal=False,
+            max_seqlen_q=plan.max_seqlen_q_cross,
+            max_seqlen_k=plan.max_seqlen_k_cross,
+            **shared,
+        ),
+    )
+    index = torch.arange(plan.n_root, plan.n_total, device=q.device, dtype=torch.long)
+    return _MergeAncestors.apply(out, lse, out_anc, lse_anc, index).unsqueeze(0), None
+
+
+class SharedPrefixAttentionRegistry:
+    """Transparent ALL_ATTENTION_FUNCTIONS view routing shared-prefix tree plans across SDPA, Flash, and eager."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def get_interface(self, impl, *args, **kwargs):
+        fn = self._inner.get_interface(impl, *args, **kwargs)
+
+        @functools.wraps(fn)
+        def with_shared_prefix(module, query, key, value, attention_mask, **fkwargs):
+            plan = fkwargs.pop(SHARED_PREFIX_PLAN_KEY, None)
+            if plan is None:
+                return fn(module, query, key, value, attention_mask, **fkwargs)
+            s_aux = fkwargs.get("s_aux")
+            softcap = fkwargs.get("softcap")
+            sliding_window = fkwargs.get("sliding_window")
+            attn_impl = effective_attn_implementation(getattr(module, "config", None))
+            if (
+                attn_impl == _SPLIT_FORM_IMPLEMENTATION
+                and (s_aux is not None or softcap is not None)
+                and (sliding_window is None or sliding_window >= plan.max_path_len)
+            ):
+                return _shared_prefix_fa4_form(
+                    module,
+                    query,
+                    key,
+                    value,
+                    plan,
+                    dropout=fkwargs.get("dropout", 0.0),
+                    scaling=fkwargs.get("scaling"),
+                    s_aux=s_aux,
+                    softcap=softcap,
+                )
+            return shared_prefix_attention(
+                query,
+                key,
+                value,
+                plan,
+                scaling=fkwargs.get("scaling"),
+                sliding_window=sliding_window,
+                s_aux=s_aux,
+                softcap=softcap,
+            )
+
+        return with_shared_prefix
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def __contains__(self, key):
+        return key in self._inner
+
+    def __getitem__(self, key):
+        return self._inner[key]
+
+    def __iter__(self):
+        return iter(self._inner)
+
+    def __len__(self):
+        return len(self._inner)
+
+
+def _registry_has_shared_prefix(registry) -> bool:
+    cur = registry
+    while cur is not None:
+        if isinstance(cur, SharedPrefixAttentionRegistry):
+            return True
+        cur = getattr(cur, "_inner", None)
+    return False
+
+
+def supports_shared_prefix_attention(model) -> bool:
+    """Return whether model can safely execute zero-duplication attention-only shared-prefix tree packing."""
+    if not shared_prefix_enabled():
+        return False
+    base = base_transformers_model(model)
+    config = getattr(base, "config", None)
+    if config is None:
+        return False
+    if backbone_with_layers(base) is None:
+        return False
+    if (
+        has_linear_attention_layers(config)
+        or has_gated_delta_net_layers(config)
+        or declares_linear_layer_groups(config)
+        or compressed_layer_types(config)
+        or find_unmarked_sequence_mixer(config) is not None
+        or has_latent_attention(config)
+        or has_prefix_lm_attention(config)
+    ):
+        return False
+    markers = segment_markers_for(config)
+    if markers.seq_idx or markers.cu_seq_lens:
+        return False
+    tcfg = text_config(config)
+    if getattr(model, "training", False) and (getattr(tcfg, "attention_dropout", 0.0) or 0.0) > 0.0:
+        return False
+    attn_impl = effective_attn_implementation(config)
+    if attn_impl in ("flex_attention", "inkling2_relative_flex"):
+        return False
+    if attn_impl != _SPLIT_FORM_IMPLEMENTATION and (
+        has_attention_logit_softcap(config) or holds_unneutralized_sinks(base)
+    ):
+        return False
+    attentions = _decoder_layer_modules(model, "self_attn")
+    if not attentions:
+        return False
+    module_names = {type(layer).__module__ for layer in attentions}
+    if len(module_names) != 1:
+        return False
+    mod = sys.modules.get(next(iter(module_names)))
+    if mod is None:
+        return False
+    registry = getattr(mod, "ALL_ATTENTION_FUNCTIONS", None)
+    return registry is not None and hasattr(registry, "get_interface")
+
+
+def install_shared_prefix_attention(model) -> bool:
+    """Idempotently install SharedPrefixAttentionRegistry on the model's attention module when supported."""
+    if not supports_shared_prefix_attention(model):
+        return False
+    attentions = _decoder_layer_modules(model, "self_attn")
+    mod = sys.modules[type(attentions[0]).__module__]
+    if not _registry_has_shared_prefix(mod.ALL_ATTENTION_FUNCTIONS):
+        mod.ALL_ATTENTION_FUNCTIONS = SharedPrefixAttentionRegistry(mod.ALL_ATTENTION_FUNCTIONS)
+    register_active_patch(
+        "shared_prefix_tree",
+        f"{mod.__name__}.ALL_ATTENTION_FUNCTIONS",
+        mod.ALL_ATTENTION_FUNCTIONS,
+        detail="online_lse",
+        allow_chain=True,
+    )
+    return True
 
 
 class TreeAttentionRegistry(FlashInterfaceViewBase):

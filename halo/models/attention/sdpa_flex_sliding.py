@@ -13,6 +13,11 @@ from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 from halo.env import env_flag
 from halo.hardware import is_blackwell_gpu
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
+from halo.kernels.gemma4_fused import (
+    install_fused_peft_lora,
+    split_d_flash_attention,
+    split_d_flash_attn_enabled,
+)
 from halo.log import warn_once
 from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
 from halo.models.attention.layout import AttentionCall, attention_call, attention_calls, has_sliding_window_layers
@@ -61,6 +66,9 @@ _INTERVAL_ROWS = 256
 # On the dense mask (empty for a mask SDPA serves), so every layer of a forward shares them and they are freed with it.
 _BLOCK_MASKS_ATTR = "_flex_sliding_block_masks"
 _DOCUMENTS_ATTR = "_flex_sliding_documents"
+_DOC_BOUNDS_ATTR = "_flex_sliding_doc_bounds"
+_SPLITD_HEAD_DIM = 512
+_SPLITD_DTYPES = (torch.bfloat16, torch.float16, torch.float32)
 # ``custom_mask_type`` of the mem-efficient kernel: causal from each document's first query and key.
 _CAUSAL_FROM_TOP_LEFT = 1
 
@@ -167,6 +175,42 @@ def causal_documents(attention_mask: torch.Tensor) -> tuple[torch.Tensor, int] |
             documents = cu_seqlens, int(cu_seqlens.diff().max())
     setattr(attention_mask, _DOCUMENTS_ATTR, documents)
     return documents
+
+
+def causal_doc_bounds(attention_mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None:
+    """``(doc_id, doc_start, doc_end)`` int32 ``[B, S]`` tensors when each query attends exactly its own document
+    causally; ``None`` for any other mask. Built once per mask tensor."""
+    if hasattr(attention_mask, _DOC_BOUNDS_ATTR):
+        return getattr(attention_mask, _DOC_BOUNDS_ATTR)
+    _, _, seq, _ = attention_mask.shape
+    positions = torch.arange(seq, dtype=torch.int32, device=attention_mask.device)
+    causal = torch.ones((), dtype=torch.bool, device=attention_mask.device)
+    doc_ids, doc_starts, doc_ends = [], [], []
+    bounds = None
+    for row in attention_mask:
+        intervals = key_intervals(row[0])
+        if intervals is None:
+            break
+        first, last = intervals
+        begins = first == positions
+        document_start = torch.where(begins, positions, 0).cummax(dim=0).values
+        causal &= ((last == positions) & (first == document_start)).all()
+        doc_ids.append(begins.to(torch.int32).cumsum(dim=0) - 1)
+        doc_starts.append(document_start)
+        is_last = torch.zeros_like(begins)
+        is_last[-1] = True
+        if seq > 1:
+            is_last[:-1] = begins[1:]
+        doc_ends.append(torch.where(is_last, positions + 1, seq).flip(0).cummin(dim=0).values.flip(0))
+    else:
+        if causal.item():
+            bounds = (
+                torch.stack(doc_ids).contiguous(),
+                torch.stack(doc_starts).contiguous(),
+                torch.stack(doc_ends).contiguous(),
+            )
+    setattr(attention_mask, _DOC_BOUNDS_ATTR, bounds)
+    return bounds
 
 
 def _padded_rows(tensor: torch.Tensor) -> list[torch.Tensor]:
@@ -398,6 +442,18 @@ def _flex_serves(
     return False
 
 
+def _splitd_serves(query: torch.Tensor, key: torch.Tensor, value: torch.Tensor) -> bool:
+    return (
+        split_d_flash_attn_enabled()
+        and query.numel() > 0
+        and query.shape[-1] == _SPLITD_HEAD_DIM
+        and key.shape[-1] == _SPLITD_HEAD_DIM
+        and value.shape[-1] == _SPLITD_HEAD_DIM
+        and query.shape[1] % key.shape[1] == 0
+        and all(type(t) is torch.Tensor and t.dtype in _SPLITD_DTYPES for t in (query, key, value))
+    )
+
+
 def _varlen_serves(query: torch.Tensor, key: torch.Tensor, attention_mask: torch.Tensor | None) -> bool:
     return (
         attention_mask is not None
@@ -419,8 +475,9 @@ def flex_sliding_attention(
     is_causal: bool | None = None,
     **kwargs,
 ) -> tuple[torch.Tensor, None]:
-    """Mem-efficient-only causal global calls within the budget on matmul attention, masked causal calls on
-    FlexAttention, wide-head ones past the budget on mem-efficient attention per document, the rest on ``sdpa``."""
+    """Mem-efficient-only causal global calls on Split-D Triton FlashAttention for head_dim=512 or matmul attention
+    within the budget, masked causal calls on FlexAttention, wide-head ones past the budget on mem-efficient attention
+    per document, the rest on ``sdpa``."""
     boolean_mask = attention_mask is None or attention_mask.dtype == torch.bool
     eligible = (
         query.is_cuda
@@ -438,6 +495,16 @@ def flex_sliding_attention(
         and (query.shape[-1] > FLASH_MAX_HEAD_DIM or not torch.backends.cuda.flash_sdp_enabled())
     )
     scale = query.shape[-1] ** -0.5 if scaling is None else scaling
+    if mem_efficient_only and _splitd_serves(query, key, value):
+        q, k, v = to_autocast_dtype(query, key, value)
+        if q.dtype == k.dtype == v.dtype and q.dtype in _SPLITD_DTYPES:
+            if attention_mask is None:
+                causal = (module.is_causal if is_causal is None else is_causal) and q.shape[-2] > 1
+                return split_d_flash_attention(q, k, v, scale=scale, causal=causal), None
+            if q.shape[-2] == k.shape[-2] and attention_mask.shape == (q.shape[0], 1, q.shape[-2], k.shape[-2]):
+                bounds = causal_doc_bounds(attention_mask)
+                if bounds is not None:
+                    return split_d_flash_attention(q, k, v, scale=scale, causal=True, doc_bounds=bounds), None
     if (
         mem_efficient_only
         and query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES
@@ -458,6 +525,7 @@ def flex_sliding_attention(
 
 
 def register_flex_sliding_attention() -> str:
+    install_fused_peft_lora()
     if SDPA_FLEX_SLIDING not in ALL_ATTENTION_FUNCTIONS:
         ALL_ATTENTION_FUNCTIONS.register(SDPA_FLEX_SLIDING, flex_sliding_attention)
         ALL_MASK_ATTENTION_FUNCTIONS.register(SDPA_FLEX_SLIDING, sdpa_mask)

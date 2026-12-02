@@ -42,6 +42,8 @@ class LigerFamilySpec:
     glu_mlp: tuple[str, ...] = ()
     # `*ForCausalLM` classes whose forward the generic fused loss reproduces exactly.
     causal_lm: tuple[str, ...] = ()
+    # Multimodal `*ForConditionalGeneration` wrapper classes served by Halo's softcap-capable fused head forward.
+    wrapper_causal_lm: tuple[str, ...] = ()
     # The head casts its logits to fp32, which a forward with no labels keeps: a log-softmax over them runs in that dtype.
     fp32_logits: bool = False
     # The head adds the router aux loss after the projection the fused loss replaces, so the fused forward refuses
@@ -267,6 +269,8 @@ LIGER_FAMILY_SPECS: tuple[LigerFamilySpec, ...] = (
         rms_norm_casting_mode="gemma",
         rms_norm_kernel="native",
         glu_mlp=("Gemma4TextMLP",),
+        wrapper_causal_lm=("Gemma4ForConditionalGeneration",),
+        flce_default=True,
         delegates_to_upstream=True,
         upstream_off=("geglu", "rms_norm"),
     ),

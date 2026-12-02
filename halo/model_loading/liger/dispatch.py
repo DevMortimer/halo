@@ -241,6 +241,8 @@ def trl_reapplication_config(model_config, applied: dict) -> dict:
     reapplier = MODEL_TYPE_TO_APPLY_LIGER_FN.get(getattr(model_config, "model_type", None))
     reapplied_flags = set(inspect.signature(reapplier).parameters) - {"model"} if reapplier is not None else set()
     owned = {flag for flag in reapplied_flags if not toolkit.hands_upstream(flag)} | set(toolkit.spec.upstream_off)
+    if toolkit.spec.wrapper_causal_lm and getattr(model_config, "model_type", None) not in toolkit.spec.model_types:
+        owned.add("fused_linear_cross_entropy")
     return {**applied, **dict.fromkeys(sorted(owned), False)}
 
 
@@ -325,7 +327,7 @@ def _build_liger_config(
     if unsatisfiable and is_global_main_process():
         logger.warning(
             f"Liger {unsatisfiable} requested for model_type={model_type} but its applier does not "
-            f"offer {'them' if len(unsatisfiable) > 1 else 'it'} — the request is dropped and those "
+            f"offer {'them' if len(unsatisfiable) > 1 else 'it'} - the request is dropped and those "
             f"paths run eager. Coverage per family: agent-docs/optimization/liger-kernels.md."
         )
 
@@ -341,10 +343,9 @@ def _run_resolved_applier(
     """Apply the resolved applier; returns the applied config, or ``None`` when none ran. A family no applier covers
     warns, as ``use_liger_kernel`` defaults on, and raises when a specific kernel was requested."""
     resolved_type, apply_fn = _resolve_applier(model_type, fallback_model_type)
-    # Resolved through a multimodal wrapper's text tower: the fused loss patches the tower's `*ForCausalLM`, which that
-    # model never instantiates, so it would report as applied while the logits plane materializes.
-    wrapper_head = apply_fn is not None and resolved_type != model_type
-    if wrapper_head:
+    # Resolved through a multimodal wrapper's text tower: force FLCE off unless the spec explicitly patches the wrapper.
+    fell_back = apply_fn is not None and resolved_type != model_type
+    if fell_back:
         suffix = " (toolkit applier)" if resolved_type in _TOOLKIT_LIGER_APPLIERS else ""
         if is_global_main_process():
             logger.info(
@@ -352,17 +353,19 @@ def _run_resolved_applier(
                 f"falling back to text sub-config model_type={resolved_type}{suffix}"
             )
         model_type = resolved_type
+    toolkit = _toolkit_applier(resolved_type, apply_fn)
+    wrapper_head = fell_back and not (toolkit is not None and bool(toolkit.spec.wrapper_causal_lm))
     if apply_fn is None:
         if requested_kernels:
             raise ValueError(
                 f"liger_kernel_config requests {sorted(requested_kernels)} for model_type={model_type}, "
-                f"but no Liger applier covers this family — neither LIGER_FAMILY_SPECS nor liger_kernel's "
+                f"but no Liger applier covers this family - neither LIGER_FAMILY_SPECS nor liger_kernel's "
                 f"own registry. Remove the keys and set use_liger_kernel: false, or add a LigerFamilySpec "
                 f"for the family (agent-docs/models/adding-a-model.md)."
             )
         if is_global_main_process():
             logger.warning(
-                f"No Liger applier for model_type={model_type}: this run trains UNFUSED — RMSNorm, the "
+                f"No Liger applier for model_type={model_type}: this run trains UNFUSED - RMSNorm, the "
                 f"GLU MLPs, cross-entropy and RoPE all run eager, costing throughput and the logits-plane "
                 f"memory a fused loss would save. Add a LigerFamilySpec to LIGER_FAMILY_SPECS, or set "
                 f"use_liger_kernel: false to state the choice."

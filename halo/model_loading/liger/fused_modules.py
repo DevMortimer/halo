@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import importlib
 from collections.abc import Callable
 from types import MethodType, ModuleType
 
@@ -13,7 +14,8 @@ from liger_kernel.transformers import LigerRMSNorm
 from liger_kernel.transformers.rope import liger_rotary_pos_emb
 
 from halo.kernels.fused_glu import resolve_fused_glu_mul
-from halo.model_loading.liger.cross_entropy import build_lce_forward
+from halo.kernels.gemma4_fused import install_fused_peft_lora, patch_gemma4_router
+from halo.model_loading.liger.cross_entropy import build_lce_forward, build_wrapper_lce_forward
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.models.gradient_checkpointing import patch_layer_forward
 
@@ -46,7 +48,7 @@ def _named_class(module: ModuleType, name: str, spec: LigerFamilySpec) -> type:
     if spec.delegates_to_upstream and cls.__module__ != module.__name__:
         raise ValueError(
             f"Liger applier for {spec.model_types[0]}: {module.__name__}.{name} is now "
-            f"{cls.__module__}.{cls.__qualname__} — upstream claims the class this spec also names. "
+            f"{cls.__module__}.{cls.__qualname__} - upstream claims the class this spec also names. "
             f"Drop that role; two swaps on one class stack silently."
         )
     return cls
@@ -131,7 +133,7 @@ def _bridge_gated_norm(module: nn.Module) -> None:
     activation = getattr(module, "activation", None)
     if activation not in _FLA_GATE_ACTIVATIONS:
         raise ValueError(
-            f"{name} gates with {activation!r}, which fla's kernel does not implement — it would apply "
+            f"{name} gates with {activation!r}, which fla's kernel does not implement - it would apply "
             f"no gate at all. Drop it from the family's gated_rms_norm spec."
         )
     # fla applies a bias when present; these norms have none, and gaining one would change the function.
@@ -219,6 +221,19 @@ def apply_fused_modules(module: ModuleType, spec: LigerFamilySpec, flags: dict) 
             patch_layer_forward(_named_class(module, name, spec), lce_forward)
         patched.append(f"FusedLinearCrossEntropy({', '.join(spec.causal_lm)})")
 
+    if flags.get("fused_linear_cross_entropy") and spec.wrapper_causal_lm:
+        output_cls = getattr(module, "Gemma4CausalLMOutputWithPast", None)
+        for name in spec.wrapper_causal_lm:
+            wrapper_cls = _named_class(module, name, spec)
+            if not getattr(wrapper_cls.forward, "_halo_wrapper_lce_patched", False):
+                patch_layer_forward(wrapper_cls, build_wrapper_lce_forward(wrapper_cls.forward, output_cls))
+        patched.append(f"WrapperFusedLinearCrossEntropy({', '.join(spec.wrapper_causal_lm)})")
+
+    if spec.wrapper_causal_lm:
+        if patch_gemma4_router(module):
+            patched.append("FusedGemma4Router")
+        install_fused_peft_lora()
+
     return patched
 
 
@@ -262,3 +277,10 @@ def apply_fused_modules_to_model(model, spec: LigerFamilySpec, flags: dict) -> N
         # A bound method, not `_bind_forward`: the closure cannot be pickled by reference anyway, and
         # `_liger_fused_head_installed` detects the head by the function's module, which a partial hides.
         model.forward = MethodType(build_lce_forward(spec.router_aux_loss_in_head, spec.fp32_logits), model)
+    elif type(model).__name__ in spec.wrapper_causal_lm:
+        model_mod = importlib.import_module(type(model).__module__)
+        patch_gemma4_router(model_mod)
+        install_fused_peft_lora()
+        if flags.get("fused_linear_cross_entropy") and not getattr(model.forward, "_halo_wrapper_lce_patched", False):
+            output_cls = getattr(model_mod, "Gemma4CausalLMOutputWithPast", None)
+            model.forward = MethodType(build_wrapper_lce_forward(type(model).forward, output_cls), model)

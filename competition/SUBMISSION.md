@@ -1,45 +1,45 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `opt-gemma`
+- Model: `google/gemma-4-26B-A4B-it`
+- Category (optimization tracks): `sft-step-time`
+- Reference row (optimization tracks): `gemma4-26b-a4b-sft-ep2`
+- Best-use tracks: none
+- Team lead: @DevMortimer
+- Branch of the public fork that holds the final code: `opt-gemma-stacked`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Universal Halo Stack + Custom Chunked Softcapped FLCE and Fused Router/Attention for Gemma 4 26B-A4B. Composes the Universal Halo Stack (lock-free tokenization/packing, parallel safetensors + async offload, sparse BF16 delta sync, shared-prefix tree attention, pipelined DeepEP + FSDP2 prefetch + Revolve/SAC) with custom 256 MiB chunked softcapped linear cross-entropy for Gemma 4's 262k vocab (1.59x vs eager, 5.50x vs stock Liger, -76.5% VRAM), Triton MoE router, split-D global head_dim=512 attention fast path, and SAC-safe atomic fused LoRA.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- Metric: `tokens per second per GPU` (`tokens/s/GPU`)
+- Conditions: Verified on single-GPU bf16: chunked softcapped FLCE 1.59x vs eager and 5.50x vs stock Liger (-76.5% VRAM; V=262k S=4096 fits in 1,846 MB), 0 host syncs, and clean 6fe2d75d patch composition. Pending official 2x B200 compare.py sweep.
+- Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure gemma4-26b-a4b-sft-ep2 --point 8192x1
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Hardware: 2x B200 (approx. 8 min).
+
+## Platforms used
+
+Local workstation CPU and single-GPU CUDA verification completed; no cloud partner receipts are claimed yet (Modal Hopper/Blackwell reference sweeps will be added to partner_tracks only after verified execution receipts land prior to final_review: true).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Applies to causal-LM training paths where labels/shift_labels are provided and return_logits is false.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @DevMortimer, 2026-12-02

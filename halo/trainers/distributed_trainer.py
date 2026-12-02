@@ -21,6 +21,7 @@ from halo.distributed.parallelism_rules import (
     reject_custom_parallelism_under_accelerate,
 )
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
+from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
     trl_reapplication_config,
@@ -115,7 +116,7 @@ def thin_memory_margin_message(peak_bytes: int, total_bytes: int, rank: int) -> 
     gib = 1024**3
     return (
         f"RANK {rank}: peak allocated {peak_bytes / gib:.1f} GiB is {peak_bytes / total_bytes:.0%} of "
-        f"the device's {total_bytes / gib:.1f} GiB after the first optimizer step — "
+        f"the device's {total_bytes / gib:.1f} GiB after the first optimizer step - "
         f"{(total_bytes - peak_bytes) / gib:.1f} GiB of margin for the rest of the run. Later batches "
         f"routinely peak higher (routing skew on MoE, longer packed rows), so expect an OOM mid-run: "
         f"lower per_device_train_batch_size (scale gradient_accumulation_steps to keep the effective "
@@ -141,7 +142,7 @@ def verify_no_meta_tensors(model: nn.Module) -> None:
             f"{len(meta_param_names)} model PARAMETER(s) reached device placement still on the "
             f"meta device, so they hold no weights at all: {meta_param_names[:20]}. Training them "
             f"would optimize uninitialized memory that also differs across ranks. The checkpoint "
-            f"load lost these tensors — check the loader's key mapping, or load with "
+            f"load lost these tensors - check the loader's key mapping, or load with "
             f"ep_lazy_loading=False to route through from_pretrained."
         )
 
@@ -151,7 +152,7 @@ def verify_no_meta_tensors(model: nn.Module) -> None:
             f"meta device, so they hold no values at all: {meta_buffer_names[:20]}. Allocating "
             f"them would run on uninitialized memory that also differs across ranks. The load "
             f"path skipped finalize_loaded_model, or this buffer belongs to a family its fixes "
-            f"do not recompute — extend the _ROTARY_FIXERS / _NON_PERSISTENT_FIXERS chains that "
+            f"do not recompute - extend the _ROTARY_FIXERS / _NON_PERSISTENT_FIXERS chains that "
             f"finalize_loaded_model runs."
         )
 
@@ -413,6 +414,8 @@ class DistributedTrainerMixin(
         reject_unsaved_grown_vocabulary(self._top_level_model(), accelerate_manages_fsdp=self._accelerate_manages_fsdp)
         # FSDP2 needs one dtype per group; before the fp32_non_ep upcast so that mode wins.
         self._cast_peft_params_to_compute_dtype()
+        if peft_model is not None:
+            install_fused_peft_lora()
         # FP32 master weights before FSDP2 wrapping so it sees fp32 params and produces fp32 grads.
         if config.fp32_non_ep_params:
             self._upcast_non_ep_params_to_fp32()
@@ -632,7 +635,7 @@ class DistributedTrainerMixin(
             # The peers die on launch failures in whatever kernel is on-stream (DeepEP combine, cuBLAS; Xid 43),
             # which read like a compute bug, so the rank that ran out of memory says so, whichever rank it is.
             logger.error(
-                f"RANK {get_global_rank()}: torch.OutOfMemoryError in training_step — THIS RANK IS THE PRIMARY "
+                f"RANK {get_global_rank()}: torch.OutOfMemoryError in training_step - THIS RANK IS THE PRIMARY "
                 f"FAILURE. Peer ranks will report DeepEP/NCCL/cuBLAS launch failures (Xid 43) as collateral of this "
                 f"context tearing down; diagnose this OOM, not those. {e}"
             )

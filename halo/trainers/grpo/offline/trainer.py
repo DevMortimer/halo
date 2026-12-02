@@ -45,9 +45,11 @@ from halo.data.collators.offline_grpo import (
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
+from halo.kernels.prefix_tree import min_shared_prefix_length, shared_prefix_enabled
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.tree import supports_shared_prefix_attention
 from halo.models.introspection.context_window import is_bounded_length
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
@@ -423,8 +425,27 @@ class OfflineGRPOTrainer(
         attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
         return input_ids, attention_mask, completion_ids.size(1)
 
+    def _can_use_shared_prefix_offline(self, model) -> bool:
+        unwrap = getattr(getattr(self, "accelerator", None), "unwrap_model", None)
+        unwrapped = unwrap(model) if callable(unwrap) else model
+        if not supports_shared_prefix_attention(unwrapped):
+            return False
+        try:
+            self._resolve_output_embedding(unwrapped)
+        except (ValueError, TypeError, AttributeError):
+            return False
+        return True
+
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
         if self._scores_full_logits:
+            if (
+                shared_prefix_enabled()
+                and input_ids.size(0) >= 2
+                and input_ids.size(1) > min_shared_prefix_length()
+                and self._can_use_shared_prefix_offline(model)
+            ):
+                selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
+                return selected_logps
             # +1 because the last logit (next-token pred) is excluded below.
             logits = model(
                 input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1
