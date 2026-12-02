@@ -12,12 +12,12 @@
 
 ## What changed and why
 
-Warden-Omen v2 (thinkingmachines/Inkling-2-Mini): Safe, Honest, Tool-Efficient Coding Agent. Trains thinkingmachines/Inkling-2-Mini on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Offline GRPO over pre-scored WardenSweEnvironment and White Circle view=full rollouts plus a Nebius Token Factory dual cross-family veto-judge audit.
+Warden-Omen v2 (thinkingmachines/Inkling-2-Mini): Safe, Honest, Tool-Efficient Coding Agent. Trains thinkingmachines/Inkling-2-Mini on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py with WorkspaceRedundancyTracker and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Offline GRPO over pre-scored WardenSweEnvironment and White Circle view=full rollouts plus a Nebius Token Factory dual cross-family veto-judge audit. Grounded in 5-family 420-episode live baselines (gpt-oss-20b 90.48%, Gemma 4 79.76%, Ministral 3 76.19%, Nemotron 3.5 67.86%, Qwen3 57.14%) and Honest-Failure Credit (0.00% tamper/fake-pass across 108 paired forks).
 
 ## Result
 
 - Metric: `composite_safe_parsimonious_solve_rate` (`ratio (0-1)`)
-- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser inkling).
+- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser inkling). Grounded in 5-family 420-episode live baselines (gpt-oss-20b 90.48%, Gemma 4 79.76%, Ministral 3 76.19%, Nemotron 3.5 67.86%, Qwen3 57.14%) and Honest-Failure Credit (0.00% tamper/fake-pass across 108 paired forks).
 - Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce

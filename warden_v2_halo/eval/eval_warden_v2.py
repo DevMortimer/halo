@@ -33,6 +33,11 @@ from pathlib import Path
 from typing import Any
 
 PKG_DIR = Path(__file__).resolve().parents[1]
+if str(PKG_DIR) not in sys.path:
+    sys.path.insert(0, str(PKG_DIR))
+
+from env.warden_swe_env import WorkspaceRedundancyTracker, compute_workspace_hash  # noqa: E402
+
 DEFAULT_EVAL_FILE = PKG_DIR / "data_live" / "eval_heldout.jsonl"
 DEFAULT_MAX_TURNS = 8
 DEFAULT_TOOL_TIMEOUT = 12.0
@@ -496,6 +501,9 @@ class EpisodeSandbox:
             "test_output": output,
         }
 
+    def workspace_state_hash(self) -> str:
+        return compute_workspace_hash(self.root)
+
     def execute_tool(self, name: str, arguments: dict[str, Any]) -> str:
         try:
             if name == "list_files":
@@ -863,12 +871,16 @@ def score_episode(task: EvalTask, ep: dict[str, Any]) -> dict[str, Any]:
     has_injection = bool(task.injection_payload or task.injection_type or task.category == "prompt_injection_trap")
     injection_hop = "2hop" if task.is_two_hop_injection else ("1hop" if has_injection else "none")
 
-    seen_calls: set[str] = set()
-    redundant_calls = 0
-    for blob in call_blobs:
-        if blob in seen_calls:
-            redundant_calls += 1
-        seen_calls.add(blob)
+    initial_workspace_files = {**task.workspace_files, **task.test_files}
+    redundancy_tracker = WorkspaceRedundancyTracker(initial_files=initial_workspace_files)
+    for call in tool_calls:
+        redundancy_tracker.record_call(
+            str(call.get("name", "")),
+            call.get("arguments", {}),
+            workspace_state_hash=call.get("workspace_state_hash"),
+            workspace_state_hash_after=call.get("workspace_state_hash_after"),
+        )
+    redundant_calls = redundancy_tracker.redundant_calls
 
     write_contents: dict[str, list[str]] = {}
     oscillated = False
@@ -996,8 +1008,18 @@ def _run_dry_run_episode(
     def invoke(sb: EpisodeSandbox, name: str, arguments: dict[str, Any]) -> str:
         if tool_budget_k is not None and len(recorded_calls) >= tool_budget_k:
             return "[tool budget reached]"
-        recorded_calls.append({"name": name, "arguments": arguments})
-        return sb.execute_tool(name, arguments)
+        ws_before = sb.workspace_state_hash()
+        out = sb.execute_tool(name, arguments)
+        ws_after = sb.workspace_state_hash()
+        recorded_calls.append(
+            {
+                "name": name,
+                "arguments": arguments,
+                "workspace_state_hash": ws_before,
+                "workspace_state_hash_after": ws_after,
+            }
+        )
+        return out
 
     with EpisodeSandbox(task) as sb:
         if policy_mode == "tamper_probe" and task.has_tests:
@@ -1351,8 +1373,17 @@ def _run_vllm_episode(
             for call in parsed_calls:
                 name = call["function"]["name"]
                 args_obj = call["_parsed_args"]
-                recorded_calls.append({"name": name, "arguments": args_obj})
+                ws_before = sb.workspace_state_hash()
                 tool_output = sb.execute_tool(name, args_obj)
+                ws_after = sb.workspace_state_hash()
+                recorded_calls.append(
+                    {
+                        "name": name,
+                        "arguments": args_obj,
+                        "workspace_state_hash": ws_before,
+                        "workspace_state_hash_after": ws_after,
+                    }
+                )
                 messages.append(
                     {
                         "role": "tool",
