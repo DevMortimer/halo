@@ -218,9 +218,17 @@ def build_tree_attention_plan(
             for node, parent in enumerate(parents):
                 if parent != -1:
                     children.setdefault(parent, []).append(runs[node])
+            k_part = _varlen([[*ancestors[parent], runs[parent]] for parent in children])
+            k_idx = k_part["k_index"]
+            k_slice: tuple[int, int] | None = None
+            if k_idx.numel() > 0:
+                first_k = int(k_idx[0])
+                if torch.equal(k_idx, torch.arange(first_k, first_k + k_idx.numel(), dtype=k_idx.dtype)):
+                    k_slice = (first_k, first_k + k_idx.numel())
             plan["full"] = {
                 **_varlen(list(children.values()), side="q"),
-                **_varlen([[*ancestors[parent], runs[parent]] for parent in children]),
+                **k_part,
+                "k_contiguous_slice": k_slice,
             }
     if conv_kernel is not None:
         behind = _behind_tail(ancestors, runs, conv_kernel - 1)

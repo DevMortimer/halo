@@ -15,6 +15,10 @@ from halo.distributed.expert_parallel.deepep.settings import (
     DEEPEP_NUM_QPS,
     DEEPEP_NUM_SMS,
     EP_CAPACITY_DEDUP,
+    EP_PIPELINE_AUTO,
+    EP_PIPELINE_CHUNKS,
+    EP_PIPELINE_MAX_TOKENS_PER_CHUNK,
+    EP_REPLAY_EVICT_COMBINED,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
 from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, weight_sync_gather_ahead
@@ -39,6 +43,10 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_DEEPEP_NUM_SMS": DEEPEP_NUM_SMS,
         "HALO_DEEPEP_NUM_QPS": DEEPEP_NUM_QPS,
         "HALO_DEEPEP_GIN_MAX_TOKENS_PER_RANK": GIN_MAX_TOKENS_PER_RANK,
+        "HALO_EP_PIPELINE_CHUNKS": EP_PIPELINE_CHUNKS,
+        "HALO_EP_PIPELINE_AUTO": EP_PIPELINE_AUTO,
+        "HALO_EP_PIPELINE_MAX_TOKENS_PER_CHUNK": EP_PIPELINE_MAX_TOKENS_PER_CHUNK,
+        "HALO_EP_REPLAY_EVICT_COMBINED": EP_REPLAY_EVICT_COMBINED,
         # In the operator's unit, so a divergence message names a value they can grep for.
         "HALO_GRAD_BUCKET_MB": GRAD_BUCKET_MB,
         "HALO_CHECKPOINT_WRITE_THREADS": resolve_checkpoint_write_threads(),
@@ -66,7 +74,7 @@ def agree_rank_uniform_env() -> None:
     reject_divergent_settings(
         rank_uniform_settings(),
         "Rank-uniform toolkit environment",
-        "Every rank of the job must agree on these — the check is world-wide, because "
+        "Every rank of the job must agree on these - the check is world-wide, because "
         "HALO_EP_CAPACITY_DEDUP changes how many collectives a rank runs, HALO_GRAD_BUCKET_MB sets "
         "the chunk boundaries of the bucketed gradient reductions (EP, TP and QLoRA sweeps alike), "
         "HALO_CHECKPOINT_WRITE_THREADS whether a rank refuses a save its peers have entered, "

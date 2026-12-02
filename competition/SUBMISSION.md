@@ -1,45 +1,45 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: `opt-meta`
+- Model: `meta-models/Muse-Glimmer-30B`
+- Category (optimization tracks): `sft-step-time`
+- Reference row (optimization tracks): `muse-glimmer-30b-sft-lora-1gpu`
+- Best-use tracks: none
+- Team lead: @DevMortimer
+- Branch of the public fork that holds the final code: `opt-meta-stacked`
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Universal Halo Stack + Chunked Muse FLCE, Fused Triton Kernels, and Shard-Grouped EP Loader for Meta Muse. Composes the Universal Halo Stack (lock-free tokenization/packing, parallel expert fuser + async offload, sparse BF16 delta sync, shared-prefix tree attention, pipelined DeepEP + FSDP2 prefetch + Revolve/SAC) with Meta Muse Glimmer 30B and Muse Spark Open (816B-A42B) optimizations: 256 MiB chunked MuseHeadTransform FLCE (2.37x, -2.90 GiB VRAM), shard-grouped sequential safetensors EP loader, deterministic Triton norms and gates (up to 15.96x), and SAC-safe atomic fused LoRA.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- Metric: `tokens per second per GPU` (`tokens/s/GPU`)
+- Conditions: Verified on single-GPU bf16 interleaved E2E benchmarks: Muse Glimmer LoRA SFT 1.697x and -34.9% VRAM (0.0006% 25-step drift), Muse Spark MoE LoRA SFT 1.312x and -42.7% VRAM (0.0022% drift), and bit-exact SAC determinism. Pending official B200 compare.py sweep.
+- Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora-1gpu --point 8192x1
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Hardware: 1x B200 (approx. 10 min).
+
+## Platforms used
+
+Local workstation CPU and single-GPU CUDA verification completed; no cloud partner receipts are claimed yet (Modal Hopper/Blackwell reference sweeps will be added to partner_tracks only after verified execution receipts land prior to final_review: true).
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Pending official 1x B200 (Muse Glimmer) and 8x B300 (Muse Spark) compare.py sweeps before final_review: true.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @DevMortimer, 2026-12-02

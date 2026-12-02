@@ -14,8 +14,11 @@ from trl.trainer.utils import entropy_from_logits
 
 from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, cp_shift_against_full_labels
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
+from halo.kernels.muse_flce import install_muse_sft_flce
+from halo.model_loading.liger.dispatch import fused_loss_applied
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
+from halo.models.head_transform import MuseHeadTransform, resolve_head_transform_spec
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.moe.balancing import expert_load_token_weights
 from halo.models.moe.config_fields import require_router_aux_loss_coef
@@ -146,8 +149,30 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             # The CP loss is its own mean: HF's num_items_in_batch scaling would inflate it cp_size x.
             self.model_accepts_loss_kwargs = False
         self._configure_distributed_modes()
+        self._muse_sft_flce = self._maybe_install_muse_sft_flce()
 
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
+
+    def _maybe_install_muse_sft_flce(self) -> bool:
+        config = self.parallelism_config
+        if (
+            self.LOSS_READS_LOGITS
+            or config.tp_size > 1
+            or config.cp_size > 1
+            or config.pp_size > 1
+            or self._pp_runner is not None
+            or self.label_smoother is not None
+            or self.compute_loss_func is not None
+            or getattr(self.args, "loss_type", None) == "dft"
+        ):
+            return False
+        base = base_transformers_model(self.model)
+        model_config = getattr(base, "config", None)
+        if model_config is None or fused_loss_applied(model_config):
+            return False
+        if resolve_head_transform_spec(type(base)) is not MuseHeadTransform:
+            return False
+        return install_muse_sft_flce(self.model, base=base, transform=MuseHeadTransform.transform(base.config))
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where
@@ -183,7 +208,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         Liger, the skip-logits verdict, token accuracy and DFT's token scaling."""
         if self.aux_loss_enabled:
             inputs["output_router_logits"] = True
-        if self.args.use_liger_kernel:
+        if self.args.use_liger_kernel or getattr(self, "_muse_sft_flce", False):
             inputs["skip_logits"] = (
                 self.model.training
                 or self.args.prediction_loss_only
@@ -194,7 +219,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
                 )
             )
             inputs["return_token_accuracy"] = True
-            inputs["use_token_scaling"] = self.args.loss_type == "dft"
+            if self.args.use_liger_kernel:
+                inputs["use_token_scaling"] = self.args.loss_type == "dft"
 
     def _pad_to_cp_multiple(self, inputs) -> None:
         """Pad sequence columns in place to a multiple of ``cp_size``, with the tokenizer's pad id (never vocabulary
@@ -274,7 +300,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             prediction_loss_only
             and not self.LOSS_READS_LOGITS
             and not self.parallelism_config.is_cp_mode
-            and self.args.use_liger_kernel
+            and (self.args.use_liger_kernel or getattr(self, "_muse_sft_flce", False))
             and "skip_logits" not in inputs
             and inputs.get("labels") is not None
             and self._forward_accepts_skip_logits
