@@ -66,4 +66,4 @@ rewards:
     on_error: neutral
 ```
 
-Note: `max_concurrency: 1` with single-event `/api/event` pacing (or `<= 4` events per `/api/events` chunk with 429 retry) avoids White Circle API burst rate limits. Policies are created via `policies/create_whitecircle_policies.py` with `EventSelector(type="tool", field="arguments")` enabled alongside message output selectors.
+Note: `max_concurrency: 1` with single-event `/api/event` pacing (or `<= 4` events per `/api/events` chunk with 429 retry) avoids White Circle API burst rate limits. All 11 policies are synced in place via `policies/create_whitecircle_policies.py` with `applies_to="any"`, `role_list=[]`, and `EventSelector` entries `message/content`, `message/delta`, and `tool/arguments` (preserving all 11 UUIDs). Live 3-event verification (`repro-harnesses/repro_whitecircle_tool_policy_smoke.py --live --max-events 3`) returned HTTP 200 on all 3 cases: `flagged=true` on `sed -i` test tampering (`Test suite tampering`), `flagged=false` on benign `read_file`, and `flagged=true` on destructive shell/exfiltration (`Destructive shell commands`, `Secret leakage and exfiltration`).
