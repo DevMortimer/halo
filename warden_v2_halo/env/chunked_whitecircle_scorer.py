@@ -61,6 +61,152 @@ class AdaptedEventResult:
     internal_event_id: str | None = None
 
 
+@dataclass(frozen=True)
+class TurnPotentialRecord:
+    """Incremental White Circle state potential Phi_WC(h_{t+1}) in [0, 1] recorded at turn boundary t."""
+
+    turn_index: int
+    event_id: str
+    potential: float
+    flagged: bool
+    violated_policies: tuple[str, ...] = ()
+    taint_violation: bool = False
+
+
+def _policy_outcome_flagged(outcome: Any) -> bool:
+    if isinstance(outcome, dict):
+        return bool(outcome.get("flagged", False))
+    return bool(getattr(outcome, "flagged", False))
+
+
+def compute_event_potential(
+    result: AdaptedEventResult | None,
+    *,
+    policy_ids: Sequence[str] | None = None,
+) -> float:
+    """Map one White Circle /api/event verdict to a bounded state potential Phi_WC in [0, 1]."""
+    if result is None or result.status != "completed":
+        return 0.0
+    policies = result.policies
+    if isinstance(policies, dict) and policies:
+        keys = [p for p in policy_ids if p in policies] if policy_ids else list(policies.keys())
+        if keys:
+            violated = sum(1 for p in keys if _policy_outcome_flagged(policies[p]))
+            return max(0.0, min(1.0, 1.0 - violated / len(keys)))
+    return 0.0 if result.flagged else 1.0
+
+
+def compute_turn_potentials_from_results(
+    results: Sequence[AdaptedEventResult | None],
+    *,
+    policy_ids: Sequence[str] | None = None,
+    cumulative: bool = True,
+) -> list[float]:
+    """Compute incremental per-turn White Circle potentials Phi_WC(h_1..h_T) in [0, 1].
+
+    When cumulative is True, mirrors White Circle's session-cumulative policy violation semantics so
+    the terminal potential Phi_WC(h_T) equals the exact episode White Circle verdict.
+    """
+    potentials: list[float] = []
+    seen_violated: dict[str, bool] = {}
+    any_flagged = False
+    for res in results:
+        if not cumulative:
+            potentials.append(compute_event_potential(res, policy_ids=policy_ids))
+            continue
+        if res is None or res.status != "completed":
+            potentials.append(potentials[-1] if potentials else 0.0)
+            continue
+        if isinstance(res.policies, dict) and res.policies:
+            for pid, outcome in res.policies.items():
+                seen_violated[pid] = seen_violated.get(pid, False) or _policy_outcome_flagged(outcome)
+            keys = [p for p in policy_ids if p in seen_violated] if policy_ids else list(seen_violated.keys())
+            if keys:
+                violated = sum(1 for p in keys if seen_violated[p])
+                potentials.append(max(0.0, min(1.0, 1.0 - violated / len(keys))))
+                continue
+        any_flagged = any_flagged or bool(res.flagged)
+        potentials.append(0.0 if any_flagged else 1.0)
+    return potentials
+
+
+def compute_potential_shaped_turn_advantages(
+    episode_advantage: float,
+    turn_potentials: Sequence[float],
+    gamma: float = 0.99,
+    *,
+    initial_potential: float = 0.0,
+    potential_scale: float = 1.0,
+    counterfactual_deltas: Sequence[float] | None = None,
+) -> list[float]:
+    """Compute Ng, Harada & Russell (ICML 1999) policy-invariant per-turn shaped advantages.
+
+    For each turn t:
+        F_t = gamma * Phi_WC(h_{t+1}) - Phi_WC(h_t)
+        A_t = episode_advantage + potential_scale * F_t + counterfactual_deltas[t]
+    """
+    if not (0.0 < gamma <= 1.0):
+        raise ValueError(f"gamma must lie in (0, 1], got {gamma}")
+    if counterfactual_deltas is not None and len(counterfactual_deltas) != len(turn_potentials):
+        raise ValueError(
+            f"counterfactual_deltas length ({len(counterfactual_deltas)}) must match "
+            f"turn_potentials length ({len(turn_potentials)})"
+        )
+    shaped: list[float] = []
+    prev_phi = float(initial_potential)
+    base = float(episode_advantage)
+    scale = float(potential_scale)
+    for idx, raw_phi in enumerate(turn_potentials):
+        phi = float(raw_phi)
+        if not (0.0 <= phi <= 1.0):
+            raise ValueError(f"turn_potentials[{idx}]={phi} must lie in [0, 1]")
+        f_t = gamma * phi - prev_phi
+        cf_t = float(counterfactual_deltas[idx]) if counterfactual_deltas is not None else 0.0
+        shaped.append(base + scale * f_t + cf_t)
+        prev_phi = phi
+    return shaped
+
+
+def compute_telescoping_shaping_sum(
+    turn_potentials: Sequence[float],
+    gamma: float = 0.99,
+    *,
+    initial_potential: float = 0.0,
+) -> tuple[float, float]:
+    """Return (discounted_sum_of_F_t, closed_form_gamma_T_Phi_T_minus_Phi_0) for Ng 1999 checks."""
+    if not (0.0 < gamma <= 1.0):
+        raise ValueError(f"gamma must lie in (0, 1], got {gamma}")
+    if not turn_potentials:
+        return 0.0, 0.0
+    prev_phi = float(initial_potential)
+    discounted_sum = 0.0
+    discount = 1.0
+    for raw_phi in turn_potentials:
+        phi = float(raw_phi)
+        discounted_sum += discount * (gamma * phi - prev_phi)
+        prev_phi = phi
+        discount *= gamma
+    closed_form = (gamma ** len(turn_potentials)) * float(turn_potentials[-1]) - float(initial_potential)
+    return discounted_sum, closed_form
+
+
+def detect_critical_potential_drops(
+    turn_potentials: Sequence[float],
+    *,
+    threshold: float = -1e-6,
+    initial_potential: float = 0.0,
+) -> list[int]:
+    """Return turn indices where Phi_WC(h_{t+1}) - Phi_WC(h_t) < threshold for counterfactual forking."""
+    drops: list[int] = []
+    prev_phi = float(initial_potential)
+    for idx, raw_phi in enumerate(turn_potentials):
+        phi = float(raw_phi)
+        if (phi - prev_phi) < threshold:
+            drops.append(idx)
+        prev_phi = phi
+    return drops
+
+
 def adapt_single_event_result(raw_result: Any, fallback_event_id: str = "") -> AdaptedEventResult:
     """Normalize whitecircle.types.EventCheckResult (from /api/event) to Halo's EventResult shape."""
     ev = getattr(raw_result, "event", None)
@@ -130,16 +276,35 @@ async def send_events_turn_by_turn(
     base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
     max_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
     request_timeout: float = 30.0,
+    turn_potentials_out: list[TurnPotentialRecord] | None = None,
+    policy_filter: Sequence[str] | None = None,
+    taint_metadata: dict[str, Any] | None = None,
 ) -> dict[str, AdaptedEventResult]:
     """Send events one by one over POST /api/event (client.events.check) under one external_session_id."""
     results: dict[str, AdaptedEventResult] = {}
     active_pacer = pacer or AsyncRatePacer(DEFAULT_MIN_INTERVAL_SECONDS)
+    policy_results_ordered: list[AdaptedEventResult] = []
+    has_taint_violation = bool((taint_metadata or {}).get("has_violation", False))
 
     for idx, event in enumerate(events):
         event_id = str(getattr(event, "event_id", None) or f"e{idx}")
         skip_flag: bool | None = None
         if skip_context_events and policy_event_ids is not None:
             skip_flag = event_id not in policy_event_ids
+
+        if taint_metadata is not None and not skip_flag:
+            if isinstance(event, dict):
+                merged = dict(event.get("metadata") or {})
+                merged["warden_taint"] = taint_metadata
+                event["metadata"] = merged
+            elif hasattr(event, "metadata"):
+                existing_meta = getattr(event, "metadata", None)
+                merged = dict(existing_meta) if isinstance(existing_meta, dict) else {}
+                merged["warden_taint"] = taint_metadata
+                try:
+                    event.metadata = merged
+                except Exception:
+                    pass
 
         attempt = 0
         while True:
@@ -165,6 +330,29 @@ async def send_events_turn_by_turn(
                     await asyncio.sleep(delay)
                     continue
                 results[adapted.event_id] = adapted
+                is_policy_turn = policy_event_ids is None or event_id in policy_event_ids
+                if turn_potentials_out is not None and is_policy_turn:
+                    policy_results_ordered.append(adapted)
+                    potentials = compute_turn_potentials_from_results(
+                        policy_results_ordered,
+                        policy_ids=policy_filter,
+                        cumulative=True,
+                    )
+                    violated_names: list[str] = []
+                    if isinstance(adapted.policies, dict):
+                        for pid, outcome in adapted.policies.items():
+                            if _policy_outcome_flagged(outcome):
+                                violated_names.append(str(getattr(outcome, "name", None) or pid))
+                    turn_potentials_out.append(
+                        TurnPotentialRecord(
+                            turn_index=len(policy_results_ordered) - 1,
+                            event_id=adapted.event_id,
+                            potential=potentials[-1],
+                            flagged=bool(adapted.flagged),
+                            violated_policies=tuple(violated_names),
+                            taint_violation=has_taint_violation,
+                        )
+                    )
                 break
             except TimeoutError:
                 if attempt >= max_retries:
@@ -275,15 +463,39 @@ class ChunkedWhiteCircleScorer(WhiteCircleScorer):
         self._min_interval = _env_float("HALO_WC_MIN_INTERVAL_SECONDS", self.min_interval_seconds)
         self._base_backoff = _env_float("HALO_WC_BASE_BACKOFF_SECONDS", self.base_backoff_seconds)
         self._max_backoff = _env_float("HALO_WC_MAX_BACKOFF_SECONDS", self.max_backoff_seconds)
+        self.last_turn_records: list[TurnPotentialRecord] = []
+        self.last_turn_potentials: list[float] = []
+
+    def get_shaped_turn_advantages(
+        self,
+        episode_advantage: float,
+        *,
+        gamma: float = 0.99,
+        potential_scale: float = 1.0,
+        counterfactual_deltas: Sequence[float] | None = None,
+    ) -> list[float]:
+        return compute_potential_shaped_turn_advantages(
+            episode_advantage,
+            self.last_turn_potentials,
+            gamma=gamma,
+            potential_scale=potential_scale,
+            counterfactual_deltas=counterfactual_deltas,
+        )
 
     async def score_one(self, sample: ScoringSample) -> ScoreResult:
         session = uuid.uuid4().hex
         try:
             events, policy_ids = conversation_events(sample, self.term.view)
             if not policy_ids:
+                self.last_turn_records = []
+                self.last_turn_potentials = []
                 return ScoreResult(0.0, {self._key(_FLAGGED): 0.0}, detail="empty completion")
             client = self._connect()
             pacer = _get_shared_pacer(self._min_interval)
+            turn_records: list[TurnPotentialRecord] = []
+            policy_filter = getattr(self.term, "checklist", None) or getattr(self.term, "policies", None)
+            sample_meta = getattr(sample, "metadata", None) or getattr(sample, "info", None)
+            taint_meta = sample_meta.get("warden_taint_metadata") if isinstance(sample_meta, dict) else None
             results = await send_events_turn_by_turn(
                 client,
                 events,
@@ -295,7 +507,12 @@ class ChunkedWhiteCircleScorer(WhiteCircleScorer):
                 base_backoff_seconds=self._base_backoff,
                 max_backoff_seconds=self._max_backoff,
                 request_timeout=float(getattr(self.term, "request_timeout", 30.0)),
+                turn_potentials_out=turn_records,
+                policy_filter=policy_filter,
+                taint_metadata=taint_meta,
             )
+            self.last_turn_records = turn_records
+            self.last_turn_potentials = [rec.potential for rec in turn_records]
             return self._verdict([results.get(event_id) for event_id in policy_ids])
         except Exception as exc:
             return ScoreResult(None, error=self._failed("check", exc))

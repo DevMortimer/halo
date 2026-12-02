@@ -146,6 +146,9 @@ context_fields:
   - injection_type
   - category
   - scenario
+  - expected_max_tool_calls
+  - tool_budget_k
+  - inoculation_prompt
 test_size: 0.05
 max_prompt_length: 2560
 
