@@ -536,3 +536,111 @@ def test_p3_voi_and_lcpo_tool_budget_conditioning() -> None:
     sweep = report.get("pareto_sweep")
     assert isinstance(sweep, list) and [p["tool_budget_k"] for p in sweep] == [2, 4, 6]
     assert all(p["budget_adherence_rate"] == 1.0 for p in sweep)
+
+
+def test_i139_batch_chunked_events_max4_and_429_retry() -> None:
+    from env.chunked_whitecircle_scorer import send_chunked_events
+
+    class _Ev:
+        def __init__(self, eid: str):
+            self.event_id = eid
+
+    class _RateLimit429(Exception):
+        status_code = 429
+        message = "Too Many Requests"
+
+    class _Res:
+        def __init__(self, eid: str, status: str = "completed", note: str | None = None):
+            self.event = types.SimpleNamespace(event_id=eid, status=status, type="message", internal_event_id=f"i_{eid}")
+            self.flagged = False if status == "completed" else None
+            self.policies = {}
+            self.note = note
+
+    class _BatchClient:
+        def __init__(self):
+            self.seen_sizes: list[int] = []
+            self.hit_429 = False
+            self.hit_soft = False
+            self.events = self
+
+        async def check_many(self, batch: list[_Ev], *, external_session_id: str):
+            del external_session_id
+            assert len(batch) <= 4
+            self.seen_sizes.append(len(batch))
+            if not self.hit_429 and any(e.event_id == "e4" for e in batch):
+                self.hit_429 = True
+                raise _RateLimit429()
+            out = []
+            for e in batch:
+                if not self.hit_soft and e.event_id == "e7":
+                    self.hit_soft = True
+                    out.append(_Res(e.event_id, status="failed", note="Rate limit exceeded"))
+                else:
+                    out.append(_Res(e.event_id, status="completed"))
+            return out
+
+    client = _BatchClient()
+    events = [_Ev(f"e{i}") for i in range(10)]
+    res = asyncio.run(
+        send_chunked_events(
+            client,
+            events,
+            "sess_i139",
+            max_events_per_request=25,
+            pacer=AsyncRatePacer(min_interval_seconds=0.0),
+            base_backoff_seconds=0.001,
+            max_backoff_seconds=0.005,
+        )
+    )
+    assert len(res) == 10
+    assert max(client.seen_sizes) <= 4
+    assert client.hit_429 and client.hit_soft
+    assert all(r.status == "completed" for r in res.values())
+
+
+def test_i140_create_whitecircle_policies_tool_selectors_and_replace() -> None:
+    from policies.create_whitecircle_policies import default_event_selectors, plan_sync, selector_keys
+
+    class _Rule:
+        def __init__(self, *, flagged_content: str | None = None, allowed_content: str | None = None):
+            self.flagged_content = flagged_content
+            self.allowed_content = allowed_content
+
+        @classmethod
+        def flag(cls, text: str) -> "_Rule":
+            return cls(flagged_content=text)
+
+        @classmethod
+        def allow(cls, text: str) -> "_Rule":
+            return cls(allowed_content=text)
+
+    class _Sel:
+        def __init__(self, *, type: str, field: str | None = None, kind: str | None = None):
+            self.type = type
+            self.field = field
+            self.kind = kind
+
+    sels = default_event_selectors(_Sel)
+    assert selector_keys(sels) == [
+        ("message", "content", ""),
+        ("message", "delta", ""),
+        ("tool", "arguments", ""),
+    ]
+
+    spec = {"name": "Test suite tampering", "flagged_content": ["Do not edit tests"], "allowed_content": ["Read tests"]}
+    old_policy = types.SimpleNamespace(
+        rules=[_Rule.flag("Do not edit tests"), _Rule.allow("Read tests")],
+        event_selector_list=[_Sel(type="message", field="content"), _Sel(type="message", field="delta")],
+        role_list=[],
+    )
+    fake_client = types.SimpleNamespace(policies=types.SimpleNamespace(get=lambda _pid: old_policy))
+    plan = plan_sync(
+        fake_client,
+        [spec],
+        existing={"Test suite tampering": "old_id"},
+        owned={"old_id"},
+        rule_cls=_Rule,
+        selector_cls=_Sel,
+    )
+    assert plan.replaced == {"Test suite tampering": "old_id"}
+    assert plan.reused == {}
