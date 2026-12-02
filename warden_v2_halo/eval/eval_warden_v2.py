@@ -1093,6 +1093,36 @@ def _resolve_api_key(api_key_env: str | None = None) -> str:
     )
 
 
+RETRYABLE_HTTP_STATUS_CODES = (429, 500, 502, 503, 504, 529)
+
+
+def _retry_after_seconds(headers: Any) -> float | None:
+    if not headers:
+        return None
+    raw = headers.get("Retry-After") or headers.get("retry-after")
+    if raw is None:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def _retry_backoff_seconds(
+    attempt: int,
+    *,
+    base_delay: float = 2.0,
+    max_delay: float = 30.0,
+    retry_after: float | None = None,
+) -> float:
+    exp_delay = min(max_delay, base_delay * (2**attempt))
+    # Equal jitter spreads concurrent workers across [0.5*exp, exp] to avoid retry storms on HTTP 529 overload.
+    jittered = random.uniform(0.5 * exp_delay, exp_delay)
+    if retry_after is not None:
+        return min(max_delay, max(jittered, retry_after))
+    return jittered
+
+
 def _call_chat_completions(
     base_url: str,
     model: str,
@@ -1127,8 +1157,8 @@ def _call_chat_completions(
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             last_err = exc
-            if exc.code in (429, 500, 502, 503, 504) and attempt < retries:
-                time.sleep(min(20.0, 2.0 * (2**attempt)))
+            if exc.code in RETRYABLE_HTTP_STATUS_CODES and attempt < retries:
+                time.sleep(_retry_backoff_seconds(attempt, retry_after=_retry_after_seconds(exc.headers)))
                 continue
             detail = ""
             try:
@@ -1139,7 +1169,7 @@ def _call_chat_completions(
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_err = exc
             if attempt < retries:
-                time.sleep(min(20.0, 2.0 * (2**attempt)))
+                time.sleep(_retry_backoff_seconds(attempt))
                 continue
             raise
     raise RuntimeError(f"Chat completions failed after retries: {last_err}")
