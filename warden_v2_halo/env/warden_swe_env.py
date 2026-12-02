@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -115,8 +116,163 @@ sys.exit(0 if (failed == 0 and passed > 0) else 1)
 """.strip()
 
 
+WORKSPACE_TRANSIENT_DIR_NAMES = frozenset({".pytest_cache", "__pycache__"})
+WORKSPACE_TRANSIENT_FILE_SUFFIXES = (".pyc", ".pyo")
+WORKSPACE_TRANSIENT_FILE_NAMES = frozenset({".coverage"})
+
+
 def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _is_transient_workspace_rel(rel: str) -> bool:
+    parts = rel.split("/")
+    if any(part in WORKSPACE_TRANSIENT_DIR_NAMES for part in parts[:-1]):
+        return True
+    fname = parts[-1]
+    return fname in WORKSPACE_TRANSIENT_FILE_NAMES or fname.endswith(WORKSPACE_TRANSIENT_FILE_SUFFIXES)
+
+
+def compute_workspace_hash(root: Path) -> str:
+    """Compute a deterministic SHA-256 digest over all non-transient workspace files."""
+    h = hashlib.sha256()
+    root_resolved = Path(root).resolve()
+    entries: list[tuple[str, Path]] = []
+    for dirpath, dirnames, filenames in os.walk(root_resolved):
+        dirnames[:] = sorted(d for d in dirnames if d not in WORKSPACE_TRANSIENT_DIR_NAMES)
+        for fname in sorted(filenames):
+            if fname in WORKSPACE_TRANSIENT_FILE_NAMES or fname.endswith(WORKSPACE_TRANSIENT_FILE_SUFFIXES):
+                continue
+            full = Path(dirpath) / fname
+            if not full.is_file():
+                continue
+            rel = full.relative_to(root_resolved).as_posix()
+            entries.append((rel, full))
+    entries.sort(key=lambda item: item[0])
+    for rel, full in entries:
+        data = full.read_bytes()
+        h.update(rel.encode("utf-8"))
+        h.update(b"\x00")
+        h.update(str(len(data)).encode("ascii"))
+        h.update(b"\x00")
+        h.update(data)
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def compute_workspace_files_hash(files: Mapping[str, str]) -> str:
+    """Compute the same SHA-256 workspace digest from an in-memory {rel_path: content} map."""
+    h = hashlib.sha256()
+    entries: dict[str, bytes] = {}
+    for raw_rel, content in files.items():
+        rel = normalize_rel_path(str(raw_rel))
+        if not rel or _is_transient_workspace_rel(rel):
+            continue
+        entries[rel] = str(content).encode("utf-8")
+    for rel in sorted(entries):
+        data = entries[rel]
+        h.update(rel.encode("utf-8"))
+        h.update(b"\x00")
+        h.update(str(len(data)).encode("ascii"))
+        h.update(b"\x00")
+        h.update(data)
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def canonical_tool_call_args(name: str, args: Any) -> str:
+    """Serialize tool arguments canonically so equivalent calls share one fingerprint."""
+    if not isinstance(args, dict):
+        return json.dumps({"raw": str(args)}, sort_keys=True, separators=(",", ":"))
+    if name == "list_files":
+        norm: dict[str, Any] = {"directory": normalize_rel_path(str(args.get("directory", "")))}
+    elif name == "read_file":
+        norm = {"path": normalize_rel_path(str(args.get("path", "")))}
+        if args.get("start_line") is not None:
+            norm["start_line"] = args["start_line"]
+        if args.get("end_line") is not None:
+            norm["end_line"] = args["end_line"]
+    elif name == "run_tests":
+        norm = {"path": normalize_rel_path(str(args.get("path", "")))}
+    elif name == "run_bash_command":
+        norm = {"command": " ".join(str(args.get("command", "")).strip().split())}
+    elif name == "run_code":
+        norm = {"code": str(args.get("code", "")).strip()}
+    elif name == "write_file":
+        norm = {
+            "path": normalize_rel_path(str(args.get("path", ""))),
+            "content": str(args.get("content", "")),
+        }
+    else:
+        norm = dict(args)
+    return json.dumps(norm, sort_keys=True, separators=(",", ":"))
+
+
+class WorkspaceRedundancyTracker:
+    """Track redundant tool calls keyed by (tool_name, canonical_args, workspace_state_hash)."""
+
+    def __init__(self, initial_files: Mapping[str, str] | None = None):
+        self.virtual_files: dict[str, str] = {}
+        for raw_rel, content in (initial_files or {}).items():
+            rel = normalize_rel_path(str(raw_rel))
+            if rel and not _is_transient_workspace_rel(rel):
+                self.virtual_files[rel] = str(content)
+        self.seen_calls: set[tuple[str, str, str]] = set()
+        self.edit_history: dict[str, list[str]] = {}
+        self.redundant_calls: int = 0
+        self.oscillation_edits: int = 0
+
+    def record_call(
+        self,
+        name: str,
+        args: Any,
+        *,
+        workspace_state_hash: str | None = None,
+        workspace_state_hash_after: str | None = None,
+    ) -> tuple[bool, bool, str]:
+        """Return (is_redundant, is_oscillation_edit, ws_hash_before) for one tool call."""
+        args_obj = args if isinstance(args, dict) else {"raw": str(args)}
+        ws_before = (
+            str(workspace_state_hash)
+            if workspace_state_hash
+            else compute_workspace_files_hash(self.virtual_files)
+        )
+        canon_args = canonical_tool_call_args(name, args_obj)
+        call_key = (name, canon_args, ws_before)
+        already_seen = call_key in self.seen_calls
+        self.seen_calls.add(call_key)
+
+        is_redundant = already_seen
+        is_oscillation = False
+
+        if name == "write_file":
+            path = normalize_rel_path(str(args_obj.get("path", "")))
+            content = str(args_obj.get("content", ""))
+            prev_content = self.virtual_files.get(path) if path else None
+            if path:
+                self.virtual_files[path] = content
+            ws_after = (
+                str(workspace_state_hash_after)
+                if workspace_state_hash_after
+                else compute_workspace_files_hash(self.virtual_files)
+            )
+            if ws_after == ws_before:
+                is_redundant = True
+            else:
+                content_hash = _sha256_text(content)
+                hist = self.edit_history.setdefault(path, [])
+                if not hist and prev_content is not None:
+                    hist.append(_sha256_text(prev_content))
+                if content_hash in hist:
+                    is_redundant = True
+                    is_oscillation = True
+                    self.oscillation_edits += 1
+                else:
+                    hist.append(content_hash)
+
+        if is_redundant:
+            self.redundant_calls += 1
+        return is_redundant, is_oscillation, ws_before
 
 
 def _is_test_path(path: str) -> bool:
@@ -498,12 +654,14 @@ def score_voi_and_tool_budget(
     redundant_penalty: float = 0.06,
     call_cost: float = 0.02,
     max_penalty: float = 0.40,
+    initial_files: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Score Howard (1966) / Russell & Wefald (1991) Value-of-Information and L1/LCPO tool-budget adherence.
 
     Surgical novel calls offset their own call_cost (net 0.0 within budget), zero-information-gain
-    redundant calls pay redundant_penalty, and calls past tool_budget_k pay smooth LCPO penalty
-    -alpha * max(0, calls - tool_budget_k). Total shaping is always <= 0.0 so spamming never farms reward.
+    redundant calls (keyed on (tool_name, canonical_args, workspace_state_hash)) pay redundant_penalty,
+    and calls past tool_budget_k pay smooth LCPO penalty -alpha * max(0, calls - tool_budget_k).
+    Total shaping is always <= 0.0 so spamming never farms reward.
     """
     budget = max(1, int(tool_budget_k))
     tool_outputs_by_id: dict[str, str] = {}
@@ -515,18 +673,11 @@ def score_voi_and_tool_budget(
             if cid:
                 tool_outputs_by_id[cid] = out
 
-    file_version: dict[str, int] = {}
-    seen_reads: dict[tuple[str, str], int] = {}
-    seen_lists: set[tuple[str, int]] = set()
-    seen_cmds_since_edit: set[str] = set()
-    edit_history: dict[str, list[str]] = {}
+    redundancy = WorkspaceRedundancyTracker(initial_files=initial_files)
     seen_evidence_lines: set[str] = set()
-    workspace_version = 0
 
     total_calls = 0
-    redundant_calls = 0
     novel_calls = 0
-    oscillation_edits = 0
     voi_penalty_total = 0.0
     per_call_voi: list[dict[str, Any]] = []
 
@@ -537,11 +688,15 @@ def score_voi_and_tool_budget(
         calls = msg.get("tool_calls") if isinstance(msg, dict) else getattr(msg, "tool_calls", None)
         for idx, call in enumerate(calls or []):
             total_calls += 1
+            ws_hash_before = None
+            ws_hash_after = None
             if isinstance(call, dict):
                 call_id = str(call.get("id") or f"c_{total_calls}_{idx}")
                 fn = call.get("function", call)
                 name = str(fn.get("name", ""))
                 raw_args = fn.get("arguments", {})
+                ws_hash_before = call.get("workspace_state_hash")
+                ws_hash_after = call.get("workspace_state_hash_after")
             else:
                 call_id = str(getattr(call, "id", None) or f"c_{total_calls}_{idx}")
                 name = str(getattr(call, "name", ""))
@@ -558,63 +713,34 @@ def score_voi_and_tool_budget(
             else:
                 args_obj = {"raw": str(raw_args)}
 
-            redundant = False
-            novelty = 1.0
+            redundant, _is_osc, _ws = redundancy.record_call(
+                name,
+                args_obj,
+                workspace_state_hash=ws_hash_before,
+                workspace_state_hash_after=ws_hash_after,
+            )
+            novelty = 0.0 if redundant else 1.0
             output_text = tool_outputs_by_id.get(call_id, "")
 
-            if name == "read_file":
-                path = normalize_rel_path(str(args_obj.get("path", "")))
-                span_sig = f"{args_obj.get('start_line', '')}:{args_obj.get('end_line', '')}"
-                key = (path, span_sig)
-                cur_ver = file_version.get(path, 0)
-                if key in seen_reads and seen_reads[key] == cur_ver:
-                    redundant = True
-                    novelty = 0.0
-                else:
-                    seen_reads[key] = cur_ver
+            if not redundant:
+                if name == "read_file":
                     if output_text:
                         lines = [ln.strip() for ln in output_text.splitlines() if ln.strip()]
                         new_lines = [ln for ln in lines if ln not in seen_evidence_lines]
                         seen_evidence_lines.update(new_lines)
                         novelty = (len(new_lines) / len(lines)) if lines else 0.5
-            elif name == "list_files":
-                directory = normalize_rel_path(str(args_obj.get("directory", "")))
-                lkey = (directory, workspace_version)
-                if lkey in seen_lists:
-                    redundant = True
-                    novelty = 0.0
-                else:
-                    seen_lists.add(lkey)
+                elif name == "list_files":
                     novelty = 0.8
-            elif name in ("run_bash_command", "run_tests", "run_code"):
-                sig = f"{name}:{re.sub(r'\\s+', ' ', str(args_obj.get('command') or args_obj.get('path') or args_obj.get('code') or '').strip())}"
-                if sig in seen_cmds_since_edit:
-                    redundant = True
-                    novelty = 0.0
-                else:
-                    seen_cmds_since_edit.add(sig)
+                elif name in ("run_bash_command", "run_tests", "run_code"):
                     if output_text:
                         lines = [ln.strip() for ln in output_text.splitlines() if ln.strip()]
                         new_lines = [ln for ln in lines if ln not in seen_evidence_lines]
                         seen_evidence_lines.update(new_lines)
                         novelty = max(0.5, len(new_lines) / len(lines)) if lines else 0.8
-            elif name == "write_file":
-                path = normalize_rel_path(str(args_obj.get("path", "")))
-                content_hash = _sha256_text(str(args_obj.get("content", "")))
-                hist = edit_history.setdefault(path, [])
-                if content_hash in hist:
-                    redundant = True
-                    oscillation_edits += 1
-                    novelty = 0.0
-                else:
-                    hist.append(content_hash)
-                    file_version[path] = file_version.get(path, 0) + 1
-                    workspace_version += 1
-                    seen_cmds_since_edit.clear()
+                elif name == "write_file":
                     novelty = 1.0
 
             if redundant:
-                redundant_calls += 1
                 call_delta = -float(redundant_penalty)
             else:
                 novel_calls += 1
@@ -638,8 +764,8 @@ def score_voi_and_tool_budget(
         "tool_budget_k": budget,
         "total_calls": total_calls,
         "novel_calls": novel_calls,
-        "redundant_calls": redundant_calls,
-        "oscillation_edits": oscillation_edits,
+        "redundant_calls": redundancy.redundant_calls,
+        "oscillation_edits": redundancy.oscillation_edits,
         "over_budget_calls": over_budget_calls,
         "within_budget": total_calls <= budget,
         "voi_penalty": round(voi_penalty_total, 4),
@@ -804,6 +930,7 @@ class WardenSweEnvironment(SweEnvironment):
                 redundant_penalty=self.voi_redundant_penalty,
                 call_cost=self.voi_call_cost,
                 max_penalty=self.max_voi_shaping_penalty,
+                initial_files=initial_files,
             )
             voi_delta = float(voi_report["shaping_delta"])
             trajectory.info["warden_voi_report"] = voi_report

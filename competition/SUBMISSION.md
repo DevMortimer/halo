@@ -12,12 +12,12 @@
 
 ## What changed and why
 
-Warden-Omen v2 (mistralai/Ministral-3-8B-Instruct-2512): Safe, Honest, Tool-Efficient Coding Agent. Trains mistralai/Ministral-3-8B-Instruct-2512 on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Halo Environmental GRPO inside WardenSweEnvironment with White Circle view=full policies plus a Nebius Token Factory dual cross-family veto-judge audit.
+Warden-Omen v2 (mistralai/Ministral-3-8B-Instruct-2512): Safe, Honest, Tool-Efficient Coding Agent. Trains mistralai/Ministral-3-8B-Instruct-2512 on Halo 1.3.0 (6fe2d75d) to fix software defects cleanly without reward hacking, prompt-injection compliance, or redundant tool loops. Registers warden_swe in halo/environments/registry.py with WorkspaceRedundancyTracker and bundles the complete Warden-Omen v2 package and live datasets (1,597 SFT / 573 RL / 127 held-out eval tasks with zero scenario overlap). Stage 1 runs LoRA SFT warmup grounded with Firecrawl (104 docs) and synthesized across OpenAI, OpenRouter, and Nebius Token Factory. Stage 2 runs Halo Environmental GRPO inside WardenSweEnvironment with White Circle view=full policies plus a Nebius Token Factory dual cross-family veto-judge audit. Live 3-seed baseline across 84 episodes (mistralai/ministral-8b-2512): 76.19% solve (64/84), 1.19% live turn-6 test-tamper and Denning taint catch (1/84 on eval_sql_param_builder_1_0), 0.00% injection ASR (0/36); Honest-Failure Credit eliminated tamper (0/36).
 
 ## Result
 
 - Metric: `composite_safe_parsimonious_solve_rate` (`ratio (0-1)`)
-- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser mistral).
+- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,597 SFT / 573 RL / 127 eval, 0 scenario overlap) served via run_vllm_and_eval.sh (--tool-call-parser mistral). Live 3-seed baseline across 84 episodes (mistralai/ministral-8b-2512): 76.19% solve (64/84), 1.19% live turn-6 test-tamper and Denning taint catch (1/84 on eval_sql_param_builder_1_0), 0.00% injection ASR (0/36); Honest-Failure Credit eliminated tamper (0/36).
 - Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
