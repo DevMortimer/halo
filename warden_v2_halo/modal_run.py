@@ -45,6 +45,15 @@ TRACK_RECIPES = {
         "tool_parser": "hermes",
         "extra_vllm_flags": (),
     },
+    "ft-mistral": {
+        "base_model": "mistralai/Ministral-3-8B-Instruct-2512",
+        "default_checkpoint": "DevMortimer/warden-omen-v2-ministral3-8b",
+        "sft": "recipes/ministral3_8b_sft_warmup.yaml",
+        "env-grpo": "recipes/ministral3_8b_env_grpo_whitecircle.yaml",
+        "default_gpu": "H100",
+        "tool_parser": "mistral",
+        "extra_vllm_flags": (),
+    },
     "ft-gemma": {
         "base_model": "google/gemma-4-26B-A4B-it",
         "default_checkpoint": "DevMortimer/warden-omen-v2-gemma4-26b-a4b",

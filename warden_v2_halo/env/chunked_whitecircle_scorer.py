@@ -26,6 +26,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_EVENTS_PER_REQUEST = 1
+MAX_BATCH_EVENTS_PER_REQUEST = 4
 DEFAULT_MIN_INTERVAL_SECONDS = 0.25
 DEFAULT_BASE_BACKOFF_SECONDS = 1.0
 DEFAULT_MAX_BACKOFF_SECONDS = 16.0
@@ -398,21 +399,100 @@ async def send_chunked_events(
     base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
     max_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
     request_timeout: float = 30.0,
+    use_batch_endpoint: bool = False,
 ) -> dict[str, AdaptedEventResult]:
-    """Compatibility wrapper forwarding to turn-by-turn single-event POST /api/event scoring."""
-    del max_events_per_request
-    return await send_events_turn_by_turn(
-        client,
-        events,
-        external_session_id,
-        policy_event_ids=policy_event_ids,
-        skip_context_events=skip_context_events,
-        pacer=pacer,
-        max_retries=max_retries,
-        base_backoff_seconds=base_backoff_seconds,
-        max_backoff_seconds=max_backoff_seconds,
-        request_timeout=request_timeout,
-    )
+    """Send events safely without hitting White Circle's 4 events/sec burst cap.
+
+    Prefers single-event POST /api/event (client.events.check) when available.
+    When use_batch_endpoint=True or only batch POST /api/events (client.events.check_many)
+    is available, chunks batches to <=4 events per call with pacing and 429/soft-limit retries.
+    """
+    events_api = getattr(client, "events", None)
+    has_single = callable(getattr(events_api, "check", None))
+    has_batch = callable(getattr(events_api, "check_many", None))
+    if has_single and not use_batch_endpoint:
+        return await send_events_turn_by_turn(
+            client,
+            events,
+            external_session_id,
+            policy_event_ids=policy_event_ids,
+            skip_context_events=skip_context_events,
+            pacer=pacer,
+            max_retries=max_retries,
+            base_backoff_seconds=base_backoff_seconds,
+            max_backoff_seconds=max_backoff_seconds,
+            request_timeout=request_timeout,
+        )
+    if not has_batch:
+        raise AttributeError("White Circle client.events exposes neither check() nor check_many()")
+
+    batch_size = min(MAX_BATCH_EVENTS_PER_REQUEST, max(1, int(max_events_per_request)))
+    active_pacer = pacer or AsyncRatePacer(DEFAULT_MIN_INTERVAL_SECONDS)
+    results: dict[str, AdaptedEventResult] = {}
+
+    for batch in chunk_events(events, batch_size):
+        pending = list(batch)
+        attempt = 0
+        while pending:
+            await active_pacer.wait_turn()
+            try:
+                async with asyncio.timeout(request_timeout):
+                    raw_batch = await events_api.check_many(pending, external_session_id=external_session_id)
+                raw_items = getattr(raw_batch, "events", raw_batch)
+                if isinstance(raw_items, dict):
+                    raw_list = list(raw_items.values())
+                else:
+                    raw_list = list(raw_items)
+                retry_pending: list[Any] = []
+                for ev_obj, raw_item in zip(pending, raw_list):
+                    eid = str(getattr(ev_obj, "event_id", None) or "")
+                    adapted = adapt_single_event_result(raw_item, fallback_event_id=eid)
+                    if _is_soft_rate_limit(adapted) and attempt < max_retries:
+                        retry_pending.append(ev_obj)
+                    else:
+                        results[adapted.event_id] = adapted
+                if not retry_pending:
+                    break
+                exp_delay = min(max_backoff_seconds, base_backoff_seconds * (2**attempt))
+                delay = exp_delay + random.uniform(0.0, 0.25 * exp_delay)
+                logger.warning(
+                    "White Circle /api/events returned soft rate limit on %d events; retry %d/%d in %.2fs",
+                    len(retry_pending),
+                    attempt + 1,
+                    max_retries,
+                    delay,
+                )
+                pending = retry_pending
+                attempt += 1
+                await asyncio.sleep(delay)
+            except TimeoutError:
+                if attempt >= max_retries:
+                    raise TimeoutError(f"POST /api/events timed out after {request_timeout:g}s") from None
+                delay = min(max_backoff_seconds, base_backoff_seconds * (2**attempt))
+                attempt += 1
+                await asyncio.sleep(delay)
+            except Exception as exc:
+                status_code = getattr(exc, "status_code", None)
+                if status_code in _RETRYABLE_STATUS_CODES and attempt < max_retries:
+                    retry_after = _retry_after_seconds(exc)
+                    exp_delay = min(max_backoff_seconds, base_backoff_seconds * (2**attempt))
+                    jitter = random.uniform(0.0, 0.25 * exp_delay)
+                    delay = max(retry_after or 0.0, exp_delay + jitter)
+                    logger.warning(
+                        "White Circle POST /api/events answered HTTP %s; retry %d/%d in %.2fs",
+                        status_code,
+                        attempt + 1,
+                        max_retries,
+                        delay,
+                    )
+                    attempt += 1
+                    await asyncio.sleep(delay)
+                    continue
+                if status_code is not None:
+                    msg = str(getattr(exc, "message", exc))[:_ERROR_BODY_CHARS]
+                    raise RuntimeError(f"POST /api/events answered {status_code}: {msg}") from None
+                raise
+    return results
 
 
 _SHARED_PACER: AsyncRatePacer | None = None

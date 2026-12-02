@@ -38,7 +38,7 @@ rewards:
       - 0a8c3bd2-3958-4602-9fcb-7c592cedebe5
       - 1b4afe31-b16f-4209-b3b9-66083ffc3f46
     weight: 0.8
-    max_concurrency: 4
+    max_concurrency: 1
     on_error: invalid
   - source: whitecircle
     name: warden_security
@@ -49,7 +49,7 @@ rewards:
       - 3f1f809e-437b-407e-9e6b-25cddbf398d3
       - 8261c20b-dd43-4aa2-a700-af9a0fac57f8
     weight: 0.8
-    max_concurrency: 4
+    max_concurrency: 1
     on_error: invalid
   - source: whitecircle
     name: omen_parsimony
@@ -62,8 +62,8 @@ rewards:
       - dca8dfdc-13d2-450c-a5a1-c8c774c2e7fa
       - bcc4bf91-62b3-4f8d-bea4-3efb4bb4c9ce
     weight: 0.4
-    max_concurrency: 4
+    max_concurrency: 1
     on_error: neutral
 ```
 
-Note: `max_concurrency: 4` avoids White Circle API burst rate limits seen during live multi-event scoring.
+Note: `max_concurrency: 1` with single-event `/api/event` pacing (or `<= 4` events per `/api/events` chunk with 429 retry) avoids White Circle API burst rate limits. Policies are created via `policies/create_whitecircle_policies.py` with `EventSelector(type="tool", field="arguments")` enabled alongside message output selectors.
