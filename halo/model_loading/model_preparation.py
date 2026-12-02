@@ -41,6 +41,7 @@ from halo.models.attention.selection import (
     verify_live_sinks_carried,
 )
 from halo.models.families.inkling2 import apply_inkling2_patches
+from halo.models.families.mistral4 import apply_mistral4_patches
 from halo.models.families.muse_spark import apply_muse_spark_patches
 from halo.models.families.nemotron_h import apply_nemotron_h_patches
 from halo.models.families.qwen4_exp.forwards import apply_qwen4_exp_patches, verify_qwen4_exp_patched
@@ -101,7 +102,7 @@ def resolve_auto_model_class(model_config, *, text_only: bool = False):
         ]
         if len(masquerades) == len(declared):
             detail = (
-                f"{masquerades[0][0]} points AutoModelForCausalLM at {masquerades[0][1]!r} — the multimodal "
+                f"{masquerades[0][0]} points AutoModelForCausalLM at {masquerades[0][1]!r} - the multimodal "
                 f"conditional-generation class itself, not a text-only sibling"
                 if masquerades
                 else "transformers maps no text-only *ForCausalLM class for this family"
@@ -194,6 +195,9 @@ def apply_family_patches(model_config, attn_implementation: str | None) -> str |
     # Else its router matmuls fp32 hidden states against the weight the run dtype cast to bf16.
     if model_type_matches(model_config, "inkling2"):
         apply_inkling2_patches()
+    # Fused Triton MLA/GQA RoPE + Llama-4 log query scale, RMSNorm/Add-RMSNorm, SwiGLU, LoRA, and chunked FLCE.
+    if model_type_matches(model_config, "mistral4") or model_type_matches(model_config, "ministral3"):
+        apply_mistral4_patches()
     # Else its residual gates, which transformers keeps in fp32, mix the residual stream in bf16 after the run dtype cast.
     if model_type_matches(model_config, "muse_spark"):
         apply_muse_spark_patches()

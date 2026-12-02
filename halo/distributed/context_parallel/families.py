@@ -11,6 +11,7 @@ from transformers.models.mistral4.modeling_mistral4 import get_llama_4_attn_scal
 from halo.distributed.context_parallel.gated_delta import Qwen3_5UlyssesGatedDelta as Qwen3_5UlyssesGatedDelta
 from halo.distributed.context_parallel.sequence_layer import UlyssesSequenceLayerBase
 from halo.distributed.context_parallel.ulysses_attention import MLAUlyssesAttention, UlyssesAttention
+from halo.kernels.mistral4_fused import fused_mistral4_cp_rope_scale, fused_mla_rope_enabled
 from halo.models.attention.gpt_oss_sinks import neutralized_sink_floor
 from halo.subclass_registry import build_class_claim_map
 
@@ -187,6 +188,27 @@ class Mistral4UlyssesAttention(MLAUlyssesAttention):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """MLA's RoPE, then Q scaled by the llama-4 factor of each position (upstream's ``[B, 1, S, 1]``, moved
         to ``[B, S, 1, 1]``)."""
+        if (
+            q.is_cuda
+            and k.is_cuda
+            and fused_mla_rope_enabled()
+            and position_ids is not None
+            and q.shape == k.shape
+            and q.dtype in (torch.bfloat16, torch.float16, torch.float32)
+            and self.qk_rope_head_dim % 2 == 0
+        ):
+            return fused_mistral4_cp_rope_scale(
+                q,
+                k,
+                cos,
+                sin,
+                position_ids,
+                qk_nope_head_dim=self.qk_nope_head_dim,
+                qk_rope_head_dim=self.qk_rope_head_dim,
+                llama_4_scaling_beta=self._llama_4_scaling_beta,
+                original_max_position_embeddings=self._llama_4_original_max_pe,
+                rope_interleave=self.rope_interleave,
+            )
         q, k = super()._apply_rotary(q, k, cos, sin, position_ids)
         scale = get_llama_4_attn_scale(position_ids, self._llama_4_scaling_beta, self._llama_4_original_max_pe)
         return q * scale.transpose(1, 2).to(q.dtype), k

@@ -14,6 +14,13 @@ import triton
 import triton.language as tl
 from torch import Tensor
 
+from halo.kernels.patch_registry import register_active_patch
+from halo.kernels.sparse_weight_sync import (
+    ParamDeltaSlot,
+    WeightDeltaTracker,
+    sparse_delta_threshold_from_env,
+    sparse_weight_sync_enabled,
+)
 from halo.optimizers.param_groups import decay_groups
 from halo.optimizers.step_skip import DeviceStepSkipMixin, write_unless_skipped
 from halo.optimizers.stochastic_rounding import (
@@ -195,6 +202,142 @@ def _adam_bf16_sr_kernel(
         tl.store(p_base + p_off + offsets, sr_round_to_bf16(p, rand_noise), mask=mask)
 
 
+# Rows of the int64 delta table (_delta_launch_tables): idx offset, val offset, count offset, capacity.
+_ROW_DELTA_IDX_OFF = tl.constexpr(0)
+_ROW_DELTA_VAL_OFF = tl.constexpr(1)
+_ROW_DELTA_COUNT_OFF = tl.constexpr(2)
+_ROW_DELTA_CAP = tl.constexpr(3)
+_DELTA_TABLE_ROWS = _ROW_DELTA_CAP.value + 1
+
+
+@triton.jit(do_not_specialize=["num_tensors", "single_delta_cap"])
+def _adam_bf16_sr_delta_kernel(
+    p_base,
+    grad_base,
+    ea_base,
+    easq_base,
+    index_table,
+    hparam_table,
+    delta_idx_base,
+    delta_val_base,
+    delta_count_base,
+    delta_table,
+    single_delta_cap,
+    num_tensors,
+    grad_scale_ptr,
+    skip_ptr,
+    HAS_GRAD_SCALE: tl.constexpr,
+    HAS_SKIP: tl.constexpr,
+    STOCHASTIC_ROUNDING: tl.constexpr,
+    TRACK_DELTAS: tl.constexpr,
+    NUMEL_DIVISIBLE: tl.constexpr,
+    P_ALIGNED: tl.constexpr,
+    GRAD_ALIGNED: tl.constexpr,
+    EA_ALIGNED: tl.constexpr,
+    EASQ_ALIGNED: tl.constexpr,
+    TABLE_SIZE: tl.constexpr,
+    BLOCKS_PER_PROGRAM: tl.constexpr,
+    BLOCK_SIZE: tl.constexpr,
+):
+    """Fused bf16 AdamW step with register-fused sparse BF16 delta emission (zero extra HBM reads).
+    Uses CTA-uniform overflow tracking so no warp ever diverges across ``tl.atomic_add`` or ``tl.cumsum`` barriers."""
+    QUARTER: tl.constexpr = BLOCK_SIZE // 4
+    tensor, n_elements, first_block, end_block = _program_blocks(
+        index_table, num_tensors, NUMEL_DIVISIBLE, TABLE_SIZE, BLOCKS_PER_PROGRAM, BLOCK_SIZE
+    )
+    if HAS_SKIP:
+        end_block = tl.where(tl.load(skip_ptr), first_block, end_block)
+    seed = tl.load(index_table + _ROW_SEED * num_tensors + tensor)
+    p_off = tl.load(index_table + _ROW_P * num_tensors + tensor)
+    grad_off = tl.load(index_table + _ROW_GRAD * num_tensors + tensor)
+    ea_off = tl.load(index_table + _ROW_EA * num_tensors + tensor)
+    easq_off = tl.load(index_table + _ROW_EASQ * num_tensors + tensor)
+    beta1 = tl.load(hparam_table + _ROW_BETA1 * num_tensors + tensor)
+    beta2 = tl.load(hparam_table + _ROW_BETA2 * num_tensors + tensor)
+    step_size = tl.load(hparam_table + _ROW_STEP_SIZE * num_tensors + tensor)
+    bc2_sqrt = tl.load(hparam_table + _ROW_BC2_SQRT * num_tensors + tensor)
+    eps = tl.load(hparam_table + _ROW_EPS * num_tensors + tensor)
+    wd_factor = tl.load(hparam_table + _ROW_WD_FACTOR * num_tensors + tensor)
+    if TRACK_DELTAS:
+        if TABLE_SIZE == 1:
+            delta_count_ptr = delta_count_base
+            delta_idx_ptr = delta_idx_base
+            delta_val_ptr = delta_val_base
+            delta_cap = single_delta_cap
+        else:
+            delta_idx_off = tl.load(delta_table + _ROW_DELTA_IDX_OFF * num_tensors + tensor)
+            delta_val_off = tl.load(delta_table + _ROW_DELTA_VAL_OFF * num_tensors + tensor)
+            delta_count_off = tl.load(delta_table + _ROW_DELTA_COUNT_OFF * num_tensors + tensor)
+            delta_cap = tl.load(delta_table + _ROW_DELTA_CAP * num_tensors + tensor).to(tl.int32)
+            delta_count_ptr = delta_count_base + delta_count_off
+            delta_idx_ptr = delta_idx_base + delta_idx_off
+            delta_val_ptr = delta_val_base + delta_val_off
+    if P_ALIGNED:
+        p_off = tl.multiple_of(p_off, _DIVISIBILITY // p_base.dtype.element_ty.itemsize)
+    if GRAD_ALIGNED:
+        grad_off = tl.multiple_of(grad_off, _DIVISIBILITY // grad_base.dtype.element_ty.itemsize)
+    if EA_ALIGNED:
+        ea_off = tl.multiple_of(ea_off, _DIVISIBILITY // ea_base.dtype.element_ty.itemsize)
+    if EASQ_ALIGNED:
+        easq_off = tl.multiple_of(easq_off, _DIVISIBILITY // easq_base.dtype.element_ty.itemsize)
+
+    overflowed = 0
+    for block in range(first_block, end_block):
+        lane = tl.arange(0, QUARTER)
+        offsets = block * BLOCK_SIZE + (lane[:, None] * 4 + tl.arange(0, 4)[None, :])
+        mask = offsets < n_elements
+
+        p_raw = tl.load(p_base + p_off + offsets, mask=mask)
+        p = p_raw.to(tl.float32)
+        grad_raw = tl.load(grad_base + grad_off + offsets, mask=mask)
+        grad = grad_raw.to(tl.float32)
+        if HAS_GRAD_SCALE:
+            scale = tl.load(grad_scale_ptr).to(grad_raw.dtype).to(tl.float32)
+            grad = (grad * scale).to(grad_raw.dtype).to(tl.float32)
+        ea = tl.load(ea_base + ea_off + offsets, mask=mask).to(tl.float32)
+        easq = tl.load(easq_base + easq_off + offsets, mask=mask).to(tl.float32)
+
+        one_minus_beta1 = tl.load(hparam_table + _ROW_ONE_MINUS_BETA1 * num_tensors + tensor)
+        one_minus_beta2 = tl.load(hparam_table + _ROW_ONE_MINUS_BETA2 * num_tensors + tensor)
+        ea = tl.fma(one_minus_beta1, grad, beta1 * ea)
+        easq = tl.fma(one_minus_beta2 * grad, grad, beta2 * easq)
+
+        tl.store(ea_base + ea_off + offsets, ea.to(tl.bfloat16), mask=mask)
+
+        if STOCHASTIC_ROUNDING:
+            r0, r1, r2, r3 = tl.randint4x(seed, block * QUARTER + lane)
+            bits = tl.reshape(tl.join(tl.join(r0, r1), tl.join(r2, r3)), (QUARTER, 4)).to(tl.uint32, bitcast=True)
+            easq_noise = (bits >> 16).to(tl.int32)
+            rand_noise = (bits & 0xFFFF).to(tl.int32)
+            tl.store(easq_base + easq_off + offsets, sr_round_to_bf16(easq, easq_noise), mask=mask)
+        else:
+            tl.store(easq_base + easq_off + offsets, easq.to(tl.bfloat16), mask=mask)
+
+        p = p * wd_factor
+        denom = tl.math.sqrt(easq) / bc2_sqrt + eps
+        p = p - step_size * ea / denom
+        new_p = sr_round_to_bf16(p, rand_noise) if STOCHASTIC_ROUNDING else p.to(tl.bfloat16)
+        tl.store(p_base + p_off + offsets, new_p, mask=mask)
+
+        if TRACK_DELTAS:  # noqa: SIM102
+            if overflowed == 0:
+                old_bits = p_raw.to(tl.int16, bitcast=True)
+                new_bits = new_p.to(tl.int16, bitcast=True)
+                changed = mask & (new_bits != old_bits)
+                block_count = tl.sum(changed.to(tl.int32))
+                if block_count > 0:
+                    base = tl.atomic_add(delta_count_ptr, block_count)
+                    if base + block_count <= delta_cap:
+                        changed_flat = tl.reshape(changed, (BLOCK_SIZE,))
+                        local_pos = tl.cumsum(changed_flat.to(tl.int32), axis=0) - 1
+                        offs_flat = tl.reshape(offsets, (BLOCK_SIZE,)).to(tl.int32)
+                        bits_flat = tl.reshape(new_bits, (BLOCK_SIZE,))
+                        tl.store(delta_idx_ptr + base + local_pos, offs_flat, mask=changed_flat)
+                        tl.store(delta_val_ptr + base + local_pos, bits_flat, mask=changed_flat)
+                    else:
+                        overflowed = 1
+
+
 class _FusedUpdate(NamedTuple):
     param: Tensor
     tensors: tuple[Tensor, Tensor, Tensor, Tensor]  # local p, grad, exp_avg, exp_avg_sq
@@ -339,6 +482,82 @@ def _fused_adam_bf16_step(updates: Sequence[_FusedUpdate], grad_scale: Tensor | 
     _launch_fused(updates, index, hparams, num_programs, grad_scale, skip, _tensors_per_launch(device))
 
 
+def _delta_launch_table(slots: Sequence[ParamDeltaSlot]) -> Tensor:
+    """Build the 4-row int64 table mapping each tensor slot to its preallocated sparse delta buffers."""
+    base_idx = slots[0].indices.data_ptr()
+    base_val = slots[0].values.data_ptr()
+    base_cnt = slots[0].count.data_ptr()
+    idx_size = slots[0].indices.element_size()
+    val_size = slots[0].values.element_size()
+    cnt_size = slots[0].count.element_size()
+    rows: list[list[int]] = [[] for _ in range(_DELTA_TABLE_ROWS)]
+    for slot in slots:
+        rows[_ROW_DELTA_IDX_OFF.value].append((slot.indices.data_ptr() - base_idx) // idx_size)
+        rows[_ROW_DELTA_VAL_OFF.value].append((slot.values.data_ptr() - base_val) // val_size)
+        rows[_ROW_DELTA_COUNT_OFF.value].append((slot.count.data_ptr() - base_cnt) // cnt_size)
+        rows[_ROW_DELTA_CAP.value].append(slot.capacity)
+    return torch.tensor(rows, dtype=torch.int64)
+
+
+def _fused_adam_bf16_delta_step(
+    updates: Sequence[_FusedUpdate],
+    slots: Sequence[ParamDeltaSlot] | None,
+    grad_scale: Tensor | None,
+    skip: Tensor | None,
+    *,
+    stochastic_rounding: bool,
+) -> None:
+    """Step ``updates`` with register-fused sparse BF16 delta emission (or nearest rounding)."""
+    index, hparams, num_programs = _launch_tables(updates)
+    device = updates[0].tensors[0].device
+    index = index.pin_memory().to(device, non_blocking=True)
+    hparams = hparams.pin_memory().to(device, non_blocking=True)
+    table_size = _tensors_per_launch(device)
+    p, grad, exp_avg, exp_avg_sq = updates[0].tensors
+    track_deltas = slots is not None
+    if track_deltas:
+        assert slots is not None
+        delta_table = (
+            _delta_launch_table(slots).pin_memory().to(device, non_blocking=True) if table_size > 1 else index
+        )
+        d_idx_base = slots[0].indices
+        d_val_base = slots[0].values
+        d_cnt_base = slots[0].count
+        single_cap = slots[0].capacity
+    else:
+        delta_table = index
+        d_idx_base = p
+        d_val_base = p
+        d_cnt_base = p
+        single_cap = 0
+    # Omit maxnreg=32 so ptxas avoids spilling old_bits/delta addresses on sm_8x/sm_9x.
+    _adam_bf16_sr_delta_kernel[(num_programs,)](
+        p,
+        grad,
+        exp_avg,
+        exp_avg_sq,
+        index,
+        hparams,
+        d_idx_base,
+        d_val_base,
+        d_cnt_base,
+        delta_table,
+        single_cap,
+        len(updates),
+        grad_scale if grad_scale is not None else grad,
+        skip if skip is not None else grad,
+        HAS_GRAD_SCALE=grad_scale is not None,
+        HAS_SKIP=skip is not None,
+        STOCHASTIC_ROUNDING=stochastic_rounding,
+        TRACK_DELTAS=track_deltas,
+        TABLE_SIZE=table_size,
+        BLOCKS_PER_PROGRAM=_BLOCKS_PER_PROGRAM,
+        BLOCK_SIZE=SR_BLOCK_SIZE,
+        num_warps=_ADAM_NUM_WARPS,
+        **_specialization(update.divisible for update in updates),
+    )
+
+
 def _scaled_grad(grad: Tensor, grad_scale: Tensor | None) -> Tensor:
     return grad if grad_scale is None else grad * grad_scale
 
@@ -357,6 +576,8 @@ def _eager_adam_bf16_step(
     sr_seeds: tuple[int, int],
     grad_scale: Tensor | None = None,
     skip: Tensor | None = None,
+    *,
+    stochastic_rounding: bool = True,
 ):
     """Eager Adam step for one bf16 parameter, seeding its two SR writes with ``sr_seeds``."""
     easq_seed, weight_seed = sr_seeds
@@ -379,8 +600,12 @@ def _eager_adam_bf16_step(
     p_fp32.addcdiv_(ea_fp32, denom, value=-step_size)
     del denom
 
-    write_unless_skipped(exp_avg_sq, stochastic_round_to_bf16(easq_fp32, seed=easq_seed), skip)
-    write_unless_skipped(p_data, stochastic_round_to_bf16(p_fp32, seed=weight_seed), skip)
+    easq_new = (
+        stochastic_round_to_bf16(easq_fp32, seed=easq_seed) if stochastic_rounding else easq_fp32.to(torch.bfloat16)
+    )
+    p_new = stochastic_round_to_bf16(p_fp32, seed=weight_seed) if stochastic_rounding else p_fp32.to(torch.bfloat16)
+    write_unless_skipped(exp_avg_sq, easq_new, skip)
+    write_unless_skipped(p_data, p_new, skip)
     # A DTensor's copy_ bumps only the local shard's counter, not the wrapper's cached_fake_quant reads.
     torch.autograd.graph.increment_version(p)
 
@@ -397,6 +622,11 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
         eps: float = 1e-8,
         weight_decay: float = 0.01,
         use_triton: bool = True,
+        *,
+        track_weight_deltas: bool | None = None,
+        sparse_delta_threshold: float | None = None,
+        stochastic_rounding: bool = True,
+        byteplane_dense: bool = False,
     ):
         if lr < 0.0:
             raise ValueError(f"Invalid learning rate: {lr}")
@@ -410,7 +640,34 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
         super().__init__(params, {"lr": lr, "betas": betas, "eps": eps, "weight_decay": weight_decay})
         require_param_names(self.param_groups, type(self).__name__)
         self._use_triton = use_triton
+        self._stochastic_rounding = bool(stochastic_rounding)
         self._grad_scale: Tensor | None = None
+        track = sparse_weight_sync_enabled() if track_weight_deltas is None else bool(track_weight_deltas)
+        if track:
+            register_active_patch(
+                "sparse_bf16_delta_sync", "AdamWBF16.step", detail="register_fused_delta", allow_chain=True
+            )
+        threshold = (
+            sparse_delta_threshold_from_env() if sparse_delta_threshold is None else float(sparse_delta_threshold)
+        )
+        self._delta_tracker: WeightDeltaTracker | None = (
+            WeightDeltaTracker(sparse_threshold=threshold, byteplane_dense=byteplane_dense) if track else None
+        )
+
+    @property
+    def delta_tracker(self) -> WeightDeltaTracker | None:
+        """Per-parameter register-fused BF16 delta tracker, or ``None`` when disabled."""
+        return self._delta_tracker
+
+    def mark_weights_synced(self) -> None:
+        """Reset accumulated sparse BF16 deltas after a completed weight sync."""
+        if self._delta_tracker is not None:
+            self._delta_tracker.mark_synced()
+
+    def invalidate_weight_deltas(self) -> None:
+        """Force the next weight sync to emit full dense tensors."""
+        if self._delta_tracker is not None:
+            self._delta_tracker.invalidate()
 
     def defer_grad_scale(self, scale: Tensor) -> None:
         """Multiply every gradient by ``scale`` (a device fp32 scalar) once, inside the next :meth:`step`. Each is
@@ -432,9 +689,13 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
 
         grad_scale, self._grad_scale = self._grad_scale, None
         skip = self._take_step_skip(self.param_groups)
+        tracker = self._delta_tracker
+        use_delta_kernel = tracker is not None or not self._stochastic_rounding
         # A full launch goes out at once, so the GPU starts on it while the host builds the rest.
         pending: dict[tuple, list[_FusedUpdate]] = defaultdict(list)
+        pending_slots: dict[tuple, list[ParamDeltaSlot]] = defaultdict(list)
         fused_params = []
+        tracked_fused: list[tuple[ParamDeltaSlot, Tensor]] = []
         for group in self.param_groups:
             # They carry the group's hyperparameters, so they live per group (and dtype).
             flagged_operands: dict[torch.dtype, tuple[Tensor, ...]] = {}
@@ -450,18 +711,53 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
                     continue
 
                 if p.dtype == torch.bfloat16 and self._use_triton and p.is_cuda:
-                    fused_params.append(p)
                     update = _fused_update(p, name, state, group)
-                    if not update.tensors[0].numel():
+                    local_tensors = update.tensors
+                    if not local_tensors[0].numel():
+                        fused_params.append(p)
                         continue
-                    launch = pending[update.group_key]
-                    launch.append(update)
-                    if len(launch) == _tensors_per_launch(update.tensors[0].device):
-                        _fused_adam_bf16_step(launch, grad_scale, skip)
-                        launch.clear()
-                    continue
+                    if not use_delta_kernel:
+                        fused_params.append(p)
+                        launch = pending[update.group_key]
+                        launch.append(update)
+                        if len(launch) == _tensors_per_launch(local_tensors[0].device):
+                            _fused_adam_bf16_step(launch, grad_scale, skip)
+                            launch.clear()
+                        continue
+                    if all(t.is_contiguous() for t in local_tensors):
+                        fused_params.append(p)
+                        launch = pending[update.group_key]
+                        launch.append(update)
+                        if tracker is not None:
+                            slot = tracker.register_or_get_slot(p, name)
+                            tracker.check_version_before_step(slot, p)
+                            pending_slots[update.group_key].append(slot)
+                            tracked_fused.append((slot, p))
+                        if len(launch) == _tensors_per_launch(local_tensors[0].device):
+                            slot_batch = pending_slots[update.group_key] if tracker is not None else None
+                            _fused_adam_bf16_delta_step(
+                                launch,
+                                slot_batch,
+                                grad_scale,
+                                skip,
+                                stochastic_rounding=self._stochastic_rounding,
+                            )
+                            launch.clear()
+                            if slot_batch is not None:
+                                slot_batch.clear()
+                        continue
                 beta1, beta2, step_size, bc2_sqrt, eps, wd_factor = _step_hparams(group, state["step"])
                 if p.dtype == torch.bfloat16:
+                    slot = None
+                    old_bits = None
+                    if tracker is not None:
+                        slot = tracker.register_or_get_slot(p, name)
+                        tracker.check_version_before_step(slot, p)
+                        p_local = to_local(p).detach()
+                        if p_local.is_contiguous():
+                            old_bits = p_local.view(torch.int16).clone()
+                        else:
+                            slot.force_full = True
                     _eager_adam_bf16_step(
                         p,
                         p.grad,
@@ -476,7 +772,12 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
                         sr_seed_pair(_SR_KEY, state["step"], sr_param_index(name)),
                         grad_scale,
                         skip,
+                        stochastic_rounding=self._stochastic_rounding,
                     )
+                    if tracker is not None and slot is not None:
+                        if old_bits is not None:
+                            tracker.record_eager_diff(slot, old_bits, to_local(p).detach().view(torch.int16), skip)
+                        tracker.finalize_step([(slot, p)])
                     continue
 
                 # _foreach_* cannot mix FSDP2 DTensor params with plain tensors. All four tensors share one sharding,
@@ -501,11 +802,23 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
                 denom = (exp_avg_sq.sqrt() / bc2_sqrt).add_(denom_eps)
                 p_data.addcdiv_(exp_avg, denom, value=-step_size)
 
-        for launch in pending.values():
+        for key, launch in pending.items():
             if launch:
-                _fused_adam_bf16_step(launch, grad_scale, skip)
+                if not use_delta_kernel:
+                    _fused_adam_bf16_step(launch, grad_scale, skip)
+                else:
+                    slot_batch = pending_slots[key] if tracker is not None else None
+                    _fused_adam_bf16_delta_step(
+                        launch,
+                        slot_batch,
+                        grad_scale,
+                        skip,
+                        stochastic_rounding=self._stochastic_rounding,
+                    )
         if fused_params:
             torch.autograd.graph.increment_version(fused_params)
+        if tracker is not None and tracked_fused:
+            tracker.finalize_step(tracked_fused)
         return loss
 
 

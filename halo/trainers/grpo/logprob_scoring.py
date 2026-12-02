@@ -21,8 +21,16 @@ from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.kernels.prefix_tree import (
+    SHARED_PREFIX_PLAN_KEY,
+    gather_hidden_fp32,
+    pack_shared_prefix_rows,
+    shared_prefix_backbone_mask,
+    shared_prefix_enabled,
+)
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation
+from halo.models.attention.tree import install_shared_prefix_attention
 from halo.models.forward_capture import capturing_forward_outputs
 from halo.models.introspection.modality import config_declares_multimodality
 from halo.models.introspection.module_tree import embedding_module, find_module_path, hidden_state_backbone
@@ -348,6 +356,12 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         ``None``."""
         batch_size = batch_size or input_ids.size(0)
         head = self._head_projector(unwrapped_model)
+        if self._armed_completion_term is None and shared_prefix_enabled() and input_ids.size(0) >= 2:
+            shared = self._try_shared_prefix_logps(
+                unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head
+            )
+            if shared is not None:
+                return shared[0], shared[1], None
         if self._packs_microbatches and self.model.training:
             logps, entropies = self._packed_logps(
                 unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head
@@ -403,6 +417,38 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         completion_ids = self._scored_targets(input_ids[:, -logits_to_keep:], slice(None))
         targets = torch.cat([row_ids[:width] for row_ids, width in zip(completion_ids, widths, strict=True)])
         logps, entropies = head.logprobs(head.head_inputs(hidden), targets, self.temperature, compute_entropy)
+        return (
+            _completion_window(logps.split(widths), logits_to_keep),
+            _completion_window(entropies.split(widths), logits_to_keep) if compute_entropy else None,
+        )
+
+    def _try_shared_prefix_logps(
+        self, unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head
+    ) -> tuple[torch.Tensor, torch.Tensor | None] | None:
+        """Pack rows sharing a prompt prefix into a zero-duplication tree and score completions via chunked head."""
+        if not install_shared_prefix_attention(unwrapped_model):
+            return None
+        spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
+        widths = [max(n_comp, 1) for n_comp in n_comps]
+        packed = pack_shared_prefix_rows(input_ids, attention_mask, widths, spans=spans)
+        if packed is None or packed.row_widths != widths:
+            return None
+        bump_forward_generation()
+        backbone = hidden_state_backbone(unwrapped_model)
+        base = base_transformers_model(unwrapped_model)
+        hidden = backbone(
+            input_ids=packed.input_ids,
+            attention_mask=shared_prefix_backbone_mask(getattr(base, "config", None)),
+            position_ids=packed.position_ids,
+            use_cache=False,
+            **{SHARED_PREFIX_PLAN_KEY: packed.plan},
+        ).last_hidden_state
+        scored_hidden = gather_hidden_fp32(hidden, packed.hidden_index)
+        completion_ids = self._scored_targets(input_ids[:, -logits_to_keep:], slice(None))
+        row_targets = torch.cat([row_ids[:width] for row_ids, width in zip(completion_ids, widths, strict=True)])
+        logps, entropies = head.logprobs(
+            head.head_inputs(scored_hidden), row_targets, self.temperature, compute_entropy
+        )
         return (
             _completion_window(logps.split(widths), logits_to_keep),
             _completion_window(entropies.split(widths), logits_to_keep) if compute_entropy else None,

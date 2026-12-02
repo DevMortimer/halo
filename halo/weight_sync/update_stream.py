@@ -4,10 +4,17 @@ buffer and the open, send and close of an update, over the engine steps a subcla
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from typing import Any
 
 import torch
 
+from halo.kernels.sparse_weight_sync import WeightDeltaTracker
 from halo.weight_sync.chunking import declared_co_load_groups, split_co_loaded
+from halo.weight_sync.transport.packed_broadcast import (
+    PACKED_BUFFER_BYTES,
+    SparseDeltaManifestEntry,
+    pack_sparse_deltas,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +32,40 @@ class UpdateStream(ABC):
     def __init__(self) -> None:
         # Set once an interrupted sync left the engine unservable; every later sync is refused with it.
         self._unusable_reason: str | None = None
+        self._delta_tracker: WeightDeltaTracker | None = None
+        self._last_delta_stats: dict[str, Any] | None = None
         self._reset_buffer_state()
+
+    @property
+    def delta_tracker(self) -> WeightDeltaTracker | None:
+        """Attached register-fused BF16 delta tracker, or ``None`` for standard dense sync."""
+        return self._delta_tracker
+
+    @property
+    def last_delta_stats(self) -> dict[str, Any] | None:
+        """Summary statistics from the most recent sparse delta chunk build."""
+        return self._last_delta_stats
+
+    def attach_delta_tracker(self, tracker: WeightDeltaTracker | None) -> None:
+        """Attach or clear a :class:`WeightDeltaTracker` for opt-in sparse BF16 delta weight sync."""
+        self._delta_tracker = tracker
+
+    def build_sparse_delta_chunk(
+        self,
+        chunk: list[tuple[str, torch.Tensor]],
+        *,
+        buffer_size_bytes: int = PACKED_BUFFER_BYTES,
+    ) -> tuple[list[torch.Tensor], list[SparseDeltaManifestEntry], dict[str, Any]]:
+        """Pack ``chunk`` into sparse-delta wire buffers with automatic dense fallback for untracked,
+        non-BF16, or high-mutation tensors."""
+        tracker = self._delta_tracker
+        if tracker is None:
+            raise RuntimeError("No WeightDeltaTracker attached to this UpdateStream")
+        payloads = [tracker.extract_payload(name, tensor, clone_sparse=False) for name, tensor in chunk]
+        buffers, manifest = pack_sparse_deltas(payloads, buffer_size_bytes=buffer_size_bytes)
+        stats = tracker.summarize_payloads(payloads)
+        self._last_delta_stats = stats
+        return buffers, manifest, stats
 
     @abstractmethod
     def _start_engine_update(self) -> None:
@@ -123,6 +163,8 @@ class UpdateStream(ABC):
         self._open_update()
         self._close_update(self._param_buffer)
         self.drain_param_buffer()  # only once the tail landed
+        if self._delta_tracker is not None:
+            self._delta_tracker.mark_synced()
         # A later failure before the next open concerns an engine this sync finished with.
         self._chunks_sent = 0
 
@@ -154,6 +196,8 @@ class UpdateStream(ABC):
         except BaseException:
             # Marked before the close's finally would resume the engine.
             if self._chunks_sent:
+                if self._delta_tracker is not None:
+                    self._delta_tracker.invalidate()
                 self._mark_unusable()
             raise
         self._chunks_sent += 1
@@ -177,6 +221,8 @@ class UpdateStream(ABC):
             # A close that failed after chunks landed leaves the reload unfinished: the pause stays, as for a failed
             # chunk, and is marked before the finally would lift it.
             if self._chunks_sent:
+                if self._delta_tracker is not None:
+                    self._delta_tracker.invalidate()
                 self._mark_unusable()
             raise
         finally:

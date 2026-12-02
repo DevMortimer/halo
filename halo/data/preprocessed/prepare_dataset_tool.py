@@ -81,9 +81,21 @@ def apply_tokenizer_overrides(tokenizer, config: PreprocessingConfig) -> None:
         tokenizer.pad_token = tokenizer.eos_token
 
 
+def _from_pretrained_local_first(loader_cls, model_name_or_path: str, *, trust_remote_code: bool):
+    """Avoid redundant Hub ETag round-trips when model config/tokenizer files are already in local HF cache."""
+    try:
+        return loader_cls.from_pretrained(
+            model_name_or_path, trust_remote_code=trust_remote_code, local_files_only=True
+        )
+    except (OSError, TypeError):
+        return loader_cls.from_pretrained(model_name_or_path, trust_remote_code=trust_remote_code)
+
+
 def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
-    tokenizer = AutoTokenizer.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+    tokenizer = _from_pretrained_local_first(
+        AutoTokenizer, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+    )
     apply_tokenizer_overrides(tokenizer, config)
 
     logger.info(f"Tokenizer vocab size: {len(tokenizer)}")
@@ -95,7 +107,9 @@ def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
 
 def load_vlm_processor(config: PreprocessingConfig):
     logger.info(f"Loading VLM processor from {config.model_name_or_path}")
-    processor = AutoProcessor.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+    processor = _from_pretrained_local_first(
+        AutoProcessor, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+    )
     apply_image_pixel_bounds(processor, config.min_pixels, config.max_pixels)
     tokenizer = resolve_tokenizer(processor)
     apply_tokenizer_overrides(tokenizer, config)
@@ -300,7 +314,9 @@ def run_dataset_preparation(args: PrepareDatasetArguments, config: Preprocessing
     if args.allow_cross_document_linear_attention and not config.pack_sequences:
         raise ValueError("--allow_cross_document_linear_attention needs --pack_sequences: only packed rows cross.")
     if config.pack_sequences:
-        hf_config = AutoConfig.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+        hf_config = _from_pretrained_local_first(
+            AutoConfig, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+        )
         reject_unpackable_family(
             hf_config,
             allow_cross_document_linear_attention=args.allow_cross_document_linear_attention,
