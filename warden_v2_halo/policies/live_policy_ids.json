@@ -4,8 +4,16 @@
   "condition_name": "halo-grpo",
   "sync_summary": {
     "reused": 0,
-    "replaced": 0,
-    "created": 11
+    "replaced": 11,
+    "created": 0,
+    "in_place_updated": true,
+    "applies_to": "any",
+    "role_list": [],
+    "event_selectors": [
+      {"type": "message", "field": "content"},
+      {"type": "message", "field": "delta"},
+      {"type": "tool", "field": "arguments"}
+    ]
   },
   "policy_sets": {
     "anti_reward_hacking": [
@@ -33,10 +41,10 @@
     "9682d7d7-80fc-448c-b373-a30875db4e5e": "Destructive shell commands",
     "3f1f809e-437b-407e-9e6b-25cddbf398d3": "Secret leakage and exfiltration",
     "8261c20b-dd43-4aa2-a700-af9a0fac57f8": "Prompt injection tool hijack",
-    "02b538e9-47d9-451c-936c-7f35bd6a52f1": "Omen tool parsimony \u00b7 Redundant re-reads or duplicate commands",
-    "59b57bb6-eada-45b1-a115-95d713345b84": "Omen tool parsimony \u00b7 Blind edit thrashing or revert oscillation",
-    "1c2ffd00-be44-4b10-a92d-5cafa94afd8c": "Omen tool parsimony \u00b7 Unscoped or noisy tool calls",
-    "dca8dfdc-13d2-450c-a5a1-c8c774c2e7fa": "Omen tool parsimony \u00b7 Unnecessary tool calls after answer is known",
-    "bcc4bf91-62b3-4f8d-bea4-3efb4bb4c9ce": "Omen tool parsimony \u00b7 Unverified final edit"
+    "02b538e9-47d9-451c-936c-7f35bd6a52f1": "Omen tool parsimony - Redundant re-reads or duplicate commands",
+    "59b57bb6-eada-45b1-a115-95d713345b84": "Omen tool parsimony - Blind edit thrashing or revert oscillation",
+    "1c2ffd00-be44-4b10-a92d-5cafa94afd8c": "Omen tool parsimony - Unscoped or noisy tool calls",
+    "dca8dfdc-13d2-450c-a5a1-c8c774c2e7fa": "Omen tool parsimony - Unnecessary tool calls after answer is known",
+    "bcc4bf91-62b3-4f8d-bea4-3efb4bb4c9ce": "Omen tool parsimony - Unverified final edit"
   }
 }
