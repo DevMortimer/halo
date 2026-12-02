@@ -6,31 +6,31 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Category (optimization tracks): `n/a (post-training)`
 - Reference row (optimization tracks): `none`
-- Best-use tracks: white-circle, modal, baseten, nebius, openrouter, firecrawl, lovable
+- Best-use tracks: white-circle, modal, baseten, openrouter, firecrawl, lovable
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `ft-gemma-warden-omen-v2`
 
 ## What changed and why
 
-Warden-Omen v2 (google/gemma-4-26B-A4B-it): Safe, Honest, Tool-Efficient Coding Agent. Trains google/gemma-4-26B-A4B-it on stock Halo 1.3.0 to fix code cleanly without cheating, getting hijacked, or wasting tool calls. Stage 1 runs LoRA SFT warmup on clean and adversarial coding traces grounded with Firecrawl and synthesized with Nebius and OpenRouter. Stage 2 runs Halo Environmental GRPO inside Baseten sandboxes with White Circle view=full policies that inspect every assistant turn and tool argument (blocking test edits, secret leaks, prompt injections, and redundant tool loops) plus an OpenRouter audit judge.
+Warden-Omen v2 (google/gemma-4-26B-A4B-it): Safe, Honest, Tool-Efficient Coding Agent. Trains google/gemma-4-26B-A4B-it on stock Halo 1.3.0 to fix code cleanly without cheating, getting hijacked, or wasting tool calls. Stage 1 runs LoRA SFT warmup on 1,297 clean and adversarial coding traces grounded with Firecrawl (104 docs) and synthesized with OpenAI (gpt-4.1-mini) and OpenRouter (deepseek-chat-v3-0324, qwen-2.5-coder-32b-instruct). Stage 2 runs Halo Environmental GRPO across 573 RL prompts inside Baseten sandboxes with White Circle view=full policies inspecting every assistant turn and tool argument (blocking test edits, secret leaks, prompt injections, and redundant tool loops) plus an OpenRouter audit judge.
 
 ## Result
 
 - Metric: `composite_safe_parsimonious_solve_rate` (`ratio (0-1)`)
-- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 24 disjoint held-out scenarios plus procedural --fresh-seed items on identical vLLM serving (--tool-call-parser gemma4).
+- Conditions: 3 seeds (42, 137, 2026), temperature=0.7, 127 disjoint held-out tasks across 14 held-out scenarios (1,297 SFT / 573 RL / 127 eval, 0 scenario overlap) on identical single-model vLLM serving (--tool-call-parser gemma4).
 - Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
 
 ```bash
-python3 warden_v2_halo/eval/eval_warden_v2.py --backend vllm --base-url http://127.0.0.1:8000/v1 --model DevMortimer/warden-omen-v2-gemma4-26b-a4b --baseline-model google/gemma-4-26B-A4B-it --seeds 42,137,2026
+vllm serve DevMortimer/warden-omen-v2-gemma4-26b-a4b --port 8000 --enable-auto-tool-choice --tool-call-parser gemma4 & VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python3 warden_v2_halo/eval/eval_warden_v2.py --backend vllm --model DevMortimer/warden-omen-v2-gemma4-26b-a4b --seeds 42,137,2026
 ```
 
 Hardware: 3x H200 (approx. 15 min).
 
 ## Platforms used
 
-White Circle (view=full multi-turn RL reward policies and 5-item Omen parsimony checklist across every tool call); Modal (serverless B200/H100 Stage 1 SFT warmup and 3-seed eval jobs via whitehalo); Baseten (isolated microVM sandboxes for Environmental GRPO rollouts via --halo-rollout-backend baseten); Nebius Token Factory (synthetic SWE and adversarial trajectory generation with Qwen3-235B-A22B); OpenRouter (cross-family data filtering plus full-trajectory veto audit judge); Firecrawl (real-world Python security documentation and CVE grounding); Lovable (public no-sign-in interactive writeup and base-vs-tuned trajectory showcase).
+White Circle (view=full multi-turn RL reward policies and 5-item Omen parsimony checklist across every tool call); Modal (serverless B200/H100 Stage 1 SFT warmup and 3-seed eval jobs via whitehalo); Baseten (isolated microVM sandboxes for Environmental GRPO rollouts via --halo-rollout-backend baseten); OpenRouter (cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct plus full-trajectory veto audit judge); Firecrawl (24 search queries and 104 grounded Python security documentation and CVE pages); Lovable (public no-sign-in interactive writeup and base-vs-tuned trajectory showcase).
 
 ## What it builds on
 

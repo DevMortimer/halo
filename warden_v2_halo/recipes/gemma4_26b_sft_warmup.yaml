@@ -19,7 +19,7 @@ expert_parallel_size: 2
 
 # --- Dataset ---
 dataset:
-  - your-hf-user/warden-omen-v2-dataset@sft_train
+  - DevMortimer/warden-omen-v2-dataset@sft_train
 conversation_field: messages
 train_on_completions_only: true
 test_size: 0.05
