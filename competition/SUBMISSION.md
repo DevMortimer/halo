@@ -17,7 +17,7 @@ Universal Halo Stack + Fused MoE Gate/Up Bias, Sink Flash Attention, and FLCE fo
 ## Result
 
 - Metric: `tokens per second per GPU` (`tokens/s/GPU`)
-- Conditions: Verified on CPU and single-GPU bf16 parity/composition suites with zero file conflicts on 6fe2d75d, bit-exact sparse BF16 delta sync (39x to 303x smaller RL sync payloads), and zero host syncs. Pending official 8x B200 compare.py sweep.
+- Conditions: Verified on single-GPU bf16 interleaved E2E benchmarks on 6fe2d75d: gpt-oss MoE LoRA SFT 1.476x vs stock (1.165x vs single patch) and -39.1% VRAM (0.0021% 25-step drift), bit-exact sparse BF16 delta sync (39x to 303x smaller RL sync payloads), and zero file conflicts. Pending official 8x B200 compare.py sweep.
 - Measured numbers: *populated from official GPU/CPU run output before setting `final_review: true`.*
 
 ## How to reproduce
