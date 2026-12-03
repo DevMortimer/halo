@@ -70,6 +70,7 @@ artifacts:
 - warden_v2_halo/results/ft-inkling/ft-inkling_train_manifest.json
 - warden_v2_halo/modal_ft/modal_receipt_ft-inkling.json
 - warden_v2_halo/hf_jobs/hf_ft_inkling_eval.py
+- warden_v2_halo/results/guard_ab/h2h_final_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
