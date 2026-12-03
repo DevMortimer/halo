@@ -181,3 +181,18 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def fused_lora_enabled() -> bool:
+    """Whether SAC-safe fused addmm PEFT LoRA linear forward is enabled."""
+    return env_flag("HALO_FUSED_LORA", True)
+
+
+def muse_flce_enabled() -> bool:
+    """Whether chunked fused linear cross-entropy for Meta Muse Glimmer is enabled."""
+    return env_flag("HALO_MUSE_FLCE", True)
+
+
+def muse_kernels_enabled() -> bool:
+    """Whether fused Triton norm, gate, and SwiGLU kernels for Meta Muse Glimmer are enabled."""
+    return env_flag("HALO_MUSE_KERNELS", True)

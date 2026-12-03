@@ -16,6 +16,7 @@ from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutpu
 from transformers.loss import loss_utils
 
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
+from halo.kernels.muse_flce import is_plain_linear_head, muse_head_ce_sum
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
 from halo.models.introspection.unwrapping import base_transformers_model
@@ -248,6 +249,14 @@ def fused_head_ce_sum(
     each a head GEMM and a Triton cross-entropy kernel that writes the gradients in the forward, so no ``[N, V]`` logits
     plane exists. A logit scale needs a bias-free head; the softcap runs in the cross-entropy kernel. ``frozen_head``
     leaves the head out of the graph, as Liger keys the weight gradient on the weight's ``requires_grad``."""
+    if (
+        hidden.is_cuda
+        and hidden.numel() > 0
+        and transform.logit_scale is not None
+        and transform.softcap is not None
+        and is_plain_linear_head(head)
+    ):
+        return muse_head_ce_sum(head, transform, hidden, targets, frozen_head=frozen_head)
     weight, bias = transform.kept_rows(head.weight, head.bias)
     if frozen_head:
         weight, bias = weight.detach(), None if bias is None else bias.detach()
