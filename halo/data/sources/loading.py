@@ -12,6 +12,7 @@ from datasets import Dataset, DatasetDict, concatenate_datasets, load_dataset, l
 from halo.data.pipeline.coordinated_map import datasets_cache_dir, run_load_rank_first
 from halo.data.pipeline.map_cache_key import stamp_cache_key
 from halo.data.preprocessed.metadata import is_preprocessed_dataset, load_preprocessed_metadata
+from halo.data.preprocessed.native_engine import load_native_parquet_table
 from halo.data.preprocessed.shard_index import SHARD_INDEX_FILE
 from halo.data.render_columns import (
     drop_empty_conversation_rows,
@@ -94,7 +95,9 @@ def load_dataset_from_source(path: str) -> Dataset | DatasetDict:
         try:
             if builder == "parquet" and os.path.isfile(key) and get_global_world_size() <= 1:
                 try:
-                    table = pq.read_table(key, use_threads=True)
+                    table = load_native_parquet_table(key)
+                    if table is None:
+                        table = pq.read_table(key, use_threads=True)
                     stat = os.stat(key)
                     fp = hashlib.md5(
                         f"parquet:{os.path.abspath(key)}:{stat.st_size}:{stat.st_mtime_ns}".encode()

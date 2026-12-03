@@ -34,6 +34,7 @@ from halo.data.pipeline.rejected_rows import is_valid_example, report_rejected_r
 from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
 from halo.data.pipeline.vlm_rows import build_vlm_history
 from halo.data.preprocessed.metadata import PreprocessingConfig
+from halo.data.preprocessed.native_engine import NativeTextTokenizer, encode_text_column_native
 from halo.data.turn_markers import resolve_eos_token_ids, tokenize_response_template
 from halo.data.vlm_render import (
     VLM_GRID_COLUMNS,
@@ -511,22 +512,38 @@ def _tokenize_text_fast(
     logger.info(f"[map operation (tokenizing {split_name})] Main (rank 0)...")
     text_col = _arrow_table(dataset).column(config.text_field)
     is_string_col = pa.types.is_string(text_col.type) or pa.types.is_large_string(text_col.type)
-    gt = resolve_verified_gigatoken(tokenizer, _sample_nonempty_texts(text_col)) if is_string_col else None
-    if gt is not None:
-        tables = _encode_text_column_gigatoken(
-            text_col, gt, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers
-        )
-    else:
-        hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
-        tables = _encode_text_column_hf(
+    tables: list[pa.Table] | None = None
+    used_native = False
+    if is_string_col and isinstance(tokenizer, NativeTextTokenizer) and not tokenizer._mutated:
+        native_tbl = encode_text_column_native(
             text_col,
-            hf_tok.backend_tokenizer,
+            tokenizer,
             eos_id=eos_id,
             add_eos=add_eos,
             cap=cap,
             emit_mask=emit_mask,
             workers=workers,
         )
+        if native_tbl is not None:
+            tables = [native_tbl]
+            used_native = True
+    if tables is None:
+        gt = resolve_verified_gigatoken(tokenizer, _sample_nonempty_texts(text_col)) if is_string_col else None
+        if gt is not None:
+            tables = _encode_text_column_gigatoken(
+                text_col, gt, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers
+            )
+        else:
+            hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
+            tables = _encode_text_column_hf(
+                text_col,
+                hf_tok.backend_tokenizer,
+                eos_id=eos_id,
+                add_eos=add_eos,
+                cap=cap,
+                emit_mask=emit_mask,
+                workers=workers,
+            )
 
     if not tables:
         raise ValueError(
@@ -536,14 +553,15 @@ def _tokenize_text_fast(
             f"not max_length={config.max_length}. Inspect one raw example against the config."
         )
 
-    out_table = pa.concat_tables(tables)
+    out_table = tables[0] if len(tables) == 1 else pa.concat_tables(tables)
     logger.info(f"[map operation (tokenizing {split_name})] Main (rank 0) completed")
     report_rejected_rows(
         n_rows, out_table.num_rows, f"tokenization of '{split_name}' (rows over max_length={config.max_length})"
     )
     tok_name = getattr(tokenizer, "name_or_path", "")
+    tok_sig = tokenizer._content_sig if used_native else _tokenizer_content_sig(tokenizer)
     fp_raw = (
-        f"fast_text:{rank_stable_dataset_id(dataset)}:{config.text_field}:{tok_name}:{_tokenizer_content_sig(tokenizer)}"
+        f"fast_text:{rank_stable_dataset_id(dataset)}:{config.text_field}:{tok_name}:{tok_sig}"
         f":{eos_id}:{add_eos}:{cap}:{emit_mask}:{split_name}:{out_table.num_rows}"
     )
     fp = hashlib.md5(fp_raw.encode()).hexdigest()[:16]
@@ -567,15 +585,14 @@ def tokenize_dataset(
         eos_token_ids = resolve_label_eos_token_ids(config, tokenizer)
 
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
+    is_native = isinstance(tokenizer, NativeTextTokenizer) and not tokenizer._mutated
     hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
-    backend = getattr(hf_tok, "backend_tokenizer", None)
+    backend = None if is_native else getattr(hf_tok, "backend_tokenizer", None)
     if (
         config.mode == "text"
         and config.tokenizer_backend in ("hf", "gigatoken")
         and not config.train_on_completions_only
-        and backend is not None
-        and backend.truncation is None
-        and backend.padding is None
+        and (is_native or (backend is not None and backend.truncation is None and backend.padding is None))
         and get_global_world_size() <= 1
     ):
         return _tokenize_text_fast(dataset, tokenizer, config, split_name)
