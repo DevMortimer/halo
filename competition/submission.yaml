@@ -63,6 +63,7 @@ artifacts:
 - warden_v2_halo/results/ft-hf/turn_forked/base_gsm8k_200.json
 - warden_v2_halo/results/ft-hf/turn_forked/trained_gsm8k_200.json
 - warden_v2_halo/results/ft-hf/turn_forked/eval_summary.json
+- warden_v2_halo/results/guard_ab/h2h_final_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
