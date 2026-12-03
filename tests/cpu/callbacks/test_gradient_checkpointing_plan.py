@@ -921,7 +921,14 @@ class _Stop(Exception):
 _TURNS = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
 
 
-def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None = None, vlm: bool = False) -> dict:
+def _sft_main_rows(
+    tmp_path,
+    yaml_body: str,
+    *,
+    preprocessed_packed: bool | None = None,
+    vlm: bool = False,
+    rows: dict | None = None,
+) -> dict:
     """The rows ``sft.py:main()`` hands the callback builder; ``preprocessed_packed=None`` keeps the dataset raw."""
     module = load_script_module("scripts/training/sft.py", "halo_test_sft_checkpointing_plan")
     config_file = tmp_path / "config.yaml"
@@ -929,7 +936,7 @@ def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None
         f"model_name_or_path: stub/model\ndataset:\n- dummy/dataset\noutput_dir: {tmp_path / 'out'}\n"
         f"bf16: false\nuse_cpu: true\nmax_length: {SEQ}\ngradient_checkpointing_plan: auto\n{yaml_body}"
     )
-    rows = {"prompt": [_TURNS]}
+    rows = rows if rows is not None else {"prompt": [_TURNS]}
     dataset = DatasetDict({"train": Dataset.from_dict(rows), "test": Dataset.from_dict(rows)})
     runtime = SimpleNamespace(
         parallelism_config=ParallelismConfig(),
@@ -1001,6 +1008,13 @@ def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None
 def test_sft_hands_the_plan_the_rows_its_collator_builds(tmp_path, yaml_body, preprocessed_packed, vlm, packed_rows):
     captured = _sft_main_rows(tmp_path, yaml_body, preprocessed_packed=preprocessed_packed, vlm=vlm)
     assert captured == {"packed_rows": packed_rows, "multimodal_rows": vlm}
+
+
+def test_sft_treats_uniform_max_length_preprocessed_rows_as_constant_length_for_plan(tmp_path):
+    uniform = {"input_ids": [[1] * SEQ, [2] * SEQ]}
+    variable = {"input_ids": [[1] * SEQ, [2] * (SEQ - 1)]}
+    assert _sft_main_rows(tmp_path, "", preprocessed_packed=False, rows=uniform)["packed_rows"] is True
+    assert _sft_main_rows(tmp_path, "", preprocessed_packed=False, rows=variable)["packed_rows"] is False
 
 
 if __name__ == "__main__":

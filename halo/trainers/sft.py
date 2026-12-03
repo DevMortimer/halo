@@ -18,6 +18,7 @@ from halo.kernels.muse_flce import install_muse_sft_flce
 from halo.model_loading.liger.dispatch import fused_loss_applied
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
+from halo.models.head_transform import MuseHeadTransform, resolve_head_transform_spec
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.moe.balancing import expert_load_token_weights
 from halo.models.moe.config_fields import require_router_aux_loss_coef
@@ -169,7 +170,12 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         model_config = getattr(base, "config", None)
         if model_config is None or fused_loss_applied(model_config):
             return False
-        return install_muse_sft_flce(self.model)
+        if resolve_head_transform_spec(type(base)) is not MuseHeadTransform:
+            return False
+        installed = install_muse_sft_flce(self.model, base=base, transform=MuseHeadTransform.transform(base.config))
+        if installed and is_global_main_process():
+            logger.info(f"Installed chunked Muse FLCE on {type(base).__name__}.")
+        return installed
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where
