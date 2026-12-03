@@ -86,6 +86,8 @@ def gsm8k_trained(args: argparse.Namespace) -> dict:
     """The base report from an earlier run is reused: its file in RES is the comparison baseline."""
     base_json = RES / f"{TRACK}_base_gsm8k_200.json"
     out = RES / f"{TRACK}_trained_gsm8k_200.json"
+    if out.exists():  # a resumed job keeps the report an earlier run saved
+        return {"label": "gsm8k_trained", "rc": 0, "seconds": 0.0, "json": out.name, "reused": True}
     cmd = [
         sys.executable, str(WARDEN / "eval/eval_gsm8k_retention.py"), "--backend", "vllm",
         "--base-url", "http://127.0.0.1:8000/v1", "--model", ADAPTER_NAME, "--n-items", str(args.gsm8k_items),
