@@ -181,3 +181,18 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def mistral4_fused_router_enabled() -> bool:
+    """Whether Mistral 4 EP MoE layers run the fused Triton softmax-top-k router kernel on CUDA."""
+    return env_flag("HALO_MISTRAL4_FUSED_ROUTER", True)
+
+
+def mistral4_fused_mla_rope_enabled() -> bool:
+    """Whether Mistral 4 MLA layers fuse interleaved RoPE and Llama-4 position query scaling in Triton."""
+    return env_flag("HALO_MISTRAL4_FUSED_MLA_ROPE", True)
+
+
+def offline_grpo_pack_microbatch_enabled() -> bool:
+    """Whether OfflineGRPOTrainer packs multi-row chunked scoring batches into one varlen forward."""
+    return env_flag("HALO_OFFLINE_GRPO_PACK_MICROBATCH", True)

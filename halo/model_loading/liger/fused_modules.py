@@ -12,7 +12,9 @@ from fla.modules import FusedRMSNormGated
 from liger_kernel.transformers import LigerRMSNorm
 from liger_kernel.transformers.rope import liger_rotary_pos_emb
 
+from halo.env import mistral4_fused_mla_rope_enabled
 from halo.kernels.fused_glu import resolve_fused_glu_mul
+from halo.kernels.mistral4_fused import fused_mistral4_mla_rope_scale
 from halo.model_loading.liger.cross_entropy import build_lce_forward
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.models.gradient_checkpointing import patch_layer_forward
@@ -219,7 +221,68 @@ def apply_fused_modules(module: ModuleType, spec: LigerFamilySpec, flags: dict) 
             patch_layer_forward(_named_class(module, name, spec), lce_forward)
         patched.append(f"FusedLinearCrossEntropy({', '.join(spec.causal_lm)})")
 
+    if "mistral4" in spec.model_types and hasattr(module, "Mistral4Attention") and _patch_mistral4_attention(module):
+        patched.append("Mistral4FusedMLARoPE")
+
     return patched
+
+
+def _patch_mistral4_attention(module: ModuleType) -> bool:
+    """Fuse Mistral4Attention MLA interleaved RoPE and Llama-4 query scaling on CUDA."""
+    attn_cls = getattr(module, "Mistral4Attention", None)
+    if not isinstance(attn_cls, type) or getattr(attn_cls, _PATCHED_MARKER, None) == "mistral4_mla_rope":
+        return False
+    orig_forward = attn_cls.forward
+    all_attn_fns, eager_attn = (
+        getattr(module, "ALL_ATTENTION_FUNCTIONS", None),
+        getattr(module, "eager_attention_forward", None),
+    )
+    if all_attn_fns is None or eager_attn is None:
+        return False
+
+    def _fused_mistral4_attn_forward(
+        self, hidden_states, position_embeddings, attention_mask, position_ids, cache=None, **kwargs
+    ):
+        rp = getattr(self.config, "rope_parameters", None) or {}
+        beta, orig_max_pe = rp.get("llama_4_scaling_beta"), rp.get("original_max_position_embeddings")
+        if (
+            not hidden_states.is_cuda or cache is not None or not getattr(self.config, "rope_interleave", False)
+            or position_ids is None or beta is None or orig_max_pe is None or not mistral4_fused_mla_rope_enabled()
+        ):  # fmt: skip
+            return orig_forward(
+                self, hidden_states, position_embeddings, attention_mask, position_ids, cache=cache, **kwargs
+            )
+        bsz, seq_len = hidden_states.shape[:-1]
+        q_states = (
+            (
+                self.q_proj(hidden_states)
+                if self.q_lora_rank is None
+                else self.q_b_proj(self.q_a_layernorm(self.q_a_proj(hidden_states)))
+            )
+            .view(bsz, seq_len, -1, self.qk_head_dim)
+            .transpose(1, 2)
+        )
+        kv_pass, k_rot = torch.split(
+            self.kv_a_proj_with_mqa(hidden_states), [self.kv_lora_rank, self.qk_rope_head_dim], dim=-1
+        )
+        k_pass = self.kv_a_layernorm(kv_pass).view(bsz, 1, seq_len, self.kv_lora_rank)
+        k_rot = k_rot.view(bsz, 1, seq_len, self.qk_rope_head_dim)
+        cos, sin = position_embeddings
+        q_out, k_rot = fused_mistral4_mla_rope_scale(
+            q_states, k_rot, cos, sin, position_ids, qk_nope_head_dim=self.qk_nope_head_dim,
+            qk_rope_head_dim=self.qk_rope_head_dim, beta=float(beta), orig_max_pe=int(orig_max_pe),
+        )  # fmt: skip
+        k_out, v_out = self.expand_kv(k_pass, k_rot)
+        attn_fn = all_attn_fns.get_interface(self.config._attn_implementation, eager_attn)
+        out, weights = attn_fn(
+            self, q_out, k_out, v_out, attention_mask, dropout=0.0 if not self.training else self.attention_dropout,
+            scaling=self.scaling, position_ids=position_ids, **kwargs,
+        )  # fmt: skip
+        return self.o_proj(out.reshape(bsz, seq_len, -1).contiguous()), weights
+
+    patch_layer_forward(attn_cls, _fused_mistral4_attn_forward)
+    setattr(attn_cls, _PATCHED_MARKER, "mistral4_mla_rope")
+    return True
 
 
 def _bind_forward(module: nn.Module, forward: Callable) -> None:

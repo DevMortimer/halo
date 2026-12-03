@@ -44,11 +44,19 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import offline_grpo_pack_microbatch_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
+from halo.models.introspection.config_access import model_type_matches
 from halo.models.introspection.context_window import is_bounded_length
+from halo.models.segment_markers import (
+    find_unmarked_sequence_mixer,
+    has_dense_packing_leak,
+    packing_isolation_is_measured,
+)
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
@@ -435,8 +443,51 @@ class OfflineGRPOTrainer(
             logits = logits[:, -logits_to_keep:]
             selected_logps = selective_log_softmax(logits, input_ids)
         else:
-            selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
+            if self._can_pack_chunked_microbatch(model, input_ids, logits_to_keep):
+                unwrapped = self.accelerator.unwrap_model(model)
+                selected_logps = self._chunked_forward_redirection(
+                    model,
+                    unwrapped,
+                    self._packed_chunked_logps_impl,
+                    unwrapped,
+                    input_ids,
+                    attention_mask,
+                    logits_to_keep,
+                )
+            else:
+                selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
+
+    def _can_pack_chunked_microbatch(self, model, input_ids: torch.Tensor, logits_to_keep: int) -> bool:
+        """Pack multi-row offline-GRPO chunked scoring into one varlen forward with per-row restarting
+        ``position_ids``, replacing ``B`` serial ``B=1`` backbone passes when document isolation holds."""
+        if (
+            input_ids.size(0) <= 1
+            or logits_to_keep <= 0
+            or not offline_grpo_pack_microbatch_enabled()
+            or self._armed_completion_term is not None
+            or self.parallelism_config.is_cp_mode
+            or self._pp_runner is not None
+        ):
+            return False
+        unwrapped = self.accelerator.unwrap_model(model)
+        cfg = getattr(unwrapped, "config", None)
+        if (
+            cfg is None
+            or not packing_isolation_is_measured(cfg)
+            or has_dense_packing_leak(cfg)
+            or find_unmarked_sequence_mixer(cfg) is not None
+        ):
+            return False
+        attn_impl = effective_attn_implementation(cfg)
+        if is_document_isolating_attn_implementation(attn_impl):
+            return True
+        return attn_impl == "sdpa" and model_type_matches(cfg, "mistral4", "mistral3")
+
+    def _packed_chunked_logps_impl(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
+        head = self._head_projector(unwrapped_model)
+        logps, _ = self._packed_logps(unwrapped_model, input_ids, attention_mask, logits_to_keep, False, head)
+        return logps
 
     @property
     def _scores_full_logits(self) -> bool:
