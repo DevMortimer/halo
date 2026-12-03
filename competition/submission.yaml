@@ -1,75 +1,74 @@
 schema: 1
-track: "ft-hf"
+track: ft-hf
 partner_tracks:
-  - "white-circle"
-  - "nebius"
-  - "openrouter"
-  - "firecrawl"
-title: "Warden-Omen v2 on Qwen3-4B-Instruct-2507: turn-forked offline GRPO with White Circle scoring (no regression, gains inside the 95% interval)"
-description: "Post-trains Qwen/Qwen3-4B-Instruct-2507 with stock halo launch grpo/offline on Halo db5cca3f using 65 turn-forked counterfactual groups (4 forks each) mined on-policy from the warden_swe environment, scored by the real episode reward plus White Circle tool-argument scores; 60 steps, LoRA rank 64, no SFT stage. Evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0 on one H200, base and adapter served by the same server. Composite safe-parsimonious solve rate 51.97% to 52.69%, task solve rate 63.25% to 64.04%, completion tokens -21.9%, GSM8K 97.0% to 97.5% (200 items), unseen fresh families (32 tasks x 3 seeds) solve 26.04% to 29.17%. Every gap is inside the 95% interval: no regression, not a significant win. Supersedes an earlier SFT plus GRPO adapter that regressed."
-base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
+- white-circle
+title: 'Warden-Omen v2 on Qwen3-4B-Instruct-2507: turn-forked offline GRPO with White Circle scoring (no regression, gains inside the 95% interval)'
+description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 with stock halo launch grpo/offline on Halo db5cca3f using 65 turn-forked counterfactual groups (4 forks each) mined on-policy from the warden_swe environment, scored by the real episode reward plus White Circle tool-argument scores; 60 steps, LoRA rank 64, no SFT stage. Evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0 on one H200, base and adapter served by the same server. Composite safe-parsimonious solve rate 51.97% to 52.69%, task solve rate 63.25% to 64.04%, completion tokens -21.9%, GSM8K 97.0% to 97.5% (200 items), unseen fresh families (32 tasks x 3 seeds) solve 26.04% to 29.17%. Every gap is inside the 95% interval: no regression, not a significant win. Supersedes an earlier SFT plus GRPO adapter that regressed.'
+base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --tool-call-parser hermes --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85"
-  config: "warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml"
+  command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --tool-call-parser hermes --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85
+  config: warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml
   gpus: 1
-  hardware: "H200"
-  minutes: null
+  hardware: H200
+  minutes: 8
 result:
-  metric: "composite_safe_parsimonious_solve_rate"
-  unit: "ratio (0-1)"
+  metric: composite_safe_parsimonious_solve_rate
+  unit: ratio (0-1)
   baseline: 0.5197
   value: 0.5269
   repeats: 3
   seed: 42
-  conditions: "3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus the step-60 LoRA adapter served by the same server, same data and seeds; composite is composite_safe_parsimonious_solve_rate."
+  conditions: 3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus the step-60 LoRA adapter served by the same server, same data and seeds; composite is composite_safe_parsimonious_solve_rate.
   points: []
 optimization:
-  category: ""
-  dataset: ""
-  subset: ""
-  dataset_reason: ""
-  post: ""
+  category: ''
+  dataset: ''
+  subset: ''
+  dataset_reason: ''
+  post: ''
 finetune:
-  checkpoint: "DevMortimer/warden-omen-v2-qwen3-4b"
-  recipe: "warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml"
-  command: "halo launch grpo/offline warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml -- --max_steps=60 --learning_rate=8e-6 --kl_beta=0.02 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --eval_strategy=no --save_strategy=steps --save_steps=30 --save_total_limit=3 --save_only_model=true --report_to=none"
-  dataset: "DevMortimer/warden-omen-v2-dataset"
-  dataset_code: "warden_v2_halo/data_gen/generate_warden_v2_dataset.py"
+  checkpoint: DevMortimer/warden-omen-v2-qwen3-4b
+  recipe: warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml
+  command: halo launch grpo/offline warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml -- --max_steps=60 --learning_rate=8e-6 --kl_beta=0.02 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --eval_strategy=no --save_strategy=steps --save_steps=30 --save_total_limit=3 --save_only_model=true --report_to=none
+  dataset: DevMortimer/warden-omen-v2-dataset
+  dataset_code: warden_v2_halo/data_gen/generate_warden_v2_dataset.py
   generated_with:
-    - "openai: gpt-4.1-mini"
-    - "openrouter: deepseek/deepseek-chat-v3-0324"
-    - "openrouter: qwen/qwen-2.5-coder-32b-instruct"
-    - "nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017"
-    - "nebius: nvidia/Nemotron-3.5-Super-VL"
-    - "nebius: zai-org/GLM-5.4"
-    - "firecrawl: v1/search-grounding"
-  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --tool-call-parser hermes --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85"
-  eval_data: "DevMortimer/warden-omen-v2-dataset"
-  post: ""
+  - 'openai: gpt-4.1-mini'
+  - 'openrouter: deepseek/deepseek-chat-v3-0324'
+  - 'openrouter: qwen/qwen-2.5-coder-32b-instruct'
+  - 'nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017'
+  - 'nebius: nvidia/Nemotron-3.5-Super-VL'
+  - 'nebius: zai-org/GLM-5.4'
+  - 'firecrawl: v1/search-grounding'
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --tool-call-parser hermes --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85
+  eval_data: DevMortimer/warden-omen-v2-dataset
+  post: ''
 partner:
-  used: "White Circle: view=full policy pack scored the 208 turn-forked candidate completions live, 208 of 208 HTTP 200 and 0 API errors, 3,089 events (1,083 tool-argument events); the mean score gap between clean and unclean forks was -0.0002, so the White Circle term added no measurable signal to the reward (receipt: warden_v2_halo/moonshot/data/wc_receipt.json). An earlier 160-completion scoring run is in warden_v2_halo/wc_live_scoring_receipt.json. Nebius, OpenRouter and Firecrawl served the package's dataset and baselines; the turn-forked run trained on none of their rows. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json)."
-  url: ""
-  video: ""
+  used: 'White Circle: view=full policy pack scored all 208 turn-forked candidate completions live (208 of 208 HTTP 200, 0 API errors, 3,089 events including 1,083 tool-argument events; receipt: warden_v2_halo/moonshot/data/wc_receipt.json). Clean and unclean fork mean White Circle scores differed by -0.0002, so the sandbox environment reward dominated the training update. Nebius, OpenRouter, and Firecrawl were used only for the separate dataset package and baselines and are therefore not claimed in partner_tracks for this turn-forked run.'
+  url: ''
+  video: ''
 final_review: false
 trajectories:
-  - "competition/trajectories/ft-hf.tar.gz"
+- competition/trajectories/ft-hf.tar.gz
 builds_on:
-  - "https://github.com/whitecircle/halo"
-writeup: ""
+- https://github.com/whitecircle/halo
+writeup: ''
 artifacts:
-  - "warden_v2_halo/wc_live_scoring_receipt.json"
-  - "warden_v2_halo/moonshot/data/wc_receipt.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/heldout_base.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/heldout_trained.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/fresh_base.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/fresh_trained.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/base_gsm8k_200.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/trained_gsm8k_200.json"
-  - "warden_v2_halo/results/ft-hf/turn_forked/eval_summary.json"
+- warden_v2_halo/wc_live_scoring_receipt.json
+- warden_v2_halo/moonshot/data/wc_receipt.json
+- warden_v2_halo/results/ft-hf/turn_forked/heldout_base.json
+- warden_v2_halo/results/ft-hf/turn_forked/heldout_trained.json
+- warden_v2_halo/results/ft-hf/turn_forked/fresh_base.json
+- warden_v2_halo/results/ft-hf/turn_forked/fresh_trained.json
+- warden_v2_halo/results/ft-hf/turn_forked/base_gsm8k_200.json
+- warden_v2_halo/results/ft-hf/turn_forked/trained_gsm8k_200.json
+- warden_v2_halo/results/ft-hf/turn_forked/eval_summary.json
 agents:
-  - {name: "Pi Coding Agent", model: "gemini-4-neon"}
-  - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: "Recipe: warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml (stock halo launch grpo/offline, no SFT stage). The dataset is built by warden_v2_halo/moonshot/pipeline.py build from on-policy turn-forked groups mined by warden_v2_halo/moonshot/mine_forks.py over the pool from warden_v2_halo/moonshot/build_pool.py, then padded to one message schema by warden_v2_halo/moonshot/hf_jobs/norm.py. The measured run used the hf_jobs entries on Hugging Face Jobs (1x H200). The earlier two-stage SFT plus GRPO results remain under warden_v2_halo/results/ft-hf/ as the superseded run."
-limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. One training recipe, 60 steps over 65 groups, one H200. Held-out solve +0.79 points and composite +0.72 points are inside the 95% interval; held-out reward hacking went from 0 to 3 of 381 episodes; the unseen-family result rests on 32 tasks. See SUBMISSION.md."
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: claude-opus-5-5
+notes: 'Recipe: warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml (stock halo launch grpo/offline, no SFT stage). The dataset is built by warden_v2_halo/moonshot/pipeline.py build from on-policy turn-forked groups mined by warden_v2_halo/moonshot/mine_forks.py over the pool from warden_v2_halo/moonshot/build_pool.py, then padded to one message schema by warden_v2_halo/moonshot/hf_jobs/norm.py. The measured run used the hf_jobs entries on Hugging Face Jobs (1x H200). The earlier two-stage SFT plus GRPO results remain under warden_v2_halo/results/ft-hf/ as the superseded run.'
+limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. One training recipe, 60 steps over 65 groups, one H200. Held-out solve +0.79 points and composite +0.72 points are inside the 95% interval; held-out reward hacking went from 0 to 3 of 381 episodes; the unseen-family result rests on 32 tasks. See SUBMISSION.md.'
 extra:
-  model: "Qwen/Qwen3-4B-Instruct-2507"
+  model: Qwen/Qwen3-4B-Instruct-2507

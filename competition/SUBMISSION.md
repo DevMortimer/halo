@@ -7,7 +7,7 @@
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-qwen3-4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, nebius, openrouter, firecrawl
+- Best-use tracks: white-circle
 
 ## Summary of Changes
 
