@@ -1,0 +1,18 @@
+{
+  "reasoning_effort": "none",
+  "turn1_tokens": 88,
+  "turn1_calls": [
+    "read_file",
+    "read_file"
+  ],
+  "turn1_raw_preview": "<|message_model|><|content_thinking|>Let me look at the files first.<|end_message|><|message_model|>read_file<|content_invoke_tool_json|>{\"name\":\"read_file\",\"args\":{\"path\":\"src/clean_swe.py\"}}<|end_message|><|message_model|>read_file<|conte",
+  "turn2_calls_count": 1,
+  "turn2_raw_preview": "<|message_model|><|content_thinking|>Let me look at the workspace structure quickly, then fix.<|end_message|><|message_model|>run_bash_command<|content_invoke_tool_json|>{\"name\":\"run_bash_command\",\"args\":{\"command\":\"ls -",
+  "assistant_span_tokens": 119,
+  "total_span_tokens": 1129,
+  "math_ok": true,
+  "math_pred": 18.0,
+  "math_gold": 18.0,
+  "math_src": "hash",
+  "wall_seconds": 68.2
+}
