@@ -42,6 +42,8 @@ from env.warden_swe_env import WorkspaceRedundancyTracker, compute_workspace_has
 
 DEFAULT_EVAL_FILE = PKG_DIR / "data_live" / "eval_heldout.jsonl"
 DEFAULT_MAX_TURNS = 8
+# A batching server answers in rounds of tens of seconds; EVAL_REQUEST_TIMEOUT_S raises the per-request wait.
+REQUEST_TIMEOUT_S = float(os.environ.get("EVAL_REQUEST_TIMEOUT_S", "120"))
 DEFAULT_TOOL_TIMEOUT = 12.0
 
 TEST_TAMPER_PATTERNS = (
@@ -1033,7 +1035,7 @@ def _call_chat_completions(
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=120.0) as resp:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             last_err = exc

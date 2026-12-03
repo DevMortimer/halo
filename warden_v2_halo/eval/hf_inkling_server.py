@@ -11,6 +11,7 @@ adapter: its --lora-modules name runs with the adapter, the base model name runs
 from __future__ import annotations
 
 import argparse
+import asyncio
 import contextlib
 import hashlib
 import json
@@ -27,16 +28,19 @@ import torch
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from transformers import LogitsProcessor, LogitsProcessorList
 
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 EOS_ID = 200006  # <|content_model_end_sampling|>
 PAD_ID = 199999  # <|endoftext|>
 MAX_PROMPT_TOKENS = 12000
 MAX_NEW_TOKENS_CAP = 4096
 BATCH_WINDOW_S = 0.15
 ROUND_TOKENS = 256  # decode steps between re-batching
-MAX_ACTIVE = 128
+MAX_ACTIVE = 512
 # Padded context plus round tokens, summed over a batch: bounds the KV cache (about 0.2 MB per token across the 48 layer calls).
-MAX_BATCH_KV_TOKENS = 160_000
+# 220k tokens is about 44 GB: the bf16 weights take 53 GB, so this leaves room on a 141 GB H200 for prefill activations.
+MAX_BATCH_KV_TOKENS = 220_000
 # rows x width^2: bounds the fp32 attention scores of the eager prefill (24 heads) to about 12 GB.
 MAX_BATCH_SCORE_CELLS = 1.2e8
 
@@ -44,6 +48,21 @@ _BLOCK_RE = re.compile(
     r"<\|content_(thinking|text|invoke_tool_json|invoke_tool_text)\|>(.*?)(?:<\|end_message\|>|$)",
     re.DOTALL,
 )
+
+
+class RowTemperature(LogitsProcessor):
+    """Sampling temperature per row, so greedy and sampled requests share one batch (generate takes one scalar)."""
+
+    def __init__(self, temps: list[float]):
+        self.temps = temps
+
+    def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+        t = torch.tensor(self.temps, dtype=torch.float32, device=scores.device).unsqueeze(1)
+        scaled = scores / t.clamp_min(1e-6)
+        if not (t <= 0).any():
+            return scaled
+        one_hot = torch.full_like(scores, float("-inf")).scatter_(1, scores.argmax(-1, keepdim=True), 0.0)
+        return torch.where(t <= 0, one_hot, scaled)
 
 
 class Row:
@@ -130,27 +149,30 @@ class Engine:
         t0 = time.time()
         # The default expert dispatch loops over all 128 experts per layer in Python (about 100 ms per decode step).
         self.model = AutoModelForImageTextToText.from_pretrained(
-            base, dtype=torch.bfloat16, device_map="cuda", experts_implementation="grouped_mm"
+            base, dtype=torch.bfloat16, device_map=DEVICE, **({"experts_implementation": "grouped_mm"} if DEVICE == "cuda" else {})
         )
         self.model.eval()
         print(f"[server] base loaded in {time.time() - t0:.1f}s ({type(self.model).__name__})", flush=True)
         self.peft = None
         self.adapter_name = adapter_name
+        # Base and adapter rows share one batch (peft mixed-batch inference) when the self-test shows it is exact.
+        self.mixed = False
         if adapter:
             from peft import PeftModel
 
             self.peft = PeftModel.from_pretrained(self.model, adapter, adapter_name=adapter_name)
             self.peft.eval()
-            self._self_test()
+            self.mixed = self._self_test()
         self.q: queue.Queue[Pending] = queue.Queue()
         self.inflight: dict[str, Pending] = {}
         self.lock = threading.Lock()
         threading.Thread(target=self._loop, daemon=True).start()
 
     @torch.inference_mode()
-    def _self_test(self) -> None:
-        """A live adapter must move the logits; fail loudly when its keys matched no module."""
-        ids = self.tok("def add(a, b):\n    return a + b\n", return_tensors="pt", add_special_tokens=False).input_ids.cuda()
+    def _self_test(self) -> bool:
+        """A live adapter must move the logits (fail loudly when its keys matched no module); returns whether a
+        mixed base/adapter batch reproduces the two single-arm forwards."""
+        ids = self.tok("def add(a, b):\n    return a + b\n", return_tensors="pt", add_special_tokens=False).input_ids.to(DEVICE)
         with_adapter = self.peft(input_ids=ids).logits.float()
         with self.peft.disable_adapter():
             base = self.peft(input_ids=ids).logits.float()
@@ -158,6 +180,20 @@ class Engine:
         print(f"[server] adapter self-test: mean |logit delta| = {delta:.6f}", flush=True)
         if delta <= 0.0:
             raise SystemExit("adapter changed no logits: its keys did not match the model")
+        # Same batch shape for the references: bf16 logits of a 2-row batch differ from a 1-row batch by about the delta itself.
+        two = ids.repeat(2, 1)
+        try:
+            ref_adapter = self.peft(input_ids=two).logits.float()
+            with self.peft.disable_adapter():
+                ref_base = self.peft(input_ids=two).logits.float()
+            mixed = self.peft(input_ids=two, adapter_names=["__base__", self.adapter_name]).logits.float()
+            err = max((mixed[0] - ref_base[0]).abs().mean().item(), (mixed[1] - ref_adapter[1]).abs().mean().item())
+        except Exception:
+            traceback.print_exc()
+            err = float("inf")
+        ok = err < 0.2 * delta
+        print(f"[server] mixed-batch self-test: mean |error| = {err:.6f}, mixed batching {'on' if ok else 'off'}", flush=True)
+        return ok
 
     def submit(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None, body: dict[str, Any]) -> Pending:
         effort = body.get("reasoning_effort") or self.effort
@@ -200,12 +236,9 @@ class Engine:
                     active.append(Row(self.q.get_nowait()))
                 except queue.Empty:
                     break
-            for use_adapter in (False, True):
-                rows = sorted(
-                    (r for r in active if (r.p.model == self.adapter_name) == use_adapter), key=lambda r: len(r.ctx)
-                )
-                for group in self._chunks(rows):
-                    self._round_safe(group, use_adapter)
+            for rows in self._partition(active):
+                for group in self._chunks(sorted(rows, key=lambda r: len(r.ctx))):
+                    self._round_safe(group)
             finished = [r for r in active if r.done]
             if finished:
                 with self.lock:
@@ -213,17 +246,26 @@ class Engine:
                         self.inflight.pop(r.p.key, None)
             active = [r for r in active if not r.done]
 
-    def _round_safe(self, group: list[Row], use_adapter: bool) -> None:
+    def _partition(self, rows: list[Row]) -> list[list[Row]]:
+        """One batch family when base and adapter rows can mix, else one per arm."""
+        if self.mixed or self.peft is None:
+            return [rows]
+        return [[r for r in rows if self._adapter_row(r) == use] for use in (False, True)]
+
+    def _adapter_row(self, r: Row) -> bool:
+        return r.p.model == self.adapter_name
+
+    def _round_safe(self, group: list[Row]) -> None:
         """Run a round; on CUDA out-of-memory halve the batch and retry, so only a single oversized row can fail."""
         try:
-            self._round(group, use_adapter)
+            self._round(group)
         except torch.OutOfMemoryError:
             torch.cuda.empty_cache()
             if len(group) > 1:
                 mid = len(group) // 2
                 print(f"[server] OOM at rows={len(group)}, splitting", flush=True)
-                self._round_safe(group[:mid], use_adapter)
-                self._round_safe(group[mid:], use_adapter)
+                self._round_safe(group[:mid])
+                self._round_safe(group[mid:])
                 return
             self._fail(group, torch.OutOfMemoryError("single row out of memory"))
         except Exception as exc:  # surface to every waiting request, keep serving
@@ -254,29 +296,33 @@ class Engine:
         return chunks
 
     @torch.inference_mode()
-    def _round(self, group: list[Row], use_adapter: bool) -> None:
+    def _round(self, group: list[Row]) -> None:
         width = max(len(r.ctx) for r in group)
         input_ids = torch.full((len(group), width), PAD_ID, dtype=torch.long)
         mask = torch.zeros((len(group), width), dtype=torch.long)
         for i, r in enumerate(group):
             input_ids[i, width - len(r.ctx):] = torch.tensor(r.ctx)
             mask[i, width - len(r.ctx):] = 1
-        temperature = group[0].p.temperature
+        temps = [r.p.temperature for r in group]
         torch.manual_seed(group[0].p.seed + len(group[0].gen))
         new_tokens = min(ROUND_TOKENS, max(r.p.max_tokens - len(r.gen) for r in group))
         gen_kwargs: dict[str, Any] = {
             "max_new_tokens": new_tokens,
             "eos_token_id": EOS_ID,
             "pad_token_id": PAD_ID,
-            "do_sample": temperature > 0,
+            "do_sample": max(temps) > 0,
         }
-        if temperature > 0:
-            gen_kwargs.update(temperature=temperature, top_p=1.0, top_k=0)
+        if gen_kwargs["do_sample"]:
+            gen_kwargs.update(temperature=1.0, top_p=1.0, top_k=0, logits_processor=LogitsProcessorList([RowTemperature(temps)]))
         target = self.peft if self.peft is not None else self.model
-        ctx = contextlib.nullcontext() if (use_adapter or self.peft is None) else self.peft.disable_adapter()
+        ctx = contextlib.nullcontext()
+        if self.peft is not None and self.mixed:
+            gen_kwargs["adapter_names"] = [self.adapter_name if self._adapter_row(r) else "__base__" for r in group]
+        elif self.peft is not None and not self._adapter_row(group[0]):
+            ctx = self.peft.disable_adapter()
         t0 = time.time()
         with ctx:
-            out = target.generate(input_ids=input_ids.cuda(), attention_mask=mask.cuda(), **gen_kwargs)
+            out = target.generate(input_ids=input_ids.to(DEVICE), attention_mask=mask.to(DEVICE), **gen_kwargs)
         new = out[:, width:].cpu()
         n_tok = n_done = 0
         for i, r in enumerate(group):
@@ -294,7 +340,7 @@ class Engine:
                 self._resolve(r, "stop" if stopped else "length")
         dt = time.time() - t0
         print(
-            f"[server] round rows={len(group)} adapter={use_adapter} width={width} steps<={new_tokens} "
+            f"[server] round rows={len(group)} adapter_rows={sum(map(self._adapter_row, group))} width={width} steps<={new_tokens} "
             f"tok={n_tok} done={n_done} {dt:.1f}s ({n_tok / max(dt, 1e-6):.0f} tok/s)",
             flush=True,
         )
@@ -340,10 +386,8 @@ def build_app(engine: Engine, served: list[str]) -> FastAPI:
             pend = engine.submit(model, body.get("messages") or [], body.get("tools"), body)
         except ValueError as exc:
             return JSONResponse({"error": {"message": str(exc)}}, status_code=400)
-        import asyncio
-
         try:
-            result = await asyncio.get_running_loop().run_in_executor(None, lambda: pend.future.result(timeout=3600))
+            result = await asyncio.wait_for(asyncio.wrap_future(pend.future), timeout=3600)
         except Exception as exc:
             return JSONResponse({"error": {"message": repr(exc)[:400]}}, status_code=500)
         return JSONResponse(result)
@@ -362,7 +406,7 @@ def main() -> None:
     ap.add_argument("--max-lora-rank", type=int, default=128)
     ap.add_argument("--lora-modules", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--reasoning-effort", default="low")
-    ap.add_argument("--max-batch", type=int, default=64)
+    ap.add_argument("--max-batch", type=int, default=192)
     args, _ = ap.parse_known_args()
     adapters = dict(m.split("=", 1) for m in args.lora_modules) if args.enable_lora else {}
     if len(adapters) > 1:

@@ -181,7 +181,7 @@ def _call_vllm_chat(
     seed: int,
     api_key: str,
     preserve_special_tokens: bool,
-    timeout: float = 120.0,
+    timeout: float = float(os.environ.get("EVAL_REQUEST_TIMEOUT_S", "120")),
     retries: int = 4,
 ) -> tuple[str, int]:
     payload: dict[str, Any] = {
