@@ -1,0 +1,66 @@
+{
+  "receipt": "modal_h200_run",
+  "app_id": {
+    "train": [
+      "ap-806jq1b55Nq83U1BONGrVB"
+    ],
+    "eval": [
+      "ap-5tZD7yfgsGvvdAqm2EzQ3E"
+    ]
+  },
+  "gpu": "H200",
+  "track": "ft-gemma",
+  "train": {
+    "rc": 0,
+    "wall_seconds": 400.2,
+    "adapter_bytes": 78291732,
+    "adapter_files": [
+      "README.md",
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "chat_template.jinja",
+      "processor_config.json",
+      "scheduler.pt",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "trainer_state.json"
+    ]
+  },
+  "eval": {
+    "server_healthy_seconds": 418.2,
+    "eval_wall_seconds": 2211.2,
+    "steps": [
+      {
+        "label": "base",
+        "rc": 0,
+        "seconds": 711.2,
+        "json": "/mnt/halo/ft14/ft-gemma/results/ft-gemma_base_vllm_3seed.json"
+      },
+      {
+        "label": "trained",
+        "rc": 0,
+        "seconds": 868.5,
+        "json": "/mnt/halo/ft14/ft-gemma/results/ft-gemma_trained_vllm_3seed.json"
+      },
+      {
+        "label": "gsm8k_base",
+        "rc": 0,
+        "seconds": 93.6,
+        "json": "/mnt/halo/ft14/ft-gemma/results/ft-gemma_base_gsm8k_200.json"
+      },
+      {
+        "label": "gsm8k_trained",
+        "rc": 0,
+        "seconds": 114.6,
+        "json": "/mnt/halo/ft14/ft-gemma/results/ft-gemma_trained_gsm8k_200.json"
+      },
+      {
+        "label": "ab",
+        "rc": 0,
+        "json": "/mnt/halo/ft14/ft-gemma/results/ft-gemma_ab_vllm_3seed.json"
+      }
+    ]
+  },
+  "billing_before": "Metered Cost:                6.07  \n    Ephemeral Apps:            5.95  \n    Network Egress:            0.12  \n  Network Egress Allowance:   -0.12  \n  Credits:                    -5.95  \n  Billed Cost:                $0.00",
+  "billing_after": "Metered Cost:                21.64  \n    Ephemeral Apps:            21.32  \n    Network Egress:             0.32  \n  Credits:                    -21.32  \n  Network Egress Allowance:    -0.32  \n  Billed Cost:                 $0.00"
+}

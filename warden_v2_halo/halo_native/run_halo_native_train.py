@@ -154,6 +154,67 @@ TRACK_SPECS: dict[str, dict[str, Any]] = {
             "--report_to=none",
         ],
     },
+    "ft-gpt-oss": {
+        "base_model": "unsloth/gpt-oss-20b-BF16",
+        "model_revision": None,
+        "run_sft": False,
+        "persist_merged": False,
+        "grpo_recipe": "warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml",
+        "grpo_overrides": [
+            "--max_steps=30",
+            "--learning_rate=5e-6",
+            "--kl_beta=0.04",
+            "--per_device_train_batch_size=1",
+            "--gradient_accumulation_steps=8",
+            "--eval_strategy=no",
+            "--save_strategy=steps",
+            "--save_steps=5",
+            "--save_total_limit=1",
+            "--save_only_model=true",
+            "--report_to=none",
+        ],
+    },
+    "ft-gemma": {
+        "base_model": "google/gemma-4-26B-A4B-it",
+        "model_revision": None,
+        "run_sft": False,
+        "persist_merged": False,
+        "grpo_recipe": "warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml",
+        "grpo_overrides": [
+            "--max_steps=30",
+            "--learning_rate=5e-6",
+            "--kl_beta=0.04",
+            "--per_device_train_batch_size=1",
+            "--gradient_accumulation_steps=8",
+            "--eval_strategy=no",
+            "--save_strategy=steps",
+            "--save_steps=5",
+            "--save_total_limit=1",
+            "--save_only_model=true",
+            "--report_to=none",
+        ],
+    },
+    "ft-inkling": {
+        "base_model": "thinkingmachines/Inkling-2-Mini",
+        "model_revision": None,
+        "run_sft": False,
+        "persist_merged": False,
+        "grpo_recipe": "warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml",
+        "grpo_yaml_extra": {"lora_r": 32, "lora_alpha": 64},
+        "grpo_overrides": [
+            "--max_steps=30",
+            "--learning_rate=5e-6",
+            "--kl_beta=0.04",
+            "--per_device_train_batch_size=1",
+            "--gradient_accumulation_steps=8",
+            "--eval_strategy=no",
+            "--save_strategy=steps",
+            "--save_steps=5",
+            "--save_total_limit=1",
+            "--save_only_model=true",
+            "--report_to=none",
+        ],
+    },
 }
 
 
@@ -362,36 +423,38 @@ def run_track(track: str, halo_dir: Path, ds_dir: Path, out_root: Path, env: dic
     grpo_adapter_dir = _resolve_saved_adapter_dir(grpo_out)
     _copy_adapter(grpo_adapter_dir, ckpt_dst / "stage2_grpo_lora")
 
-    # Stage 2 Streaming Merge: persist merged BF16 checkpoint via Halo's native merge-peft-adapters --streaming!
-    stage2_merged_local = work_dir / "stage2_merged_bf16"
-    merge2_cmd = [
-        "halo",
-        "run",
-        "after-training/merge-peft-adapters",
-        "--",
-        "--adapter_dir",
-        str(grpo_adapter_dir),
-        "--output_dir",
-        str(stage2_merged_local),
-        "--streaming",
-    ]
-    if grpo_base_model == spec["base_model"] and spec.get("model_revision"):
-        merge2_cmd += ["--base_revision", str(spec["model_revision"])]
-    commands_executed.append(" ".join(merge2_cmd))
-    stage_timings["stage2_merge_seconds"] = _run_logged(
-        merge2_cmd,
-        cwd=halo_dir,
-        log_path=logs_dir / f"{track}_stage2_merge.log",
-        env=env,
-    )
-    assert (stage2_merged_local / "config.json").exists(), f"Missing merged BF16 config in {stage2_merged_local}"
-    t_cp = time.time()
-    merged_dst = ckpt_dst / "merged_bf16"
-    if merged_dst.exists():
-        shutil.rmtree(merged_dst)
-    shutil.copytree(stage2_merged_local, merged_dst)
-    stage_timings["merged_bf16_persist_seconds"] = round(time.time() - t_cp, 1)
-    print(f"[persist] Saved merged BF16 to {merged_dst} in {stage_timings['merged_bf16_persist_seconds']}s", flush=True)
+    persist_merged = spec.get("persist_merged", True)
+    if persist_merged:
+        # Stage 2 Streaming Merge: persist merged BF16 checkpoint via Halo's native merge-peft-adapters --streaming!
+        stage2_merged_local = work_dir / "stage2_merged_bf16"
+        merge2_cmd = [
+            "halo",
+            "run",
+            "after-training/merge-peft-adapters",
+            "--",
+            "--adapter_dir",
+            str(grpo_adapter_dir),
+            "--output_dir",
+            str(stage2_merged_local),
+            "--streaming",
+        ]
+        if grpo_base_model == spec["base_model"] and spec.get("model_revision"):
+            merge2_cmd += ["--base_revision", str(spec["model_revision"])]
+        commands_executed.append(" ".join(merge2_cmd))
+        stage_timings["stage2_merge_seconds"] = _run_logged(
+            merge2_cmd,
+            cwd=halo_dir,
+            log_path=logs_dir / f"{track}_stage2_merge.log",
+            env=env,
+        )
+        assert (stage2_merged_local / "config.json").exists(), f"Missing merged BF16 config in {stage2_merged_local}"
+        t_cp = time.time()
+        merged_dst = ckpt_dst / "merged_bf16"
+        if merged_dst.exists():
+            shutil.rmtree(merged_dst)
+        shutil.copytree(stage2_merged_local, merged_dst)
+        stage_timings["merged_bf16_persist_seconds"] = round(time.time() - t_cp, 1)
+        print(f"[persist] Saved merged BF16 to {merged_dst} in {stage_timings['merged_bf16_persist_seconds']}s", flush=True)
 
     # Copy White Circle receipt into checkpoint directory too.
     wc_receipt_path = ds_dir / "wc_live_scoring_receipt.json"
@@ -409,7 +472,7 @@ def run_track(track: str, halo_dir: Path, ds_dir: Path, out_root: Path, env: dic
         "patch_applied": "warden_v2_halo/halo_warden_swe_env.patch",
         "has_stage1_sft_lora": stage1_saved,
         "has_stage2_grpo_lora": True,
-        "has_merged_bf16": True,
+        "has_merged_bf16": persist_merged,
         "sft_recipe": spec.get("sft_recipe"),
         "grpo_recipe": spec["grpo_recipe"],
         "commands_executed": commands_executed,
@@ -503,8 +566,8 @@ def main() -> int:
     summaries = []
     for track in tracks:
         ckpt_dst = args.out_root / "checkpoints" / track
-        if (ckpt_dst / "train_manifest.json").exists() and (ckpt_dst / "merged_bf16" / "config.json").exists():
-            print(f"[train] Skipping already-completed track {track} (merged_bf16 + train_manifest.json present)", flush=True)
+        if (ckpt_dst / "train_manifest.json").exists() and (not TRACK_SPECS[track].get("persist_merged", True) or (ckpt_dst / "merged_bf16" / "config.json").exists()):
+            print(f"[train] Skipping already-completed track {track} (train_manifest.json present)", flush=True)
             summaries.append(json.loads((ckpt_dst / "train_manifest.json").read_text(encoding="utf-8")))
             continue
         summaries.append(run_track(track, halo_dir, local_ds, args.out_root, env))

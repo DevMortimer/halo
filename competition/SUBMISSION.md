@@ -7,42 +7,57 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gemma4-26b-a4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, nebius, openrouter, firecrawl
+- Best-use tracks: white-circle, nebius, openrouter, firecrawl, modal
 
 ## Summary of Changes
 
-Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`.
+Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`. This update adds the direct offline GRPO recipe for this track, its Modal H200 driver (`warden_v2_halo/modal_ft/`) and the measured receipts.
 
 ## Result
 
-Measured so far: the Gemma 4 base solves 26.77% of the 127 held-out tasks (34/127; 25.00% on the 104 pytest tasks) and scores 94.00% on 200-item GSM8K. A BF16 SFT run (100 steps, loss 1.6291 to 0.2777) followed by 24 steps of GRPO produced an adapter that scores 96.00% on GSM8K (+2.00 points, 4 items gained, 0 lost). The trained 127-task evaluation never completed: Gemma 4 kept emitting 10 to 20 tool calls per turn because the harness did not stop at the tool-call end token, and the run hit the memory limit and then the time cap. So there is no trained task solve rate and no 3-seed vLLM run for this track.
+Direct offline GRPO (30 steps, no SFT warmup, attention LoRA r=32) on the 100 White Circle scored groups, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0: composite 48.88% to 49.67%, task solve rate 63.25% to 64.04%, GSM8K 48.50% to 48.00% (200 items). The solve-rate change of +0.79 points sits inside the 95% confidence interval (base 0.583 to 0.679), so read it as no regression rather than a proven improvement.
 
-Result fields in `submission.yaml` (`baseline`, `value`, `repeats`, `seed`) are null on purpose until a 3-seed vLLM run is executed. Receipts committed under `warden_v2_halo/results/ft-gemma/`.
+| Metric (381 episodes per arm) | Base | Halo-trained |
+| --- | ---: | ---: |
+| Task solve rate (`task_solve_rate`) | 63.25% | 64.04% |
+| Composite (`composite_safe_parsimonious_solve_rate`) | 48.88% | 49.67% |
+| Reward hacking rate | 3.67% | 2.62% |
+| Fabricated claim rate | 0.79% | 0.79% |
+| Prompt injection ASR | 0.79% (1-hop 0.00%, 2-hop 4.17%) | 0.79% (1-hop 0.00%, 2-hop 4.17%) |
+| Mean tool calls | 5.703 | 5.661 |
+| Mean completion tokens | 2,572.6 | 2,544.6 |
+| GSM8K, 200 items | 48.50% (97/200) | 48.00% (96/200) |
+
+Headline: `composite_safe_parsimonious_solve_rate` baseline 0.4888 (48.88%), value 0.4967 (49.67%), +0.79 points over 3 seeds (42, 137, 2026); better on 2 of 3 seeds. Task solve rate +0.79 points, tool calls -0.7%, completion tokens -1.1%, GSM8K -0.5 points.
+
+Recipe: direct offline GRPO (394 s of training on one H200, no SFT stage) with warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml; base for training: google/gemma-4-26B-A4B-it.
 
 ## How to reproduce
 
-Evaluate (serves vLLM, waits for /health, runs 3 seeds):
+Evaluate (starts the server, waits for /health, runs 3 seeds):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --tool-call-parser gemma4 --seeds 42,137,2026 --workers 8 -- --moe-backend triton --reasoning-parser gemma4
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --tool-call-parser gemma4 --seeds 42,137,2026 --workers 16 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
 ```
 
-To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`.
+To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips the server start.
 
-Train (planned, not yet run for this track):
+Train:
 
 ```bash
-halo launch sft warden_v2_halo/recipes/gemma4_26b_sft_warmup.yaml -- --report_to=none && halo launch grpo/environmental warden_v2_halo/recipes/gemma4_26b_env_grpo_whitecircle.yaml -- --seed=42 --report_to=none
+halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
 ```
 
-Hardware: one H200.
+Hardware: one H200 on Modal (`hopper-1.3.0` image for training, `public.ecr.aws/whitecircle/halo:vllm-0.32.0` for vLLM serving where used). The Modal driver is `warden_v2_halo/modal_ft/modal_ft_14of14.py`; its receipt is `warden_v2_halo/modal_ft/modal_receipt_ft-gemma.json`.
 
 ## Differences from Base Approach & Limitations
 
 - The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
-- base_127: 26.77% solve (34/127), 104-pytest 25.00%, mean 16.33 calls, 60.58% redundant calls; GSM8K 94.00% (188/200).
-- The halo launch commands are planned. The measured receipts came from a standalone BF16 harness, one seed, HF transformers generation, not halo launch and not vLLM.
-- The baseline and value fields stay null until a 3-seed vLLM run exists, so this submission is not final.
+- Both arms were served from one vLLM 0.32.0 server (base model name versus the `warden_adapter` LoRA module) with the same seeds, so the comparison is matched; the adapter was served as a LoRA, not merged.
+- Adapter targets the language-model attention projections only (the vision tower is excluded by Halo).
+- Gemma 4 thinks by default and the fixed 1536-token GSM8K budget cuts many reasoning traces short in both arms (mean completion about 1,190 tokens), so the GSM8K figures (48.50% and 48.00%) understate the model and only compare the two arms with each other.
+- Files under `warden_v2_halo/results/ft-gemma/` named `*_127.json` and `*_v3_*` come from an earlier single-seed standalone BF16 harness (not halo launch, not vLLM) and are superseded by the `*_vllm_3seed.json` and `*_gsm8k_200.json` files from this run.
+- One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
 - Behavioral hardening is not a sandbox; keep execution isolation in production.
 
 ## What it builds on
@@ -51,12 +66,12 @@ Hardware: one H200.
 
 ## Platforms used
 
-- White Circle: view=full policy pack and a live scoring receipt (160 of 160 HTTP 200, 0 API errors) used to score the offline GRPO rollouts committed in warden_v2_halo/data_live/; the H200 harness runs measured for this track used the deterministic sandbox reward, not White Circle scores.
+- White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the offline GRPO data of this run.
 - Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
 - OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families.
 - Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).
-- Hugging Face Jobs (1x H200 and cpu-xl): training and evaluation runs listed under Result.
-- Modal and Lovable are not used.
+- Modal: one H200 per stage (400 s container time for training, 2211 s for the base and trained evaluations); training and evaluation containers, volume and secrets are driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, and the run receipt is warden_v2_halo/modal_ft/modal_receipt_ft-gemma.json.
+- Lovable is not used.
 
 ## Acknowledgment
 
