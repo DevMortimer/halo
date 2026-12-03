@@ -1,0 +1,76 @@
+# Stage 1 SFT Warmup: Warden-Omen v2 on NVIDIA Nemotron 3.5 Lightning (30B-A3B hybrid Mamba-2 + MoE)
+# 100% stock Halo compatible (modeled on examples/sft/nemotron_h/nemotron-3.5-lightning-ep8-lora.yaml):
+#   - pad_token: <unk> (preserves the release config pad_token_id=0 on export)
+#   - assistant_message_template: "<|im_start|>assistant\n" (matches the Nemotron-H hub chat template)
+#   - moe_balancing: none (routed experts use grouped expert-LoRA while the router stays frozen)
+#   - lora_target_modules excludes conv1d (mixer reads conv1d weight directly and refuses adapters)
+#   - merge_expert_lora_on_save: true (folds attention/Mamba + expert adapters into a servable checkpoint)
+#   - gradient_checkpointing_kwargs: {use_reentrant: true} (required for EP + Mamba-2 causal_conv1d)
+# Launch (from Halo repo root; scale expert_parallel_size to 8 on an 8-GPU node):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_sft_warmup.yaml -n 2
+
+# --- Model ---
+model_name_or_path: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+moe_balancing: none
+pad_token: <unk>
+assistant_message_template: "<|im_start|>assistant\n"
+
+# --- Parallelism (EP=2 on 2x H200/B200: 128 routed experts -> 64/rank; use EP=8 on 8 GPUs) ---
+expert_parallel_size: 2
+fp32_grad_reduce: true
+
+# --- Dataset (1597 contamination-checked Warden-Omen v2 trajectories) ---
+dataset:
+  - warden_v2_halo/data_live/sft_train.jsonl
+conversation_field: messages
+train_on_completions_only: true
+test_size: 0.05
+
+# --- LoRA (attention + Mamba in_proj/out_proj + native EP expert LoRA; conv1d stays frozen) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+  - up_proj
+  - down_proj
+merge_expert_lora_on_save: true
+
+# --- Sequence & Training (packed rows carry seq_idx + cu_seq_lens isolation) ---
+packing: true
+max_length: 8192
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 1.5
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 16
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-nemotron-3.5-lightning-sft-lora
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 100
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2
