@@ -2,17 +2,43 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import platform
+import shutil
+import time
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from datasets import Dataset, DatasetDict, load_from_disk
+from tokenizers import Regex, decoders, models, normalizers, pre_tokenizers, trainers
+from tokenizers import Tokenizer as HFTokenizer
 
 from halo.data.pipeline.coordinated_map import _fast_pack_bfd
 from halo.data.preprocessed import native_engine
 from halo.env import env_pinned, fast_text_native_enabled
+
+_BYTELEVEL_REGEXES = {
+    "qwen23": (
+        r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
+        False,
+    ),
+    "qwen23_nfc": (
+        r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
+        True,
+    ),
+    "tekken": (
+        r"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+",
+        False,
+    ),
+    "o200k": (
+        r"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+",
+        False,
+    ),
+}
 
 
 def test_fast_text_native_env_opt_out():
@@ -133,6 +159,139 @@ def test_native_tokenizer_proxy_lazy_materialization():
     assert len(tok) == 101
     assert tok.backend_tokenizer is not None
     assert calls == 1
+
+
+def test_native_prebuilt_manifest_zero_write_no_gxx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    prep_dir = Path(native_engine.__file__).resolve().parent
+    manifest_path = prep_dir / "NATIVE_BUILD_MANIFEST.json"
+    cpp_path = prep_dir / "native_engine.cpp"
+    so_path = prep_dir / "halo_native_prep_linux_x86_64.so"
+    assert manifest_path.is_file()
+    assert so_path.is_file()
+    assert so_path.stat().st_size < 1_000_000
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["source_sha256"] == hashlib.sha256(cpp_path.read_bytes()).hexdigest()
+    assert manifest["binary_sha256"] == hashlib.sha256(so_path.read_bytes()).hexdigest()
+    py_src = Path(native_engine.__file__).read_text(encoding="utf-8")
+    assert "HF_HOME" not in py_src
+    assert "-march=native" not in py_src
+    if platform.system() != "Linux" or platform.machine().lower() not in ("x86_64", "amd64"):
+        pytest.skip("Prebuilt Linux x86_64 .so load check runs on Linux x86_64")
+    empty_tmp = tmp_path / "empty_tmp"
+    empty_tmp.mkdir()
+    monkeypatch.setenv("TMPDIR", str(empty_tmp))
+    monkeypatch.setattr(shutil, "which", lambda *_args, **_kw: None)
+    monkeypatch.setattr(native_engine, "_native_lib", None)
+    monkeypatch.setattr(native_engine, "_native_init_attempted", False)
+    t0 = time.perf_counter()
+    lib = native_engine.get_native_lib()
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert lib is not None
+    assert elapsed_ms < 50.0
+    assert list(empty_tmp.iterdir()) == []
+
+
+@pytest.mark.parametrize("family", ["qwen23", "qwen23_nfc", "tekken", "o200k"])
+def test_native_bytelevel_bpe_matches_hf(tmp_path: Path, family: str):
+    if native_engine.get_native_lib() is None:
+        pytest.skip("Native C++17 engine unavailable on this platform")
+    pattern, use_nfc = _BYTELEVEL_REGEXES[family]
+    samples = [
+        "Hello, world! I've got 12345 tokens and   multiple spaces.\n\nNew line!",
+        "def foo(x: int) -> str:\n    return f'val={x}/2'\n",
+        "emoji \U0001f525 \U0001f680 CJK 日本語 accents café naïve",
+        "a <eos> b " + " " * 70 + "end",
+    ]
+    tok = HFTokenizer(models.BPE())
+    if use_nfc:
+        tok.normalizer = normalizers.NFC()
+    tok.pre_tokenizer = pre_tokenizers.Sequence(
+        [
+            pre_tokenizers.Split(Regex(pattern), behavior="isolated", invert=False),
+            pre_tokenizers.ByteLevel(add_prefix_space=False, trim_offsets=True, use_regex=False),
+        ]
+    )
+    tok.decoder = decoders.ByteLevel(add_prefix_space=True, trim_offsets=True, use_regex=True)
+    trainer = trainers.BpeTrainer(
+        vocab_size=600,
+        special_tokens=["<pad>", "<eos>", "<bos>"],
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+        show_progress=False,
+    )
+    tok.train_from_iterator(samples * 10, trainer)
+    (tmp_path / "tokenizer.json").write_text(tok.to_str(), encoding="utf-8")
+    (tmp_path / "tokenizer_config.json").write_text(
+        json.dumps({"eos_token": "<eos>", "pad_token": "<pad>", "bos_token": "<bos>"}), encoding="utf-8"
+    )
+    native_tok = native_engine.load_native_text_tokenizer(str(tmp_path), lambda: pytest.fail("unexpected fallback"))
+    assert native_tok is not None
+    ref = HFTokenizer.from_file(str(tmp_path / "tokenizer.json"))
+    assert len(native_tok) == ref.get_vocab_size()
+    assert native_tok.eos_token_id == ref.token_to_id("<eos>")
+    out = native_engine.encode_text_column_native(
+        pa.chunked_array([pa.array(samples, type=pa.string())]),
+        native_tok,
+        eos_id=native_tok.eos_token_id,
+        add_eos=True,
+        cap=None,
+        emit_mask=False,
+        workers=2,
+    )
+    assert out is not None
+    got = out.column("input_ids").to_pylist()
+    want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
+    assert got == want
+
+
+def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
+    if native_engine.get_native_lib() is None:
+        pytest.skip("Native C++17 engine unavailable on this platform")
+
+    samples = [
+        "Hello world! Multiple   spaces and\n\nnewlines.",
+        "<div> </div> > </foo> hello▁ world",
+        "emoji \U0001f525 \U0001f680 CJK 日本語 ctrl \x00\r\n",
+        "a <eos> b " + " " * 70 + "end",
+    ]
+    tok = HFTokenizer(models.BPE(unk_token="<unk>", byte_fallback=True, fuse_unk=True))
+    tok.normalizer = normalizers.Replace(" ", "▁")
+    tok.pre_tokenizer = pre_tokenizers.Split(" ", behavior="merged_with_previous", invert=False)
+    tok.decoder = decoders.Sequence([decoders.Replace("▁", " "), decoders.ByteFallback(), decoders.Fuse()])
+    trainer = trainers.BpeTrainer(
+        vocab_size=600,
+        special_tokens=["<pad>", "<eos>", "<bos>", "<unk>"],
+        initial_alphabet=["▁", "\n", "a", "e", "o", "r", "t"],
+        show_progress=False,
+    )
+    tok.train_from_iterator(samples[:1] * 20, trainer)
+    raw = json.loads(tok.to_str())
+    vocab = raw["model"]["vocab"]
+    for b in range(256):
+        bt = f"<0x{b:02X}>"
+        if bt not in vocab:
+            vocab[bt] = len(vocab)
+    (tmp_path / "tokenizer.json").write_text(json.dumps(raw), encoding="utf-8")
+    (tmp_path / "tokenizer_config.json").write_text(
+        json.dumps({"eos_token": "<eos>", "pad_token": "<pad>", "bos_token": "<bos>"}), encoding="utf-8"
+    )
+    native_tok = native_engine.load_native_text_tokenizer(str(tmp_path), lambda: pytest.fail("unexpected fallback"))
+    assert native_tok is not None
+    ref = HFTokenizer.from_file(str(tmp_path / "tokenizer.json"))
+    assert len(native_tok) == ref.get_vocab_size()
+    assert native_tok.eos_token_id == ref.token_to_id("<eos>")
+    out = native_engine.encode_text_column_native(
+        pa.chunked_array([pa.array(samples, type=pa.string())]),
+        native_tok,
+        eos_id=native_tok.eos_token_id,
+        add_eos=True,
+        cap=None,
+        emit_mask=False,
+        workers=2,
+    )
+    assert out is not None
+    got = out.column("input_ids").to_pylist()
+    want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
+    assert got == want
 
 
 if __name__ == "__main__":
