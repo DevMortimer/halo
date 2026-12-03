@@ -15,6 +15,13 @@ import transformers.models.nemotron_h_omni.modeling_nemotron_h_omni as omni_mode
 import transformers.models.radio.modeling_radio as radio_modeling
 from torch import nn
 
+from halo.kernels.mamba2_ssd import mamba2_triton_enabled, triton_mamba2_chunk_scan
+from halo.kernels.nemotron_fused import (
+    fused_gated_group_rmsnorm,
+    fused_relu2,
+    gated_norm_triton_enabled,
+    relu2_triton_enabled,
+)
 from halo.models.attention.tensor_memo import TensorMemo
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.row_documents import row_documents
@@ -174,6 +181,32 @@ def _document_chunk_scan(
     **_kwargs,
 ):
     """Autocast off, as it would run the state contractions of this fp32 body in bf16."""
+    if hidden_states.is_cuda and mamba2_triton_enabled():
+        if seq_idx is not None and (initial_states is not None or return_final_states):
+            layout = _row_layout(seq_idx)
+            if sum(map(len, layout.lengths_per_row)) > hidden_states.shape[0]:
+                raise ValueError(
+                    "A row holding several documents has no one state to carry through a cache; seq_idx marks "
+                    "training rows, which take none."
+                )
+        with torch.autocast(hidden_states.device.type, enabled=False):
+            output, final_state = triton_mamba2_chunk_scan(
+                hidden_states,
+                dt,
+                A,
+                B,
+                C,
+                chunk_size,
+                D=D,
+                dt_bias=dt_bias,
+                initial_states=initial_states,
+                dt_softplus=dt_softplus,
+                dt_limit=dt_limit,
+                seq_idx=seq_idx,
+                return_final_states=return_final_states,
+            )
+        return (output, final_state) if return_final_states else output
+
     scan_arguments = {
         "chunk_size": chunk_size,
         "D": D,
@@ -223,6 +256,52 @@ def _patch_mamba_mixer() -> None:
 
     mixer_cls.__init__ = __init__
     patch_layer_forward(mixer_cls, forward)
+
+
+def _patch_gated_rms_norm() -> None:
+    norm_cls = nemotron_modeling.NemotronHRMSNormGated
+    original_forward = norm_cls.forward
+    supported = (torch.bfloat16, torch.float16, torch.float32)
+
+    @functools.wraps(original_forward)
+    def forward(self, hidden_states, gate=None):
+        if (
+            gated_norm_triton_enabled()
+            and hidden_states.is_cuda
+            and hidden_states.numel() > 0
+            and hidden_states.ndim >= 2
+            and hidden_states.dtype in supported
+            and self.weight.is_cuda
+            and self.weight.dtype in supported
+            and getattr(self.weight, "_local_tensor", None) is None
+            and 1 <= self.group_size <= 8192
+            and hidden_states.shape[-1] % self.group_size == 0
+            and (gate is None or (gate.is_cuda and gate.dtype in supported and gate.shape == hidden_states.shape))
+        ):
+            return fused_gated_group_rmsnorm(hidden_states, gate, self.weight, self.group_size, self.variance_epsilon)
+        return original_forward(self, hidden_states, gate)
+
+    patch_layer_forward(norm_cls, forward)
+
+
+def _patch_mlp_relu2() -> None:
+    mlp_cls = nemotron_modeling.NemotronHMLP
+    original_forward = mlp_cls.forward
+    relu2_cls = type(nemotron_modeling.ACT2FN["relu2"])
+
+    @functools.wraps(original_forward)
+    def forward(self, x):
+        if (
+            x.is_cuda
+            and relu2_triton_enabled()
+            and type(self.act_fn) is relu2_cls
+            and not self.act_fn._forward_hooks
+            and not self.act_fn._forward_pre_hooks
+        ):
+            return self.down_proj(fused_relu2(self.up_proj(x)))
+        return original_forward(self, x)
+
+    patch_layer_forward(mlp_cls, forward)
 
 
 def _require_peft_mamba_target_check():
@@ -313,16 +392,22 @@ def apply_nemotron_h_patches() -> None:
     verify_upstream_parameters(
         mixer_cls.forward, ("self", "hidden_states", "cache", "attention_mask", "kwargs"), patch
     )
+    verify_upstream_parameters(
+        nemotron_modeling.NemotronHRMSNormGated.forward, ("self", "hidden_states", "gate"), patch
+    )
+    verify_upstream_parameters(nemotron_modeling.NemotronHMLP.forward, ("self", "x"), patch)
     verify_upstream_parameters(radio_modeling.RadioLayerScale.__init__, ("self", "config"), patch)
     peft_mamba_check = _require_peft_mamba_target_check()
     verify_upstream_parameters(peft_mamba_check, ("peft_config", "model", "target_name"), patch)
     nemotron_modeling.mamba2_chunk_scan = _document_chunk_scan
     nemotron_modeling.mamba2_split_conv1d_scan_combined = _no_fused_scan
     _patch_mamba_mixer()
+    _patch_gated_rms_norm()
+    _patch_mlp_relu2()
     _patch_radio_layer_scale()
     _patch_peft_mamba_target_check(peft_mamba_check)
     if is_global_main_process():
         logger.info(
-            "Patched Nemotron-H's Mamba scan per group and document, its time-step limit, Radio's lambda1, and PEFT's "
-            "Mamba target check to admit out_proj"
+            "Patched Nemotron-H's Mamba scan per group and document, fused gated RMSNorm, fused relu2, "
+            "its time-step limit, Radio's lambda1, and PEFT's Mamba target check to admit out_proj"
         )
