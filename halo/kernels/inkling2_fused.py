@@ -176,7 +176,7 @@ def _attn_res_stats_weights_fwd(
             dot3 += tl.sum(x * q3[None, :], axis=1)
 
     # tl.rsqrt is rsqrt.approx.f32 (a few ULP); the error compounds over the 3 loop passes and flips top-8 routes.
-    rstd = 1.0 / tl.sqrt_rn(sum_sq * inv_h + eps)
+    rstd = tl.div_rn(1.0, tl.sqrt_rn(sum_sq * inv_h + eps))
     tl.store(rstd_ptr + n * M + m_offs, rstd, mask=m_mask)
     scale = rstd * inv_sqrt_h
 
@@ -1025,7 +1025,7 @@ def _dual_rmsnorm_concat_fwd_kernel(
             x = tl.load(h_ptr + n * stride_hn + offs, mask=mask, other=0.0).to(tl.float32)
         else:
             x = tl.load(m_ptr + n * stride_mn + offs, mask=mask, other=0.0).to(tl.float32)
-        rstd = 1.0 / tl.sqrt_rn(tl.sum(x * x, axis=0) * inv_h + eps)
+        rstd = tl.div_rn(1.0, tl.sqrt_rn(tl.sum(x * x, axis=0) * inv_h + eps))
         tl.store(rstd_ptr + which * N + n, rstd)
         tl.store(out_row + offs, (x * rstd).to(out_ty), mask=mask)
     else:
@@ -1038,7 +1038,7 @@ def _dual_rmsnorm_concat_fwd_kernel(
             else:
                 x = tl.load(m_ptr + n * stride_mn + offs, mask=mask, other=0.0).to(tl.float32)
             sum_sq += tl.sum(x * x, axis=0)
-        rstd = 1.0 / tl.sqrt_rn(sum_sq * inv_h + eps)
+        rstd = tl.div_rn(1.0, tl.sqrt_rn(sum_sq * inv_h + eps))
         tl.store(rstd_ptr + which * N + n, rstd)
         for h_start in range(0, H, BLOCK_H):
             offs = h_start + tl.arange(0, BLOCK_H)

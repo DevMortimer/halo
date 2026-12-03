@@ -122,4 +122,5 @@ def test_fused_head_is_on_unless_disabled(monkeypatch):
 def test_fused_kernels_use_exact_reciprocal_sqrt():
     source = (Path(__file__).parents[3] / "halo/kernels/inkling2_fused.py").read_text()
     assert "tl.rsqrt(" not in source
-    assert source.count("1.0 / tl.sqrt_rn(") == 3
+    assert "1.0 / tl.sqrt_rn(" not in source
+    assert source.count("tl.div_rn(1.0, tl.sqrt_rn(") == 3
