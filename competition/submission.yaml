@@ -5,11 +5,11 @@ partner_tracks:
   - "nebius"
   - "openrouter"
   - "firecrawl"
-title: "Warden-Omen v2 on Ministral-3-8B: Halo offline GRPO with White Circle scoring (measured regression)"
-description: "Post-trains mistralai/Ministral-3-8B-Instruct-2512-BF16 with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 60.96% to 52.30%, task solve rate 76.64% to 62.99%, GSM8K 91.00% to 86.50% (200 items). Negative on the headline metric; reported as measured."
+title: "Warden-Omen v2 on Ministral-3-8B: Halo direct offline GRPO with White Circle scoring (no gain)"
+description: "Post-trains mistralai/Ministral-3-8B-Instruct-2512-BF16 with stock halo launch grpo/offline on Halo db5cca3f using White Circle scored offline rollouts (30 steps, no SFT, attention LoRA r=32) on one H200 (Hugging Face Jobs), evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 58.99% to 58.79%, task solve rate 73.23% to 73.75%, GSM8K 91.00% to 91.50% (200 items); no measurable change, reported as measured."
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 run:
-  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85"
+  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 24 -- --max-model-len 20480 --gpu-memory-utilization 0.85"
   config: "warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml"
   gpus: 1
   hardware: "H200"
@@ -17,11 +17,11 @@ run:
 result:
   metric: "composite_safe_parsimonious_solve_rate"
   unit: "ratio (0-1)"
-  baseline: 0.6096
-  value: 0.523
+  baseline: 0.5899
+  value: 0.5879
   repeats: 3
   seed: 42
-  conditions: "3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus merged Halo-trained checkpoint, same data and seeds; composite is composite_safe_parsimonious_solve_rate."
+  conditions: "3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200 (Hugging Face Jobs), run_vllm_and_eval.sh path, base model versus the same server with the Halo-trained LoRA adapter, same data and seeds; composite is composite_safe_parsimonious_solve_rate."
   points: []
 optimization:
   category: ""
@@ -32,7 +32,7 @@ optimization:
 finetune:
   checkpoint: "DevMortimer/warden-omen-v2-ministral3-8b"
   recipe: "warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml"
-  command: "halo launch sft warden_v2_halo/recipes/ministral3_8b_sft_warmup.yaml -- --max_steps=40 --learning_rate=3e-5 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --max_length=4096 --warmup_steps=5 --eval_strategy=no --save_strategy=steps --save_steps=20 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-mistral/stage1_sft_lora --output_dir checkpoints/ft-mistral/stage1_sft_merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-mistral/stage2_grpo_lora --output_dir checkpoints/ft-mistral/stage2_merged_bf16 --streaming"
+  command: "halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=15 --save_total_limit=2 --save_only_model=true --report_to=none"
   dataset: "DevMortimer/warden-omen-v2-dataset"
   dataset_code: "warden_v2_halo/data_gen/generate_warden_v2_dataset.py"
   generated_with:
@@ -43,7 +43,7 @@ finetune:
     - "nebius: nvidia/Nemotron-3.5-Super-VL"
     - "nebius: zai-org/GLM-5.4"
     - "firecrawl: v1/search-grounding"
-  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85"
+  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --tool-call-parser mistral --seeds 42,137,2026 --workers 24 -- --max-model-len 20480 --gpu-memory-utilization 0.85"
   eval_data: "DevMortimer/warden-omen-v2-dataset"
   post: ""
 partner:
@@ -63,10 +63,12 @@ artifacts:
   - "warden_v2_halo/results/ft-mistral/ft-mistral_trained_vllm_3seed.json"
   - "warden_v2_halo/results/ft-mistral/ft-mistral_base_gsm8k_200.json"
   - "warden_v2_halo/results/ft-mistral/ft-mistral_trained_gsm8k_200.json"
+  - "warden_v2_halo/results/ft-mistral/ft-mistral_halo_launch_offline_grpo.log"
+  - "warden_v2_halo/hf_jobs/hf_receipt_ft-mistral.json"
 agents:
   - {name: "Pi Coding Agent", model: "gemini-4-neon"}
   - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: "Recipes: warden_v2_halo/recipes/ministral3_8b_sft_warmup.yaml then warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml. The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command."
-limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse."
+notes: "Recipe: no SFT stage, then warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml. The measured run was driven by warden_v2_halo/halo_native/run_halo_native_train.py (TRACK_SPECS entry ft-mistral) from warden_v2_halo/hf_jobs/train_ft_mistral.py, which writes a run copy of the recipe with the dataset and output_dir filled in (offline_grpo_wc_scored.jsonl) and then runs the halo launch command in finetune.command; warden_v2_halo/hf_jobs/eval_ft_mistral.py served the base and the adapters on one vLLM server and ran both arms."
+limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe; the composite change is inside the noise, see SUBMISSION.md."
 extra:
   model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"

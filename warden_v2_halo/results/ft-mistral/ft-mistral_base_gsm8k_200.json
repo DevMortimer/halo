@@ -13,14 +13,14 @@
       0.8622,
       0.9423
     ],
-    "mean_completion_tokens": 260.0,
+    "mean_completion_tokens": 252.5,
     "parse_sources": {
-      "hash": 197,
+      "hash": 198,
       "boxed": 1,
-      "last_num": 2,
+      "last_num": 1,
       "none": 0
     },
-    "wall_seconds": 30.9,
+    "wall_seconds": 133.1,
     "correct_flags": [
       true,
       true,
@@ -43,7 +43,7 @@
       true,
       true,
       true,
-      true,
+      false,
       true,
       true,
       true,
@@ -100,7 +100,7 @@
       true,
       true,
       true,
-      false,
+      true,
       true,
       true,
       true,

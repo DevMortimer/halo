@@ -1,4 +1,4 @@
-# Stage 2 Offline GRPO: Warden-Omen v2 on mistralai/Ministral-3-8B-Instruct-2512-BF16 (ft-mistral track)
+# Direct Offline GRPO: Warden-Omen v2 on mistralai/Ministral-3-8B-Instruct-2512-BF16 (ft-mistral track), no SFT stage.
 # Modeled on Halo's examples/grpo/offline/ministral3/offline-grpo-ministral3-8b-gsm8k.yaml
 # with White Circle policy-scored multi-turn SWE, injection-refusal, and math-replay rollouts.
 # Launch (from Halo repo root):
@@ -9,22 +9,22 @@
 model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
 use_liger_kernel: false
 
-# --- Dataset (override with live White Circle scored offline_grpo JSONL at launch) ---
+# --- Dataset (pre-scored White Circle rollouts) ---
 dataset:
-  - warden_v2_halo/data_live/rl_prompts_env.jsonl
+  - warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
 test_size: 0.05
 
-# --- LoRA (language model layers only; excludes Pixtral vision tower) ---
+# --- LoRA (language-model attention only; excludes the Pixtral vision tower) ---
 use_peft: true
-lora_r: 64
-lora_alpha: 128
+lora_r: 32
+lora_alpha: 64
 lora_dropout: 0.0
-lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|o_proj)'
 
 # --- Offline GRPO Hyperparameters ---
 use_chunked_grpo_logprobs: true
 loss_type: dapo
-kl_beta: 0.02
+kl_beta: 0.04
 advantage_method: quantile_norm
 drop_degenerate_groups: true
 min_log_prob: -3.0
@@ -42,7 +42,7 @@ num_train_epochs: 1.0
 learning_rate: 5.0e-06
 weight_decay: 0.01
 lr_scheduler_type: cosine
-warmup_steps: 10
+warmup_steps: 5
 seed: 42
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
