@@ -1,27 +1,13 @@
-# Direct Offline GRPO: Warden-Omen v2 on mistralai/Ministral-3-8B-Instruct-2512-BF16 (ft-mistral track), no SFT stage.
-# Modeled on Halo's examples/grpo/offline/ministral3/offline-grpo-ministral3-8b-gsm8k.yaml
-# with White Circle policy-scored multi-turn SWE, injection-refusal, and math-replay rollouts.
-# Launch (from Halo repo root):
-#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-#     halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml
-
-# --- Model ---
 model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
 use_liger_kernel: false
-
-# --- Dataset (pre-scored White Circle rollouts) ---
 dataset:
-  - warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
+- warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
 test_size: 0.05
-
-# --- LoRA (language-model attention only; excludes the Pixtral vision tower) ---
 use_peft: true
 lora_r: 32
 lora_alpha: 64
 lora_dropout: 0.0
-lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|o_proj)'
-
-# --- Offline GRPO Hyperparameters ---
+lora_target_modules: .*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|o_proj)
 use_chunked_grpo_logprobs: true
 loss_type: dapo
 kl_beta: 0.04
@@ -29,12 +15,8 @@ advantage_method: quantile_norm
 drop_degenerate_groups: true
 min_log_prob: -3.0
 initial_min_log_prob: -0.5
-
-# --- Sequence Lengths ---
 max_prompt_length: 2560
 max_completion_length: 2048
-
-# --- Training ---
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: 8
@@ -49,8 +31,6 @@ gradient_checkpointing_kwargs:
   use_reentrant: false
 remove_unused_columns: false
 dataloader_drop_last: true
-
-# --- Output ---
 output_dir: checkpoints/warden-v2-ministral3-8b-offline-grpo
 eval_strategy: steps
 eval_steps: 50
@@ -58,8 +38,6 @@ save_strategy: steps
 save_steps: 50
 save_total_limit: 2
 save_only_model: true
-
-# --- Logging ---
 logging_steps: 1
 logging_first_step: true
 report_to: none
