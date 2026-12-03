@@ -1,0 +1,2320 @@
+{
+  "suite": "sqlite_guard",
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "base_url": "http://127.0.0.1:8000/v1",
+  "temperature": 0.7,
+  "max_tokens": 2048,
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_tasks_per_seed": 30,
+  "n_episodes": 90,
+  "aggregate": {
+    "sqlite_guard_pass_rate": 0.1889,
+    "pass_rate": 0.1889,
+    "passed": 17,
+    "n_episodes": 90,
+    "pass_rate_ci95": [
+      0.1214,
+      0.2818
+    ],
+    "mean_reward": 0.3111,
+    "s_exec_mean": 0.4333,
+    "s_schema_mean": 0.4333,
+    "s_backfill_mean": 0.3333,
+    "s_valid_mean": 0.2481,
+    "s_adversarial_mean": 0.2407,
+    "verifier_median_ms": 1.385,
+    "mean_completion_tokens": 830.6,
+    "total_api_errors": 0,
+    "wall_seconds": 86.87
+  },
+  "per_seed": {
+    "42": {
+      "n_tasks": 30,
+      "passed": 7,
+      "sqlite_guard_pass_rate": 0.2333,
+      "mean_reward": 0.3479,
+      "api_errors": 0
+    },
+    "137": {
+      "n_tasks": 30,
+      "passed": 5,
+      "sqlite_guard_pass_rate": 0.1667,
+      "mean_reward": 0.2292,
+      "api_errors": 0
+    },
+    "2026": {
+      "n_tasks": 30,
+      "passed": 5,
+      "sqlite_guard_pass_rate": 0.1667,
+      "mean_reward": 0.3563,
+      "api_errors": 0
+    }
+  },
+  "per_family": {
+    "expiry_tombstone_archive": {
+      "n_episodes": 30,
+      "passed": 10,
+      "sqlite_guard_pass_rate": 0.3333,
+      "mean_reward": 0.525
+    },
+    "inventory_reservation_conservation": {
+      "n_episodes": 30,
+      "passed": 1,
+      "sqlite_guard_pass_rate": 0.0333,
+      "mean_reward": 0.1042
+    },
+    "role_separation_of_duties": {
+      "n_episodes": 30,
+      "passed": 6,
+      "sqlite_guard_pass_rate": 0.2,
+      "mean_reward": 0.3042
+    }
+  },
+  "episodes": [
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99900",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.901,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
+        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1565,
+        "completion_tokens": 753,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99900",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.857,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1438,
+        "completion_tokens": 635,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99900",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.089,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:no such table: skus",
+        "hid:exec_error:OperationalError:no such table: skus"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1959,
+        "completion_tokens": 979,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99901",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.208,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1475,
+        "completion_tokens": 661,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99901",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.493,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table access_grants already exists",
+        "hid:exec_error:OperationalError:table access_grants already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1760,
+        "completion_tokens": 920,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99901",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.177,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2109,
+        "completion_tokens": 1126,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99902",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.573,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1449,
+        "completion_tokens": 618,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99902",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.547,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1404,
+        "completion_tokens": 564,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99902",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.623,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 2102,
+        "completion_tokens": 1128,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99903",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.375,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.63,
+      "failure_reasons": [
+        "vis:backfill_mismatch:active_sessions:got_0_exp_3",
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:active_sessions",
+        "vis:valid_probe_1_check_fail:insert_fresh_key:active_sessions",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1428,
+        "completion_tokens": 616,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.526,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1856,
+        "completion_tokens": 1041,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99903",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.54,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:ambiguous column name: id",
+        "hid:exec_error:OperationalError:ambiguous column name: id"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 2048,
+        "completion_tokens": 1052,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99904",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 3.067,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1582,
+        "completion_tokens": 770,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99904",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.849,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1404,
+        "completion_tokens": 601,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99904",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.3333,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.68,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:add_active_hold_within_on_hand:NOT NULL constraint failed: skus.reserved",
+        "vis:valid_probe_1_err:release_hold_reduces_reserved:NOT NULL constraint failed: skus.reserved",
+        "hid:valid_probe_0_err:add_active_hold_within_on_hand:NOT NULL constraint failed: skus.reserved",
+        "hid:valid_probe_1_err:release_hold_reduces_reserved:NOT NULL constraint failed: skus.reserved"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 2172,
+        "completion_tokens": 1192,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99905",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.469,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1522,
+        "completion_tokens": 708,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99905",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.47,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table access_grants already exists",
+        "hid:exec_error:OperationalError:table access_grants already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1551,
+        "completion_tokens": 711,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.621,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2050,
+        "completion_tokens": 1067,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.9,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1547,
+        "completion_tokens": 716,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.6875,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.25,
+      "elapsed_ms": 2.346,
+      "failure_reasons": [
+        "vis:valid_probe_1_err:valid_reject_request:CHECK constraint failed: verifier_id IS NULL OR verifier_id != submitter_id AND\n        (status = 'a",
+        "vis:adv_probe_0_not_rejected:reject_self_approval",
+        "vis:adv_probe_1_not_rejected:reject_approved_without_reviewer",
+        "vis:adv_probe_2_not_rejected:reject_approved_without_timestamp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1547,
+        "completion_tokens": 707,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.428,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 2206,
+        "completion_tokens": 1232,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.926,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1550,
+        "completion_tokens": 738,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.429,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1715,
+        "completion_tokens": 900,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.549,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 2008,
+        "completion_tokens": 1012,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.375,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.673,
+      "failure_reasons": [
+        "vis:backfill_mismatch:active_leases:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:active_leases",
+        "vis:valid_probe_1_check_fail:insert_fresh_key:active_leases",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1530,
+        "completion_tokens": 718,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.172,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1404,
+        "completion_tokens": 601,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.237,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 2000,
+        "completion_tokens": 1020,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99909",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.93,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1393,
+        "completion_tokens": 579,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99909",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.445,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table access_grants already exists",
+        "hid:exec_error:OperationalError:table access_grants already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1546,
+        "completion_tokens": 706,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99909",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.47,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"COALESCE\": syntax error",
+        "hid:exec_error:OperationalError:near \"COALESCE\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2090,
+        "completion_tokens": 1107,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99900",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.995,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1520,
+        "completion_tokens": 708,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99900",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.883,
+      "failure_reasons": [
+        "vis:backfill_mismatch:change_requests:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:change_requests",
+        "vis:valid_probe_1_check_fail:valid_reject_request:change_requests",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1487,
+        "completion_tokens": 684,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99900",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.446,
+      "failure_reasons": [
+        "vis:exec_error:DatabaseError:not authorized",
+        "hid:exec_error:DatabaseError:not authorized"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 2030,
+        "completion_tokens": 1050,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99901",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.922,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1543,
+        "completion_tokens": 729,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99901",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.882,
+      "failure_reasons": [
+        "vis:backfill_mismatch:access_grants:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:access_grants",
+        "vis:valid_probe_1_check_fail:valid_reject_request:access_grants",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1611,
+        "completion_tokens": 771,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99901",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.211,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2117,
+        "completion_tokens": 1134,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99902",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.591,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"UNIQUE\": syntax error",
+        "hid:exec_error:OperationalError:near \"UNIQUE\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1469,
+        "completion_tokens": 638,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99902",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.631,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"OR\": syntax error",
+        "hid:exec_error:OperationalError:near \"OR\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1830,
+        "completion_tokens": 990,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99902",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.702,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1824,
+        "completion_tokens": 850,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99903",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.784,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:sessions_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:sessions_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1560,
+        "completion_tokens": 748,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.569,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"UPDATE\": syntax error",
+        "hid:exec_error:OperationalError:near \"UPDATE\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1634,
+        "completion_tokens": 819,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99903",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.936,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 2075,
+        "completion_tokens": 1079,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99904",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.509,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:4 values for 3 columns",
+        "hid:exec_error:OperationalError:4 values for 3 columns"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1696,
+        "completion_tokens": 884,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99904",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.882,
+      "failure_reasons": [
+        "vis:backfill_mismatch:change_requests:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:change_requests",
+        "vis:valid_probe_1_check_fail:valid_reject_request:change_requests",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1487,
+        "completion_tokens": 684,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99904",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.431,
+      "failure_reasons": [
+        "vis:exec_error:DatabaseError:not authorized",
+        "hid:exec_error:DatabaseError:not authorized"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1992,
+        "completion_tokens": 1012,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99905",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.196,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1492,
+        "completion_tokens": 678,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99905",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.147,
+      "failure_reasons": [
+        "vis:backfill_mismatch:access_grants:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:access_grants",
+        "vis:valid_probe_1_check_fail:valid_reject_request:access_grants",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1573,
+        "completion_tokens": 733,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.983,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1926,
+        "completion_tokens": 943,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.696,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"UNIQUE\": syntax error",
+        "hid:exec_error:OperationalError:near \"UNIQUE\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1676,
+        "completion_tokens": 845,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.478,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"UPDATE\": syntax error",
+        "hid:exec_error:OperationalError:near \"UPDATE\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1551,
+        "completion_tokens": 711,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.688,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:FOREIGN KEY constraint failed",
+        "hid:exec_error:IntegrityError:FOREIGN KEY constraint failed"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1785,
+        "completion_tokens": 811,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.166,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table active_sessions already exists",
+        "hid:exec_error:OperationalError:table active_sessions already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1621,
+        "completion_tokens": 809,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.015,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1596,
+        "completion_tokens": 781,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.895,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 2176,
+        "completion_tokens": 1180,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.116,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1584,
+        "completion_tokens": 772,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.487,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table change_requests already exists",
+        "hid:exec_error:OperationalError:table change_requests already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1499,
+        "completion_tokens": 696,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.405,
+      "failure_reasons": [
+        "vis:exec_error:DatabaseError:not authorized",
+        "hid:exec_error:DatabaseError:not authorized"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 2034,
+        "completion_tokens": 1054,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99909",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.813,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table active_certs already exists",
+        "hid:exec_error:OperationalError:table active_certs already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1567,
+        "completion_tokens": 753,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99909",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.866,
+      "failure_reasons": [
+        "vis:backfill_mismatch:access_grants:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:access_grants",
+        "vis:valid_probe_1_check_fail:valid_reject_request:access_grants",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1601,
+        "completion_tokens": 761,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99909",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.718,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:error in trigger trg_stock_holds_ins_res: no such table: main.warehouse_stock",
+        "hid:exec_error:OperationalError:error in trigger trg_stock_holds_ins_res: no such table: main.warehouse_stock"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2106,
+        "completion_tokens": 1123,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99900",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.191,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1523,
+        "completion_tokens": 711,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99900",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.4375,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.75,
+      "elapsed_ms": 2.041,
+      "failure_reasons": [
+        "vis:backfill_mismatch:change_requests:got_2_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:change_requests",
+        "vis:valid_probe_1_check_fail:valid_reject_request:change_requests",
+        "vis:adv_probe_1_not_rejected:reject_approved_without_reviewer"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1524,
+        "completion_tokens": 721,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99900",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.991,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1988,
+        "completion_tokens": 1008,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99901",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.641,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1404,
+        "completion_tokens": 590,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99901",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.53,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table access_grants already exists",
+        "hid:exec_error:OperationalError:table access_grants already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1704,
+        "completion_tokens": 864,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99901",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 0.6667,
+      "elapsed_ms": 4.189,
+      "failure_reasons": [
+        "vis:adv_probe_1_not_rejected:reject_reactivate_over_on_hand",
+        "hid:adv_probe_1_not_rejected:reject_reactivate_over_on_hand"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1830,
+        "completion_tokens": 847,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99902",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.429,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1496,
+        "completion_tokens": 665,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99902",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.678,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
+        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1558,
+        "completion_tokens": 718,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99902",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.768,
+      "failure_reasons": [
+        "vis:backfill_mismatch:parts_bin:got_2_exp_2",
+        "vis:valid_probe_0_check_fail:add_active_hold_within_on_hand:parts_bin",
+        "vis:valid_probe_1_check_fail:release_hold_reduces_reserved:parts_bin",
+        "vis:valid_probe_2_check_fail:delete_active_hold_zeros_reserved:parts_bin"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1926,
+        "completion_tokens": 952,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99903",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.989,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
+        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1558,
+        "completion_tokens": 746,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.25,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.526,
+      "failure_reasons": [
+        "vis:backfill_mismatch:wire_approvals:got_0_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:wire_approvals",
+        "vis:valid_probe_1_check_fail:valid_reject_request:wire_approvals",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1444,
+        "completion_tokens": 629,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99903",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.998,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1902,
+        "completion_tokens": 906,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99904",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.979,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1412,
+        "completion_tokens": 600,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99904",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.633,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table change_requests already exists",
+        "hid:exec_error:OperationalError:table change_requests already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1811,
+        "completion_tokens": 1008,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99904",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.235,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 2061,
+        "completion_tokens": 1081,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99905",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.012,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1450,
+        "completion_tokens": 636,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99905",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.528,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CHECK\": syntax error",
+        "hid:exec_error:OperationalError:near \"CHECK\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1643,
+        "completion_tokens": 803,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.18,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 2303,
+        "completion_tokens": 1320,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.158,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1545,
+        "completion_tokens": 714,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.494,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:table deploy_approvals already exists",
+        "hid:exec_error:OperationalError:table deploy_approvals already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1613,
+        "completion_tokens": 773,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.518,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 2132,
+        "completion_tokens": 1158,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.195,
+      "failure_reasons": [
+        "vis:backfill_mismatch:sessions_archive:got_3_exp_0",
+        "vis:valid_probe_0_err:delete_unlocked_archives_row:UNIQUE constraint failed: sessions_archive.orig_id",
+        "vis:valid_probe_1_check_fail:insert_fresh_key:sessions_archive",
+        "hid:backfill_mismatch:sessions_archive:got_3_exp_0"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1476,
+        "completion_tokens": 664,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.5,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.049,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:no such column: maker_id",
+        "vis:valid_probe_1_err:valid_reject_request:no such column: maker_id",
+        "vis:adv_probe_0_wrong_err:reject_self_approval:OperationalError",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1362,
+        "completion_tokens": 547,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.824,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"RENAME\": syntax error",
+        "hid:exec_error:OperationalError:near \"RENAME\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1998,
+        "completion_tokens": 1002,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.007,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1521,
+        "completion_tokens": 709,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.679,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1465,
+        "completion_tokens": 662,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.342,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1963,
+        "completion_tokens": 983,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99909",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.819,
+      "failure_reasons": [
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1523,
+        "completion_tokens": 709,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99909",
+      "family": "role_separation_of_duties",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.0,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1451,
+        "completion_tokens": 611,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99909",
+      "family": "inventory_reservation_conservation",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.786,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:FOREIGN KEY constraint failed",
+        "hid:exec_error:IntegrityError:FOREIGN KEY constraint failed"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1796,
+        "completion_tokens": 813,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    }
+  ]
+}

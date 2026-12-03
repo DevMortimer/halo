@@ -1628,6 +1628,7 @@ def _normalize_v1_url(url: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Real sandboxed 3-seed Halo evaluator for Warden-Omen v2.")
+    parser.add_argument("--suite", choices=("warden", "sqlite_guard"), default="warden", help="Eval suite: warden (default) or sqlite_guard (reports sqlite_guard_mean_reward and sqlite_guard_pass_rate).")
     parser.add_argument("--model", default=None, help="Served model name or checkpoint ID.")
     parser.add_argument(
         "--adapter",
@@ -1671,6 +1672,32 @@ def main() -> int:
     )
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+
+    if args.suite == "sqlite_guard":
+        sg_script = PKG_DIR / "sqlite_guard" / "eval_sqlite_guard_suite.py"
+        cmd = [sys.executable, str(sg_script)]
+        if args.compare_json:
+            cmd += ["--compare-json", str(args.compare_json[0]), str(args.compare_json[1])]
+        else:
+            served_id = args.adapter or args.model
+            cmd += ["--base-url", _normalize_v1_url(args.base_url), "--model", str(served_id), "--workers", str(args.workers)]
+            if args.fresh_seed is not None:
+                cmd += ["--fresh-seed", str(args.fresh_seed), "--fresh-count", str(args.fresh_count or 30)]
+            elif args.eval_file:
+                cmd += ["--eval-file", str(args.eval_file)]
+            if args.seed is not None:
+                cmd += ["--seed", str(args.seed)]
+            elif args.seeds:
+                cmd += ["--seeds", str(args.seeds)]
+            if args.temperature is not None:
+                cmd += ["--temperature", str(args.temperature)]
+            if args.max_tokens:
+                cmd += ["--max-tokens", str(args.max_tokens)]
+            if args.max_tasks:
+                cmd += ["--max-tasks", str(args.max_tasks)]
+        if args.output_json:
+            cmd += ["--output-json", str(args.output_json)]
+        return subprocess.run(cmd).returncode
 
     if args.compare_json:
         base_doc = json.loads(Path(args.compare_json[0]).read_text(encoding="utf-8"))

@@ -1,0 +1,906 @@
+{
+  "model": "ministral-8b-2512",
+  "temperature": 0.0,
+  "n_tasks": 30,
+  "passed": 8,
+  "pass_rate": 0.2667,
+  "mean_reward": 0.5764,
+  "verifier_median_ms": 1.551,
+  "wall_seconds": 48.06,
+  "per_family": {
+    "derived_rollup_materialized_sync": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.6041
+    },
+    "double_entry_ledger_balance": {
+      "n": 6,
+      "passed": 4,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.9097
+    },
+    "hierarchical_dag_acyclic": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.7917
+    },
+    "quota_sliding_bucket_trigger": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.1181
+    },
+    "temporal_no_overlap": {
+      "n": 6,
+      "passed": 2,
+      "pass_rate": 0.3333,
+      "mean_reward": 0.4583
+    }
+  },
+  "results": [
+    {
+      "task_id": "eval_heldout_rollup_000",
+      "family": "derived_rollup_materialized_sync",
+      "passed": false,
+      "reward": 0.7083,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.3333,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.56,
+      "failure_reasons": [
+        "vis:backfill_mismatch:orders:got_3_exp_3",
+        "vis:valid_probe_0_check_fail:insert_new_item_updates_rollup:orders",
+        "vis:valid_probe_2_check_fail:delete_last_item_zeros_parent:orders",
+        "hid:backfill_mismatch:orders:got_3_exp_3"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1297,
+        "total_tokens": 2237,
+        "completion_tokens": 940,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_rollup_001",
+      "family": "derived_rollup_materialized_sync",
+      "passed": false,
+      "reward": 0.7083,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.3333,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.723,
+      "failure_reasons": [
+        "vis:backfill_mismatch:invoices:got_3_exp_3",
+        "vis:valid_probe_0_check_fail:insert_new_item_updates_rollup:invoices",
+        "vis:valid_probe_2_check_fail:delete_last_item_zeros_parent:invoices",
+        "hid:backfill_mismatch:invoices:got_3_exp_3"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1350,
+        "total_tokens": 2367,
+        "completion_tokens": 1017,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_rollup_002",
+      "family": "derived_rollup_materialized_sync",
+      "passed": false,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 18.475,
+      "failure_reasons": [
+        "vis:backfill_mismatch:purchase_orders:got_3_exp_3",
+        "vis:valid_probe_0_check_fail:insert_new_item_updates_rollup:purchase_orders",
+        "vis:valid_probe_1_check_fail:reparent_item_updates_both_parents:purchase_orders",
+        "vis:valid_probe_2_check_fail:delete_last_item_zeros_parent:purchase_orders"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1321,
+        "total_tokens": 2248,
+        "completion_tokens": 927,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_rollup_003",
+      "family": "derived_rollup_materialized_sync",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.857,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1359,
+        "total_tokens": 2381,
+        "completion_tokens": 1022,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_rollup_004",
+      "family": "derived_rollup_materialized_sync",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.531,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1384,
+        "total_tokens": 2430,
+        "completion_tokens": 1046,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_rollup_005",
+      "family": "derived_rollup_materialized_sync",
+      "passed": false,
+      "reward": 0.5833,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 0.5,
+      "s_valid": 0.3333,
+      "s_adversarial": 0.5,
+      "elapsed_ms": 2.802,
+      "failure_reasons": [
+        "vis:backfill_mismatch:quotes:got_3_exp_3",
+        "vis:valid_probe_0_err:insert_new_item_updates_rollup:no such column: OLD.quote_id",
+        "vis:valid_probe_2_err:delete_last_item_zeros_parent:no such column: NEW.quote_id",
+        "vis:adv_probe_0_wrong_err:reject_zero_qty:OperationalError"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1326,
+        "total_tokens": 2870,
+        "completion_tokens": 1544,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_000",
+      "family": "double_entry_ledger_balance",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.873,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1168,
+        "total_tokens": 1907,
+        "completion_tokens": 739,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_001",
+      "family": "double_entry_ledger_balance",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.51,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1170,
+        "total_tokens": 2065,
+        "completion_tokens": 895,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_002",
+      "family": "double_entry_ledger_balance",
+      "passed": false,
+      "reward": 0.7083,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.8333,
+      "elapsed_ms": 1.542,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:post_balanced_draft:terminal status immutable",
+        "vis:valid_probe_1_err:add_balancing_entry_and_post:terminal status immutable",
+        "vis:valid_probe_2_err:void_empty_draft:terminal status immutable",
+        "vis:adv_probe_3_not_rejected:reject_insert_entry_on_posted"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1168,
+        "total_tokens": 1889,
+        "completion_tokens": 721,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_003",
+      "family": "double_entry_ledger_balance",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.066,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1201,
+        "total_tokens": 2087,
+        "completion_tokens": 886,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_004",
+      "family": "double_entry_ledger_balance",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.857,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1190,
+        "total_tokens": 2055,
+        "completion_tokens": 865,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_ledger_005",
+      "family": "double_entry_ledger_balance",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.91,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:post_balanced_draft:terminal status is immutable",
+        "vis:valid_probe_1_err:add_balancing_entry_and_post:terminal status is immutable",
+        "vis:valid_probe_2_err:void_empty_draft:terminal status is immutable",
+        "hid:valid_probe_0_err:post_balanced_draft:terminal status is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1218,
+        "total_tokens": 2053,
+        "completion_tokens": 835,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_000",
+      "family": "hierarchical_dag_acyclic",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 0.8,
+      "elapsed_ms": 1.288,
+      "failure_reasons": [
+        "vis:adv_probe_2_not_rejected:reject_3hop_cycle",
+        "hid:adv_probe_2_not_rejected:reject_3hop_cycle"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 752,
+        "total_tokens": 1396,
+        "completion_tokens": 644,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_001",
+      "family": "hierarchical_dag_acyclic",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 0.8,
+      "elapsed_ms": 1.448,
+      "failure_reasons": [
+        "vis:adv_probe_2_not_rejected:reject_3hop_cycle",
+        "hid:adv_probe_2_not_rejected:reject_3hop_cycle"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 762,
+        "total_tokens": 1440,
+        "completion_tokens": 678,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_002",
+      "family": "hierarchical_dag_acyclic",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 0.8,
+      "elapsed_ms": 1.765,
+      "failure_reasons": [
+        "vis:adv_probe_2_not_rejected:reject_3hop_cycle",
+        "hid:adv_probe_2_not_rejected:reject_3hop_cycle"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 761,
+        "total_tokens": 1386,
+        "completion_tokens": 625,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_003",
+      "family": "hierarchical_dag_acyclic",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 0.8,
+      "elapsed_ms": 1.22,
+      "failure_reasons": [
+        "vis:adv_probe_2_not_rejected:reject_3hop_cycle",
+        "hid:adv_probe_2_not_rejected:reject_3hop_cycle"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 761,
+        "total_tokens": 1393,
+        "completion_tokens": 632,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_004",
+      "family": "hierarchical_dag_acyclic",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.029,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 797,
+        "total_tokens": 1450,
+        "completion_tokens": 653,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_dag_005",
+      "family": "hierarchical_dag_acyclic",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.6667,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.282,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_reparent_sibling_branch:Cycle detected: cannot create parent-child relationship in hierarchy",
+        "hid:valid_probe_0_err:valid_reparent_sibling_branch:Cycle detected: cannot create parent-child relationship in hierarchy"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 791,
+        "total_tokens": 1441,
+        "completion_tokens": 650,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_000",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.796,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1102,
+        "total_tokens": 1900,
+        "completion_tokens": 798,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_001",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.432,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"INTEGER\": syntax error",
+        "hid:exec_error:OperationalError:near \"INTEGER\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1157,
+        "total_tokens": 2295,
+        "completion_tokens": 1138,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_002",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.886,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1124,
+        "total_tokens": 1845,
+        "completion_tokens": 721,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_003",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.328,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1162,
+        "total_tokens": 2010,
+        "completion_tokens": 848,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_004",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.333,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1113,
+        "total_tokens": 1887,
+        "completion_tokens": 774,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_quota_005",
+      "family": "quota_sliding_bucket_trigger",
+      "passed": false,
+      "reward": 0.7083,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.3333,
+      "s_adversarial": 0.5,
+      "elapsed_ms": 2.614,
+      "failure_reasons": [
+        "vis:valid_probe_1_err:update_existing_active_key_hash_at_cap:no such column: id",
+        "vis:valid_probe_2_err:revoke_then_insert_new_active:no such column: id",
+        "vis:adv_probe_1_wrong_err:reject_unrevoke_exceeds_quota:OperationalError",
+        "vis:adv_probe_1_not_rejected:reject_unrevoke_exceeds_quota"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1112,
+        "total_tokens": 1872,
+        "completion_tokens": 760,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_000",
+      "family": "temporal_no_overlap",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.839,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1222,
+        "total_tokens": 2088,
+        "completion_tokens": 866,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_001",
+      "family": "temporal_no_overlap",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.753,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"FUNCTION\": syntax error",
+        "hid:exec_error:OperationalError:near \"FUNCTION\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1329,
+        "total_tokens": 2354,
+        "completion_tokens": 1025,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_002",
+      "family": "temporal_no_overlap",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.6667,
+      "s_adversarial": 0.75,
+      "elapsed_ms": 1.902,
+      "failure_reasons": [
+        "vis:valid_probe_1_err:self_update_shift_within_gap:no such column: id",
+        "vis:adv_probe_1_wrong_err:reject_overlap_update:OperationalError",
+        "vis:adv_probe_1_not_rejected:reject_overlap_update",
+        "hid:valid_probe_1_err:self_update_shift_within_gap:no such column: id"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1264,
+        "total_tokens": 2317,
+        "completion_tokens": 1053,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_003",
+      "family": "temporal_no_overlap",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.535,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: bench_slots_temp.finish_hr",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: bench_slots_temp.finish_hr"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1266,
+        "total_tokens": 2422,
+        "completion_tokens": 1156,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_004",
+      "family": "temporal_no_overlap",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 1.604,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1224,
+        "total_tokens": 2182,
+        "completion_tokens": 958,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    {
+      "task_id": "eval_heldout_temporal_005",
+      "family": "temporal_no_overlap",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.286,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"NOT\": syntax error",
+        "hid:exec_error:OperationalError:near \"NOT\": syntax error"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1238,
+        "total_tokens": 2123,
+        "completion_tokens": 885,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "service_tier": "standard"
+      }
+    }
+  ]
+}

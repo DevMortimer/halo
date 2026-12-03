@@ -1,0 +1,67 @@
+{
+  "serve_command": "vllm serve mistralai/Ministral-3-8B-Instruct-2512-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 3 --lora-modules sft_only=/tmp/sg_eval/sft_only folded_final=/tmp/sg_eval/folded_final folded_mid=/tmp/sg_eval/folded_mid --max-model-len 8192 --gpu-memory-utilization 0.85",
+  "candidates": [
+    "sft_only",
+    "folded_final",
+    "folded_mid"
+  ],
+  "server_healthy_seconds": 112.0,
+  "served_models": [
+    "folded_final",
+    "folded_mid",
+    "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "sft_only"
+  ],
+  "lora_log_lines": [
+    "(APIServer pid=33) INFO 12-03 14:27:35 [api_utils.py:286] non-default args: {'model_tag': 'mistralai/Ministral-3-8B-Instruct-2512-BF16', 'lora_modules': [LoRAModulePath(name='sft_only', path='/tmp/sg_eval/sft_only', base_model_name=None, is_3d_lora_weight=False), LoRAModulePath(name='folded_final', path='/tmp/sg_eval/folded_final', base_model_name=None, is_3d_lora_weight=False), LoRAModulePath(name='folded_mid', path='/tmp/sg_eval/folded_mid', base_model_name=None, is_3d_lora_weight=False)], 'host': '127.0.0.1', 'model': 'mistralai/Ministral-3-8B-Instruct-2512-BF16', 'max_model_len': 8192, 'gpu_memory_utilization': 0.85, 'enable_lora': True, 'max_loras': 3, 'max_lora_rank': 128}",
+    "(EngineCore pid=469) INFO 12-03 14:28:18 [model_manager.py:242] PixtralForConditionalGeneration supports adding LoRA to the tower modules. If needed, please set `enable_tower_connector_lora=True`.",
+    "(EngineCore pid=469) WARNING 12-03 14:28:43 [utils.py:276] Using default LoRA kernel configs",
+    "(APIServer pid=33) INFO 12-03 14:29:18 [serving.py:226] Loaded new LoRA adapter: name 'sft_only', path '/tmp/sg_eval/sft_only'",
+    "(APIServer pid=33) INFO 12-03 14:29:19 [serving.py:226] Loaded new LoRA adapter: name 'folded_final', path '/tmp/sg_eval/folded_final'",
+    "(APIServer pid=33) INFO 12-03 14:29:19 [serving.py:226] Loaded new LoRA adapter: name 'folded_mid', path '/tmp/sg_eval/folded_mid'"
+  ],
+  "validation": {
+    "source": "val_train_seed777.jsonl",
+    "n_tasks": 30,
+    "seed": 42,
+    "temperature": 0.0,
+    "winner": "folded_final",
+    "scores": {
+      "sft_only": {
+        "sqlite_guard_pass_rate": 1.0,
+        "mean_reward": 1.0,
+        "passed": 30,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      },
+      "folded_final": {
+        "sqlite_guard_pass_rate": 1.0,
+        "mean_reward": 1.0,
+        "passed": 30,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      },
+      "folded_mid": {
+        "sqlite_guard_pass_rate": 1.0,
+        "mean_reward": 1.0,
+        "passed": 30,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      }
+    },
+    "seconds": 11.5
+  },
+  "arm_rc": {
+    "base_heldout": 0,
+    "trained_heldout": 0,
+    "base_fresh": 0,
+    "trained_fresh": 0,
+    "base_gsm8k": 0,
+    "trained_gsm8k": 0,
+    "ab_heldout": 0,
+    "ab_fresh": 0
+  },
+  "arms_seconds": 158.8,
+  "eval_wall_seconds": 304.6,
+  "estimated_cost_usd": 0.4231
+}

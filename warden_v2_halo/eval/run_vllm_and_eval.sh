@@ -12,6 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 MODEL=""
+SUITE="warden"
 ADAPTER=""
 ADAPTER_NAME="warden_adapter"
 SEED=""
@@ -48,6 +49,7 @@ Usage: run_vllm_and_eval.sh --model MODEL [options] [-- EXTRA_VLLM_FLAGS...]
 
 Options:
   --model MODEL             Served model name or checkpoint ID (required)
+  --suite NAME              Eval suite: warden (default) or sqlite_guard
   --host HOST               Server host (default: 127.0.0.1)
   --port PORT               Server port (default: 8000, or VLLM_PORT)
   --health-timeout SEC      Seconds to wait for /health (default: 240)
@@ -74,7 +76,7 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
+    --model|--suite|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
     --output-json|--checkpoint-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
@@ -86,6 +88,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --model)
       MODEL="$2"
+      shift 2
+      ;;
+    --suite)
+      SUITE="$2"
       shift 2
       ;;
     --host)
@@ -188,6 +194,10 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${SUITE}" == "sqlite_guard" && "${EVAL_FILE_SET}" == "0" ]]; then
+  EVAL_FILE="${PKG_DIR}/sqlite_guard/eval_heldout.jsonl"
+fi
 
 if [[ -z "${MODEL}" ]]; then
   echo "Error: --model is required." >&2
@@ -378,6 +388,7 @@ fi
 
 EVAL_CMD=(
   "${PYTHON_BIN}" "${EVAL_SCRIPT}"
+  --suite "${SUITE}"
   --backend vllm
   --base-url "${EVAL_BASE_URL}"
   --model "${MODEL}"
