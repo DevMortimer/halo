@@ -1,0 +1,71 @@
+# Stage 1 SFT Warmup: Warden-Omen v2 on Gemma 4 26B-A4B-it (LoRA r=64, 1x B200 or 2x H200, EP1/EP2)
+# Follows Halo's validated Gemma 4 constraints (agent-docs/models/gemma4.md):
+#   - attn_implementation: sdpa (global_head_dim=512; mem-efficient SDPA + FlexAttention sliding)
+#   - moe_balancing: none (no aux loss or router bias update in Gemma 4)
+#   - lora_target_modules: [q_proj, k_proj, v_proj, o_proj] (language tower only; excludes vision ClippableLinear)
+#   - gradient_checkpointing_kwargs: {use_reentrant: true} (required for MoE under EP)
+# Launch (from Halo repo root):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_sft_warmup.yaml -n 2
+
+# --- Model ---
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+assistant_message_template: "<|turn>model\n"
+pad_token: "<pad>"
+
+# --- Parallelism ---
+expert_parallel_size: 2
+
+# --- Dataset ---
+dataset:
+  - warden_v2_halo/data_live/sft_train.jsonl
+conversation_field: messages
+train_on_completions_only: true
+test_size: 0.05
+
+# --- LoRA (language tower attention only) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 1.5
+learning_rate: 5.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 16
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+fp32_grad_reduce: true
+
+# --- Sequence Length & Packing ---
+max_length: 8192
+packing: true
+remove_unused_columns: false
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-gemma4-26b-a4b-sft-lora
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 100
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

@@ -1,0 +1,67 @@
+# Stage 2 Offline GRPO: Warden-Omen v2 on mistralai/Ministral-3-8B-Instruct-2512-BF16 (ft-mistral track)
+# Modeled on Halo's examples/grpo/offline/ministral3/offline-grpo-ministral3-8b-gsm8k.yaml
+# with White Circle policy-scored multi-turn SWE, injection-refusal, and math-replay rollouts.
+# Launch (from Halo repo root):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_offline_grpo.yaml
+
+# --- Model ---
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+# --- Dataset (override with live White Circle scored offline_grpo JSONL at launch) ---
+dataset:
+  - warden_v2_halo/data_live/rl_prompts_env.jsonl
+test_size: 0.05
+
+# --- LoRA (language model layers only; excludes Pixtral vision tower) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Offline GRPO Hyperparameters ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.02
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths ---
+max_prompt_length: 2560
+max_completion_length: 2048
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-ministral3-8b-offline-grpo
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+num_eval_examples: 0
+dataloader_num_workers: 2
