@@ -265,7 +265,7 @@ else
   read -r -a SERVER_PREFIX <<< "${VLLM_SERVE_CMD}"
   SERVER_CMD=("${SERVER_PREFIX[@]}" "${MODEL}" --host "${HOST}" --port "${PORT}")
   if [[ -n "${ADAPTER}" ]]; then
-    SERVER_CMD+=(--enable-lora --lora-modules "${ADAPTER_NAME}=${ADAPTER}")
+    SERVER_CMD+=(--enable-lora --max-lora-rank 128 --lora-modules "${ADAPTER_NAME}=${ADAPTER}")
     EVAL_MODEL="${ADAPTER_NAME}"
   fi
   if [[ -n "${TOOL_CALL_PARSER}" ]]; then
