@@ -41,15 +41,20 @@ Disclosures vs Stock `db5cca3f2f52`:
   the fast path and background loader entirely.
 - **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
   In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the
-  committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (368,936 bytes,
+  committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes,
   under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying
   both source and binary SHA-256 digests against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`. On Linux `x86_64`,
   loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`).
   If `native_engine.cpp` is modified or on non-`x86_64` Linux, fallback compilation writes only to `TMPDIR` (never
   `HF_HOME` or `sys.prefix`) using portable `-mavx2 -mfma -mbmi2` on `x86_64`.
-  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `e1e3505ccc8ac3f752cf4d86376b86d838169d69adfc59f7b645fe6e25d65b48`)
-  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `56632c715a6237aebb7476365bca981df97629740c0fd936ca7cd1ffcc23fd9b`)
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `472c06e21c0643ce82ae4550b5cb42145cd1e33315adfebf6062ca5ad3865d2c`)
+  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `b13210ca752f37ae8130dc10a508052304d0918b6fb1327e7dc800ee5ca69c6d`)
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
+  - Engine revision: SIMD (AVX2 32-byte, NEON 16-byte) pre-tokenizer scans, a three-tier word cache (2..8, 9..16 and 17..38 byte
+    words) and software prefetch of merge-table slots. Token ids are bit-identical to the previous build
+    (source SHA-256 `e1e3505ccc8ac3f752cf4d86376b86d838169d69adfc59f7b645fe6e25d65b48`) on 140,000 of 140,000 FineWeb-Edu rows across all seven tokenizer families. Tokenize-only
+    throughput rose 1.23x (geometric mean) on a 12-thread x86_64 AVX2 host; the committed Hugging Face Jobs result.json
+    receipts were measured with the previous build and were not re-measured.
   - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
   It decodes a single-row-group Snappy or uncompressed Parquet string column in parallel, tokenizes supported BPE
   tokenizers (byte-level Qwen/Tekken/o200k with no normalizer or NFC only, plus Gemma 4 `Replace(" ", "▁")` metaspace

@@ -78,7 +78,7 @@ notes: 'CPU data preparation and tokenization branch on base db5cca3f2f52. Every
   seq_lengths are stored as Arrow int32 lists; (4) measured on Hugging Face Jobs cpu-xl (16 pinned CPUs) with 3 interleaved
   base/head repeats passing inputs, batch_digests, cold_launches, whole_launch and interpreter.json.'
 limitations: Applies to single-process text-mode preprocessing (mode=text, train_on_completions_only=False) on Linux x86_64
-  via the committed prebuilt halo_native_prep_linux_x86_64.so (368,936 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json,
+  via the committed prebuilt halo_native_prep_linux_x86_64.so (381,224 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json,
   zero disk writes and no g++ needed; modified source or non-x86_64 Linux falls back to compiling into TMPDIR only, never
   HF_HOME). The native engine takes byte-level BPE tokenizers with the Qwen, Tekken or o200k split pattern, no normalizer
   or NFC only, and no byte fallback, plus Gemma 4 Replace(" ", "▁") metaspace BPE with complete <0x00>..<0xFF> byte fallback;
