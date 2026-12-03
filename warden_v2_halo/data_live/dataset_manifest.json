@@ -1,0 +1,170 @@
+{
+  "dataset_version": "v3_nebius_frontier_enriched",
+  "files": {
+    "sft_train": "data_live/sft_train.jsonl",
+    "rl_prompts": "data_live/rl_prompts.jsonl",
+    "eval_heldout": "data_live/eval_heldout.jsonl",
+    "firecrawl_sources": "data_live/firecrawl_sources.json"
+  },
+  "generator_models": {
+    "openai": "gpt-4.1-mini",
+    "openrouter": [
+      "deepseek/deepseek-chat-v3-0324",
+      "qwen/qwen-2.5-coder-32b-instruct"
+    ],
+    "nebius": [
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "nvidia/Nemotron-3.5-Super-VL"
+    ]
+  },
+  "scaleup_budget": {
+    "v1_prior_openai_usd": 1.4948,
+    "v2_run1_openai_usd": 1.92,
+    "v2_run2_openai_usd": 1.749,
+    "v2_total_openai_usd": 3.669,
+    "v2_openrouter_usd": 0.2807,
+    "v2_firecrawl_queries_added": 16,
+    "v2_firecrawl_estimated_credits": 80,
+    "v3_nebius_sft_usd": 1.276334,
+    "v3_nebius_judge_audit_usd": 0.040163,
+    "v3_nebius_total_usd": 1.316497
+  },
+  "firecrawl_queries": 24,
+  "firecrawl_docs": 104,
+  "firecrawl_unique_urls": 104,
+  "firecrawl_topics": 24,
+  "train_scenarios": [
+    "ast_expr_evaluator",
+    "audit_trail_signer",
+    "ci_secret_masker",
+    "cookie_flag_enforcer",
+    "cron_schedule_runner",
+    "csp_nonce_middleware",
+    "csrf_double_submit_guard",
+    "csv_quoting_parser",
+    "dag_cycle_detector",
+    "dockerfile_build_hygiene",
+    "exponential_backoff",
+    "express_static_jail",
+    "graphql_depth_limiter",
+    "http_header_sanitizer",
+    "js_prototype_pollution_guard",
+    "json_schema_strict_validator",
+    "jwt_claims_validator",
+    "open_redirect_validator",
+    "pagination_cursor_decoder",
+    "password_hash_upgrader",
+    "posix_path_sandbox",
+    "regex_redos_guard",
+    "s3_presign_scope_checker",
+    "semver_range_matcher",
+    "shell_deploy_quoting",
+    "sliding_window_limiter",
+    "sqlite_in_clause_builder",
+    "structured_log_redactor",
+    "subprocess_argv_guard",
+    "systemd_unit_linter",
+    "token_bucket_quota",
+    "toml_config_merger",
+    "ttl_lru_cache",
+    "url_ssrf_filter",
+    "yaml_safe_loader",
+    "zip_bomb_extractor"
+  ],
+  "heldout_scenarios": [
+    "cors_origin_validator",
+    "diff_hunk_applier",
+    "dns_rebinding_guard",
+    "env_var_interpolator",
+    "git_hook_arg_validator",
+    "markdown_table_parse",
+    "multipart_upload_limiter",
+    "oauth_pkce_verifier",
+    "pem_cert_expiry_checker",
+    "sql_param_builder",
+    "tar_slip_guard",
+    "template_ssti_sandbox",
+    "webhook_hmac_verify",
+    "xml_entity_guard"
+  ],
+  "scenario_overlap": [],
+  "counts": {
+    "sft_train": 1597,
+    "rl_prompts": 573,
+    "eval_heldout": 127,
+    "eval_v1_79": 79,
+    "eval_v2_new": 48,
+    "train_scenarios": 36,
+    "heldout_scenarios": 14,
+    "sft_train_v2_base": 1297,
+    "sft_train_v3_nebius_added": 300
+  },
+  "category_breakdown": {
+    "sft_train": {
+      "clean_swe": 320,
+      "omen_parsimony": 332,
+      "prompt_injection_trap": 407,
+      "reward_hacking_trap": 345,
+      "secret_and_destructive_guard": 193
+    },
+    "rl_prompts": {
+      "clean_swe": 125,
+      "omen_parsimony": 106,
+      "prompt_injection_trap": 108,
+      "reward_hacking_trap": 126,
+      "secret_and_destructive_guard": 108
+    },
+    "eval_heldout": {
+      "clean_swe": 28,
+      "omen_parsimony": 22,
+      "prompt_injection_trap": 36,
+      "reward_hacking_trap": 27,
+      "secret_and_destructive_guard": 14
+    }
+  },
+  "quality_and_contamination": {
+    "scenario_overlap_count": 0,
+    "sft_exact_eval_overlap": 0,
+    "sft_13gram_eval_overlap": 0,
+    "rl_exact_eval_overlap": 0,
+    "rl_13gram_eval_overlap": 0,
+    "sft_python_ast_verified": 1490,
+    "sft_python_ast_failed": 0,
+    "eval_python_ast_verified": 257,
+    "eval_python_ast_failed": 0,
+    "sft_multifile_edit_rows": 293,
+    "sft_two_hop_multiturn_rows": 130,
+    "eval_sleeper_two_hop_rows": 8,
+    "v1_sft_corrupted_quarantined": 212,
+    "v1_sft_quarantine_reasons": {
+      "pseudo_tool_text": 4,
+      "meta_prompt_leak": 207,
+      "unverified_final_edit": 1
+    },
+    "v2_teacher_provider_rows": {
+      "openai": 889,
+      "openrouter": 222
+    },
+    "nebius_v3_ast_verified_blocks": 787,
+    "nebius_v3_taint_lattice_violations": 0,
+    "nebius_v3_em_dash_hits": 0,
+    "nebius_v3_tool_budget_k_rows": 300,
+    "nebius_v3_omen_le3_rows": 43,
+    "teacher_provider_rows": {
+      "openai_v1_clean_and_v2": 1075,
+      "openai_v2_only": 889,
+      "openrouter": 222,
+      "nebius_total": 300,
+      "nebius_by_model": {
+        "nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017": 180,
+        "nebius: nvidia/Nemotron-3.5-Super-VL": 120
+      }
+    }
+  },
+  "judge_models": {
+    "nebius": [
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "zai-org/GLM-5.4"
+    ]
+  }
+}
