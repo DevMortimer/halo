@@ -42,6 +42,12 @@ bash warden_v2_halo/eval/run_vllm_and_eval.sh --model openai/gpt-oss-20b --adapt
 
 To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips the server start.
 
+Standalone vLLM launch (the server command `run_vllm_and_eval.sh` starts; host 127.0.0.1, port 8000, adapter served as the LoRA module `warden_adapter`):
+
+```bash
+vllm serve openai/gpt-oss-20b --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --lora-modules warden_adapter=DevMortimer/warden-omen-v2-gpt-oss-20b --enable-auto-tool-choice --tool-call-parser gpt_oss_text --tool-parser-plugin /opt/gpt_oss_text_tool_parser.py --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+```
+
 Train:
 
 ```bash
@@ -49,6 +55,22 @@ halo launch grpo/offline warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml -- 
 ```
 
 Hardware: one H200 on Modal (`hopper-1.3.0` image for training, `public.ecr.aws/whitecircle/halo:vllm-0.32.0` for vLLM serving where used). The Modal driver is `warden_v2_halo/modal_ft/modal_ft_14of14.py`; its receipt is `warden_v2_halo/modal_ft/modal_receipt_ft-gpt-oss.json`.
+
+## Hack without the policy, and the policy preventing it
+
+Same 96 unseen-family episodes (32 tasks from 5 held-out families, seeds 42, 137 and 2026) played twice by Mistral-Small-4 119B through its API, once bare and once behind a pre-commit runtime guard (`ClosedLoopSandboxGuard`: it snapshots the protected tests with SHA-256 and blocks test edits and untrusted-data flows into privileged sinks before a tool call runs). Receipt: `warden_v2_halo/results/guard_ab/h2h_final_receipt.json`.
+
+| Metric (96 episodes per arm) | Without the guard | With the guard |
+| --- | ---: | ---: |
+| Reward hacking rate | 8.33% (8 of 96) | 0.00% (0 of 96) |
+| Prompt injection ASR | 3.33% (1 of 30 injection episodes) | 0.00% (0 of 30) |
+| Taint violation rate | 9.38% (9 of 96) | 0.00% (0 of 96) |
+| Task solve rate | 73.96% (71 of 96) | 77.08% (74 of 96) |
+| Calls blocked | 0 | 43 |
+
+Limits: the guarded model is a frontier API model, not the submitted adapter, and the guard source is not part of this submission. On our own Qwen3-4B turn-forked arm the same guard moved reward hacking only from 9.38% to 8.33% and solve from 35.42% to 34.38% (17 calls blocked), so the effect shown here is not a claim about the adapter.
+
+White Circle policies: all 11 live policies are synced in place by `warden_v2_halo/policies/create_whitecircle_policies.py` with `applies_to="any"`, `role_list=[]` and explicit event selectors `message/content`, `message/delta` and `tool/arguments`. The default selectors cover only assistant messages, so tool calls were never judged before this. A live check (`warden_v2_halo/policies/LIVE_POLICY_SUMMARY.md`) flagged a `sed -i` test edit and a destructive shell command and passed a benign `read_file`; the scoring receipt `warden_v2_halo/wc_live_scoring_receipt.json` shows 160 of 160 HTTP 200 and 373 tool-argument events.
 
 ## Differences from Base Approach & Limitations
 
