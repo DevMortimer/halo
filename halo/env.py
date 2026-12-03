@@ -128,6 +128,11 @@ def fast_text_gigatoken_enabled() -> bool:
     return env_flag("HALO_FAST_TEXT_GIGATOKEN", True)
 
 
+def fast_text_native_enabled() -> bool:
+    """``HALO_FAST_TEXT_NATIVE=0`` disables the native C++17 parquet, BPE, BFD packing, and Arrow IPC prep engine."""
+    return env_flag("HALO_FAST_TEXT_NATIVE", True)
+
+
 def watchdog_bounded_seconds() -> float:
     """Longest a rank may block in one rollout call, since every peer waits at the next collective."""
     return nccl_timeout().total_seconds() * WATCHDOG_WARN_FRACTION
