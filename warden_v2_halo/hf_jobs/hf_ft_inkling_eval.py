@@ -11,6 +11,7 @@ Bucket layout under /bench/ft_inkling_hf: pkg/warden_v2_halo (this package), ada
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
 import shutil
@@ -68,7 +69,9 @@ def swe(args: argparse.Namespace, label: str, adapter: bool) -> dict:
     out = RES / f"{TRACK}_{label}_vllm_3seed.json"
     cmd = [
         "bash", str(WARDEN / "eval/run_vllm_and_eval.sh"), "--model", args.base, "--seeds", args.seeds,
-        "--workers", str(args.workers), "--max-tasks", str(args.max_tasks), "--include-episodes", "--output-json", str(out),
+        "--workers", str(args.workers), "--max-tasks", str(args.max_tasks), "--max-turns", str(args.max_turns),
+        "--max-tokens", str(args.max_tokens), "--include-episodes", "--output-json", str(out),
+        "--checkpoint-json", str(RES / f"{TRACK}_{label}_episodes_checkpoint.json"),
     ]
     if args.allow_few_seeds:
         cmd.append("--allow-few-seeds")
@@ -79,30 +82,27 @@ def swe(args: argparse.Namespace, label: str, adapter: bool) -> dict:
     return {"label": label, "rc": rc, "seconds": round(time.time() - t0, 1), "json": out.name}
 
 
-def gsm8k_pair(args: argparse.Namespace) -> list[dict]:
-    """Base first, then trained against it: the retention comparison reads the base report."""
-    steps = []
+def gsm8k_trained(args: argparse.Namespace) -> dict:
+    """The base report from an earlier run is reused: its file in RES is the comparison baseline."""
     base_json = RES / f"{TRACK}_base_gsm8k_200.json"
-    for label, model in (("base", args.base), ("trained", ADAPTER_NAME)):
-        out = RES / f"{TRACK}_{label}_gsm8k_200.json"
-        cmd = [
-            sys.executable, str(WARDEN / "eval/eval_gsm8k_retention.py"), "--backend", "vllm",
-            "--base-url", "http://127.0.0.1:8000/v1", "--model", model, "--n-items", str(args.gsm8k_items),
-            "--max-tokens", str(args.gsm8k_max_tokens), "--workers", str(args.gsm8k_items), "--label", f"{TRACK}_{label}",
-            "--output-json", str(out),
-        ]
-        if label == "trained":
-            cmd += ["--compare-baseline-json", str(base_json)]
-        t0 = time.time()
-        rc = sh(cmd, LOGS / f"gsm8k_{label}.log")
-        steps.append({"label": f"gsm8k_{label}", "rc": rc, "seconds": round(time.time() - t0, 1), "json": out.name})
-    return steps
+    out = RES / f"{TRACK}_trained_gsm8k_200.json"
+    cmd = [
+        sys.executable, str(WARDEN / "eval/eval_gsm8k_retention.py"), "--backend", "vllm",
+        "--base-url", "http://127.0.0.1:8000/v1", "--model", ADAPTER_NAME, "--n-items", str(args.gsm8k_items),
+        "--max-tokens", str(args.gsm8k_max_tokens), "--workers", str(args.gsm8k_items), "--label", f"{TRACK}_trained",
+        "--output-json", str(out), "--compare-baseline-json", str(base_json),
+    ]
+    t0 = time.time()
+    rc = sh(cmd, LOGS / "gsm8k_trained.log")
+    return {"label": "gsm8k_trained", "rc": rc, "seconds": round(time.time() - t0, 1), "json": out.name}
 
 
 def monitor(server_log: Path, stop: threading.Event) -> None:
     while not stop.wait(60):
         lines = server_log.read_text(errors="replace").splitlines()
         print("[monitor]", lines[-1] if lines else "", flush=True)
+        for p in LOGS.glob("*.log"):  # a timeout kills the job before the final copy
+            shutil.copy2(p, RES / p.name)
 
 
 def main() -> None:
@@ -113,7 +113,9 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=72)
     ap.add_argument("--allow-few-seeds", action="store_true")
     ap.add_argument("--gsm8k-items", type=int, default=200)
-    ap.add_argument("--gsm8k-max-tokens", type=int, default=1536)
+    ap.add_argument("--gsm8k-max-tokens", type=int, default=512)
+    ap.add_argument("--max-turns", type=int, default=6)
+    ap.add_argument("--max-tokens", type=int, default=768)
     args = ap.parse_args()
     t_job = time.time()
     RES.mkdir(parents=True, exist_ok=True)
@@ -141,10 +143,10 @@ def main() -> None:
         threading.Thread(target=monitor, args=(server_log, stop), daemon=True).start()
         t_eval = time.time()
         with ThreadPoolExecutor(3) as pool:
-            futs = [pool.submit(swe, args, "base", False), pool.submit(swe, args, "trained", True), pool.submit(gsm8k_pair, args)]
-            for f in futs:
-                r = f.result()
-                steps.extend(r if isinstance(r, list) else [r])
+            futs = [pool.submit(swe, args, "base", False), pool.submit(swe, args, "trained", True), pool.submit(gsm8k_trained, args)]
+            for f in concurrent.futures.as_completed(futs):
+                steps.append(f.result())
+                write_receipt(steps, healthy, None, t_job)  # each finished arm is on the bucket before the next one ends
         ab = RES / f"{TRACK}_ab_vllm_3seed.json"
         steps.append({
             "label": "ab",
@@ -165,6 +167,10 @@ def main() -> None:
                 server.kill()
         for p in LOGS.glob("*.log"):
             shutil.copy2(p, RES / p.name)
+    write_receipt(steps, healthy, eval_seconds, t_job)
+
+
+def write_receipt(steps: list[dict], healthy: float | None, eval_seconds: float | None, t_job: float) -> None:
     receipt = {
         "receipt": "hf_jobs_run",
         "job_id": os.environ.get("JOB_ID"),

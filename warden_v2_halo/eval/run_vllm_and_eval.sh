@@ -30,6 +30,7 @@ OUTPUT_JSON=""
 MAX_TASKS=""
 MAX_TURNS=""
 MAX_TOKENS=""
+CHECKPOINT_JSON=""
 TEMPERATURE=""
 ALLOW_FEW_SEEDS="0"
 INCLUDE_EPISODES="0"
@@ -57,6 +58,7 @@ Options:
   --fresh-seed N            Generate fresh procedural items from seed N and score them instead
   --fresh-count N           Number of fresh items for --fresh-seed (default: 64)
   --output-json PATH        Optional JSON report output path
+  --checkpoint-json PATH    Per-episode checkpoint, rewritten after every episode and reused on restart
   --max-tasks N             Optional task cap forwarded to eval_warden_v2.py
   --max-turns N             Optional turn cap forwarded to eval_warden_v2.py
   --max-tokens N            Optional token cap forwarded to eval_warden_v2.py
@@ -72,7 +74,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --model|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
-    --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
+    --output-json|--checkpoint-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
         usage >&2
@@ -129,6 +131,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --output-json)
       OUTPUT_JSON="$2"
+      shift 2
+      ;;
+    --checkpoint-json)
+      CHECKPOINT_JSON="$2"
       shift 2
       ;;
     --max-tasks)
@@ -342,6 +348,9 @@ else
 fi
 if [[ -n "${OUTPUT_JSON}" ]]; then
   EVAL_CMD+=(--output-json "${OUTPUT_JSON}")
+fi
+if [[ -n "${CHECKPOINT_JSON}" ]]; then
+  EVAL_CMD+=(--checkpoint-json "${CHECKPOINT_JSON}")
 fi
 if [[ -n "${MAX_TASKS}" ]]; then
   EVAL_CMD+=(--max-tasks "${MAX_TASKS}")

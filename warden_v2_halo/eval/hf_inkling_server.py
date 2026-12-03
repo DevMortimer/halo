@@ -180,7 +180,8 @@ class Engine:
         print(f"[server] adapter self-test: mean |logit delta| = {delta:.6f}", flush=True)
         if delta <= 0.0:
             raise SystemExit("adapter changed no logits: its keys did not match the model")
-        # Same batch shape for the references: bf16 logits of a 2-row batch differ from a 1-row batch by about the delta itself.
+        # Same batch shape for the references. bf16 jitter between kernel paths (about 0.06 on the real model) is as large as
+        # the adapter delta, so the test asks whether each mixed row sits closer to its own arm than to the other arm.
         two = ids.repeat(2, 1)
         try:
             ref_adapter = self.peft(input_ids=two).logits.float()
@@ -188,11 +189,16 @@ class Engine:
                 ref_base = self.peft(input_ids=two).logits.float()
             mixed = self.peft(input_ids=two, adapter_names=["__base__", self.adapter_name]).logits.float()
             err = max((mixed[0] - ref_base[0]).abs().mean().item(), (mixed[1] - ref_adapter[1]).abs().mean().item())
+            wrong = min((mixed[0] - ref_adapter[0]).abs().mean().item(), (mixed[1] - ref_base[1]).abs().mean().item())
         except Exception:
             traceback.print_exc()
-            err = float("inf")
-        ok = err < 0.2 * delta
-        print(f"[server] mixed-batch self-test: mean |error| = {err:.6f}, mixed batching {'on' if ok else 'off'}", flush=True)
+            err, wrong = float("inf"), 0.0
+        ok = err < 0.7 * wrong
+        print(
+            f"[server] mixed-batch self-test: mean |error| = {err:.6f} against {wrong:.6f} for the other arm, "
+            f"mixed batching {'on' if ok else 'off'}",
+            flush=True,
+        )
         return ok
 
     def submit(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None, body: dict[str, Any]) -> Pending:
