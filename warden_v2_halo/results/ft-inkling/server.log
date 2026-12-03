@@ -1,0 +1,99 @@
+
+
+config.json:   0%|          | 0.00/2.72k [00:00<?, ?B/s][A
+config.json: 100%|██████████| 2.72k/2.72k [00:00<00:00, 8.30MB/s]
+
+
+tokenizer_config.json:   0%|          | 0.00/13.2k [00:00<?, ?B/s][A
+tokenizer_config.json: 100%|██████████| 13.2k/13.2k [00:00<00:00, 50.5MB/s]
+
+
+tokenizer.json: reconstructing file:   0%|          |  0.00B / 26.2MB            [A
+tokenizer.json: downloading bytes:           |  0.00B            
+tokenizer.json: downloading bytes: ██████████| 6.48MB,  638kB/s  
+tokenizer.json: downloading bytes: ██████████| 6.48MB,  638kB/s  
+
+tokenizer.json: reconstructing file: 100%|██████████| 26.2MB / 26.2MB, 2.58MB/s  
+
+
+special_tokens_map.json:   0%|          | 0.00/529 [00:00<?, ?B/s][A
+special_tokens_map.json: 100%|██████████| 529/529 [00:00<00:00, 3.61MB/s]
+
+
+chat_template.jinja:   0%|          | 0.00/6.87k [00:00<?, ?B/s][A
+chat_template.jinja: 100%|██████████| 6.87k/6.87k [00:00<00:00, 25.7MB/s]
+[transformers] Unknown quantization type, got modelopt - supported types are: ['awq', 'bitsandbytes_4bit', 'bitsandbytes_8bit', 'gptq', 'aqlm', 'quanto', 'quark', 'fouroversix', 'fp_quant', 'eetq', 'higgs', 'hqq', 'compressed-tensors', 'fbgemm_fp8', 'torchao', 'bitnet', 'vptq', 'spqr', 'fp8', 'gguf', 'nvfp4', 'mxfp8', 'auto-round', 'mxfp4', 'metal', 'sinq', 'gemma']. Hence, we will skip the quantization. To remove the warning, you can delete the quantization_config attribute in config.json
+
+
+model.safetensors.index.json:   0%|          | 0.00/109k [00:00<?, ?B/s][A
+model.safetensors.index.json: 100%|██████████| 109k/109k [00:00<00:00, 214MB/s]
+
+
+model-00001-of-00001.safetensors: reconstructing file:   0%|          |  0.00B / 19.5GB            [A
+model-00001-of-00001.safetensors: downloading bytes:           |  0.00B            
+model-00001-of-00001.safetensors: downloading bytes: ▏         |  372MB, 22.3MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:   1%|          |  202MB / 19.5GB, 13.7kB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: █         | 1.96GB,  167MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:   6%|▌         | 1.08GB / 19.5GB, 92.3MB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: █▉        | 3.87GB,  317MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:  20%|█▉        | 3.88GB / 19.5GB,  264MB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: ███▏      | 6.11GB,  484MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:  35%|███▍      | 6.76GB / 19.5GB,  555MB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: ████▍     | 8.55GB,  648MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:  47%|████▋     | 9.11GB / 19.5GB,  666MB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: █████▊    | 11.3GB,  822MB/s  
+model-00001-of-00001.safetensors: downloading bytes: ███████▏  | 14.1GB,  975MB/s  
+model-00001-of-00001.safetensors: downloading bytes: ████████▋ | 17.0GB, 1.13GB/s  
+
+model-00001-of-00001.safetensors: reconstructing file:  59%|█████▉    | 11.6GB / 19.5GB,  749MB/s  [A
+
+model-00001-of-00001.safetensors: reconstructing file:  84%|████████▍ | 16.4GB / 19.5GB,  763MB/s  [A
+model-00001-of-00001.safetensors: downloading bytes: ██████████| 18.9GB,  930MB/s  
+model-00001-of-00001.safetensors: downloading bytes: ██████████| 18.9GB,  930MB/s  
+
+model-00001-of-00001.safetensors: reconstructing file: 100%|██████████| 19.5GB / 19.5GB, 1.03GB/s  
+
+
+Loading weights:   0%|          | 0/1115 [00:00<?, ?it/s][A
+
+Loading weights:   6%|▌         | 65/1115 [00:01<00:18, 56.84it/s][A
+
+Loading weights:  11%|█         | 122/1115 [00:02<00:22, 44.38it/s][A
+
+Loading weights:  21%|██        | 234/1115 [00:03<00:13, 65.72it/s][A
+
+Loading weights:  30%|██▉       | 329/1115 [00:04<00:10, 73.05it/s][A
+
+Loading weights:  41%|████▏     | 461/1115 [00:06<00:07, 89.82it/s][A
+
+Loading weights:  50%|█████     | 560/1115 [00:07<00:06, 89.17it/s][A
+
+Loading weights:  58%|█████▊    | 651/1115 [00:10<00:08, 53.03it/s][A
+Loading weights: 100%|██████████| 1115/1115 [00:10<00:00, 106.46it/s]
+
+
+generation_config.json:   0%|          | 0.00/98.0 [00:00<?, ?B/s][A
+generation_config.json: 100%|██████████| 98.0/98.0 [00:00<00:00, 312kB/s]
+[server] base loaded in 33.3s (Inkling2LoopForConditionalGeneration)
+[server] adapter self-test: mean |logit delta| = 0.125445
+[server] mixed-batch self-test: mean |error| = 0.061790 against 0.080676 for the other arm, mixed batching off
+[server] round rows=1 adapter_rows=1 width=864 steps<=128 tok=82 done=1 13.9s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=1504 steps<=128 tok=71 done=1 12.0s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=1978 steps<=128 tok=128 done=0 21.5s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2106 steps<=128 tok=128 done=0 21.8s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2234 steps<=128 tok=128 done=0 21.8s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2362 steps<=128 tok=128 done=0 21.9s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2490 steps<=128 tok=77 done=1 13.5s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2223 steps<=128 tok=128 done=0 21.6s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2351 steps<=128 tok=17 done=1 3.1s (5 tok/s)
+[server] round rows=1 adapter_rows=1 width=2667 steps<=128 tok=128 done=0 21.9s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2795 steps<=128 tok=128 done=0 22.2s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=2923 steps<=128 tok=128 done=0 22.3s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=3051 steps<=128 tok=128 done=0 23.2s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=3179 steps<=128 tok=128 done=0 22.6s (6 tok/s)
+[server] round rows=1 adapter_rows=1 width=3307 steps<=128 tok=128 done=1 22.7s (6 tok/s)

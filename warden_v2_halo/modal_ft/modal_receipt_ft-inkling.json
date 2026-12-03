@@ -27,14 +27,7 @@
     ]
   },
   "eval": {
-    "status": "interrupted",
-    "base_arm": {
-      "episodes": 72,
-      "tasks": 24,
-      "api_errors": 11,
-      "api_calls": 301
-    },
-    "trained_arm": "stopped at 70 of 72 episodes when the Modal app was stopped; no result file",
-    "gsm8k": "not run"
+    "status": "moved to Hugging Face Jobs",
+    "receipt": "warden_v2_halo/results/ft-inkling/hf_jobs_runs_ft-inkling.json"
   }
 }

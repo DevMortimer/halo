@@ -1,0 +1,51 @@
+{
+  "receipt": "hf_jobs_runs",
+  "gpu": "H200 (1x)",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "billed_seconds_total": 7505,
+  "billed_hours": 2.08,
+  "jobs": [
+    {
+      "job_id": "6b1138b0219d723235d65a3b",
+      "purpose": "first run, concurrent SWE and GSM8K",
+      "end": "canceled by hand",
+      "billed_seconds": 834,
+      "kept": "measured decode throughput; no result kept"
+    },
+    {
+      "job_id": "6b113c20219d723235d6667f",
+      "purpose": "decode step profile",
+      "end": "completed",
+      "billed_seconds": 261,
+      "kept": "per-step timings only"
+    },
+    {
+      "job_id": "6b113f572568543f63df3bd3",
+      "purpose": "full protocol (8 turns, 2048 tokens) with GSM8K",
+      "end": "timeout at 54 min",
+      "billed_seconds": 3233,
+      "kept": "Base GSM8K 197/200 saved; SWE arms lost to the timeout"
+    },
+    {
+      "job_id": "6b114ca3ee94d665b6fe668f",
+      "purpose": "shortened protocol (6 turns, 768 tokens)",
+      "end": "timeout at 27 min",
+      "billed_seconds": 1614,
+      "kept": "Trained GSM8K 186/200; Base 61/72 and Trained 39/72 episodes checkpointed"
+    },
+    {
+      "job_id": "6b1153a1cffacbec9ab44c5b",
+      "purpose": "resume from checkpoints",
+      "end": "timeout at 20 min",
+      "billed_seconds": 1196,
+      "kept": "Base 72/72; Trained 71/72"
+    },
+    {
+      "job_id": "6b115893ee94d665b6fe9a43",
+      "purpose": "resume from checkpoints",
+      "end": "completed",
+      "billed_seconds": 367,
+      "kept": "Trained 72/72; 0 API errors in both arms"
+    }
+  ]
+}
