@@ -25,7 +25,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from datasets import Dataset, Features
 
-from halo.env import data_path, fast_text_native_enabled
+from halo.env import fast_text_native_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -196,69 +196,81 @@ def _pinned_thread_limit(requested: int) -> int:
     return max(1, min(requested, avail))
 
 
-def _compile_cache_dir() -> Path:
-    hf_home = os.environ.get("HF_HOME")
-    base = Path(hf_home) if hf_home else Path(data_path())
+_MANIFEST_NAME = "NATIVE_BUILD_MANIFEST.json"
+_PREBUILT_NAME = "halo_native_prep_linux_x86_64.so"
+_X86_64_MACHINES = frozenset({"x86_64", "amd64"})
+
+
+def _resolve_prebuilt_so(cpp_path: Path, src_sha: str) -> Path | None:
+    if platform.system() != "Linux" or platform.machine().lower() not in _X86_64_MACHINES:
+        return None
     try:
-        cache_dir = base / "halo_native_prep"
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        return cache_dir
-    except OSError:
+        manifest = json.loads(cpp_path.with_name(_MANIFEST_NAME).read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict) or manifest.get("source_sha256") != src_sha:
+            return None
+        bin_name = manifest.get("binary", _PREBUILT_NAME)
+        if not isinstance(bin_name, str) or Path(bin_name).name != bin_name:
+            return None
+        so_path = cpp_path.with_name(bin_name)
+        if hashlib.sha256(so_path.read_bytes()).hexdigest() != manifest.get("binary_sha256"):
+            return None
+        return so_path
+    except (OSError, ValueError):
+        return None
+
+
+def _compile_fallback_so(cpp_path: Path, src_sha: str) -> Path | None:
+    cxx = shutil.which("g++")
+    if not cxx:
+        return None
+    machine = platform.machine().lower()
+    try:
         cache_dir = Path(tempfile.gettempdir()) / "halo_native_prep"
         cache_dir.mkdir(parents=True, exist_ok=True)
-        return cache_dir
+    except OSError:
+        return None
+    key = f"{src_sha[:16]}_{machine}"
+    so_path = cache_dir / f"halo_native_prep_{key}.so"
+    if so_path.is_file():
+        return so_path
+    tmp_so = cache_dir / f"halo_native_prep_{key}.{os.getpid()}.tmp.so"
+    arch_flags = ["-mavx2", "-mfma", "-mbmi2"] if machine in _X86_64_MACHINES else []
+    cmd = [cxx, "-O3", *arch_flags, "-std=c++17", "-pthread", "-shared", "-fPIC", str(cpp_path), "-o", str(tmp_so)]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=60)
+        os.replace(tmp_so, so_path)
+        return so_path
+    except Exception as exc:
+        logger.debug(f"Native C++ prep engine build failed ({exc}); falling back to Python/Rust path.")
+        tmp_so.unlink(missing_ok=True)
+        return None
 
 
 def _configure_signatures(lib: ctypes.CDLL) -> None:
-    lib.halo_free_buf.argtypes = [ctypes.c_void_p]
-    lib.halo_free_huge.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_int]
-    lib.halo_init_unicode_table.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32]
-    lib.halo_init_unicode_table.restype = ctypes.c_int
-    lib.halo_parquet_decode_string_chunks.argtypes = [
-        ctypes.c_char_p,
-        ctypes.c_int64,
-        ctypes.c_int64,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int64,
-        ctypes.c_int32,
-        ctypes.POINTER(_ParquetChunkedResult),
-    ]
-    lib.halo_parquet_decode_string_chunks.restype = ctypes.c_int
-    lib.halo_bpe_load_auto.argtypes = [ctypes.c_char_p, ctypes.c_int32]
-    lib.halo_bpe_load_auto.restype = ctypes.c_void_p
-    lib.halo_bpe_free.argtypes = [ctypes.c_void_p]
-    lib.halo_bpe_vocab_size.argtypes = [ctypes.c_void_p]
-    lib.halo_bpe_vocab_size.restype = ctypes.c_uint32
-    lib.halo_bpe_content_hash.argtypes = [ctypes.c_void_p]
-    lib.halo_bpe_content_hash.restype = ctypes.c_uint64
-    lib.halo_bpe_token_to_id.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32]
-    lib.halo_bpe_token_to_id.restype = ctypes.c_int32
-    lib.halo_bpe_encode_arrow_chunked.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(_InputChunkDesc),
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.POINTER(_BpeChunkedResult),
-    ]
-    lib.halo_bpe_encode_arrow_chunked.restype = ctypes.c_int
-    lib.halo_bfd_pack_arrow_chunked.argtypes = [
-        ctypes.POINTER(_ListChunkDesc),
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.c_int32,
-        ctypes.POINTER(_BfdPackResult),
-    ]
-    lib.halo_bfd_pack_arrow_chunked.restype = ctypes.c_int
+    vp, cp, i32, i64 = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int64
+    u32, u64, ci, ptr = ctypes.c_uint32, ctypes.c_uint64, ctypes.c_int, ctypes.POINTER
+    specs: tuple[tuple[str, list[Any], Any], ...] = (
+        ("halo_free_buf", [vp], None),
+        ("halo_free_huge", [vp, u64, ci], None),
+        ("halo_init_unicode_table", [vp, vp, i32], ci),
+        ("halo_parquet_decode_string_chunks", [cp, i64, i64, i32, i32, i64, i32, ptr(_ParquetChunkedResult)], ci),
+        ("halo_bpe_load_auto", [cp, i32], vp),
+        ("halo_bpe_free", [vp], None),
+        ("halo_bpe_vocab_size", [vp], u32),
+        ("halo_bpe_content_hash", [vp], u64),
+        ("halo_bpe_token_to_id", [vp, cp, i32], i32),
+        ("halo_bpe_encode_arrow_chunked", [vp, ptr(_InputChunkDesc), i32, i32, i32, i32, i32, ptr(_BpeChunkedResult)], ci),
+        ("halo_bfd_pack_arrow_chunked", [ptr(_ListChunkDesc), i32, i32, i32, i32, i32, ptr(_BfdPackResult)], ci),
+    )
+    for name, argtypes, restype in specs:
+        fn = getattr(lib, name)
+        fn.argtypes = argtypes
+        if restype is not None:
+            fn.restype = restype
 
 
 def get_native_lib() -> ctypes.CDLL | None:
-    """Compile (once, cached by source hash) and load the native C++17 engine, or return None if unavailable."""
+    """Load the verified prebuilt native C++17 engine (or build into TMPDIR on mismatch), or return None."""
     global _native_lib, _native_init_attempted, _unicode_keepalive
     if not fast_text_native_enabled():
         return None
@@ -275,34 +287,10 @@ def get_native_lib() -> ctypes.CDLL | None:
         cpp_path = Path(__file__).with_name("native_engine.cpp")
         if not cpp_path.is_file():
             return None
-        cxx = shutil.which("g++")
-        if not cxx:
+        src_sha = hashlib.sha256(cpp_path.read_bytes()).hexdigest()
+        so_path = _resolve_prebuilt_so(cpp_path, src_sha) or _compile_fallback_so(cpp_path, src_sha)
+        if so_path is None:
             return None
-        src_bytes = cpp_path.read_bytes()
-        key = hashlib.sha256(src_bytes + platform.machine().encode()).hexdigest()[:16]
-        cache_dir = _compile_cache_dir()
-        so_path = cache_dir / f"halo_native_prep_{key}.so"
-        if not so_path.is_file():
-            tmp_so = cache_dir / f"halo_native_prep_{key}.{os.getpid()}.tmp.so"
-            cmd = [
-                cxx,
-                "-O3",
-                "-march=native",
-                "-std=c++17",
-                "-pthread",
-                "-shared",
-                "-fPIC",
-                str(cpp_path),
-                "-o",
-                str(tmp_so),
-            ]
-            try:
-                subprocess.run(cmd, check=True, capture_output=True, timeout=60)
-                os.replace(tmp_so, so_path)
-            except Exception as exc:
-                logger.debug(f"Native C++ prep engine build failed ({exc}); falling back to Python/Rust path.")
-                tmp_so.unlink(missing_ok=True)
-                return None
         try:
             lib = ctypes.CDLL(str(so_path))
             _configure_signatures(lib)
