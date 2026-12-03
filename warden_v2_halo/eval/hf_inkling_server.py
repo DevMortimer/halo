@@ -36,7 +36,7 @@ PAD_ID = 199999  # <|endoftext|>
 MAX_PROMPT_TOKENS = 12000
 MAX_NEW_TOKENS_CAP = 4096
 BATCH_WINDOW_S = 0.15
-ROUND_TOKENS = 256  # decode steps between re-batching
+ROUND_TOKENS = 128  # decode steps between re-batching; a finished row still costs a row-step until its round ends
 MAX_ACTIVE = 512
 # Padded context plus round tokens, summed over a batch: bounds the KV cache (about 0.2 MB per token across the 48 layer calls).
 # 220k tokens is about 44 GB: the bf16 weights take 53 GB, so this leaves room on a 141 GB H200 for prefill activations.
