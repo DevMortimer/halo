@@ -193,6 +193,11 @@ def muse_flce_enabled() -> bool:
     return env_flag("HALO_MUSE_FLCE", True)
 
 
+def gradient_checkpointing_plan_default_auto() -> bool:
+    """Whether an unset ``gradient_checkpointing_plan`` plans (``auto``) when the run can take a plan, else it stays off."""
+    return env_flag("HALO_GC_PLAN", True)
+
+
 def muse_kernels_enabled() -> bool:
     """Whether fused Triton norm, gate, and SwiGLU kernels for Meta Muse Glimmer are enabled."""
     return env_flag("HALO_MUSE_KERNELS", True)

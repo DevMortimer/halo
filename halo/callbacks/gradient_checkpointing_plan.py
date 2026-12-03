@@ -18,6 +18,7 @@ from transformers import TrainerCallback
 from halo.checkpoint.atomic import staged_file
 from halo.checkpoint.format import RUN_PLAN_FILE
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import gradient_checkpointing_plan_default_auto
 from halo.hardware import detect_gpu_model
 from halo.models.gradient_checkpointing import in_backward_pass
 from halo.models.gradient_checkpointing_plan import (
@@ -32,6 +33,7 @@ from halo.models.gradient_checkpointing_plan import (
     plan_budget_bytes,
     plan_layers,
     recompute_floor_index,
+    refusal_reasons,
     reject_unplannable_run,
     resolve_policy,
 )
@@ -335,7 +337,8 @@ class GradientCheckpointingPlanCallback(TrainerCallback):
                 else ""
             )
             logger.info(
-                f"Checkpointing plan at step {state.global_step}: every_n_layers={every_n} (0 = off{floor}), "
+                f"Checkpointing plan at step {state.global_step}: every_n_layers={every_n} (0 = off, -k = every k-th layer "
+                f"unchecked{floor}), "
                 f"predicted peak {predicted / gib:.2f} GiB allocated against a {budget / gib:.2f} GiB budget (fully "
                 f"checkpointed: peak {world.peak / gib:.2f} GiB, reserved {world.reserved_peak / gib:.2f} GiB, one "
                 f"layer's activations {world.layer_recompute_bytes / gib:.3f} GiB)."
@@ -352,12 +355,20 @@ def build_gradient_checkpointing_plan_callback(
     parallelism_config: ParallelismConfig,
     trainer_cls: type,
     *,
+    plan: str | None,
     packed_rows: bool,
     multimodal_rows: bool,
-) -> GradientCheckpointingPlanCallback:
-    """COLLECTIVE: the callback, floored by the record in ``output_dir`` and budgeted on the world's smallest device.
-    Raises ``ValueError`` with every reason the run cannot take a plan, and on every rank when fingerprints differ."""
+) -> GradientCheckpointingPlanCallback | None:
+    """COLLECTIVE: the callback for ``gradient_checkpointing_plan`` ``plan``, floored by the record in ``output_dir`` and
+    budgeted on the world's smallest device; None for ``off``, and for an unset plan the run cannot take (or
+    ``HALO_GC_PLAN=0``), as its refusal facts are the same on every rank. ``auto`` raises ``ValueError`` with every
+    reason the run cannot take a plan, and on every rank when fingerprints differ."""
+    if plan == "off" or (plan is None and not gradient_checkpointing_plan_default_auto()):
+        return None
+    strict = plan == "auto"
     if not torch.cuda.is_available():
+        if not strict:
+            return None
         raise ValueError("gradient_checkpointing_plan: auto measures CUDA allocator readings and needs a GPU.")
     context = build_plan_context(
         training_config,
@@ -367,7 +378,12 @@ def build_gradient_checkpointing_plan_callback(
         packed_rows=packed_rows,
         multimodal_rows=multimodal_rows,
     )
-    reject_unplannable_run(context)
+    if strict:
+        reject_unplannable_run(context)
+    elif reasons := refusal_reasons(context):
+        if is_global_main_process():
+            logger.info(f"No checkpointing plan, full checkpointing stays: {'; '.join(reasons)}.")
+        return None
     # The world MIN: one GPU model can report different totals (ECC mode, driver reservations).
     total_device_bytes = rank_min([torch.cuda.get_device_properties(torch.cuda.current_device()).total_memory])[0]
     fingerprint = build_plan_fingerprint(

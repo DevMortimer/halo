@@ -8,6 +8,7 @@ import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from transformers.activations import SiLUActivation
 
 from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.kernels.muse_kernels import (
@@ -30,6 +31,8 @@ _PATCHED_ATTN_ATTR = "_halo_muse_glimmer_attn_patched"
 _PATCHED_NORM_ATTR = "_halo_muse_glimmer_norm_patched"
 _PATCHED_MLP_ATTR = "_halo_muse_glimmer_mlp_patched"
 _PATCHED_EMBED_ATTR = "_halo_muse_glimmer_embed_patched"
+# transformers 5 builds SiLUActivation (not nn.SiLU) from ACT2FN["silu"]; both are F.silu.
+_SILU_TYPES = (nn.SiLU, SiLUActivation)
 
 
 def apply_muse_glimmer_patches() -> None:
@@ -129,7 +132,7 @@ def apply_muse_glimmer_patches() -> None:
         verify_upstream_parameters(orig_mlp_forward, ("self", "x"), "apply_muse_glimmer_patches")
 
         def fused_mlp_forward(self, x: torch.Tensor) -> torch.Tensor:
-            if not (x.is_cuda and isinstance(self.act_fn, nn.SiLU)):
+            if not (x.is_cuda and isinstance(self.act_fn, _SILU_TYPES)):
                 return orig_mlp_forward(self, x)
             return self.down_proj(fused_silu_mul(self.gate_proj(x), self.up_proj(x)))
 
