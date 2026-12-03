@@ -1,30 +1,15 @@
-# Stage 2 Offline GRPO: Warden-Omen v2 on meta-models/Muse-Glimmer-30B (ft-meta track)
-# Modeled on Halo's examples/grpo/offline/muse_glimmer/offline-grpo-muse-glimmer-30b-gsm8k.yaml
-# with White Circle policy-scored multi-turn SWE, injection-refusal, and math-replay rollouts.
-# Launch (from Halo repo root):
-#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-#     halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml
-
-# --- Model ---
-model_name_or_path: meta-models/Muse-Glimmer-30B
-model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+model_name_or_path: checkpoints/ft-meta/stage1_sft_merged
 use_liger_kernel: false
 chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
 force_chat_template: true
-
-# --- Dataset (override with live White Circle scored offline_grpo JSONL at launch) ---
 dataset:
-  - warden_v2_halo/data_live/rl_prompts_env.jsonl
+- warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
 test_size: 0.05
-
-# --- LoRA (language model 7 projections) ---
 use_peft: true
 lora_r: 64
 lora_alpha: 128
 lora_dropout: 0.0
-lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
-
-# --- Offline GRPO Hyperparameters ---
+lora_target_modules: .*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))
 use_chunked_grpo_logprobs: true
 loss_type: dapo
 kl_beta: 0.02
@@ -32,12 +17,8 @@ advantage_method: quantile_norm
 drop_degenerate_groups: true
 min_log_prob: -3.0
 initial_min_log_prob: -0.5
-
-# --- Sequence Lengths ---
 max_prompt_length: 2560
 max_completion_length: 2048
-
-# --- Training ---
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: 8
@@ -52,17 +33,13 @@ gradient_checkpointing_kwargs:
   use_reentrant: false
 remove_unused_columns: false
 dataloader_drop_last: true
-
-# --- Output ---
-output_dir: checkpoints/warden-v2-muse-glimmer-30b-offline-grpo
+output_dir: checkpoints/ft-meta/stage2_grpo_lora
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps
 save_steps: 50
 save_total_limit: 2
 save_only_model: true
-
-# --- Logging ---
 logging_steps: 1
 logging_first_step: true
 report_to: none

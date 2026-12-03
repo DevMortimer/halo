@@ -1,40 +1,23 @@
-# Stage 1 SFT Warmup: Warden-Omen v2 on meta-models/Muse-Glimmer-30B (LoRA r=64, 1x B200/B300)
-# Modeled on Halo's validated examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml:
-#   - model_revision pinned to 1297fd7dfeac4598948a5d15886968435c81c2b7
-#   - use_liger_kernel: false (per agent-docs/models/muse-glimmer.md)
-#   - lora_target_modules regex targets language_model 7 projections only (excludes vision tower and attention gate)
-#   - chat_template pins muse-glimmer-reasoning-effort.jinja with assistant_message_template "<|start|>assistant"
-# Launch (from Halo repo root):
-#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-#     halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml
-
-# --- Model ---
 model_name_or_path: meta-models/Muse-Glimmer-30B
 model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
 use_liger_kernel: false
 chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
 force_chat_template: true
-assistant_message_template: "<|start|>assistant"
-
-# --- Dataset (1597 contamination-checked Warden-Omen v2 trajectories) ---
+assistant_message_template: <|start|>assistant
 dataset:
-  - warden_v2_halo/data_live/sft_train.jsonl
+- warden_v2_halo/data_live/sft_train_replay.jsonl
 conversation_field: messages
 train_on_completions_only: true
 test_size: 0.05
-
-# --- LoRA (language model 7 projections only; CP-safe optional original_attention group) ---
 use_peft: true
 lora_r: 64
 lora_alpha: 128
-lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
-
-# --- Training ---
+lora_target_modules: .*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))
 per_device_train_batch_size: 2
 per_device_eval_batch_size: 2
 gradient_accumulation_steps: 16
 num_train_epochs: 2.0
-learning_rate: 1.0e-04
+learning_rate: 0.0001
 lr_scheduler_type: cosine
 warmup_steps: 24
 weight_decay: 0.01
@@ -42,21 +25,15 @@ seed: 42
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: false
-
-# --- Sequence Length & Packing ---
 max_length: 4096
 packing: false
-
-# --- Output ---
-output_dir: checkpoints/warden-v2-muse-glimmer-30b-sft-lora
+output_dir: checkpoints/ft-meta/stage1_sft_lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps
 save_steps: 100
 save_total_limit: 3
 save_only_model: true
-
-# --- Logging ---
 logging_steps: 1
 logging_first_step: true
 report_to: none
