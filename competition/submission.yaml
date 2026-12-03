@@ -5,10 +5,10 @@ title: "Verified Gigatoken Fast-Path Tokenization and Lock-Free Arrow Packing fo
 description: "Accelerates offline text tokenization and data preparation on CPU by routing eligible BPE text workloads through a parity-verified gigatoken fast path with zero-copy Arrow string buffers, int32 Arrow token arrays, and lock-free single-process Arrow BFD packing."
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 run:
-  command: "python scripts/benchmarks/reference/compare.py run qwen3-4b-tokenization-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3"
+  command: "python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
-  gpus: 0
-  hardware: ""
+  gpus: 1
+  hardware: "AMD EPYC 7R13 Processor"
   minutes: 8
 result:
   metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
@@ -16,6 +16,7 @@ result:
   repeats: 3
   baseline: 1199469.6
   value: 22644952.4
+  seed: null
   conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
     on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats
     per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 18.8791 (+1787.91%): the geometric mean of the speedups
