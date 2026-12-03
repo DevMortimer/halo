@@ -203,6 +203,21 @@ def inkling2_fused_message_gate_enabled() -> bool:
     return env_flag("HALO_INKLING2_FUSED_MESSAGE_GATE", True)
 
 
+def inkling2_router_replay_enabled() -> bool:
+    """Whether a checkpoint recompute replays the first pass's Inkling-2 top-k expert indices."""
+    return env_flag("HALO_INKLING2_ROUTER_REPLAY", True)
+
+
+def loop_budget_sac_enabled() -> bool:
+    """Whether single-rank training skips activation checkpointing while live GPU memory stays under budget."""
+    return env_flag("HALO_INKLING2_LOOP_BUDGET_SAC", True)
+
+
+def loop_budget_sac_max_alloc_gib() -> float:
+    """Upper bound, in GiB, on live allocation under which a checkpointed layer is run uncheckpointed."""
+    return env_positive_float("HALO_LOOP_SAC_MAX_ALLOC_GIB", 96.0)
+
+
 def inkling2_fused_short_conv_enabled() -> bool:
     """Whether the fused Triton short-convolution kernel for Inkling-2 is enabled."""
     return env_flag("HALO_INKLING2_FUSED_SHORT_CONV", True)

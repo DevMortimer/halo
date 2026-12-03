@@ -29,7 +29,8 @@ from halo.kernels.inkling2_fused import (
 )
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
-from halo.models.gradient_checkpointing import patch_layer_forward
+from halo.env import inkling2_router_replay_enabled
+from halo.models.gradient_checkpointing import active_recompute_scope, patch_layer_forward
 from halo.models.head_transform import resolve_head_transform_spec
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
 from halo.models.segment_markers import positions_restart
@@ -55,11 +56,19 @@ _RESTARTS_ATTR = "_inkling2_restarts"
 
 def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """The upstream router matmuls fp32 hidden states against a weight transformers pins to fp32; the toolkit trains
-    that weight at the run dtype (FSDP2 takes one dtype per shard group), so it is upcast at use."""
+    that weight at the run dtype (FSDP2 takes one dtype per shard group), so it is upcast at use. A checkpoint recompute
+    replays the first pass's expert indices instead of re-ranking scores that rounding may reorder."""
     flat = hidden_states.float().reshape(-1, self.hidden_dim)
     logits = F.linear(flat, self.weight.float())
     scores = self.score_fn(logits)
-    indices = torch.topk(scores + self.e_score_correction_bias, self.top_k, dim=-1, sorted=False).indices
+    scope = active_recompute_scope() if inkling2_router_replay_enabled() else None
+    slot = scope.slot(self, "topk_indices") if scope is not None else None
+    if slot is not None and scope.is_recompute:
+        indices = slot["indices"]
+    else:
+        indices = torch.topk(scores + self.e_score_correction_bias, self.top_k, dim=-1, sorted=False).indices
+        if slot is not None:
+            slot["indices"] = indices.detach()
     weights = scores.gather(1, indices)
     weights = weights / (weights.sum(dim=-1, keepdim=True) + _TOPK_WEIGHT_NORM_EPS)
     return logits, weights * self.routed_scaling_factor, indices
