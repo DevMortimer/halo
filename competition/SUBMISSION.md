@@ -47,7 +47,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`).
   If `native_engine.cpp` is modified or on non-`x86_64` Linux, fallback compilation writes only to `TMPDIR` (never
   `HF_HOME` or `sys.prefix`) using portable `-mavx2 -mfma -mbmi2` on `x86_64`.
-  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `472c06e21c0643ce82ae4550b5cb42145cd1e33315adfebf6062ca5ad3865d2c`)
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `b45c145285ede16c3ee8d6b922dde476318035b380be1373136cdb22f66d82e8`)
   - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `b13210ca752f37ae8130dc10a508052304d0918b6fb1327e7dc800ee5ca69c6d`)
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
   - Engine revision: SIMD (AVX2 32-byte, NEON 16-byte) pre-tokenizer scans, a three-tier word cache (2..8, 9..16 and 17..38 byte

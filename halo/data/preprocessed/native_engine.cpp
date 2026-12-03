@@ -25,20 +25,16 @@ inline uint32_t rd_le32(const uint8_t* p) { uint32_t v; std::memcpy(&v, p, 4); r
 inline uint64_t rd_le64(const uint8_t* p) { uint64_t v; std::memcpy(&v, p, 8); return v; }
 inline void wr_le64(uint8_t* p, uint64_t v) { std::memcpy(p, &v, 8); }
 struct ParallelRange {
-    void (*fn)(int tid, int nthreads, void* ctx);
-    void* ctx;
-    int tid;
-    int nthreads;
+    void (*fn)(int tid, int nthreads, void* ctx); void* ctx;
+    int tid; int nthreads;
 };
 void* parallel_trampoline(void* arg) {
-    auto* r = static_cast<ParallelRange*>(arg);
-    r->fn(r->tid, r->nthreads, r->ctx);
+    auto* r = static_cast<ParallelRange*>(arg); r->fn(r->tid, r->nthreads, r->ctx);
     return nullptr;
 }
 void run_parallel(int nthreads, void (*fn)(int tid, int nthreads, void* ctx), void* ctx) {
     if (nthreads <= 1) {
-        fn(0, 1, ctx);
-        return;
+        fn(0, 1, ctx); return;
     }
     std::vector<pthread_t> threads(static_cast<size_t>(nthreads - 1));
     std::vector<ParallelRange> args(static_cast<size_t>(nthreads));
@@ -51,78 +47,59 @@ void* alloc_huge(size_t nbytes, int* is_mmap) {
     size_t sz = std::max<size_t>(4096, nbytes);
     void* p = ::mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (p != MAP_FAILED) {
-        *is_mmap = 1;
-        return p;
+        *is_mmap = 1; return p;
     }
-    *is_mmap = 0;
-    return std::malloc(sz);
+    *is_mmap = 0; return std::malloc(sz);
 }
 // Component 1: Zero-dependency Snappy + 1-Pass L2-Hot Chunked Parquet Decoder
 bool snappy_uncompress(const uint8_t* src, size_t src_len, uint8_t* dst, size_t expected_len) {
-    const uint8_t* p = src;
-    const uint8_t* end = src + src_len;
-    size_t uncomp_len = 0;
-    uint32_t shift = 0;
+    const uint8_t* p = src; const uint8_t* end = src + src_len;
+    size_t uncomp_len = 0; uint32_t shift = 0;
     while (p < end && shift < 35) {
-        uint8_t b = *p++;
-        uncomp_len |= static_cast<size_t>(b & 0x7F) << shift;
-        if ((b & 0x80) == 0) break;
-        shift += 7;
+        uint8_t b = *p++; uncomp_len |= static_cast<size_t>(b & 0x7F) << shift;
+        if ((b & 0x80) == 0) break; shift += 7;
     }
-    if (uncomp_len != expected_len) return false;
-    uint8_t* out = dst;
+    if (uncomp_len != expected_len) return false; uint8_t* out = dst;
     uint8_t* out_end = dst + expected_len;
     while (p < end) {
-        uint8_t tag = *p++;
-        uint32_t kind = tag & 3;
+        uint8_t tag = *p++; uint32_t kind = tag & 3;
         if (kind == 0) {
             size_t len = (tag >> 2);
             if (len < 60) {
                 len += 1;
             } else {
-                size_t extra = len - 59;
-                if (static_cast<size_t>(end - p) < extra) return false;
+                size_t extra = len - 59; if (static_cast<size_t>(end - p) < extra) return false;
                 len = 0;
                 for (size_t i = 0; i < extra; ++i) len |= static_cast<size_t>(p[i]) << (8 * i);
-                p += extra;
-                len += 1;
+                p += extra; len += 1;
             }
             if (static_cast<size_t>(end - p) < len || static_cast<size_t>(out_end - out) < len) return false;
-            std::memcpy(out, p, len);
-            p += len;
+            std::memcpy(out, p, len); p += len;
             out += len;
         } else {
             size_t len = 0, off = 0;
             if (kind == 1) {
-                if (p >= end) return false;
-                len = ((tag >> 2) & 7) + 4;
+                if (p >= end) return false; len = ((tag >> 2) & 7) + 4;
                 off = (static_cast<size_t>(tag & 0xE0) << 3) | static_cast<size_t>(*p++);
             } else if (kind == 2) {
-                if (end - p < 2) return false;
-                len = (tag >> 2) + 1;
-                off = rd_le16(p);
-                p += 2;
+                if (end - p < 2) return false; len = (tag >> 2) + 1;
+                off = rd_le16(p); p += 2;
             } else {
-                if (end - p < 4) return false;
-                len = (tag >> 2) + 1;
-                off = rd_le32(p);
-                p += 4;
+                if (end - p < 4) return false; len = (tag >> 2) + 1;
+                off = rd_le32(p); p += 4;
             }
             if (off == 0 || off > static_cast<size_t>(out - dst) || static_cast<size_t>(out_end - out) < len) return false;
             const uint8_t* copy_src = out - off;
             if (off >= 8 && static_cast<size_t>(out_end - out) >= len + 8) {
-                size_t rem = len;
-                uint8_t* d = out;
+                size_t rem = len; uint8_t* d = out;
                 const uint8_t* s = copy_src;
                 while (rem > 0) {
-                    wr_le64(d, rd_le64(s));
-                    d += 8; s += 8;
+                    wr_le64(d, rd_le64(s)); d += 8; s += 8;
                     rem = (rem > 8) ? (rem - 8) : 0;
                 }
                 out += len;
             } else if (off >= len) {
-                std::memcpy(out, copy_src, len);
-                out += len;
+                std::memcpy(out, copy_src, len); out += len;
             } else {
                 for (size_t i = 0; i < len; ++i) out[i] = copy_src[i];
                 out += len;
@@ -132,13 +109,10 @@ bool snappy_uncompress(const uint8_t* src, size_t src_len, uint8_t* dst, size_t 
     return out == out_end;
 }
 inline bool read_varint(const uint8_t*& p, const uint8_t* end, uint64_t& val) {
-    val = 0;
-    uint32_t shift = 0;
+    val = 0; uint32_t shift = 0;
     while (p < end && shift < 64) {
-        uint8_t b = *p++;
-        val |= static_cast<uint64_t>(b & 0x7F) << shift;
-        if ((b & 0x80) == 0) return true;
-        shift += 7;
+        uint8_t b = *p++; val |= static_cast<uint64_t>(b & 0x7F) << shift;
+        if ((b & 0x80) == 0) return true; shift += 7;
     }
     return false;
 }
@@ -152,10 +126,8 @@ bool skip_thrift(const uint8_t*& p, const uint8_t* end, uint8_t ftype) {
         case 7: if (end - p < 8) return false; p += 8; return true;
         case 8: if (!read_varint(p, end, v) || static_cast<size_t>(end - p) < v) return false; p += v; return true;
         case 9: case 10: {
-            if (p >= end) return false;
-            uint8_t b = *p++;
-            uint64_t sz = (b >> 4) & 0xF;
-            uint8_t et = b & 0xF;
+            if (p >= end) return false; uint8_t b = *p++;
+            uint64_t sz = (b >> 4) & 0xF; uint8_t et = b & 0xF;
             if (sz == 15 && !read_varint(p, end, sz)) return false;
             for (uint64_t i = 0; i < sz; ++i) if (!skip_thrift(p, end, et)) return false;
             return true;
@@ -163,8 +135,7 @@ bool skip_thrift(const uint8_t*& p, const uint8_t* end, uint8_t ftype) {
         case 11: {
             if (!read_varint(p, end, v)) return false;
             if (v > 0) {
-                if (p >= end) return false;
-                uint8_t kv = *p++;
+                if (p >= end) return false; uint8_t kv = *p++;
                 uint8_t kt = (kv >> 4) & 0xF, vt = kv & 0xF;
                 for (uint64_t i = 0; i < v; ++i) if (!skip_thrift(p, end, kt) || !skip_thrift(p, end, vt)) return false;
             }
@@ -172,10 +143,8 @@ bool skip_thrift(const uint8_t*& p, const uint8_t* end, uint8_t ftype) {
         }
         case 12: {
             while (p < end) {
-                uint8_t b = *p++;
-                if (b == 0) return true;
-                uint8_t d = (b >> 4) & 0xF, ft = b & 0xF;
-                if (d == 0 && !read_varint(p, end, v)) return false;
+                uint8_t b = *p++; if (b == 0) return true;
+                uint8_t d = (b >> 4) & 0xF, ft = b & 0xF; if (d == 0 && !read_varint(p, end, v)) return false;
                 if (!skip_thrift(p, end, ft)) return false;
             }
             return false;
@@ -185,156 +154,114 @@ bool skip_thrift(const uint8_t*& p, const uint8_t* end, uint8_t ftype) {
 }
 struct ParquetPageInfo {
     int32_t type = -1, uncomp_size = 0, comp_size = 0, num_values = 0;
-    int32_t encoding = -1, def_enc = -1, def_len = 0, rep_len = 0;
-    bool is_compressed = true;
+    int32_t encoding = -1, def_enc = -1, def_len = 0, rep_len = 0; bool is_compressed = true;
     size_t payload_off = 0;
 };
 bool parse_page_header(const uint8_t* base, size_t& pos, size_t end_off, ParquetPageInfo& out) {
-    const uint8_t* p = base + pos;
-    const uint8_t* end = base + end_off;
-    int64_t fid = 0;
-    uint64_t v = 0;
+    const uint8_t* p = base + pos; const uint8_t* end = base + end_off;
+    int64_t fid = 0; uint64_t v = 0;
     while (p < end) {
         uint8_t b = *p++;
         if (b == 0) { out.payload_off = static_cast<size_t>(p - base); pos = out.payload_off; return true; }
         uint8_t d = (b >> 4) & 0xF, ft = b & 0xF;
         if (d == 0) { if (!read_varint(p, end, v)) return false; fid = unzigzag(v); } else fid += d;
         if ((fid == 1 || fid == 2 || fid == 3) && ft == 5) {
-            if (!read_varint(p, end, v)) return false;
-            int32_t iv = static_cast<int32_t>(unzigzag(v));
-            if (fid == 1) out.type = iv;
-            else if (fid == 2) out.uncomp_size = iv;
+            if (!read_varint(p, end, v)) return false; int32_t iv = static_cast<int32_t>(unzigzag(v));
+            if (fid == 1) out.type = iv; else if (fid == 2) out.uncomp_size = iv;
             else out.comp_size = iv;
         } else if ((fid == 5 || fid == 7 || fid == 8) && ft == 12) {
             int64_t sfid = 0;
             while (p < end) {
-                uint8_t sb = *p++;
-                if (sb == 0) break;
+                uint8_t sb = *p++; if (sb == 0) break;
                 uint8_t sd = (sb >> 4) & 0xF, sft = sb & 0xF;
                 if (sd == 0) { if (!read_varint(p, end, v)) return false; sfid = unzigzag(v); } else sfid += sd;
                 if (sft == 5) {
-                    if (!read_varint(p, end, v)) return false;
-                    int32_t iv = static_cast<int32_t>(unzigzag(v));
+                    if (!read_varint(p, end, v)) return false; int32_t iv = static_cast<int32_t>(unzigzag(v));
                     if (fid == 5) { if (sfid == 1) out.num_values = iv; else if (sfid == 2) out.encoding = iv; else if (sfid == 3) out.def_enc = iv; }
                     else if (fid == 7) { if (sfid == 1) out.num_values = iv; else if (sfid == 2) out.encoding = iv; }
                     else if (fid == 8) { if (sfid == 1) out.num_values = iv; else if (sfid == 4) out.encoding = iv; else if (sfid == 5) out.def_len = iv; else if (sfid == 6) out.rep_len = iv; }
                 } else if (sft == 1 || sft == 2) {
                     if (fid == 8 && sfid == 7) out.is_compressed = (sft == 1);
-                } else {
-                    if (!skip_thrift(p, end, sft)) return false;
-                }
+                } else { if (!skip_thrift(p, end, sft)) return false; }
             }
-        } else {
-            if (!skip_thrift(p, end, ft)) return false;
-        }
+        } else { if (!skip_thrift(p, end, ft)) return false; }
     }
     return false;
 }
 bool decode_rle_hybrid(const uint8_t* src, size_t src_len, int bit_width, int32_t count, uint32_t* out) {
     if (bit_width == 0) { std::memset(out, 0, static_cast<size_t>(count) * sizeof(uint32_t)); return true; }
-    if (bit_width > 32) return false;
-    const uint8_t* p = src;
-    const uint8_t* end = src + src_len;
-    int32_t written = 0;
+    if (bit_width > 32) return false; const uint8_t* p = src;
+    const uint8_t* end = src + src_len; int32_t written = 0;
     const uint32_t byte_w = static_cast<uint32_t>((bit_width + 7) / 8);
     const uint64_t mask = (bit_width == 32) ? 0xFFFFFFFFULL : ((1ULL << bit_width) - 1ULL);
     while (written < count && p < end) {
-        uint64_t hdr = 0;
-        if (!read_varint(p, end, hdr)) return false;
+        uint64_t hdr = 0; if (!read_varint(p, end, hdr)) return false;
         if ((hdr & 1) == 0) {
-            int32_t run = static_cast<int32_t>(hdr >> 1);
-            if (static_cast<size_t>(end - p) < byte_w) return false;
+            int32_t run = static_cast<int32_t>(hdr >> 1); if (static_cast<size_t>(end - p) < byte_w) return false;
             uint32_t val = 0;
             for (uint32_t i = 0; i < byte_w; ++i) val |= static_cast<uint32_t>(p[i]) << (8 * i);
-            p += byte_w;
-            int32_t n = std::min(run, count - written);
+            p += byte_w; int32_t n = std::min(run, count - written);
             for (int32_t i = 0; i < n; ++i) out[written + i] = val;
             written += n;
         } else {
             int32_t groups = static_cast<int32_t>(hdr >> 1);
             size_t packed_bytes = static_cast<size_t>(groups) * static_cast<size_t>(bit_width);
-            if (static_cast<size_t>(end - p) < packed_bytes) return false;
-            uint64_t bitbuf = 0;
-            int bits = 0;
-            const uint8_t* bp = p;
-            const uint8_t* bp_end = p + packed_bytes;
-            int32_t take = std::min(groups * 8, count - written);
+            if (static_cast<size_t>(end - p) < packed_bytes) return false; uint64_t bitbuf = 0;
+            int bits = 0; const uint8_t* bp = p;
+            const uint8_t* bp_end = p + packed_bytes; int32_t take = std::min(groups * 8, count - written);
             for (int32_t i = 0; i < take; ++i) {
                 while (bits < bit_width && bp < bp_end) { bitbuf |= static_cast<uint64_t>(*bp++) << bits; bits += 8; }
-                out[written + i] = static_cast<uint32_t>(bitbuf & mask);
-                bitbuf >>= bit_width;
+                out[written + i] = static_cast<uint32_t>(bitbuf & mask); bitbuf >>= bit_width;
                 bits -= bit_width;
             }
-            p += packed_bytes;
-            written += take;
+            p += packed_bytes; written += take;
         }
     }
     return written == count;
 }
 bool def_levels_all_valid(const uint8_t* src, size_t len, int32_t count) {
-    if (len < 2) return false;
-    const uint8_t* p = src;
-    const uint8_t* end = src + len;
-    uint64_t hdr = 0;
+    if (len < 2) return false; const uint8_t* p = src;
+    const uint8_t* end = src + len; uint64_t hdr = 0;
     if (!read_varint(p, end, hdr)) return false;
     return ((hdr & 1) == 0 && static_cast<int32_t>(hdr >> 1) >= count && p < end && *p == 1);
 }
 struct ParquetChunkDesc {
-    uint64_t data_off;
-    uint64_t data_len;
-    uint64_t off_index;
-    uint64_t val_off;
-    int32_t num_rows;
-    int32_t null_count;
+    uint64_t data_off; uint64_t data_len;
+    uint64_t off_index; uint64_t val_off;
+    int32_t num_rows; int32_t null_count;
 };
 struct ChunkedParquetCtx {
-    const uint8_t* mm = nullptr;
-    const std::vector<ParquetPageInfo>* pages = nullptr;
-    const std::vector<const uint8_t*>* dict_ptrs = nullptr;
-    const std::vector<uint32_t>* dict_lens = nullptr;
-    uint8_t* data_pool = nullptr;
-    int32_t* off_pool = nullptr;
-    const std::vector<uint64_t>* page_data_cap = nullptr;
-    const std::vector<uint64_t>* page_data_base = nullptr;
-    const std::vector<uint64_t>* page_off_base = nullptr;
-    ParquetChunkDesc* chunks = nullptr;
-    int32_t codec = 0;
-    int32_t max_def = 0;
+    const uint8_t* mm = nullptr; const std::vector<ParquetPageInfo>* pages = nullptr;
+    const std::vector<const uint8_t*>* dict_ptrs = nullptr; const std::vector<uint32_t>* dict_lens = nullptr;
+    uint8_t* data_pool = nullptr; int32_t* off_pool = nullptr;
+    const std::vector<uint64_t>* page_data_cap = nullptr; const std::vector<uint64_t>* page_data_base = nullptr;
+    const std::vector<uint64_t>* page_off_base = nullptr; ParquetChunkDesc* chunks = nullptr;
+    int32_t codec = 0; int32_t max_def = 0;
     std::atomic<int> err{0};
     std::atomic<size_t> next_page{0};
     std::vector<std::vector<uint8_t>> page_null_bitmaps;
 };
 void parquet_chunked_worker(int, int, void* vctx) {
-    auto* ctx = static_cast<ChunkedParquetCtx*>(vctx);
-    const auto& pages = *ctx->pages;
-    const size_t np = pages.size();
-    const auto& dptrs = *ctx->dict_ptrs;
-    const auto& dlens = *ctx->dict_lens;
-    const uint32_t dsize = static_cast<uint32_t>(dlens.size());
-    std::vector<uint8_t> scratch;
-    std::vector<uint32_t> tmp_u32;
+    auto* ctx = static_cast<ChunkedParquetCtx*>(vctx); const auto& pages = *ctx->pages;
+    const size_t np = pages.size(); const auto& dptrs = *ctx->dict_ptrs;
+    const auto& dlens = *ctx->dict_lens; const uint32_t dsize = static_cast<uint32_t>(dlens.size());
+    std::vector<uint8_t> scratch; std::vector<uint32_t> tmp_u32;
     while (true) {
         size_t pi = ctx->next_page.fetch_add(1, std::memory_order_relaxed);
-        if (pi >= np || ctx->err.load(std::memory_order_relaxed)) break;
-        const auto& info = pages[pi];
+        if (pi >= np || ctx->err.load(std::memory_order_relaxed)) break; const auto& info = pages[pi];
         const uint8_t* comp_ptr = ctx->mm + info.payload_off;
         uint8_t* dst_base = ctx->data_pool + (*ctx->page_data_base)[pi];
         int32_t* out_offs = ctx->off_pool + (*ctx->page_off_base)[pi];
-        const uint64_t dst_cap = (*ctx->page_data_cap)[pi];
-        bool all_valid = true;
-        int32_t num_nulls = 0;
-        std::vector<uint8_t> valid_flags;
-        const uint8_t* val_ptr = nullptr;
-        size_t val_len = 0;
+        const uint64_t dst_cap = (*ctx->page_data_cap)[pi]; bool all_valid = true;
+        int32_t num_nulls = 0; std::vector<uint8_t> valid_flags;
+        const uint8_t* val_ptr = nullptr; size_t val_len = 0;
         bool in_place = false;
         if (info.type == 0) {
             uint8_t* uncomp_dst = nullptr;
             if (info.encoding == 0 && static_cast<uint64_t>(info.uncomp_size) <= dst_cap) {
-                uncomp_dst = dst_base;
-                in_place = true;
+                uncomp_dst = dst_base; in_place = true;
             } else {
-                scratch.resize(static_cast<size_t>(info.uncomp_size));
-                uncomp_dst = scratch.data();
+                scratch.resize(static_cast<size_t>(info.uncomp_size)); uncomp_dst = scratch.data();
             }
             if (ctx->codec == 0) {
                 if (info.comp_size != info.uncomp_size) { ctx->err = -2; return; }
@@ -347,30 +274,24 @@ void parquet_chunked_worker(int, int, void* vctx) {
             size_t off = 0;
             if (ctx->max_def == 1) {
                 if (info.def_enc != 3 || info.uncomp_size < 4) { ctx->err = -5; return; }
-                uint32_t dlen = rd_le32(uncomp_dst);
-                off = 4;
+                uint32_t dlen = rd_le32(uncomp_dst); off = 4;
                 if (off + dlen > static_cast<size_t>(info.uncomp_size)) { ctx->err = -6; return; }
                 if (!def_levels_all_valid(uncomp_dst + off, dlen, info.num_values)) {
                     tmp_u32.resize(static_cast<size_t>(info.num_values));
                     if (!decode_rle_hybrid(uncomp_dst + off, dlen, 1, info.num_values, tmp_u32.data())) { ctx->err = -7; return; }
                     valid_flags.resize(static_cast<size_t>(info.num_values));
                     for (int32_t i = 0; i < info.num_values; ++i) {
-                        valid_flags[i] = static_cast<uint8_t>(tmp_u32[i] != 0);
-                        num_nulls += (tmp_u32[i] == 0);
+                        valid_flags[i] = static_cast<uint8_t>(tmp_u32[i] != 0); num_nulls += (tmp_u32[i] == 0);
                     }
                     all_valid = (num_nulls == 0);
                 }
                 off += dlen;
             }
-            val_ptr = uncomp_dst + off;
-            val_len = static_cast<size_t>(info.uncomp_size) - off;
-        } else {
-            ctx->err = -13; return;
-        }
+            val_ptr = uncomp_dst + off; val_len = static_cast<size_t>(info.uncomp_size) - off;
+        } else { ctx->err = -13; return; }
         uint64_t bpos = 0;
         if (info.encoding == 0) {
-            const uint8_t* q = val_ptr;
-            const uint8_t* qend = val_ptr + val_len;
+            const uint8_t* q = val_ptr; const uint8_t* qend = val_ptr + val_len;
             if (all_valid) {
                 for (int32_t i = 0; i < info.num_values; ++i) {
                     out_offs[i] = static_cast<int32_t>(bpos);
@@ -400,8 +321,7 @@ void parquet_chunked_worker(int, int, void* vctx) {
             }
             out_offs[info.num_values] = static_cast<int32_t>(bpos);
         } else if (info.encoding == 2 || info.encoding == 8) {
-            int32_t non_null = info.num_values - num_nulls;
-            tmp_u32.resize(static_cast<size_t>(non_null));
+            int32_t non_null = info.num_values - num_nulls; tmp_u32.resize(static_cast<size_t>(non_null));
             if (non_null > 0) {
                 if (val_len < 1) { ctx->err = -16; return; }
                 int bw = val_ptr[0];
@@ -415,17 +335,13 @@ void parquet_chunked_worker(int, int, void* vctx) {
                     if (idx >= dsize) { ctx->err = -18; return; }
                     uint32_t slen = dlens[idx];
                     if (bpos + slen > dst_cap) { ctx->err = -20; return; }
-                    if (slen) std::memcpy(dst_base + bpos, dptrs[idx], slen);
-                    bpos += slen;
+                    if (slen) std::memcpy(dst_base + bpos, dptrs[idx], slen); bpos += slen;
                 }
             }
             out_offs[info.num_values] = static_cast<int32_t>(bpos);
-        } else {
-            ctx->err = -19; return;
-        }
+        } else { ctx->err = -19; return; }
         if (!all_valid) {
-            auto& bm = ctx->page_null_bitmaps[pi];
-            bm.assign(static_cast<size_t>((info.num_values + 7) / 8), 0xFF);
+            auto& bm = ctx->page_null_bitmaps[pi]; bm.assign(static_cast<size_t>((info.num_values + 7) / 8), 0xFF);
             for (int32_t i = 0; i < info.num_values; ++i) if (!valid_flags[i]) bm[i >> 3] &= static_cast<uint8_t>(~(1u << (i & 7)));
         }
         ctx->chunks[pi] = {(*ctx->page_data_base)[pi], bpos, (*ctx->page_off_base)[pi], UINT64_MAX, info.num_values, num_nulls};
@@ -435,19 +351,14 @@ void parquet_chunked_worker(int, int, void* vctx) {
 extern "C" {
 void halo_free_buf(void* p) { std::free(p); }
 void halo_free_huge(void* p, uint64_t sz, int is_mmap) {
-    if (!p) return;
-    if (is_mmap) ::munmap(p, std::max<size_t>(4096, static_cast<size_t>(sz)));
+    if (!p) return; if (is_mmap) ::munmap(p, std::max<size_t>(4096, static_cast<size_t>(sz)));
     else std::free(p);
 }
 struct ParquetChunkedResult {
-    void* data_pool;
-    uint64_t data_pool_bytes;
-    int32_t data_pool_mmap;
-    int32_t num_chunks;
-    void* off_pool;
-    void* val_pool;
-    ParquetChunkDesc* chunks;
-    int64_t num_rows;
+    void* data_pool; uint64_t data_pool_bytes;
+    int32_t data_pool_mmap; int32_t num_chunks;
+    void* off_pool; void* val_pool;
+    ParquetChunkDesc* chunks; int64_t num_rows;
     int32_t status;
 };
 int halo_parquet_decode_string_chunks(
@@ -464,15 +375,12 @@ int halo_parquet_decode_string_chunks(
     if (::fstat(fd, &st) != 0 || start_offset < 0 || start_offset + compressed_size > st.st_size) {
         ::close(fd); res->status = -103; return -103;
     }
-    void* mapped = ::mmap(nullptr, static_cast<size_t>(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0);
-    ::close(fd);
+    void* mapped = ::mmap(nullptr, static_cast<size_t>(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0); ::close(fd);
     if (mapped == MAP_FAILED) { res->status = -104; return -104; }
-    const uint8_t* mm = static_cast<const uint8_t*>(mapped);
-    size_t pos = static_cast<size_t>(start_offset);
+    const uint8_t* mm = static_cast<const uint8_t*>(mapped); size_t pos = static_cast<size_t>(start_offset);
     size_t end_off = static_cast<size_t>(start_offset + compressed_size);
     ParquetPageInfo dict_page{};
-    bool has_dict = false;
-    std::vector<ParquetPageInfo> data_pages;
+    bool has_dict = false; std::vector<ParquetPageInfo> data_pages;
     data_pages.reserve(128);
     while (pos < end_off) {
         ParquetPageInfo info{};
@@ -485,23 +393,18 @@ int halo_parquet_decode_string_chunks(
             dict_page = info; has_dict = true;
         } else if (info.type == 0) {
             data_pages.push_back(info);
-        } else {
-            ::munmap(mapped, static_cast<size_t>(st.st_size)); res->status = -108; return -108;
-        }
+        } else { ::munmap(mapped, static_cast<size_t>(st.st_size)); res->status = -108; return -108; }
     }
-    std::vector<uint8_t> dict_raw;
-    std::vector<const uint8_t*> dict_ptrs;
+    std::vector<uint8_t> dict_raw; std::vector<const uint8_t*> dict_ptrs;
     std::vector<uint32_t> dict_lens;
     if (has_dict) {
-        dict_raw.resize(static_cast<size_t>(dict_page.uncomp_size));
-        const uint8_t* cp = mm + dict_page.payload_off;
+        dict_raw.resize(static_cast<size_t>(dict_page.uncomp_size)); const uint8_t* cp = mm + dict_page.payload_off;
         if (codec == 0) std::memcpy(dict_raw.data(), cp, static_cast<size_t>(dict_page.uncomp_size));
         else if (!snappy_uncompress(cp, static_cast<size_t>(dict_page.comp_size), dict_raw.data(), static_cast<size_t>(dict_page.uncomp_size))) {
             ::munmap(mapped, static_cast<size_t>(st.st_size)); res->status = -110; return -110;
         }
         dict_ptrs.resize(static_cast<size_t>(dict_page.num_values));
-        dict_lens.resize(static_cast<size_t>(dict_page.num_values));
-        const uint8_t* q = dict_raw.data();
+        dict_lens.resize(static_cast<size_t>(dict_page.num_values)); const uint8_t* q = dict_raw.data();
         const uint8_t* qend = q + dict_raw.size();
         for (int32_t i = 0; i < dict_page.num_values; ++i) {
             if (qend - q < 4) { ::munmap(mapped, static_cast<size_t>(st.st_size)); res->status = -111; return -111; }
@@ -510,27 +413,21 @@ int halo_parquet_decode_string_chunks(
             dict_ptrs[i] = q; dict_lens[i] = sl; q += sl;
         }
     }
-    const size_t np = data_pages.size();
-    std::vector<uint64_t> page_cap(np), page_dbase(np), page_obase(np);
-    uint64_t total_pool = 0, total_offs = 0;
-    int64_t total_rows = 0;
+    const size_t np = data_pages.size(); std::vector<uint64_t> page_cap(np), page_dbase(np), page_obase(np);
+    uint64_t total_pool = 0, total_offs = 0; int64_t total_rows = 0;
     for (size_t i = 0; i < np; ++i) {
-        page_dbase[i] = total_pool;
-        page_obase[i] = total_offs;
+        page_dbase[i] = total_pool; page_obase[i] = total_offs;
         uint64_t cap = static_cast<uint64_t>(data_pages[i].uncomp_size);
         if (data_pages[i].encoding == 2 || data_pages[i].encoding == 8) {
             uint64_t dcap = std::max<uint64_t>(dict_raw.size(), static_cast<uint64_t>(data_pages[i].num_values) * 64ULL);
             cap = (static_cast<uint64_t>(data_pages[i].num_values) <= static_cast<uint64_t>(dict_lens.size())) ? (dict_raw.size() + 64) : std::max(cap, dcap);
         }
-        cap = (cap + 63ULL) & ~63ULL;
-        page_cap[i] = cap;
-        total_pool += cap;
-        total_offs += static_cast<uint64_t>(data_pages[i].num_values) + 1ULL;
+        cap = (cap + 63ULL) & ~63ULL; page_cap[i] = cap;
+        total_pool += cap; total_offs += static_cast<uint64_t>(data_pages[i].num_values) + 1ULL;
         total_rows += data_pages[i].num_values;
     }
     if (expected_rows >= 0 && total_rows != expected_rows) { ::munmap(mapped, static_cast<size_t>(st.st_size)); res->status = -113; return -113; }
-    int is_mmap = 0;
-    uint8_t* data_pool = static_cast<uint8_t*>(alloc_huge(static_cast<size_t>(total_pool), &is_mmap));
+    int is_mmap = 0; uint8_t* data_pool = static_cast<uint8_t*>(alloc_huge(static_cast<size_t>(total_pool), &is_mmap));
     int32_t* off_pool = static_cast<int32_t*>(std::malloc(static_cast<size_t>(total_offs) * sizeof(int32_t)));
     auto* chunks = static_cast<ParquetChunkDesc*>(std::malloc(np * sizeof(ParquetChunkDesc)));
     if (!data_pool || !off_pool || !chunks) {
@@ -542,10 +439,8 @@ int halo_parquet_decode_string_chunks(
     ctx.mm = mm; ctx.pages = &data_pages; ctx.dict_ptrs = &dict_ptrs; ctx.dict_lens = &dict_lens;
     ctx.data_pool = data_pool; ctx.off_pool = off_pool;
     ctx.page_data_cap = &page_cap; ctx.page_data_base = &page_dbase; ctx.page_off_base = &page_obase;
-    ctx.chunks = chunks; ctx.codec = codec; ctx.max_def = max_def_level;
-    ctx.page_null_bitmaps.resize(np);
-    int nt = std::max(1, std::min(num_threads, static_cast<int>(np)));
-    run_parallel(nt, parquet_chunked_worker, &ctx);
+    ctx.chunks = chunks; ctx.codec = codec; ctx.max_def = max_def_level; ctx.page_null_bitmaps.resize(np);
+    int nt = std::max(1, std::min(num_threads, static_cast<int>(np))); run_parallel(nt, parquet_chunked_worker, &ctx);
     ::munmap(mapped, static_cast<size_t>(st.st_size));
     if (ctx.err.load() != 0) {
         halo_free_huge(data_pool, total_pool, is_mmap); std::free(off_pool); std::free(chunks);
@@ -555,8 +450,7 @@ int halo_parquet_decode_string_chunks(
     for (size_t i = 0; i < np; ++i) total_val_bytes += ctx.page_null_bitmaps[i].size();
     uint8_t* val_pool = nullptr;
     if (total_val_bytes > 0) {
-        val_pool = static_cast<uint8_t*>(std::malloc(total_val_bytes));
-        size_t vpos = 0;
+        val_pool = static_cast<uint8_t*>(std::malloc(total_val_bytes)); size_t vpos = 0;
         for (size_t i = 0; i < np; ++i) {
             if (!ctx.page_null_bitmaps[i].empty()) {
                 chunks[i].val_off = vpos;
@@ -567,46 +461,33 @@ int halo_parquet_decode_string_chunks(
     }
     res->data_pool = data_pool; res->data_pool_bytes = total_pool; res->data_pool_mmap = is_mmap;
     res->num_chunks = static_cast<int32_t>(np); res->off_pool = off_pool; res->val_pool = val_pool;
-    res->chunks = chunks; res->num_rows = total_rows; res->status = 0;
-    return 0;
+    res->chunks = chunks; res->num_rows = total_rows; res->status = 0; return 0;
 }
 } // extern "C"
 // Component 3: Multi-Chunk Parallel Exact BFD Packer
 namespace {
 struct ListChunkDesc {
-    const void* offsets_ptr;
-    const int32_t* values_ptr;
-    int64_t array_offset;
-    int64_t num_rows;
-    int32_t is_large;
-    int32_t _pad;
+    const void* offsets_ptr; const int32_t* values_ptr;
+    int64_t array_offset; int64_t num_rows;
+    int32_t is_large; int32_t _pad;
 };
 struct FragChunked {
-    const int32_t* src_ptr;
-    int32_t len;
+    const int32_t* src_ptr; int32_t len;
 };
 struct BatchPackOut {
-    std::vector<int32_t> bin_tok_lens;
-    std::vector<int32_t> bin_doc_counts;
-    std::vector<FragChunked> ordered_frags;
-    int64_t total_tokens = 0;
+    std::vector<int32_t> bin_tok_lens; std::vector<int32_t> bin_doc_counts;
+    std::vector<FragChunked> ordered_frags; int64_t total_tokens = 0;
     int64_t total_docs = 0;
 };
 struct BfdPackCtx {
-    const ListChunkDesc* chunks = nullptr;
-    int32_t num_chunks = 0;
-    std::vector<int64_t>* chunk_row_ends = nullptr;
-    int64_t num_rows = 0;
-    int32_t seq_length = 0;
-    int32_t split_overflow = 0;
-    int32_t batch_rows = 1000;
-    int64_t num_batches = 0;
+    const ListChunkDesc* chunks = nullptr; int32_t num_chunks = 0;
+    std::vector<int64_t>* chunk_row_ends = nullptr; int64_t num_rows = 0;
+    int32_t seq_length = 0; int32_t split_overflow = 0;
+    int32_t batch_rows = 1000; int64_t num_batches = 0;
     std::vector<BatchPackOut>* batches = nullptr;
     std::atomic<int64_t> next_batch{0};
-    std::vector<int64_t>* bin_bases = nullptr;
-    std::vector<int64_t>* tok_bases = nullptr;
-    std::vector<int64_t>* doc_bases = nullptr;
-    void* out_ids_offs = nullptr;
+    std::vector<int64_t>* bin_bases = nullptr; std::vector<int64_t>* tok_bases = nullptr;
+    std::vector<int64_t>* doc_bases = nullptr; void* out_ids_offs = nullptr;
     bool out_large = false;
     int32_t* out_ids_vals = nullptr;
     int32_t* out_sl_offs = nullptr;

@@ -5,5 +5,5 @@
   "build_command": "g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so",
   "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
   "source": "native_engine.cpp",
-  "source_sha256": "472c06e21c0643ce82ae4550b5cb42145cd1e33315adfebf6062ca5ad3865d2c"
+  "source_sha256": "b45c145285ede16c3ee8d6b922dde476318035b380be1373136cdb22f66d82e8"
 }
