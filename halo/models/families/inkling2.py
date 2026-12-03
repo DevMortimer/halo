@@ -13,14 +13,34 @@ import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
 
+from halo.kernels.fused_glu import resolve_softcapped_glu
+from halo.kernels.inkling2_fused import (
+    _is_plain_linear_head,
+    fused_attention_residual,
+    fused_chunked_softcapped_ce,
+    fused_dual_rmsnorm_concat,
+    fused_dynamic_short_convolution,
+    fused_head_enabled,
+    fused_message_gate_enabled,
+    fused_short_conv_enabled,
+    fused_short_convolution,
+    fused_tanh_message_blend,
+    install_fused_peft_lora,
+)
+from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import patch_layer_forward
+from halo.models.head_transform import resolve_head_transform_spec
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
 from halo.models.segment_markers import positions_restart
 from halo.models.upstream.upstream_guard import takes_legacy_cache_names, verify_upstream_parameters
 
 # ``Inkling2TopKRouter``'s renormalization floor.
 _TOPK_WEIGHT_NORM_EPS = 1e-20
+_UNWEIGHTED_RMS_NORMS = (
+    inkling2_modeling.Inkling2UnweightedRMSNorm,
+    inkling2_loop_modeling.Inkling2LoopUnweightedRMSNorm,
+)
 # Kept for the parity tests: this module is the only one that replaces them.
 UPSTREAM_GET_RELATIVE_DISTANCE = inkling2_modeling.get_relative_distance
 UPSTREAM_BLOCK_ATTENTION_RESIDUAL_FORWARD = inkling2_modeling.Inkling2BlockAttentionResidual.forward
@@ -46,12 +66,15 @@ def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, to
 
 
 def _block_attention_residual_forward(self, block_states, partial_block_states):
-    """Each position's queries attend over its block states, as two matmuls and a softmax over the blocks. Under SDPA the
-    memory-efficient kernel's backward holds a gradient tile of a whole query block per position, three times this peak
-    at Inkling-2-Small's width; upstream's attention interface runs the eager attention for this family, the same two
-    matmuls."""
+    """Each position's queries attend over its block states, via a fused Triton kernel on CUDA (avoiding the
+    ``[N, M, H]`` fp32 stack and norm intermediates) and plain matmuls on CPU."""
+    norm = self.norm
+    if isinstance(norm, _UNWEIGHTED_RMS_NORMS):
+        hidden_size = partial_block_states.shape[-1]
+        queries = self.query.float().view(-1, hidden_size)
+        return fused_attention_residual(block_states, partial_block_states, queries, norm.eps).unbind(-2)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
-    stacked_states = self.norm(stacked_states)
+    stacked_states = norm(stacked_states)
     hidden_size = stacked_states.shape[-1]
     queries = self.query.float().view(-1, hidden_size)
     # [..., blocks, queries], normalized over the blocks
@@ -67,10 +90,33 @@ def _gate_projection(linear: nn.Module, inputs: torch.Tensor) -> torch.Tensor:
 
 
 def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tensor) -> torch.Tensor:
-    """Inkling-2-Mini's ``(1 - forget) * hidden + gain * message``. Upstream runs the two gate projections on fp32
-    inputs against the weights it pins to fp32, which the run dtype casts."""
+    """Inkling-2-Mini's ``(1 - forget) * hidden + gain * message``. Uses fused Triton dual-RMSNorm+concat and
+    dual-tanh residual blend on CUDA while calling each linear projection through its own module."""
+    norm = self.norm
+    if (
+        fused_message_gate_enabled()
+        and isinstance(norm, _UNWEIGHTED_RMS_NORMS)
+        and hidden_states.is_cuda
+        and message.is_cuda
+        and hidden_states.numel() > 0
+        and hidden_states.shape == message.shape
+        and hidden_states.dtype != torch.float64
+        and message.dtype != torch.float64
+    ):
+        down_dtype = self.down_proj.weight.dtype
+        gate_in = fused_dual_rmsnorm_concat(hidden_states, message, norm.eps, down_dtype)
+        gate_hidden = self.down_proj(gate_in)
+        forget_dtype = self.forget_gate_proj.weight.dtype
+        message_dtype = self.message_gate_proj.weight.dtype
+        forget_logits = self.forget_gate_proj(
+            gate_hidden if gate_hidden.dtype == forget_dtype else gate_hidden.to(forget_dtype)
+        )
+        message_logits = self.message_gate_proj(
+            gate_hidden if gate_hidden.dtype == message_dtype else gate_hidden.to(message_dtype)
+        )
+        return fused_tanh_message_blend(hidden_states, message, forget_logits, message_logits)
     hidden_states, message = hidden_states.float(), message.float()
-    gate_hidden_states = torch.cat([self.norm(hidden_states), self.norm(message)], dim=-1)
+    gate_hidden_states = torch.cat([norm(hidden_states), norm(message)], dim=-1)
     gate_hidden_states = self.down_proj(gate_hidden_states.to(self.down_proj.weight.dtype)).float()
     forget_gate = torch.tanh(_gate_projection(self.forget_gate_proj, gate_hidden_states))
     message_gate = torch.tanh(_gate_projection(self.message_gate_proj, gate_hidden_states))
@@ -79,15 +125,128 @@ def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tens
 
 def _message_attention_residual_forward(self, block_states, partial_block_states, loop_layer_idx):
     """Inkling-2-Mini's messages: a looped layer's four queries (query, key, value, MLP) attend over the previous
-    pass's block states, as :func:`_block_attention_residual_forward`. Upstream hands them to the attention interface,
-    which under ``inkling2_relative_flex`` would run the toolkit kernel on a call that has no heads."""
+    pass's block states, via the same fused Triton residual kernel on CUDA and plain matmuls on CPU."""
+    norm = self.norm
+    if isinstance(norm, _UNWEIGHTED_RMS_NORMS):
+        queries = self.query[loop_layer_idx].float()
+        return fused_attention_residual(block_states, partial_block_states, queries, norm.eps)
     stacked_states = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
-    stacked_states = self.norm(stacked_states)
+    stacked_states = norm(stacked_states)
     hidden_size = stacked_states.shape[-1]
     queries = self.query[loop_layer_idx].float()
     # [..., blocks, 4], normalized over the blocks -> [..., 4, hidden]
     weights = (stacked_states @ queries.T * hidden_size**-0.5).softmax(dim=-2)
     return weights.transpose(-1, -2) @ stacked_states
+
+
+def _softcapped_swiglu_forward(upstream):
+    """Fused Triton softcapped SwiGLU on CUDA for non-EP (EP=1) Inkling 2 and Inkling-2-Mini experts."""
+
+    def forward(self, gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
+        combine = resolve_softcapped_glu(self)
+        if combine is not None and gate.is_cuda:
+            return combine(gate, up)
+        return upstream(self, gate, up)
+
+    forward.__name__ = upstream.__name__
+    forward.__doc__ = upstream.__doc__
+    return forward
+
+
+def _experts_apply_gate(upstream):
+    """Zero-copy packed Triton softcapped SwiGLU on ``[gate | up]`` for EP=1 eager and grouped-mm experts."""
+
+    def _apply_gate(self, gate_up: torch.Tensor) -> torch.Tensor:
+        combine = resolve_softcapped_glu(getattr(self, "act_fn", None))
+        if combine is not None and gate_up.is_cuda:
+            return combine.packed(gate_up)
+        return upstream(self, gate_up)
+
+    _apply_gate.__name__ = upstream.__name__
+    _apply_gate.__doc__ = upstream.__doc__
+    return _apply_gate
+
+
+def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: bool):
+    """Chunked softcapped linear cross-entropy for Inkling 2 and Inkling-2-Mini heads when training with labels."""
+
+    @takes_legacy_cache_names
+    def forward(
+        self,
+        *args,
+        labels: torch.LongTensor | None = None,
+        logits_to_keep: int | torch.Tensor = 0,
+        skip_logits: bool | None = None,
+        **kwargs,
+    ):
+        shift_labels = kwargs.get("shift_labels")
+        has_labels = labels is not None or shift_labels is not None
+        return_dict = kwargs.get("return_dict")
+        wants_tuple = return_dict is False or (
+            return_dict is None and not getattr(self.config, "use_return_dict", True)
+        )
+        use_token_scaling = bool(kwargs.get("use_token_scaling", False))
+        head = getattr(self, "lm_head", None)
+        plain_head = _is_plain_linear_head(head)
+        use_fused = (self.training and has_labels) if skip_logits is None else bool(skip_logits)
+
+        if not (
+            use_fused
+            and has_labels
+            and plain_head
+            and not wants_tuple
+            and not use_token_scaling
+            and fused_head_enabled()
+            and len(args) <= 5
+        ):
+            return upstream(self, *args, labels=labels, logits_to_keep=logits_to_keep, **kwargs)
+
+        backbone_kwargs = dict(kwargs)
+        shift_labels = backbone_kwargs.pop("shift_labels", None)
+        num_items_in_batch = backbone_kwargs.pop("num_items_in_batch", None)
+        return_token_accuracy = bool(backbone_kwargs.pop("return_token_accuracy", False))
+        ignore_index = backbone_kwargs.pop("ignore_index", LABEL_IGNORE_INDEX)
+        backbone_kwargs.pop("use_token_scaling", None)
+        backbone_kwargs.pop("return_dict", None)
+
+        outputs = self.model(*args, **backbone_kwargs)
+        hidden_states = modeling.slice_logits_to_keep(outputs.last_hidden_state, logits_to_keep)
+        transform = resolve_head_transform_spec(type(self)).transform(self.config)
+        softcap = getattr(getattr(self, "logit_softcap", None), "softcap", None)
+        if softcap is None:
+            softcap = transform.softcap
+
+        loss, token_accuracy = fused_chunked_softcapped_ce(
+            head,
+            hidden_states,
+            labels,
+            shift_labels=shift_labels,
+            softcap=softcap,
+            vocab_size=transform.vocab_size,
+            num_items_in_batch=num_items_in_batch,
+            ignore_index=ignore_index,
+            return_token_accuracy=return_token_accuracy,
+        )
+
+        out_kwargs = {
+            "loss": loss,
+            "logits": None,
+            "cache": outputs.cache,
+            "hidden_states": outputs.hidden_states,
+            "attentions": outputs.attentions,
+            "router_logits": outputs.router_logits,
+        }
+        if is_multimodal:
+            out_kwargs["image_outputs"] = outputs.image_outputs
+            out_kwargs["video_outputs"] = outputs.video_outputs
+        result = output_cls(**out_kwargs)
+        if token_accuracy is not None:
+            result.token_accuracy = token_accuracy
+        return result
+
+    forward.__name__ = upstream.__name__
+    forward.__doc__ = upstream.__doc__
+    return forward
 
 
 def _relative_distance_forward(upstream):
@@ -203,12 +362,82 @@ def _layer_crossing_taps(convolution, hidden_states: torch.Tensor) -> tuple[tupl
     return taps
 
 
+def _validated_convolution_positions(convolution, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    positions = getattr(convolution, "document_positions", None)
+    if positions is None or positions.dim() != 2:
+        return None
+    if positions.shape[0] != 1:
+        if _has_restart(positions):
+            raise ValueError(
+                f"position_ids of shape {tuple(positions.shape)} restart inside a row: the short convolutions stop "
+                "their taps at document starts on one [1, N] row only; packed documents run as one [1, N] row."
+            )
+        return None
+    if hidden_states.shape[0] != 1:
+        if crossing_taps(positions, convolution.conv_kernel_size):
+            raise ValueError(
+                f"A batch of {hidden_states.shape[0]} rows shares one position_ids row that restarts; packed documents "
+                "run as one [1, N] row."
+            )
+        return None
+    return positions
+
+
+def _can_use_fused_short_conv(
+    convolution,
+    hidden_states: torch.Tensor,
+    cache,
+    conv_mask: torch.Tensor | None,
+    positions: torch.Tensor | None,
+    kwargs: dict,
+) -> bool:
+    if not (
+        fused_short_conv_enabled()
+        and cache is None
+        and kwargs.get("seq_idx") is None
+        and hidden_states.is_cuda
+        and hidden_states.dim() == 3
+        and hidden_states.numel() > 0
+        and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32)
+        and 1 <= convolution.conv_kernel_size <= 8
+    ):
+        return False
+    if positions is not None and (not positions.is_cuda or positions.shape[-1] != hidden_states.shape[1]):
+        return False
+    return not (
+        conv_mask is not None
+        and (not conv_mask.is_cuda or conv_mask.dim() != 2 or conv_mask.shape != hidden_states.shape[:2])
+    )
+
+
 def _short_convolution_forward(upstream):
-    """On a packed row, the upstream convolution less the taps that reach into the previous document; a row holding
-    one document runs the upstream forward."""
+    """Fused deterministic Triton depthwise causal short convolution on CUDA (handling both single-document and
+    packed multi-document rows without host syncs or transposes), with exact upstream fallback for CPU and cache."""
 
     @takes_legacy_cache_names
     def forward(self, hidden_states, dynamic_input=None, cache=None, conv_mask=None, cache_offset=0, **kwargs):
+        if cache is None and hidden_states.is_cuda:
+            positions = _validated_convolution_positions(self, hidden_states)
+            conv1d = self.conv1d
+            if (
+                _can_use_fused_short_conv(self, hidden_states, cache, conv_mask, positions, kwargs)
+                and not conv1d._forward_hooks
+                and not conv1d._forward_pre_hooks
+                and getattr(conv1d.weight, "_local_tensor", None) is None
+                and conv1d.weight.is_cuda
+                and conv1d.weight.dtype in (torch.bfloat16, torch.float16, torch.float32)
+                and (
+                    conv1d.bias is None
+                    or (conv1d.bias.is_cuda and getattr(conv1d.bias, "_local_tensor", None) is None)
+                )
+                and conv1d.groups == hidden_states.shape[-1]
+                and conv1d.stride == (1,)
+                and conv1d.dilation == (1,)
+                and conv1d.weight.shape == (hidden_states.shape[-1], 1, self.conv_kernel_size)
+            ):
+                return fused_short_convolution(
+                    hidden_states, conv1d.weight.squeeze(1), conv1d.bias, positions, conv_mask
+                )
         taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
@@ -236,11 +465,30 @@ def _short_convolution_forward(upstream):
 
 
 def _dynamic_short_convolution_forward(upstream):
-    """On a packed row, the upstream convolution with each tap's weight zeroed where it reaches into the previous
-    document; a row holding one document runs the upstream forward."""
+    """Fused deterministic Triton dynamic short convolution on CUDA (avoiding ``[B, S, H, K]`` fp32 window and
+    weight materialization while keeping ``weight_proj`` on its own linear module), with exact fallback otherwise."""
 
     @takes_legacy_cache_names
     def forward(self, hidden_states, dynamic_input, cache=None, conv_mask=None, cache_offset=0, **kwargs):
+        if cache is None and hidden_states.is_cuda:
+            positions = _validated_convolution_positions(self, hidden_states)
+            hidden_size = hidden_states.shape[-1]
+            if (
+                _can_use_fused_short_conv(self, hidden_states, cache, conv_mask, positions, kwargs)
+                and self.num_heads > 0
+                and hidden_size % self.num_heads == 0
+                and getattr(self.static_weight, "_local_tensor", None) is None
+                and self.static_weight.is_cuda
+                and self.static_weight.dtype in (torch.bfloat16, torch.float16, torch.float32)
+                and self.static_weight.shape == (self.conv_kernel_size, hidden_size)
+            ):
+                batch_size, seq_len, _ = hidden_states.shape
+                dynamic_weights = self.weight_proj(dynamic_input).view(
+                    batch_size, seq_len, self.num_heads, self.conv_kernel_size
+                )
+                return fused_dynamic_short_convolution(
+                    hidden_states, self.static_weight, dynamic_weights, positions, conv_mask
+                )
         taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
@@ -291,6 +539,8 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
         "relative_position_bias": cls("RelativePositionBias").forward,
         "short_convolution": cls("ShortConvolution").forward,
         "dynamic_short_convolution": cls("DynamicShortConvolution").forward,
+        "softcapped_swiglu": cls("SoftcappedSwiGLU").forward,
+        "experts_apply_gate": cls("Experts")._apply_gate,
     }
     verify_upstream_parameters(router.forward, ("self", "hidden_states"), "_router_forward")
     verify_upstream_parameters(
@@ -310,9 +560,19 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
         ("self", "block_states", "partial_block_states"),
         "_block_attention_residual_forward",
     )
+    verify_upstream_parameters(upstream["softcapped_swiglu"], ("self", "gate", "up"), "_softcapped_swiglu_forward")
+    verify_upstream_parameters(upstream["experts_apply_gate"], ("self", "gate_up"), "_experts_apply_gate")
     patch_layer_forward(router, _router_forward)
     modeling.get_relative_distance = _relative_distance_forward(upstream["relative_distance"])
     patch_layer_forward(cls("BlockAttentionResidual"), _block_attention_residual_forward)
+    patch_layer_forward(cls("SoftcappedSwiGLU"), _softcapped_swiglu_forward(upstream["softcapped_swiglu"]))
+    cls("Experts")._apply_gate = _experts_apply_gate(upstream["experts_apply_gate"])
+    output_cls = cls("CausalLMOutputWithPast")
+    for head_name, is_multimodal in (("ForCausalLM", False), ("ForConditionalGeneration", True)):
+        head_cls = cls(head_name)
+        patch_layer_forward(
+            head_cls, _inkling2_head_forward(head_cls.forward, modeling, output_cls, is_multimodal=is_multimodal)
+        )
     patch_layer_forward(
         cls("RelativePositionBias"), _relative_position_bias_forward(upstream["relative_position_bias"])
     )
@@ -349,3 +609,4 @@ def apply_inkling2_patches() -> None:
     # FSDP2 wrap's forward-input cast would round them to the run dtype at every looped layer, so it is left off.
     for name in ("SlidingLoopDecoderLayer", "FullLoopDecoderLayer"):
         setattr(getattr(inkling2_loop_modeling, f"Inkling2Loop{name}"), FP32_INTERLAYER_RESIDUAL_ATTR, True)
+    install_fused_peft_lora(patch_layer_forward)

@@ -21,6 +21,7 @@ from halo.distributed.parallelism_rules import (
     reject_custom_parallelism_under_accelerate,
 )
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
+from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
     trl_reapplication_config,
@@ -38,6 +39,7 @@ from halo.model_loading.parallel.peft_setup import (
 )
 from halo.models.attention.sdpa_flex_sliding import reject_full_determinism_after_warmup
 from halo.models.families.qwen4_exp.forwards import verify_qwen4_exp_patched
+from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.config_access import (
     ROUTER_AUX_FIELDS,
     SPECIAL_TOKEN_ID_FIELDS,
@@ -413,6 +415,8 @@ class DistributedTrainerMixin(
         reject_unsaved_grown_vocabulary(self._top_level_model(), accelerate_manages_fsdp=self._accelerate_manages_fsdp)
         # FSDP2 needs one dtype per group; before the fp32_non_ep upcast so that mode wins.
         self._cast_peft_params_to_compute_dtype()
+        if peft_model is not None:
+            install_fused_peft_lora(patch_layer_forward)
         # FP32 master weights before FSDP2 wrapping so it sees fp32 params and produces fp32 grads.
         if config.fp32_non_ep_params:
             self._upcast_non_ep_params_to_fp32()

@@ -181,3 +181,28 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def fused_lora_enabled() -> bool:
+    """Whether SAC-safe fused addmm PEFT LoRA linear forward is enabled."""
+    return env_flag("HALO_FUSED_LORA", True)
+
+
+def inkling2_fused_attn_res_enabled() -> bool:
+    """Whether fused Triton attention residual kernels for Inkling-2 are enabled."""
+    return env_flag("HALO_INKLING2_FUSED_ATTN_RES", True)
+
+
+def inkling2_fused_head_enabled() -> bool:
+    """Whether chunked fused linear cross-entropy for Inkling-2 is enabled."""
+    return env_flag("HALO_INKLING2_FUSED_HEAD", True)
+
+
+def inkling2_fused_message_gate_enabled() -> bool:
+    """Whether the fused Triton message gate kernel for Inkling-2 is enabled."""
+    return env_flag("HALO_INKLING2_FUSED_MESSAGE_GATE", True)
+
+
+def inkling2_fused_short_conv_enabled() -> bool:
+    """Whether the fused Triton short-convolution kernel for Inkling-2 is enabled."""
+    return env_flag("HALO_INKLING2_FUSED_SHORT_CONV", True)
