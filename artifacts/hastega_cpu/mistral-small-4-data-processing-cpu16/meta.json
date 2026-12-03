@@ -1,0 +1,1 @@
+{"row":"mistral-small-4-data-processing-cpu16","branch":"opt-mistral-stacked","head_sha":"29efe610cba3fa8d7233ffba2e96442190732c9a","base_sha":"db5cca3f2f529557a50dc9c76d116469dfbbdb32","repeats":3,"elapsed_s":369,"compare_rc":0,"report_rc":0,"cpu_model":"AMD EPYC 7R13 Processor"}
