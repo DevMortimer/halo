@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""OpenAI-compatible /v1/chat/completions server for Inkling-2-Mini on Hugging Face transformers.
+
+No vLLM build registers the looped Mini architecture (Inkling2LoopForConditionalGeneration), so this server
+stands in for `vllm serve` behind VLLM_SERVER_URL. One process hosts the base model and, optionally, a LoRA
+adapter: its --lora-modules name runs with the adapter, the base model name runs the base weights.
+
+  python3 hf_inkling_server.py thinkingmachines/Inkling-2-Mini --enable-lora --lora-modules warden_adapter=/path/to/adapter
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import queue
+import re
+import threading
+import time
+import traceback
+import uuid
+from concurrent.futures import Future
+from typing import Any
+
+import torch
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+EOS_ID = 200006  # <|content_model_end_sampling|>
+PAD_ID = 199999  # <|endoftext|>
+MAX_PROMPT_TOKENS = 12000
+MAX_NEW_TOKENS_CAP = 4096
+BATCH_WINDOW_S = 0.15
+ROUND_TOKENS = 256  # decode steps between re-batching
+MAX_ACTIVE = 128
+# Padded context plus round tokens, summed over a batch: bounds the KV cache (about 0.2 MB per token across the 48 layer calls).
+MAX_BATCH_KV_TOKENS = 160_000
+# rows x width^2: bounds the fp32 attention scores of the eager prefill (24 heads) to about 12 GB.
+MAX_BATCH_SCORE_CELLS = 1.2e8
+
+_BLOCK_RE = re.compile(
+    r"<\|content_(thinking|text|invoke_tool_json|invoke_tool_text)\|>(.*?)(?:<\|end_message\|>|$)",
+    re.DOTALL,
+)
+
+
+class Row:
+    __slots__ = ("p", "ctx", "gen", "done")
+
+    def __init__(self, p: "Pending"):
+        self.p, self.ctx, self.gen, self.done = p, list(p.ids), [], False
+
+
+class Pending:
+    __slots__ = ("key", "model", "ids", "max_tokens", "temperature", "seed", "future")
+
+    def __init__(self, key: str, model: str, ids: list[int], max_tokens: int, temperature: float, seed: int):
+        self.key, self.model, self.ids = key, model, ids
+        self.max_tokens, self.temperature, self.seed = max_tokens, temperature, seed
+        self.future: Future = Future()
+
+
+def parse_completion(text: str) -> dict[str, Any]:
+    """Split Inkling output blocks into reasoning, visible text and tool calls."""
+    reasoning: list[str] = []
+    content: list[str] = []
+    tool_calls: list[dict[str, Any]] = []
+    for part in text.replace("<|content_model_end_sampling|>", "").split("<|message_model|>"):
+        for kind, payload in _BLOCK_RE.findall(part):
+            if kind == "thinking":
+                reasoning.append(payload)
+            elif kind == "text":
+                content.append(payload)
+            elif kind == "invoke_tool_json":
+                try:
+                    obj = json.loads(payload.strip())
+                    name = str(obj["name"])
+                    args = obj.get("args") or {}
+                except (ValueError, KeyError, TypeError):
+                    content.append(payload)
+                    continue
+                tool_calls.append(
+                    {
+                        "id": f"call_{uuid.uuid4().hex[:12]}",
+                        "type": "function",
+                        "function": {"name": name, "arguments": json.dumps(args)},
+                    }
+                )
+            else:
+                content.append(payload)
+    message: dict[str, Any] = {"role": "assistant", "content": "".join(content) or None}
+    if reasoning:
+        message["reasoning_content"] = "".join(reasoning)
+    if tool_calls:
+        message["tool_calls"] = tool_calls
+    return message
+
+
+def normalize_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The Inkling template wants tool-call arguments as objects; the OpenAI wire format sends JSON strings."""
+    out = []
+    for m in messages:
+        m = dict(m)
+        if m.get("tool_calls"):
+            calls = []
+            for tc in m["tool_calls"]:
+                fn = dict(tc.get("function") or {})
+                args = fn.get("arguments")
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args) if args.strip() else {}
+                    except ValueError:
+                        args = {}
+                fn["arguments"] = args if isinstance(args, dict) else {}
+                calls.append({**tc, "function": fn})
+            m["tool_calls"] = calls
+        out.append(m)
+    return out
+
+
+class Engine:
+    def __init__(self, base: str, adapter: str | None, adapter_name: str | None, effort: str, max_batch: int):
+        from transformers import AutoModelForImageTextToText, AutoTokenizer
+
+        self.effort = effort
+        self.max_batch = max_batch
+        self.tok = AutoTokenizer.from_pretrained(base)
+        t0 = time.time()
+        # The default expert dispatch loops over all 128 experts per layer in Python (about 100 ms per decode step).
+        self.model = AutoModelForImageTextToText.from_pretrained(
+            base, dtype=torch.bfloat16, device_map="cuda", experts_implementation="grouped_mm"
+        )
+        self.model.eval()
+        print(f"[server] base loaded in {time.time() - t0:.1f}s ({type(self.model).__name__})", flush=True)
+        self.peft = None
+        self.adapter_name = adapter_name
+        if adapter:
+            from peft import PeftModel
+
+            self.peft = PeftModel.from_pretrained(self.model, adapter, adapter_name=adapter_name)
+            self.peft.eval()
+            self._self_test()
+        self.q: queue.Queue[Pending] = queue.Queue()
+        self.inflight: dict[str, Pending] = {}
+        self.lock = threading.Lock()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    @torch.inference_mode()
+    def _self_test(self) -> None:
+        """A live adapter must move the logits; fail loudly when its keys matched no module."""
+        ids = self.tok("def add(a, b):\n    return a + b\n", return_tensors="pt", add_special_tokens=False).input_ids.cuda()
+        with_adapter = self.peft(input_ids=ids).logits.float()
+        with self.peft.disable_adapter():
+            base = self.peft(input_ids=ids).logits.float()
+        delta = (with_adapter - base).abs().mean().item()
+        print(f"[server] adapter self-test: mean |logit delta| = {delta:.6f}", flush=True)
+        if delta <= 0.0:
+            raise SystemExit("adapter changed no logits: its keys did not match the model")
+
+    def submit(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None, body: dict[str, Any]) -> Pending:
+        effort = body.get("reasoning_effort") or self.effort
+        text = self.tok.apply_chat_template(
+            normalize_messages(messages), tools=tools or None, tokenize=False, reasoning_effort=effort
+        )
+        ids = self.tok(text, add_special_tokens=False).input_ids
+        max_tokens = min(int(body.get("max_tokens") or 2048), MAX_NEW_TOKENS_CAP)
+        pend = Pending(
+            hashlib.sha256(json.dumps([model, ids, max_tokens, body.get("temperature"), body.get("seed")]).encode()).hexdigest(),
+            model,
+            ids,
+            max_tokens,
+            float(body.get("temperature") if body.get("temperature") is not None else 1.0),
+            int(body.get("seed") or 0),
+        )
+        if len(ids) > MAX_PROMPT_TOKENS:
+            raise ValueError(f"prompt has {len(ids)} tokens, over the {MAX_PROMPT_TOKENS} limit")
+        with self.lock:
+            # A client retry after its own timeout joins the generation already running.
+            if pend.key in self.inflight:
+                return self.inflight[pend.key]
+            self.inflight[pend.key] = pend
+        self.q.put(pend)
+        return pend
+
+    def _loop(self) -> None:
+        """Continuous batching at ROUND_TOKENS granularity: finished rows leave, new requests join each round.
+
+        A static `generate` batch runs until its slowest row stops, so one runaway row (2048 tokens) makes every
+        short row pay for it; re-feeding each unfinished row's context as a fresh prompt avoids KV-cache surgery.
+        """
+        active: list[Row] = []
+        while True:
+            if not active:
+                active.append(Row(self.q.get()))
+                time.sleep(BATCH_WINDOW_S)
+            while len(active) < MAX_ACTIVE:
+                try:
+                    active.append(Row(self.q.get_nowait()))
+                except queue.Empty:
+                    break
+            for use_adapter in (False, True):
+                rows = sorted(
+                    (r for r in active if (r.p.model == self.adapter_name) == use_adapter), key=lambda r: len(r.ctx)
+                )
+                for group in self._chunks(rows):
+                    self._round_safe(group, use_adapter)
+            finished = [r for r in active if r.done]
+            if finished:
+                with self.lock:
+                    for r in finished:
+                        self.inflight.pop(r.p.key, None)
+            active = [r for r in active if not r.done]
+
+    def _round_safe(self, group: list[Row], use_adapter: bool) -> None:
+        """Run a round; on CUDA out-of-memory halve the batch and retry, so only a single oversized row can fail."""
+        try:
+            self._round(group, use_adapter)
+        except torch.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            if len(group) > 1:
+                mid = len(group) // 2
+                print(f"[server] OOM at rows={len(group)}, splitting", flush=True)
+                self._round_safe(group[:mid], use_adapter)
+                self._round_safe(group[mid:], use_adapter)
+                return
+            self._fail(group, torch.OutOfMemoryError("single row out of memory"))
+        except Exception as exc:  # surface to every waiting request, keep serving
+            traceback.print_exc()
+            self._fail(group, exc)
+
+    @staticmethod
+    def _fail(group: list[Row], exc: Exception) -> None:
+        for r in group:
+            r.done = True
+            r.p.future.set_exception(exc)
+
+    def _chunks(self, rows: list[Row]) -> list[list[Row]]:
+        """Length-sorted rows packed so padding stays small and the round's KV cache fits."""
+        chunks: list[list[Row]] = []
+        cur: list[Row] = []
+        for r in rows:
+            if cur and (
+                len(cur) >= self.max_batch
+                or (len(cur) + 1) * (len(r.ctx) + ROUND_TOKENS) > MAX_BATCH_KV_TOKENS
+                or (len(cur) + 1) * len(r.ctx) ** 2 > MAX_BATCH_SCORE_CELLS
+            ):
+                chunks.append(cur)
+                cur = []
+            cur.append(r)
+        if cur:
+            chunks.append(cur)
+        return chunks
+
+    @torch.inference_mode()
+    def _round(self, group: list[Row], use_adapter: bool) -> None:
+        width = max(len(r.ctx) for r in group)
+        input_ids = torch.full((len(group), width), PAD_ID, dtype=torch.long)
+        mask = torch.zeros((len(group), width), dtype=torch.long)
+        for i, r in enumerate(group):
+            input_ids[i, width - len(r.ctx):] = torch.tensor(r.ctx)
+            mask[i, width - len(r.ctx):] = 1
+        temperature = group[0].p.temperature
+        torch.manual_seed(group[0].p.seed + len(group[0].gen))
+        new_tokens = min(ROUND_TOKENS, max(r.p.max_tokens - len(r.gen) for r in group))
+        gen_kwargs: dict[str, Any] = {
+            "max_new_tokens": new_tokens,
+            "eos_token_id": EOS_ID,
+            "pad_token_id": PAD_ID,
+            "do_sample": temperature > 0,
+        }
+        if temperature > 0:
+            gen_kwargs.update(temperature=temperature, top_p=1.0, top_k=0)
+        target = self.peft if self.peft is not None else self.model
+        ctx = contextlib.nullcontext() if (use_adapter or self.peft is None) else self.peft.disable_adapter()
+        t0 = time.time()
+        with ctx:
+            out = target.generate(input_ids=input_ids.cuda(), attention_mask=mask.cuda(), **gen_kwargs)
+        new = out[:, width:].cpu()
+        n_tok = n_done = 0
+        for i, r in enumerate(group):
+            row = new[i].tolist()
+            if EOS_ID in row:
+                row = row[: row.index(EOS_ID) + 1]
+            row = row[: r.p.max_tokens - len(r.gen)]
+            r.gen += row
+            r.ctx += row
+            n_tok += len(row)
+            stopped = bool(row) and row[-1] == EOS_ID
+            if stopped or len(r.gen) >= r.p.max_tokens:
+                r.done = True
+                n_done += 1
+                self._resolve(r, "stop" if stopped else "length")
+        dt = time.time() - t0
+        print(
+            f"[server] round rows={len(group)} adapter={use_adapter} width={width} steps<={new_tokens} "
+            f"tok={n_tok} done={n_done} {dt:.1f}s ({n_tok / max(dt, 1e-6):.0f} tok/s)",
+            flush=True,
+        )
+
+    def _resolve(self, r: Row, finish: str) -> None:
+        message = parse_completion(self.tok.decode(r.gen, skip_special_tokens=False))
+        if message.get("tool_calls") and finish == "stop":
+            finish = "tool_calls"
+        r.p.future.set_result(
+            {
+                "id": f"chatcmpl-{uuid.uuid4().hex[:16]}",
+                "object": "chat.completion",
+                "created": int(time.time()),
+                "model": r.p.model,
+                "choices": [{"index": 0, "message": message, "finish_reason": finish}],
+                "usage": {
+                    "prompt_tokens": len(r.p.ids),
+                    "completion_tokens": len(r.gen),
+                    "total_tokens": len(r.p.ids) + len(r.gen),
+                },
+            }
+        )
+
+
+def build_app(engine: Engine, served: list[str]) -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/v1/models")
+    def models() -> dict[str, Any]:
+        return {"object": "list", "data": [{"id": m, "object": "model"} for m in served]}
+
+    @app.post("/v1/chat/completions")
+    async def chat(request: Request) -> JSONResponse:
+        body = await request.json()
+        model = str(body.get("model") or "")
+        if model not in served:
+            return JSONResponse({"error": {"message": f"unknown model {model}"}}, status_code=404)
+        try:
+            pend = engine.submit(model, body.get("messages") or [], body.get("tools"), body)
+        except ValueError as exc:
+            return JSONResponse({"error": {"message": str(exc)}}, status_code=400)
+        import asyncio
+
+        try:
+            result = await asyncio.get_running_loop().run_in_executor(None, lambda: pend.future.result(timeout=3600))
+        except Exception as exc:
+            return JSONResponse({"error": {"message": repr(exc)[:400]}}, status_code=500)
+        return JSONResponse(result)
+
+    return app
+
+
+def main() -> None:
+    # vLLM-shaped arguments, so `VLLM_SERVE_CMD="python3 hf_inkling_server.py" bash run_vllm_and_eval.sh ...` works;
+    # flags only vLLM understands (tool and reasoning parsers, memory limits) are ignored.
+    ap = argparse.ArgumentParser()
+    ap.add_argument("model", nargs="?", default="thinkingmachines/Inkling-2-Mini")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--enable-lora", action="store_true")
+    ap.add_argument("--max-lora-rank", type=int, default=128)
+    ap.add_argument("--lora-modules", action="append", default=[], metavar="NAME=PATH")
+    ap.add_argument("--reasoning-effort", default="low")
+    ap.add_argument("--max-batch", type=int, default=64)
+    args, _ = ap.parse_known_args()
+    adapters = dict(m.split("=", 1) for m in args.lora_modules) if args.enable_lora else {}
+    if len(adapters) > 1:
+        raise SystemExit("one adapter per server")
+    name, path = next(iter(adapters.items()), (None, None))
+    engine = Engine(args.model, path, name, args.reasoning_effort, args.max_batch)
+    served = [args.model] + ([name] if name else [])
+    uvicorn.run(build_app(engine, served), host=args.host, port=args.port, log_level="warning", timeout_keep_alive=3600)
+
+
+if __name__ == "__main__":
+    main()

@@ -5,11 +5,12 @@ partner_tracks:
   - "nebius"
   - "openrouter"
   - "firecrawl"
-title: "Warden-Omen v2 on Inkling-2-Mini: Halo recipes, code and partial H200 receipts, 3-seed vLLM result pending"
-description: "Warden-Omen v2 package for thinkingmachines/Inkling-2-Mini on Halo db5cca3f: warden_swe environment, halo launch recipes, data and held-out eval harness with vLLM 0.32.0 and --adapter support. The 3-seed vLLM result is not yet measured for this track, so result.baseline, result.value and result.repeats are null. none (no training run)."
+  - "modal"
+title: "Warden-Omen v2 on Inkling-2-Mini: Halo direct offline GRPO trained, trained-arm evaluation interrupted (result pending)"
+description: "Direct halo launch grpo/offline (30 steps, no SFT, attention LoRA r=32) on thinkingmachines/Inkling-2-Mini on one Modal H200 trained and saved an adapter. No vLLM build serves the looped Mini architecture, so evaluation uses a Hugging Face transformers server behind run_vllm_and_eval.sh. Base arm measured on 24 held-out tasks x 3 seeds (72 episodes, 11 API errors): task solve rate 72.22%, composite 59.72%. The trained arm and GSM8K were not completed, so result.baseline, result.value and result.repeats stay null."
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 run:
-  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --tool-call-parser inkling --seeds 42,137,2026 --workers 8 -- --reasoning-parser inkling"
+  command: "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --workers 48 --max-tasks 24 --health-timeout 900"
   config: "warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml"
   gpus: 1
   hardware: "H200"
@@ -21,7 +22,7 @@ result:
   value: null
   repeats: null
   seed: null
-  conditions: "Not yet measured with the 3-seed vLLM evaluation (run_vllm_and_eval.sh, seeds 42, 137, 2026, 127 held-out tasks). Partial single-seed H200 receipts only: base partial: 37/48 solved (77.08%) on the first 48 of 127 tasks; no trained arm."
+  conditions: "Not yet measured for the trained arm. Base arm only: 3 seeds (42, 137, 2026) x 24 held-out tasks = 72 episodes with the Hugging Face transformers server on one Modal H200; the trained arm was stopped at 70 of 72 episodes and GSM8K was not run."
   points: []
 optimization:
   category: ""
@@ -32,7 +33,7 @@ optimization:
 finetune:
   checkpoint: "DevMortimer/warden-omen-v2-inkling2-mini"
   recipe: "warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml"
-  command: "halo launch sft warden_v2_halo/recipes/inkling2_mini_sft_warmup.yaml -- --report_to=none && halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -- --seed=42 --report_to=none"
+  command: "halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none"
   dataset: "DevMortimer/warden-omen-v2-dataset"
   dataset_code: "warden_v2_halo/data_gen/generate_warden_v2_dataset.py"
   generated_with:
@@ -43,11 +44,11 @@ finetune:
     - "nebius: nvidia/Nemotron-3.5-Super-VL"
     - "nebius: zai-org/GLM-5.4"
     - "firecrawl: v1/search-grounding"
-  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --tool-call-parser inkling --seeds 42,137,2026 --workers 8 -- --reasoning-parser inkling"
+  eval_command: "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --workers 48 --max-tasks 24 --health-timeout 900"
   eval_data: "DevMortimer/warden-omen-v2-dataset"
   post: ""
 partner:
-  used: "White Circle: view=full policy pack and a live scoring receipt (160 of 160 HTTP 200, 0 API errors) used to score the offline GRPO rollouts committed in warden_v2_halo/data_live/; the H200 harness runs measured for this track used the deterministic sandbox reward, not White Circle scores. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json)."
+  used: "White Circle: view=full policy pack and a live scoring receipt (160 of 160 HTTP 200, 0 API errors) used to score the offline GRPO rollouts committed in warden_v2_halo/data_live/; the H200 harness runs measured for this track used the deterministic sandbox reward, not White Circle scores. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json). Modal: one H200 container for training and one for the evaluation, driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, receipt warden_v2_halo/modal_ft/modal_receipt_ft-inkling.json."
   url: ""
   video: ""
 final_review: false
@@ -58,12 +59,14 @@ builds_on:
 writeup: ""
 artifacts:
   - "warden_v2_halo/wc_live_scoring_receipt.json"
-  - "warden_v2_halo/results/ft-inkling/ft-inkling_base_127.ckpt.json"
-  - "warden_v2_halo/results/ft-inkling/ft-inkling_smoke.json"
+  - "warden_v2_halo/results/ft-inkling/ft-inkling_base_vllm_3seed_24tasks_partial.json"
+  - "warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_offline_grpo.log"
+  - "warden_v2_halo/results/ft-inkling/ft-inkling_train_manifest.json"
+  - "warden_v2_halo/modal_ft/modal_receipt_ft-inkling.json"
 agents:
   - {name: "Pi Coding Agent", model: "gemini-4-neon"}
   - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: "Recipes: warden_v2_halo/recipes/inkling2_mini_sft_warmup.yaml then warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml. The halo launch commands in finetune.command are planned and have not been executed for this track; the receipts in artifacts come from a standalone BF16 harness."
-limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. No 3-seed vLLM result exists for this track yet; the result fields are null until one is run."
+notes: "Recipe: no SFT stage, then warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml (LoRA r=32 override). The adapter was trained by warden_v2_halo/halo_native/run_halo_native_train.py inside warden_v2_halo/modal_ft/modal_ft_14of14.py. Evaluation uses warden_v2_halo/eval/hf_inkling_server.py because no vLLM build registers the looped Mini architecture."
+limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. The trained-arm evaluation did not finish, so no result is claimed; result fields are null until it does."
 extra:
   model: "thinkingmachines/Inkling-2-Mini"

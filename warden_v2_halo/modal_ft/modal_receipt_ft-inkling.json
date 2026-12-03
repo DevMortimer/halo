@@ -1,0 +1,40 @@
+{
+  "receipt": "modal_h200_run",
+  "gpu": "H200",
+  "track": "ft-inkling",
+  "app_id": {
+    "train": [
+      "ap-sZQVr3UrPnWYN0PlPa171O"
+    ],
+    "eval": [
+      "ap-KODYYGwYK19DeTaCOPgdKl"
+    ]
+  },
+  "train": {
+    "rc": 0,
+    "wall_seconds": 425.7,
+    "adapter_bytes": 57195888,
+    "adapter_files": [
+      "README.md",
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "chat_template.jinja",
+      "processor_config.json",
+      "scheduler.pt",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "trainer_state.json"
+    ]
+  },
+  "eval": {
+    "status": "interrupted",
+    "base_arm": {
+      "episodes": 72,
+      "tasks": 24,
+      "api_errors": 11,
+      "api_calls": 301
+    },
+    "trained_arm": "stopped at 70 of 72 episodes when the Modal app was stopped; no result file",
+    "gsm8k": "not run"
+  }
+}
