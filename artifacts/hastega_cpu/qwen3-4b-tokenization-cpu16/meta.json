@@ -1,0 +1,1 @@
+{"row":"qwen3-4b-tokenization-cpu16","branch":"opt-hf-qwen3-stacked","head_sha":"476703bf9894d32a5b7dfa2d53f14552f65dcc4f","base_sha":"db5cca3f2f529557a50dc9c76d116469dfbbdb32","repeats":3,"elapsed_s":483,"compare_rc":0,"report_rc":0,"cpu_model":"AMD EPYC 7R13 Processor"}

@@ -1,87 +1,89 @@
 schema: 1
-track: "opt-hf"
+track: opt-hf
 partner_tracks: []
-title: "Verified Gigatoken Fast-Path Tokenization and Lock-Free Arrow Packing for Qwen3-4B"
-description: "Accelerates offline text tokenization and data preparation on CPU by routing eligible BPE text workloads through a parity-verified gigatoken fast path with zero-copy Arrow string buffers, int32 Arrow token arrays, and lock-free single-process Arrow BFD packing."
-base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
+title: Native C++17 Parquet Decode, Byte-Level BPE and Best-Fit Packing for Qwen3-4B Tokenization
+description: 'Single-pass native text data preparation on CPU: parallel Snappy Parquet string decode, a byte-level BPE engine
+  that reads tokenizer.json itself, Best-Fit Decreasing packing, and zero-copy Arrow handoff, on top of the parity-verified
+  gigatoken fast path. Falls back to the previous path for anything it cannot reproduce exactly.'
+base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: "python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16"
-  config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
+  command: python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16
+  config: scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml
   gpus: 1
-  hardware: "AMD EPYC 7R13 Processor"
+  hardware: AMD EPYC 7R13 Processor
   minutes: 8
 result:
   metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
   unit: text-tokens/s
   repeats: 3
-  baseline: 1199469.6
-  value: 22644952.4
-  seed: null
+  baseline: 1505305.2
+  value: 149466049.3
   conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
     on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats
-    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 18.8791 (+1787.91%): the geometric mean of the speedups
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 99.2929 (+9829.29%): the geometric mean of the speedups
     of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
     repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
-    head''s warm-up launch: whole sample 113.7/33.3, 34.4. Seconds the head''s median saves in the clock and from launch to
-    exit: whole sample 82.1/80.4. The head''s warm-up launch in the clock over its measured median: whole sample 1.07. CPU
-    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.48/0.13 by process tree, 0.48/0.13
+    head''s warm-up launch: whole sample 87.1/18.6, 26.0. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 68.4/68.5. The head''s warm-up launch in the clock over its measured median: whole sample 1.14. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.47/0.81 by process tree, 0.47/0.81
     by cgroup.'
   points:
   - label: whole sample
-    baseline: 1199469.6
-    value: 22644952.4
+    baseline: 1505305.2
+    value: 149466049.3
+  seed: null
 optimization:
-  category: "tokenization"
-  dataset: "HuggingFaceFW/fineweb-edu"
-  subset: "sample-10BT"
-  dataset_reason: "Reference row qwen3-4b-tokenization-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT, 100,000 rows)."
-  post: ""
+  category: tokenization
+  dataset: HuggingFaceFW/fineweb-edu
+  subset: sample-10BT
+  dataset_reason: Reference row qwen3-4b-tokenization-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT, 100,000 rows).
+  post: ''
 finetune:
-  checkpoint: ""
-  recipe: ""
-  command: ""
-  dataset: ""
-  dataset_code: ""
+  checkpoint: ''
+  recipe: ''
+  command: ''
+  dataset: ''
+  dataset_code: ''
   generated_with: []
-  eval_command: ""
-  eval_data: ""
-  post: ""
+  eval_command: ''
+  eval_data: ''
+  post: ''
 partner:
-  used: "Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks and pytest verification."
-  url: ""
-  video: ""
+  used: Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks and pytest verification.
+  url: ''
+  video: ''
 final_review: false
 trajectories:
-  - "competition/trajectories/opt-hf.tar.gz"
+- competition/trajectories/opt-hf.tar.gz
 builds_on:
-  - "https://github.com/whitecircle/halo"
-  - "https://github.com/marcelroed/gigatoken"
-writeup: ""
+- https://github.com/whitecircle/halo
+- https://github.com/marcelroed/gigatoken
+writeup: ''
 artifacts:
-  - "benchmarks/result.json"
+- benchmarks/result.json
+- artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt
+- artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/meta.json
+- artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/job.log
 agents:
-  - {name: "Pi Coding Agent", model: "gemini-4-neon"}
-  - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: >-
-  Surgical 8-file CPU data preparation and tokenization branch on base db5cca3f2f52.
-  Every difference from stock Halo is disclosed in competition/SUBMISSION.md:
-  (1) when tokenizer_backend is "hf", eligible text-mode runs auto-upgrade to gigatoken only after passing a live
-  token-ID parity probe across Unicode/ASCII/whitespace/punctuation, every special and added token, and exact
-  vocabulary-size equality with len(tokenizer) (opt out via HALO_FAST_TEXT_GIGATOKEN=0);
-  (2) tokenized input_ids and packed seq_lengths are stored as Arrow int32 lists instead of int64, halving Arrow
-  memory and disk footprint while remaining bit-exact on token IDs and yielding torch.long tensors in downstream
-  Halo SFT collators;
-  (3) Arrow BFD packing runs in-process over zero-copy Arrow buffers held in host RAM rather than multi-worker Python
-  dict serialization;
-  (4) measured on shared Hugging Face Jobs cpu-xl hosts (16 pinned CPUs) with 3 interleaved base/head repeats passing
-  inputs, batch_digests, cold_launches, whole_launch, interpreter.json, and matching process-tree/cgroup CPU time.
-limitations: >-
-  Applies to single-process text-mode preprocessing (mode="text", train_on_completions_only=False) when the tokenizer
-  passes live gigatoken parity verification (models without compatible BPE vocab/merges or with custom runtime added
-  tokens fall back to the stock HF Rust tokenizer path). Arrow BFD packing holds the split's Arrow columns in host
-  RAM during bin assignment; corpora larger than host RAM should be sharded before packing. Benchmarks ran on shared
-  cloud CPU nodes where background loadavg can affect absolute wall clock, mitigated by 3 interleaved base/head
-  repeats and verified via whole_launch and cgroup CPU-time checks.
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: claude-opus-5-5
+notes: 'CPU data preparation and tokenization branch on base db5cca3f2f52. Every difference from stock Halo is disclosed in
+  competition/SUBMISSION.md: (1) a native C++17 engine (halo/data/preprocessed/native_engine.cpp, built once with the system
+  g++, switch HALO_FAST_TEXT_NATIVE=0 turns it off) decodes Parquet, tokenizes byte-level BPE and packs Best-Fit Decreasing
+  in one native pass and falls back to the previous path for any tokenizer it cannot reproduce exactly; (2) when tokenizer_backend
+  is hf, eligible text-mode runs can still use gigatoken after a live token-ID parity probe (HALO_FAST_TEXT_GIGATOKEN=0 opts
+  out); (3) tokenized input_ids and packed seq_lengths are stored as Arrow int32 lists; (4) measured on Hugging Face Jobs
+  cpu-xl (16 pinned CPUs) with 3 interleaved base/head repeats passing inputs, batch_digests, cold_launches, whole_launch
+  and interpreter.json.'
+limitations: Applies to single-process text-mode preprocessing (mode=text, train_on_completions_only=False) on Linux with
+  a C++ compiler on PATH. The native engine takes byte-level BPE tokenizers with the Qwen, Tekken or o200k split pattern,
+  no normalizer or NFC only, and no byte fallback; other tokenizers (for example Gemma, which uses a Replace normalizer) fall
+  back to the previous path. The first launch compiles the engine in about 6 seconds, which the discarded warm-up launch absorbs.
+  Null and empty rows are dropped in the native pass. Arrow packing holds the split in host RAM, so corpora larger than host
+  RAM should be sharded first. Benchmarks ran on shared cloud CPU nodes, mitigated by 3 interleaved base/head repeats and
+  the whole_launch and cgroup CPU-time checks.
 extra:
-  model: "Qwen/Qwen3-4B-Instruct-2507"
-  reference_row: "qwen3-4b-tokenization-cpu16"
+  model: Qwen/Qwen3-4B-Instruct-2507
+  reference_row: qwen3-4b-tokenization-cpu16
