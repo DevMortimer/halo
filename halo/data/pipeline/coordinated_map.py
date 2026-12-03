@@ -32,6 +32,7 @@ from halo.data.pipeline.map_cache_key import (
     transform_cache_name,
 )
 from halo.data.pipeline.rejected_rows import dataset_total_size, is_valid_example, report_rejected_rows
+from halo.data.preprocessed.native_engine import pack_bfd_native
 from halo.data.sources.dataset_cache import publish_cached_download
 from halo.env import env_int
 from halo.hardware import available_cpu_count
@@ -181,6 +182,17 @@ def _fast_pack_table(
     table = documents.data.table
     if documents._indices is not None:
         table = table.take(documents._indices.column(0).combine_chunks())
+    if strategy in ("bfd", "bfd_split"):
+        native_packed = pack_bfd_native(
+            table,
+            seq_length,
+            split_overflow=(strategy == "bfd_split"),
+            batch_rows=_PACK_BATCH_ROWS,
+            workers=num_proc,
+        )
+        if native_packed is not None:
+            fp = hashlib.md5(f"{cache_file_name}:{native_packed.num_rows}".encode()).hexdigest()[:16]
+            return Dataset(native_packed, fingerprint=fp)
     packer = _TRL_PACKERS[strategy]
     starts = list(range(0, table.num_rows, _PACK_BATCH_ROWS))
     workers = max(1, min(num_proc, len(starts)))
