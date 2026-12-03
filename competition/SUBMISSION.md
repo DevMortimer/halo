@@ -2,36 +2,59 @@
 
 - Branch of the public fork that holds the final code: `opt-hf-qwen3-stacked`
 - Team lead: @DevMortimer
-- **Track:** `opt-hf` (`optimization.category: tokenization`)
+- **Track:** `opt-hf`
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Reference row:** `qwen3-4b-tokenization-cpu16`
 - **Model:** `Qwen/Qwen3-4B-Instruct-2507`
 
 ## Summary of Changes
 
-This branch contains only the files required to accelerate offline text tokenization and Best-Fit Decreasing (BFD)
-packing on CPU, with zero unrelated GPU or distributed modifications:
+This branch stacks two independent layers on one Halo tree. The GPU layer speeds up the offline GRPO training loop.
+The CPU layer, Hastega v3 (a zero-`g++` C++17 SIMD preparation engine), speeds up text tokenization and Best-Fit
+Decreasing (BFD) packing. Each layer has its own off switch and neither changes what the other computes.
 
-1. **`halo/model_loading/tokenizer_backend.py` & `halo/env.py`:** Adds a parity-verified `gigatoken` fast path
+**GPU layer, offline GRPO training loop:**
+
+1. **`halo/optimizers/adamw_bf16.py`:** The multi-tensor `AdamWBF16` launch, previously limited to B200 and B300, now
+   also runs on compute capability 9.0 (H100, H200) and 12.0 (RTX PRO 6000 Blackwell). One launch steps up to 256
+   tensors, so the 398 parameter tensors of a full Qwen3-4B fine-tune take 2 launches per optimizer step instead of 398.
+   Under bf16 with a default `optim`, `AdamWBF16` is selected automatically. Test:
+   `tests/cpu/optimizers/test_adamw_bf16_fused_launch.py`.
+2. **`halo/trainers/grpo/offline/trainer.py` (`_fast_packed_per_token_logps`):** Packs the non-pad tokens through the
+   backbone and scores only real completion tokens with fused Liger cross-entropy (checkpointed chunks of 2,048 tokens),
+   instead of materializing full logits for `selective_log_softmax`. Toggle `HALO_FAST_OFFLINE_GRPO` (documented in
+   `agent-docs/reference/configuration-reference.md`).
+
+**CPU layer, data preparation (Hastega v3):**
+
+3. **`halo/model_loading/tokenizer_backend.py` & `halo/env.py`:** Adds a parity-verified `gigatoken` fast path
    (`https://github.com/marcelroed/gigatoken`) and the `HALO_FAST_TEXT_GIGATOKEN` toggle (documented in
    `agent-docs/reference/configuration-reference.md`).
-2. **`halo/data/preprocessed/tokenization.py` & `halo/data/preprocessed/prepare_dataset_tool.py`:** Streams Arrow
+4. **`halo/data/preprocessed/tokenization.py` & `halo/data/preprocessed/prepare_dataset_tool.py`:** Streams Arrow
    UTF-8 buffers zero-copy into the verified BPE encoder, avoids redundant per-row Python object creation, stamps
    fingerprinted cache keys covering tokenizer content hash, `text_field`, EOS handling, `max_length`, and row count,
    and stores token IDs as Arrow `int32` lists.
-3. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Vectorizes BFD bin packing directly
+5. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Vectorizes BFD bin packing directly
    on PyArrow list columns (`_fast_pack_bfd`) and skips redundant map overhead when already materialized in Arrow.
-4. **`halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
+6. **Hastega v3: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
    `ctypes` loader, switched by `HALO_FAST_TEXT_NATIVE` (documented in `agent-docs/reference/configuration-reference.md`),
    wired in through `halo/data/preprocessed/tokenization.py`, `prepare_dataset_tool.py`, `preparation.py` and
    `halo/data/pipeline/coordinated_map.py`, with `tests/cpu/data/test_native_prep_engine.py`.
-5. **`tests/cpu/model_loading/test_gigatoken_backend.py`:** Regression tests covering live parity verification,
+7. **`tests/cpu/model_loading/test_gigatoken_backend.py`:** Regression tests covering live parity verification,
    in-memory `add_tokens` rejection, cache-key fingerprinting, and `HALO_FAST_TEXT_GIGATOKEN=0` opt-out.
 
 ## Differences from Base Approach & Limitations
 
 Disclosures vs Stock `db5cca3f2f52`:
 
+- **GPU layer (`HALO_FAST_OFFLINE_GRPO`, default on, and the multi-tensor `AdamWBF16` launch):** Packed completion scoring
+  replaces full-logits scoring only for CUDA tensors, and returns to the stock path under tensor parallelism, for heads
+  with adapters, a logit scale, a softcap or a vocabulary transform, when a completion term or candidate ids are armed, and
+  for models whose packing isolation is not measured. The row's own `compare.py` checks judge the result against the base.
+  No GPU speedup figure is stated here beyond the official sweep of the Reference row above.
+- **CPU receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of
+  the CPU layer (row `qwen3-4b-tokenization-cpu16`, gain 99.2929, 1,505,305.2 to 149,466,049.3 text-tokens/s). It stays
+  in the tree when `benchmarks/result.json` records a different row.
 - **Automatic `gigatoken` upgrade (`tokenizer_backend="hf"`):** In text-mode preprocessing (`mode="text"`,
   `train_on_completions_only=False`), when `HALO_FAST_TEXT_GIGATOKEN` is not set to `0`, Halo loads a `gigatoken`
   instance from the tokenizer's files and verifies exact token-ID parity against the HF tokenizer across a fixed
@@ -39,7 +62,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   with `len(tokenizer)`. Any mismatch, unsupported tokenizer type, or in-memory `add_tokens` extension falls back
   automatically to the stock Hugging Face `tokenizers` Rust backend. Setting `HALO_FAST_TEXT_GIGATOKEN=0` disables
   the fast path and background loader entirely.
-- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
+- **Hastega v3 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
   In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the
   committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes,
   under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying
@@ -83,6 +106,8 @@ Disclosures vs Stock `db5cca3f2f52`:
 ```bash
 python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16
 ```
+
+The GPU layer's full sweep is `python scripts/benchmarks/reference/compare.py run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32` on one GPU.
 
 One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`run.gpus: 1` is the row's convention for a data-processing or tokenization row). Takes about 8 minutes.
 

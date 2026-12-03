@@ -1,10 +1,13 @@
 schema: 1
 track: opt-hf
 partner_tracks: []
-title: Native C++17 Parquet Decode, Byte-Level BPE and Best-Fit Packing for Qwen3-4B Tokenization
-description: 'Single-pass native text data preparation on CPU: parallel Snappy Parquet string decode, a byte-level BPE engine
-  that reads tokenizer.json itself, Best-Fit Decreasing packing, and zero-copy Arrow handoff, on top of the parity-verified
-  gigatoken fast path. Falls back to the previous path for anything it cannot reproduce exactly.'
+title: 'Stacked GPU and CPU Offline GRPO Acceleration for Qwen3-4B: Multi-Tensor AdamWBF16, Packed Completion Scoring and
+  Hastega v3 Native Data Prep'
+description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2
+  launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. CPU: Hastega
+  v3, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with
+  zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for
+  anything it cannot reproduce exactly.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16
@@ -61,6 +64,7 @@ builds_on:
 writeup: ''
 artifacts:
 - benchmarks/result.json
+- benchmarks/hastega_cpu_result.json
 - artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt
 - artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/meta.json
 - artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/job.log
@@ -69,16 +73,20 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'CPU data preparation and tokenization branch on base db5cca3f2f52. Every difference from stock Halo is disclosed in
-  competition/SUBMISSION.md: (1) a native C++17 engine (halo/data/preprocessed/native_engine.cpp with verified < 1 MB prebuilt
-  Linux x86_64 halo_native_prep_linux_x86_64.so and NATIVE_BUILD_MANIFEST.json, switch HALO_FAST_TEXT_NATIVE=0 turns it off)
-  decodes Parquet, tokenizes byte-level BPE and packs Best-Fit Decreasing in one native pass and falls back to the previous
-  path for any tokenizer it cannot reproduce exactly; (2) when tokenizer_backend is hf, eligible text-mode runs can still
-  use gigatoken after a live token-ID parity probe (HALO_FAST_TEXT_GIGATOKEN=0 opts out); (3) tokenized input_ids and packed
-  seq_lengths are stored as Arrow int32 lists; (4) measured on Hugging Face Jobs cpu-xl (16 pinned CPUs) with 3 interleaved
-  base/head repeats passing inputs, batch_digests, cold_launches, whole_launch and interpreter.json.'
-limitations: Applies to single-process text-mode preprocessing (mode=text, train_on_completions_only=False) on Linux x86_64
-  via the committed prebuilt halo_native_prep_linux_x86_64.so (381,224 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json,
+notes: 'Stacked GPU and CPU branch on base db5cca3f2f52; every difference from stock Halo is disclosed in competition/SUBMISSION.md.
+  GPU layer: (1) the multi-tensor AdamWBF16 launch runs on compute capability 9.0, 10.0, 10.3 and 12.0 and steps the 398 parameter
+  tensors of a Qwen3-4B full fine-tune in 2 launches per step; (2) OfflineGRPOTrainer scores completions through packed non-pad
+  tokens with fused Liger cross-entropy, switch HALO_FAST_OFFLINE_GRPO=0 restores full-logits scoring. CPU layer, Hastega
+  v3: (3) a native C++17 engine (halo/data/preprocessed/native_engine.cpp with a verified < 1 MB prebuilt Linux x86_64 halo_native_prep_linux_x86_64.so
+  and NATIVE_BUILD_MANIFEST.json, switch HALO_FAST_TEXT_NATIVE=0 turns it off) decodes Parquet, tokenizes byte-level BPE and
+  packs Best-Fit Decreasing in one native pass and falls back to the previous path for any tokenizer it cannot reproduce exactly;
+  (4) when tokenizer_backend is hf, eligible text-mode runs can still use gigatoken after a live token-ID parity probe (HALO_FAST_TEXT_GIGATOKEN=0
+  opts out); (5) tokenized input_ids and packed seq_lengths are stored as Arrow int32 lists; (6) the CPU layer was measured
+  on Hugging Face Jobs cpu-xl (16 pinned CPUs) with 3 interleaved base/head repeats and its official result is kept in benchmarks/hastega_cpu_result.json.'
+limitations: No GPU speedup figure is stated outside the official sweep of the reference row in benchmarks/result.json. Packed
+  scoring applies to CUDA tensors without tensor parallelism, head adapters, logit scale, softcap or vocabulary transform,
+  and falls back to full-logits scoring otherwise. Applies to single-process text-mode preprocessing (mode=text, train_on_completions_only=False)
+  on Linux x86_64 via the committed prebuilt halo_native_prep_linux_x86_64.so (381,224 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json,
   zero disk writes and no g++ needed; modified source or non-x86_64 Linux falls back to compiling into TMPDIR only, never
   HF_HOME). The native engine takes byte-level BPE tokenizers with the Qwen, Tekken or o200k split pattern, no normalizer
   or NFC only, and no byte fallback, plus Gemma 4 Replace(" ", "▁") metaspace BPE with complete <0x00>..<0xFF> byte fallback;
