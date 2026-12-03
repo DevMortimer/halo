@@ -611,6 +611,7 @@ def test_local_vllm_adapter_flag_enables_lora(tmp_path: Path) -> None:
     state = json.loads(state_file.read_text(encoding="utf-8"))
     assert "--enable-lora" in state["extra"]
     assert "--lora-modules" in state["extra"]
+    assert state["extra"][state["extra"].index("--max-lora-rank") + 1] == "128"
     assert f"warden_adapter={tmp_path / 'fake_lora'}" in state["extra"]
     report = json.loads(out_json.read_text(encoding="utf-8"))
     assert report["base_model"] == "mock/base-model"
