@@ -2,13 +2,17 @@
 time; custom types via register_environment(). build_environment() instantiates by name or from a resolved
 :class:`RegisteredEnvironment`."""
 
+import importlib
 import logging
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from ray import cloudpickle
 
+from halo.env import warden_env_module
 from halo.environments.environment_base import EnvironmentBase
 from halo.environments.protocols.mcp import build_mcp_environment
 from halo.environments.protocols.native_tool_use import NativeToolUseEnvironment
@@ -108,6 +112,31 @@ def _build_native_combined(search_backend: str | None = None, **kwargs) -> Nativ
     return NativeToolUseEnvironment(tool_registry=build_combined_tools(search_backend=search_backend), **kwargs)
 
 
+def _build_warden_swe(**kwargs) -> EnvironmentBase:
+    module_name = warden_env_module()
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        repo_root = str(Path(__file__).resolve().parents[2])
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+            try:
+                module = importlib.import_module(module_name)
+            except ModuleNotFoundError as inner_exc:
+                raise ModuleNotFoundError(
+                    f"Environment type 'warden_swe' requires module '{module_name}' on PYTHONPATH "
+                    f"(place warden_v2_halo/ at the repository root or set HALO_WARDEN_ENV_MODULE).",
+                    name=inner_exc.name,
+                ) from inner_exc
+        else:
+            raise ModuleNotFoundError(
+                f"Environment type 'warden_swe' requires module '{module_name}' on PYTHONPATH "
+                f"(place warden_v2_halo/ at the repository root or set HALO_WARDEN_ENV_MODULE).",
+                name=exc.name,
+            ) from exc
+    return module.WardenSweEnvironment(**kwargs)
+
+
 def _register_builtins():
     """Every factory forwards the full env_config, so YAML ``environment_kwargs`` reach the environment."""
     register_environment("react_math", lambda c: build_react_math_environment(**c))
@@ -135,6 +164,7 @@ def _register_builtins():
     register_environment("code_contests", lambda c: CodeContestsEnvironment(**c))
     register_environment("codeforces", lambda c: CodeContestsEnvironment(**{"output_comparison": "tokens", **c}))
     register_environment("exam_qa", lambda c: ExamQAEnvironment(**c))
+    register_environment("warden_swe", lambda c: _build_warden_swe(**c))
 
 
 _register_builtins()

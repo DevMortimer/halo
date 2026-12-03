@@ -1,0 +1,52 @@
+{
+  "track": "ft-gpt-oss",
+  "model_id": "unsloth/gpt-oss-20b-BF16",
+  "family": "gpt_oss",
+  "adapter_name": "ft-gpt-oss_direct_grpo_v3",
+  "reasoning_effort": "low",
+  "dataset": "openai/gsm8k",
+  "split": "test[:200]",
+  "base": {
+    "n_items": 200,
+    "correct": 188,
+    "accuracy": 0.94,
+    "ci95": [
+      0.8981,
+      0.9653
+    ],
+    "mean_completion_tokens": 228.1,
+    "parse_sources": {
+      "hash": 193,
+      "boxed": 0,
+      "last_num": 7,
+      "none": 0
+    },
+    "wall_seconds": 308.2
+  },
+  "trained": {
+    "n_items": 200,
+    "correct": 189,
+    "accuracy": 0.945,
+    "ci95": [
+      0.9042,
+      0.969
+    ],
+    "mean_completion_tokens": 225.8,
+    "parse_sources": {
+      "hash": 195,
+      "boxed": 0,
+      "last_num": 5,
+      "none": 0
+    },
+    "wall_seconds": 314.5
+  },
+  "delta_accuracy": 0.005,
+  "delta_correct": 1,
+  "retained_ratio": 1.0053,
+  "contingency": {
+    "both_correct": 188,
+    "base_only": 0,
+    "trained_only": 1,
+    "both_wrong": 11
+  }
+}
