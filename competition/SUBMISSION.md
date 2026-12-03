@@ -1,6 +1,7 @@
 # Submission: `opt-inkling-gpu-sft-v2` (`opt-inkling`)
 
 - **Branch:** `opt-inkling-gpu-sft-v2`
+- Team lead: @DevMortimer
 - **Track:** `opt-inkling` (`optimization.category: sft-step-time`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Measured code commit:** `cf136064062df020ed60a437426160d1b6a233b1`
