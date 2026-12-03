@@ -5,10 +5,10 @@ title: "Verified Gigatoken Fast-Path Tokenization and Arrow BFD Data Processing 
 description: "Accelerates offline text data processing (tokenization plus BFD packing) on CPU using a parity-verified gigatoken fast path, zero-copy Arrow string slices, int32 Arrow token storage, and vectorized Arrow BFD bin packing."
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 run:
-  command: "python scripts/benchmarks/reference/compare.py run mistral-small-4-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3"
+  command: "python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16"
   config: "scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml"
-  gpus: 0
-  hardware: ""
+  gpus: 1
+  hardware: "AMD EPYC 7R13 Processor"
   minutes: 8
 result:
   metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
@@ -16,6 +16,7 @@ result:
   repeats: 3
   baseline: 2366.6
   value: 29052.9
+  seed: null
   conditions: 'reference row mistral-small-4-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16
     map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
     repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 12.2760 (+1127.60%): the geometric mean of the speedups
