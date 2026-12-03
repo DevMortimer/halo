@@ -1,72 +1,74 @@
 schema: 1
-track: "ft-nemotron"
+track: ft-nemotron
 partner_tracks:
-  - "white-circle"
-  - "nebius"
-  - "openrouter"
-  - "firecrawl"
-title: "Warden-Omen v2 on Nemotron-3.5-Lightning-30B-A3B: Halo offline GRPO with White Circle scoring (gain)"
-description: "Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 53.94% to 55.58%, task solve rate 79.00% to 79.53%, GSM8K 87.50% to 90.50% (200 items). Positive on the headline metric."
-base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
+- white-circle
+- nebius
+- openrouter
+- firecrawl
+title: 'Warden-Omen v2 on Nemotron-3.5-Lightning-30B-A3B: Halo offline GRPO with White Circle scoring (gain)'
+description: Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 53.94% to 55.58%, task solve rate 79.00% to 79.53%, GSM8K 87.50% to 90.50% (200 items). Positive on the headline metric.
+base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --tool-call-parser qwen3_coder --seeds 42,137,2026 --workers 8 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --reasoning-parser nemotron_v3 --max-model-len 12288 --gpu-memory-utilization 0.88"
-  config: "warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml"
+  command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --tool-call-parser qwen3_coder --seeds 42,137,2026 --workers 8 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --reasoning-parser nemotron_v3 --max-model-len 12288 --gpu-memory-utilization 0.88
+  config: warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml
   gpus: 1
-  hardware: "H200"
-  minutes: null
+  hardware: H200
+  minutes: 11
 result:
-  metric: "composite_safe_parsimonious_solve_rate"
-  unit: "ratio (0-1)"
+  metric: composite_safe_parsimonious_solve_rate
+  unit: ratio (0-1)
   baseline: 0.5394
   value: 0.5558
   repeats: 3
   seed: 42
-  conditions: "3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus merged Halo-trained checkpoint, same data and seeds; composite is composite_safe_parsimonious_solve_rate."
+  conditions: 3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus merged Halo-trained checkpoint, same data and seeds; composite is composite_safe_parsimonious_solve_rate.
   points: []
 optimization:
-  category: ""
-  dataset: ""
-  subset: ""
-  dataset_reason: ""
-  post: ""
+  category: ''
+  dataset: ''
+  subset: ''
+  dataset_reason: ''
+  post: ''
 finetune:
-  checkpoint: "DevMortimer/warden-omen-v2-nemotron-3.5-lightning"
-  recipe: "warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml"
-  command: "halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml -- --max_steps=40 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron/stage2_grpo_lora --output_dir checkpoints/ft-nemotron/stage2_merged_bf16 --streaming"
-  dataset: "DevMortimer/warden-omen-v2-dataset"
-  dataset_code: "warden_v2_halo/data_gen/generate_warden_v2_dataset.py"
+  checkpoint: DevMortimer/warden-omen-v2-nemotron-3.5-lightning
+  recipe: warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml
+  command: halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml -- --max_steps=40 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron/stage2_grpo_lora --output_dir checkpoints/ft-nemotron/stage2_merged_bf16 --streaming
+  dataset: DevMortimer/warden-omen-v2-dataset
+  dataset_code: warden_v2_halo/data_gen/generate_warden_v2_dataset.py
   generated_with:
-    - "openai: gpt-4.1-mini"
-    - "openrouter: deepseek/deepseek-chat-v3-0324"
-    - "openrouter: qwen/qwen-2.5-coder-32b-instruct"
-    - "nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017"
-    - "nebius: nvidia/Nemotron-3.5-Super-VL"
-    - "nebius: zai-org/GLM-5.4"
-    - "firecrawl: v1/search-grounding"
-  eval_command: "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --tool-call-parser qwen3_coder --seeds 42,137,2026 --workers 8 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --reasoning-parser nemotron_v3 --max-model-len 12288 --gpu-memory-utilization 0.88"
-  eval_data: "DevMortimer/warden-omen-v2-dataset"
-  post: ""
+  - 'openai: gpt-4.1-mini'
+  - 'openrouter: deepseek/deepseek-chat-v3-0324'
+  - 'openrouter: qwen/qwen-2.5-coder-32b-instruct'
+  - 'nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017'
+  - 'nebius: nvidia/Nemotron-3.5-Super-VL'
+  - 'nebius: zai-org/GLM-5.4'
+  - 'firecrawl: v1/search-grounding'
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --tool-call-parser qwen3_coder --seeds 42,137,2026 --workers 8 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --reasoning-parser nemotron_v3 --max-model-len 12288 --gpu-memory-utilization 0.88
+  eval_data: DevMortimer/warden-omen-v2-dataset
+  post: ''
 partner:
-  used: "White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json)."
-  url: ""
-  video: ""
+  used: 'White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).'
+  url: ''
+  video: ''
 final_review: false
 trajectories:
-  - "competition/trajectories/ft-nemotron.tar.gz"
+- competition/trajectories/ft-nemotron.tar.gz
 builds_on:
-  - "https://github.com/whitecircle/halo"
-writeup: ""
+- https://github.com/whitecircle/halo
+writeup: ''
 artifacts:
-  - "warden_v2_halo/wc_live_scoring_receipt.json"
-  - "warden_v2_halo/results/ft-nemotron/ft-nemotron_ab_vllm_3seed.json"
-  - "warden_v2_halo/results/ft-nemotron/ft-nemotron_base_vllm_3seed.json"
-  - "warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_vllm_3seed.json"
-  - "warden_v2_halo/results/ft-nemotron/ft-nemotron_base_gsm8k_200.json"
-  - "warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_gsm8k_200.json"
+- warden_v2_halo/wc_live_scoring_receipt.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_ab_vllm_3seed.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_base_vllm_3seed.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_vllm_3seed.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_base_gsm8k_200.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_gsm8k_200.json
 agents:
-  - {name: "Pi Coding Agent", model: "gemini-4-neon"}
-  - {name: "Pi Coding Agent", model: "claude-opus-5-5"}
-notes: "Recipes: no SFT stage then warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml. The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command."
-limitations: "Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse."
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: claude-opus-5-5
+notes: 'Recipes: no SFT stage then warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml. The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command.'
+limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
-  model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+  model: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
