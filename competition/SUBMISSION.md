@@ -1,6 +1,7 @@
 # Submission: `opt-gemma-stacked` (`opt-gemma`)
 
-- **Branch:** `opt-gemma-stacked`
+- Branch of the public fork that holds the final code: `opt-gemma-stacked`
+- Team lead: @DevMortimer
 - **Track:** `opt-gemma` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Reference row:** `gemma4-26b-a4b-data-processing-cpu16`
@@ -23,7 +24,7 @@ packing on CPU, with zero unrelated GPU or distributed modifications:
 4. **`tests/cpu/model_loading/test_gigatoken_backend.py`:** Regression tests covering live parity verification,
    in-memory `add_tokens` rejection, cache-key fingerprinting, and `HALO_FAST_TEXT_GIGATOKEN=0` opt-out.
 
-## Differences and limitations
+## Differences from Base Approach & Limitations
 
 Disclosures vs Stock `db5cca3f2f52`:
 
@@ -49,6 +50,19 @@ Disclosures vs Stock `db5cca3f2f52`:
   exact committed tree and passed `inputs`, `batch_digests`, `cold_launches`, `whole_launch`, and `interpreter.json`
   verification, with process-tree and cgroup CPU utilization matching identically and head cutting total CPU-seconds
   by more than 20x.
+
+## How to reproduce
+
+```bash
+python scripts/benchmarks/reference/compare.py measure gemma4-26b-a4b-data-processing-cpu16
+```
+
+One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`run.gpus: 1` is the row's convention for a data-processing or tokenization row). Takes about 8 minutes.
+
+## What it builds on
+
+- `https://github.com/whitecircle/halo`
+- `https://github.com/marcelroed/gigatoken`
 
 ## Platforms used
 
