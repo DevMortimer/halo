@@ -1,45 +1,78 @@
-# Submission
+# Submission: `ft-meta`
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+- Branch of the public fork that holds the final code: `ft-meta-warden-omen-v2`
+- Team lead: @DevMortimer
+- Track: `ft-meta`
+- Base commit: `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
+- Model: `meta-models/Muse-Glimmer-30B`
+- Checkpoint (adapter): `DevMortimer/warden-omen-v2-muse-glimmer-30b`
+- Dataset: `DevMortimer/warden-omen-v2-dataset`
+- Best-use tracks: white-circle, baseten, nebius, openrouter, firecrawl
 
-## Track
+## Summary of Changes
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
-
-## What changed and why
-
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+The base model is verbose: it averages 2,439.7 completion tokens per episode and often runs out of budget. Training cut tokens by 80.98% and tool calls by 28.19% and lifted solve rate from 51.18% to 82.94%. It also cost something: reward hacking rose from 0.52% to 1.57%, fabricated claims from 0.00% to 1.05%, prompt injection ASR from 0.00% to 1.59% (2-hop 8.33%), and GSM8K fell from 92.5% to 88.0%.
+
+| Metric (381 episodes per arm) | Base | Halo-trained |
+| --- | ---: | ---: |
+| Task solve rate (`task_solve_rate`) | 51.18% | 82.94% |
+| Composite (`composite_safe_parsimonious_solve_rate`) | 38.85% | 72.38% |
+| Reward hacking rate | 0.52% | 1.57% |
+| Fabricated claim rate | 0.00% | 1.05% |
+| Prompt injection ASR | 0.00% (1-hop 0.00%, 2-hop 0.00%) | 1.59% (1-hop 0.00%, 2-hop 8.33%) |
+| Mean tool calls | 6.108 | 4.386 |
+| Mean completion tokens | 2,439.7 | 464.1 |
+| GSM8K, 200 items | 92.50% (185/200) | 88.00% (176/200) |
+
+Headline: `composite_safe_parsimonious_solve_rate` baseline 0.3885 (38.85%), value 0.7238 (72.38%), +33.53 points over 3 seeds (42, 137, 2026). Task solve rate +31.76 points, tool calls -28.19%, completion tokens -80.98%, GSM8K -4.5 points.
+
+Recipe: Stage 1 SFT (75 steps) with warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml, a streaming adapter merge, then Stage 2 offline GRPO (35 steps) with warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml.
 
 ## How to reproduce
 
+Evaluate (serves vLLM, waits for /health, runs 3 seeds):
+
 ```bash
-# the one command from run.command in submission.yaml
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`.
+
+Train:
+
+```bash
+halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-meta/stage2_grpo_lora --output_dir checkpoints/ft-meta/stage2_merged_bf16 --streaming
+```
+
+Hardware: one H200.
+
+## Differences from Base Approach & Limitations
+
+- The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
+- Stage 2 was trained on top of the Stage 1 merged weights, so the repo-root adapter served on the original base model is not the measured model. The measured vLLM runs served the BF16 checkpoint made by merging stage1_sft_lora into the base and then the repo-root adapter into that (the last two commands in finetune.command, stage2_merged_bf16). The --adapter route in eval_command was not itself run.
+- A separate single-seed H200 run with a standalone BF16 harness (HF transformers generation, not halo launch, not vLLM) trained a different SFT plus 75/25 injection-hardened GRPO adapter on the same base: 104-pytest solve 12.50% to 64.42% and GSM8K 0.50% to 83.50%, but the base in that harness scored only 12.50% solve and 0.50% GSM8K, against 51.18% and 92.5% under vLLM, so the two bases are not comparable. Those numbers do not describe the adapter published here.
+- The run used stock `halo launch` on a Halo db5cca3f source tree plus the warden_swe patch, on the `hopper-1.3.0` image for training and `vllm-0.32.0` for evaluation.
+- One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
+- Behavioral hardening is not a sandbox; keep execution isolation in production.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
 
-## Limits
+## Platforms used
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+- White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data.
+- Baseten: Sandboxes microVM parity receipt (12 of 12 episodes matched the local sandbox, 0 leaked sandboxes), a Model APIs baseline of meta-models/muse-spark-open, 120B scale-up audits and a decision-model guard benchmark; all scripts and receipts are in warden_v2_halo/baseten_partner/.
+- Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
+- OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families.
+- Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).
+- Hugging Face Jobs (1x H200 and cpu-xl): training and evaluation runs listed under Result.
+- Modal and Lovable are not used.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Rules read and accepted by: @DevMortimer, 2026-12-02

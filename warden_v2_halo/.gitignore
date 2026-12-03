@@ -1,0 +1,9 @@
+# Override Halo's root .gitignore `env/` virtualenv rule so warden_v2_halo/env/ stays tracked.
+!/env/
+!/env/**
+__pycache__/
+*.py[cod]
+trained_ab/
+trained_ab_v2/
+*.safetensors
+.pytest_cache/
