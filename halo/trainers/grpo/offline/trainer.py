@@ -22,6 +22,7 @@ import torch
 import torch.nn.functional as F
 from peft import PeftConfig
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 from torch.utils.data import Dataset, IterableDataset
 from transformers import (
     BaseImageProcessor,
@@ -44,17 +45,25 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import env_flag
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
+from halo.model_loading.liger.cross_entropy import liger_cross_entropy
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
 from halo.models.introspection.context_window import is_bounded_length
+from halo.models.segment_markers import packing_isolation_is_measured, segment_markers_for
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
-from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin
+from halo.trainers.grpo.logprob_scoring import (
+    LogprobScoringMixin,
+    _completion_window,
+    _tp_gathered_output_head,
+)
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -77,6 +86,7 @@ from halo.trainers.grpo.offline.offline_rules import (
 )
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
+from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.metrics.world_metrics import WorldMetrics
 
 logger = logging.getLogger(__name__)
@@ -425,6 +435,9 @@ class OfflineGRPOTrainer(
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
         if self._scores_full_logits:
+            fast = self._fast_packed_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
+            if fast is not None:
+                return fast
             # +1 because the last logit (next-token pred) is excluded below.
             logits = model(
                 input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1
@@ -437,6 +450,65 @@ class OfflineGRPOTrainer(
         else:
             selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
+
+    def _fast_packed_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
+        """Pack non-pad tokens through the backbone and score only real completion tokens with fused Liger CE."""
+        if (
+            not input_ids.is_cuda
+            or logits_to_keep <= 0
+            or not env_flag("HALO_FAST_OFFLINE_GRPO", True)
+            or self._armed_completion_term is not None
+            or self._armed_candidate_ids is not None
+            or self.parallelism_config.is_tp_mode
+        ):
+            return None
+        unwrapped = self.accelerator.unwrap_model(model)
+        cfg = getattr(unwrapped, "config", None)
+        if not packing_isolation_is_measured(cfg) or _tp_gathered_output_head(unwrapped) is not None:
+            return None
+        batch_size = input_ids.size(0)
+        if batch_size > 1 and not is_document_isolating_attn_implementation(effective_attn_implementation(cfg)):
+            return None
+        return self._chunked_forward_redirection(
+            model, unwrapped, self._fast_packed_logps_impl, unwrapped, input_ids, attention_mask, logits_to_keep
+        )
+
+    def _fast_packed_logps_impl(self, unwrapped, input_ids, attention_mask, logits_to_keep):
+        head = self._head_projector(unwrapped)
+        t = head.transform
+        if head.adapters or t.logit_scale is not None or t.softcap is not None or t.vocab_size is not None:
+            return None
+        spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
+        widths = [max(n_comp, 1) for n_comp in n_comps]
+        batch_size = input_ids.size(0)
+        if batch_size > 1:
+            rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped.config))
+            hidden = self._packed_hidden_state(unwrapped, rows)
+            completion_ids = input_ids[:, -logits_to_keep:]
+            targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
+        else:
+            (lo, hi), width = spans[0], widths[0]
+            row_ids = input_ids if (lo == 0 and hi == input_ids.size(1)) else input_ids[:, lo:hi]
+            hidden = self._backbone_hidden_state(unwrapped, row_ids, None, width)[0]
+            targets = input_ids[0, -logits_to_keep:][:width]
+        h_in = t.scale_hidden(hidden)
+
+        def _score_chunk(
+            h_chunk: torch.Tensor, t_chunk: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None
+        ) -> torch.Tensor:
+            return -liger_cross_entropy(F.linear(h_chunk, weight, bias), t_chunk, reduction="none")
+
+        if targets.numel() <= 4096:
+            flat_logps = _score_chunk(h_in, targets, head.weight, head.bias)
+        else:
+            chunks = [
+                checkpoint(_score_chunk, hc, tc, head.weight, head.bias, use_reentrant=False)
+                for hc, tc in zip(h_in.split(2048), targets.split(2048), strict=True)
+            ]
+            flat_logps = torch.cat(chunks)
+        if batch_size == 1 and widths[0] == logits_to_keep:
+            return flat_logps.unsqueeze(0)
+        return _completion_window(flat_logps.split(widths), logits_to_keep)
 
     @property
     def _scores_full_logits(self) -> bool:
