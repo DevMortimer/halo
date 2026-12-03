@@ -1,0 +1,75 @@
+# Direct Offline GRPO: Warden-Omen v2 on gpt-oss-20b (ft-gpt-oss), no SFT stage.
+# Pre-scored White Circle rollouts (warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl), one H200, attention LoRA.
+# Launch (from the Halo repo root):
+#   halo launch grpo/offline warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml
+
+# --- Model (BF16 mirror, as Halo's gpt-oss offline example; attention-only adapter serves on openai/gpt-oss-20b) ---
+model_name_or_path: unsloth/gpt-oss-20b-BF16
+# Live frozen sinks: an adapter run needs a sink-carrying kernel, and on Hopper that is eager.
+reset_sinks: false
+attn_implementation: eager
+moe_balancing: none
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+expert_parallel_size: 1
+fp32_router: true
+
+# --- Dataset (overridden at launch with offline_grpo_wc_scored.jsonl) ---
+dataset:
+  - warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
+test_size: 0.05
+
+# --- LoRA (attention only: servable by vLLM on the original MXFP4 release) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Offline GRPO ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.04
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence lengths ---
+max_prompt_length: 2560
+max_completion_length: 4096
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-gptoss-20b-offline-grpo
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 5
+save_total_limit: 1
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

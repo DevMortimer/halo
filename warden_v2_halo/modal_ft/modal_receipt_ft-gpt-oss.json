@@ -1,0 +1,66 @@
+{
+  "receipt": "modal_h200_run",
+  "app_id": {
+    "train": [
+      "ap-rPbPgituZ92bveXFIP620B"
+    ],
+    "eval": [
+      "ap-HYkoyaG3hzx1ocb9KtVyxe"
+    ]
+  },
+  "gpu": "H200",
+  "track": "ft-gpt-oss",
+  "train": {
+    "rc": 0,
+    "wall_seconds": 251.5,
+    "adapter_bytes": 59862132,
+    "adapter_files": [
+      "README.md",
+      "adapter_config.json",
+      "adapter_model.safetensors",
+      "chat_template.jinja",
+      "scheduler.pt",
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "trainer_state.json",
+      "training_provenance.json"
+    ]
+  },
+  "eval": {
+    "server_healthy_seconds": 260.2,
+    "eval_wall_seconds": 786.0,
+    "steps": [
+      {
+        "label": "base",
+        "rc": 0,
+        "seconds": 219.0,
+        "json": "/mnt/halo/ft14/ft-gpt-oss/results/ft-gpt-oss_base_vllm_3seed.json"
+      },
+      {
+        "label": "trained",
+        "rc": 0,
+        "seconds": 262.4,
+        "json": "/mnt/halo/ft14/ft-gpt-oss/results/ft-gpt-oss_trained_vllm_3seed.json"
+      },
+      {
+        "label": "gsm8k_base",
+        "rc": 0,
+        "seconds": 18.4,
+        "json": "/mnt/halo/ft14/ft-gpt-oss/results/ft-gpt-oss_base_gsm8k_200.json"
+      },
+      {
+        "label": "gsm8k_trained",
+        "rc": 0,
+        "seconds": 20.9,
+        "json": "/mnt/halo/ft14/ft-gpt-oss/results/ft-gpt-oss_trained_gsm8k_200.json"
+      },
+      {
+        "label": "ab",
+        "rc": 0,
+        "json": "/mnt/halo/ft14/ft-gpt-oss/results/ft-gpt-oss_ab_vllm_3seed.json"
+      }
+    ]
+  },
+  "billing_before": "Metered Cost:                6.07  \n    Ephemeral Apps:            5.95  \n    Network Egress:            0.12  \n  Network Egress Allowance:   -0.12  \n  Credits:                    -5.95  \n  Billed Cost:                $0.00",
+  "billing_after": "Metered Cost:                14.49  \n    Ephemeral Apps:            14.18  \n    Network Egress:             0.31  \n  Credits:                    -14.18  \n  Network Egress Allowance:    -0.31  \n  Billed Cost:                 $0.00"
+}
