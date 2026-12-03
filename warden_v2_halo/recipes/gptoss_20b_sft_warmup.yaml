@@ -1,0 +1,77 @@
+# Stage 1 SFT Warmup: Warden-Omen v2 on openai/gpt-oss-20b (LoRA r=64, 1-2x B200/H200)
+# Follows Halo's GPT-OSS constraints (agent-docs/models/gpt-oss.md):
+#   - reset_sinks: false keeps pretrained attention sinks live and frozen for Stage 2 RL parity
+#   - attn_implementation: flash_attention_4 carries live sinks on Blackwell
+#     (on Hopper pass --attn_implementation=eager and --packing=false)
+#   - chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja with assistant_message_template
+#     "<|start|>assistant" trains tool-calling turns through <|call|> and final turns through <|return|>
+# Launch (from Halo repo root):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch sft warden_v2_halo/recipes/gptoss_20b_sft_warmup.yaml
+
+# --- Model ---
+model_name_or_path: openai/gpt-oss-20b
+attn_implementation: flash_attention_4
+reset_sinks: false
+moe_balancing: none
+chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
+
+# --- Parallelism (1-2 GPUs at EP1) ---
+expert_parallel_size: 1
+
+# --- Dataset ---
+dataset:
+  - warden_v2_halo/data_live/sft_train.jsonl
+conversation_field: messages
+train_on_completions_only: true
+test_size: 0.05
+
+# --- LoRA (r=64, attention + MoE experts, folded into full BF16 checkpoint on save) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_up_proj
+  - down_proj
+merge_expert_lora_on_save: true
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 2.0
+learning_rate: 5.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 16
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+fp32_grad_reduce: true
+
+# --- Sequence Length & Packing ---
+max_length: 8192
+packing: true
+
+# --- Output ---
+output_dir: checkpoints/warden-v2-gptoss-20b-sft-lora
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 100
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 4

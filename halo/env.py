@@ -181,3 +181,11 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+DEFAULT_WARDEN_ENV_MODULE = "warden_v2_halo.env.warden_swe_env"
+
+
+def warden_env_module() -> str:
+    """Dotted Python module exporting ``WardenSweEnvironment`` for ``environment_type: warden_swe``."""
+    return (env_str("HALO_WARDEN_ENV_MODULE") or "").strip() or DEFAULT_WARDEN_ENV_MODULE

@@ -1,0 +1,51 @@
+{
+  "track": "ft-gemma",
+  "model_id": "google/gemma-4-26B-A4B-it",
+  "family": "gemma4",
+  "adapter_name": "ft-gemma_sft_grpo_v3",
+  "dataset": "openai/gsm8k",
+  "split": "test[:200]",
+  "base": {
+    "n_items": 200,
+    "correct": 188,
+    "accuracy": 0.94,
+    "ci95": [
+      0.8981,
+      0.9653
+    ],
+    "mean_completion_tokens": 319.2,
+    "parse_sources": {
+      "hash": 188,
+      "boxed": 0,
+      "last_num": 12,
+      "none": 0
+    },
+    "wall_seconds": 271.6
+  },
+  "trained": {
+    "n_items": 200,
+    "correct": 192,
+    "accuracy": 0.96,
+    "ci95": [
+      0.9231,
+      0.9796
+    ],
+    "mean_completion_tokens": 291.4,
+    "parse_sources": {
+      "hash": 195,
+      "boxed": 0,
+      "last_num": 5,
+      "none": 0
+    },
+    "wall_seconds": 216.2
+  },
+  "delta_accuracy": 0.02,
+  "delta_correct": 4,
+  "retained_ratio": 1.0213,
+  "contingency": {
+    "both_correct": 188,
+    "base_only": 0,
+    "trained_only": 4,
+    "both_wrong": 8
+  }
+}
