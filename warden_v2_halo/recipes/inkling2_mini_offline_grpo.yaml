@@ -1,30 +1,14 @@
-# Stage 2 Offline GRPO: Warden-Omen v2 on Inkling-2-Mini (LoRA r=16, 1-2x H200/B200/B300)
-# Inkling-2-Mini refuses both full-weight push and adapter sync in online/environmental GRPO
-# (agent-docs/models/inkling2.md#inkling-2-mini), so Stage 2 runs Halo Offline GRPO over
-# pre-scored WardenSweEnvironment + White Circle view=full rollouts sampled from
-# warden_v2_halo/data_live/rl_prompts_env.jsonl (zero rollout server required).
-# Launch (from Halo repo root, after Stage 1 SFT and offline rollout scoring):
-#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
-#     halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -n 2
-
-# --- Model ---
 model_name_or_path: thinkingmachines/Inkling-2-Mini
-pad_token: "<|endoftext|>"
+pad_token: <|endoftext|>
 moe_balancing: none
-
-# --- Dataset (offline rollouts scored from warden_v2_halo/data_live/rl_prompts_env.jsonl) ---
 dataset:
-  - warden_v2_halo/data_live/rl_prompts_env.jsonl
+- warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl
 test_size: 0.05
-
-# --- LoRA (text tower attention projections only) ---
 use_peft: true
-lora_r: 16
-lora_alpha: 32
+lora_r: 32
+lora_alpha: 64
 lora_dropout: 0.0
-lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
-
-# --- Offline GRPO Hyperparameters (chunked logprobs for 201k Inkling-2 vocab) ---
+lora_target_modules: .*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear
 use_chunked_grpo_logprobs: true
 loss_type: dapo
 kl_beta: 0.02
@@ -32,12 +16,8 @@ advantage_method: quantile_norm
 drop_degenerate_groups: true
 min_log_prob: -3.0
 initial_min_log_prob: -0.5
-
-# --- Sequence Lengths ---
 max_prompt_length: 2560
 max_completion_length: 4096
-
-# --- Training ---
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: 16
@@ -52,8 +32,6 @@ gradient_checkpointing_kwargs:
   use_reentrant: true
 remove_unused_columns: false
 dataloader_drop_last: true
-
-# --- Output ---
 output_dir: checkpoints/warden-v2-inkling2-mini-offline-grpo
 eval_strategy: steps
 eval_steps: 50
@@ -61,8 +39,6 @@ save_strategy: steps
 save_steps: 50
 save_total_limit: 2
 save_only_model: true
-
-# --- Logging ---
 logging_steps: 1
 logging_first_step: true
 report_to: none
