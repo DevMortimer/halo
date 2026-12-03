@@ -15,6 +15,7 @@ from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unp
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.kernels.gemma4_softcap_flce import gemma_softcap_flce_enabled, register_fused_softcap_flce
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
@@ -100,7 +101,8 @@ def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_label
     if skip_logits is None:
         skip_logits = model.training and has_labels
     transform = resolve_head_transform_spec(type(model)).transform(model.config)
-    if skip_logits and (transform.softcap is not None or transform.vocab_size is not None):
+    unsupported_softcap = transform.softcap is not None and not gemma_softcap_flce_enabled()
+    if skip_logits and (unsupported_softcap or transform.vocab_size is not None):
         raise ValueError(
             f"Liger fused_linear_cross_entropy cannot reproduce the head of {type(model).__name__} "
             f"({transform}): the fused loss contracts the hidden states with lm_head.weight directly, "
@@ -144,6 +146,40 @@ def _fused_causal_lm_loss(
     fused_hidden_states = transform.scale_hidden(hidden_states)
     if transform.logit_scale is not None:
         fused_hidden_states = fused_hidden_states * transform.logit_scale
+    if transform.softcap is not None and gemma_softcap_flce_enabled():
+        if shift_labels is None:
+            flat_hidden = fused_hidden_states[:, :-1, :].reshape(-1, fused_hidden_states.shape[-1])
+            flat_targets = labels[:, 1:].reshape(-1).to(flat_hidden.device)
+        else:
+            flat_hidden = fused_hidden_states.reshape(-1, fused_hidden_states.shape[-1])
+            flat_targets = shift_labels.reshape(-1).to(flat_hidden.device)
+        ignore_index = int(kwargs.get("ignore_index", LABEL_IGNORE_INDEX))
+        num_items_in_batch = kwargs.get("num_items_in_batch")
+        return_acc = bool(kwargs.get("return_token_accuracy", False))
+        reduction = "sum" if num_items_in_batch is not None else "mean"
+        loss, preds = register_fused_softcap_flce(
+            flat_hidden,
+            model.lm_head.weight,
+            flat_targets,
+            None,
+            softcap=transform.softcap,
+            ignore_index=ignore_index,
+            reduction=reduction,
+            return_predicted_tokens=return_acc,
+        )
+        if num_items_in_batch is not None:
+            denom = (
+                num_items_in_batch.to(device=loss.device, dtype=torch.float32)
+                if isinstance(num_items_in_batch, torch.Tensor)
+                else float(num_items_in_batch)
+            )
+            loss = loss / denom
+        token_accuracy = None
+        if return_acc and preds is not None:
+            valid = flat_targets != ignore_index
+            valid_n = valid.sum().clamp_min(1)
+            token_accuracy = ((preds == flat_targets) & valid).sum().float() / valid_n.float()
+        return loss, token_accuracy
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,
         lm_head_weight=model.lm_head.weight,
@@ -254,6 +290,18 @@ def fused_head_ce_sum(
     fused_hidden = transform.scale_hidden(hidden)
     if transform.logit_scale is not None:
         fused_hidden = fused_hidden * transform.logit_scale
+    if transform.softcap is not None and fused_hidden.is_cuda and gemma_softcap_flce_enabled():
+        loss, predicted = register_fused_softcap_flce(
+            fused_hidden,
+            weight,
+            targets,
+            bias,
+            softcap=transform.softcap,
+            ignore_index=LABEL_IGNORE_INDEX,
+            reduction="sum",
+            return_predicted_tokens=True,
+        )
+        return loss, predicted
     result = liger_fused_linear_cross_entropy(
         fused_hidden,
         weight,

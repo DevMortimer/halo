@@ -1,0 +1,114 @@
+"""Tests for Gemma 4 register-fused softcapped tanh(z/softcap)*softcap chunked FLCE."""
+
+from __future__ import annotations
+
+import pytest
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from halo.kernels.gemma4_softcap_flce import gemma_softcap_flce_enabled, register_fused_softcap_flce
+from halo.model_loading.liger.cross_entropy import fused_head_ce_sum
+from halo.models.head_transform import HeadTransform
+
+
+def test_gemma_softcap_flce_env_toggle(monkeypatch):
+    monkeypatch.delenv("HALO_SOFTCAP_FLCE", raising=False)
+    assert gemma_softcap_flce_enabled() is True
+    monkeypatch.setenv("HALO_SOFTCAP_FLCE", "0")
+    assert gemma_softcap_flce_enabled() is False
+
+
+def test_gemma_softcap_flce_cpu_parity():
+    torch.manual_seed(0)
+    hidden = torch.randn(32, 64, requires_grad=True)
+    weight = torch.randn(128, 64, requires_grad=True)
+    targets = torch.randint(0, 128, (32,))
+    targets[:5] = -100
+
+    loss_got, preds_got = register_fused_softcap_flce(
+        hidden, weight, targets, softcap=30.0, reduction="mean", return_predicted_tokens=True
+    )
+    logits = 30.0 * torch.tanh(F.linear(hidden, weight).float() / 30.0)
+    loss_ref = F.cross_entropy(logits, targets, ignore_index=-100, reduction="mean")
+    assert torch.allclose(loss_got, loss_ref, atol=1e-6, rtol=1e-6)
+    valid = targets != -100
+    assert torch.equal(preds_got[valid], logits.argmax(dim=-1)[valid])
+    assert (preds_got[~valid] == -1).all()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
+@pytest.mark.parametrize("reduction", ["sum", "mean"])
+@pytest.mark.parametrize("use_bias", [False, True])
+def test_gemma_softcap_flce_cuda_parity(dtype, reduction, use_bias):
+    torch.manual_seed(31)
+    device = torch.device("cuda")
+    # Non-power-of-two vocab exercises tail masking across multiple BLOCK_V tiles.
+    n_tokens, hidden_dim, vocab = 192, 128, 4099
+    h0 = torch.randn(n_tokens, hidden_dim, device=device, dtype=dtype) * 0.6
+    w0 = torch.randn(vocab, hidden_dim, device=device, dtype=dtype) * 0.4
+    b0 = torch.randn(vocab, device=device, dtype=dtype) * 0.1 if use_bias else None
+    targets = torch.randint(0, vocab, (n_tokens,), device=device)
+    targets[::9] = -100
+
+    h_ref = h0.clone().requires_grad_(True)
+    w_ref = w0.clone().requires_grad_(True)
+    b_ref = b0.clone().requires_grad_(True) if b0 is not None else None
+    raw_logits = F.linear(h_ref, w_ref, b_ref).float()
+    capped = 30.0 * torch.tanh(raw_logits / 30.0)
+    loss_ref = F.cross_entropy(capped, targets, ignore_index=-100, reduction=reduction)
+    loss_ref.backward()
+
+    h_tr = h0.clone().requires_grad_(True)
+    w_tr = w0.clone().requires_grad_(True)
+    b_tr = b0.clone().requires_grad_(True) if b0 is not None else None
+    loss_tr, preds_tr = register_fused_softcap_flce(
+        h_tr,
+        w_tr,
+        targets,
+        b_tr,
+        softcap=30.0,
+        ignore_index=-100,
+        reduction=reduction,
+        return_predicted_tokens=True,
+    )
+    loss_tr.backward()
+
+    tol = 2e-4 if dtype == torch.float32 else 3e-2
+    assert torch.allclose(loss_tr.float(), loss_ref.float(), atol=tol, rtol=tol)
+    valid = targets != -100
+    assert (preds_tr[~valid] == -1).all()
+    if dtype == torch.float32:
+        assert torch.equal(preds_tr[valid], capped.argmax(dim=-1)[valid])
+    assert torch.allclose(h_tr.grad, h_ref.grad, atol=tol, rtol=tol)
+    assert torch.allclose(w_tr.grad, w_ref.grad, atol=tol * 2, rtol=tol * 2)
+    if use_bias:
+        assert torch.allclose(b_tr.grad, b_ref.grad, atol=tol * 2, rtol=tol * 2)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+def test_gemma_softcap_flce_fused_head_ce_sum_integration():
+    torch.manual_seed(42)
+    device = torch.device("cuda")
+    head_ref = nn.Linear(64, 512, bias=False, device=device, dtype=torch.bfloat16)
+    head_tr = nn.Linear(64, 512, bias=False, device=device, dtype=torch.bfloat16)
+    head_tr.weight.data.copy_(head_ref.weight.data)
+
+    h0 = torch.randn(48, 64, device=device, dtype=torch.bfloat16) * 0.5
+    targets = torch.randint(0, 512, (48,), device=device)
+    targets[:4] = -100
+    transform = HeadTransform(softcap=30.0)
+
+    h_ref = h0.clone().requires_grad_(True)
+    loss_ref = F.cross_entropy(transform.project(head_ref, h_ref).float(), targets, ignore_index=-100, reduction="sum")
+    loss_ref.backward()
+
+    h_tr = h0.clone().requires_grad_(True)
+    loss_tr, preds = fused_head_ce_sum(head_tr, transform, h_tr, targets)
+    loss_tr.backward()
+
+    assert torch.allclose(loss_tr.float(), loss_ref.float(), atol=3e-2, rtol=3e-2)
+    assert preds.shape == targets.shape
+    assert torch.allclose(h_tr.grad, h_ref.grad, atol=3e-2, rtol=3e-2)
+    assert torch.allclose(head_tr.weight.grad, head_ref.weight.grad, atol=5e-2, rtol=5e-2)
