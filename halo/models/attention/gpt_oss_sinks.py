@@ -12,6 +12,7 @@ import torch
 from transformers import AutoConfig, AutoModelForCausalLM, PreTrainedModel
 from transformers.models.gpt_oss.modeling_gpt_oss import GptOssPreTrainedModel
 
+from halo.kernels.gpt_oss_sink_rescale import fused_sink_rescale
 from halo.models.attention.fa4_entry_points import install_fa4_entry_point_wrapper
 from halo.models.introspection.config_access import text_config
 from halo.models.introspection.model_classes import mapped_model_class
@@ -177,12 +178,8 @@ def _sink_trains(sink) -> bool:
 
 
 def _rescale(out, lse, sink, head_dim: int):
-    # The fp32 gate multiplies the bf16 ``out`` under promotion, so autograd saves the kernel's own
-    # output plus a [heads, tokens] gate rather than an fp32 copy. The lse returned is the sinked one.
-    sink = sink.float().reshape([-1 if d == head_dim else 1 for d in range(lse.dim())])
-    gate = torch.sigmoid(lse - sink)
-    out = (out * gate.movedim(head_dim, -1).unsqueeze(-1)).to(out.dtype)
-    return out, torch.logaddexp(lse, sink)
+    # Fused Triton kernel avoids promoting full bf16 ``out`` to fp32 and saving an extra gate tensor.
+    return fused_sink_rescale(out, lse, sink, head_dim)
 
 
 def _with_sink_grad(fn, varlen: bool):
