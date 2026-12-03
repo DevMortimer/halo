@@ -22,6 +22,7 @@ from halo.data.collators.collator_rules import reject_unpackable_family
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS
 from halo.data.pipeline.coordinated_map import dataset_num_proc_override, ensure_cache_dir, scratch_dataset_maps
 from halo.data.preprocessed.metadata import PreprocessingConfig
+from halo.data.preprocessed.native_engine import load_native_text_tokenizer
 from halo.data.preprocessed.preparation import preprocess_dataset
 from halo.data.render_columns import reject_missing_render_column
 from halo.data.sources.loading import load_dataset_from_source, split_train_test
@@ -96,6 +97,31 @@ def _from_pretrained_local_first(loader_cls, model_name_or_path: str, *, trust_r
 
 def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
+    if (
+        config.mode == "text"
+        and config.tokenizer_backend == "hf"
+        and not config.train_on_completions_only
+        and not config.chat_template
+        and get_global_world_size() <= 1
+        and os.path.isdir(config.model_name_or_path)
+    ):
+
+        def _load_hf() -> PreTrainedTokenizer:
+            tok = _from_pretrained_local_first(
+                AutoTokenizer, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+            )
+            apply_tokenizer_overrides(tok, config)
+            return tok
+
+        native_tok = load_native_text_tokenizer(config.model_name_or_path, _load_hf)
+        if native_tok is not None:
+            apply_tokenizer_overrides(native_tok, config)
+            if config.eos_token is None or native_tok.eos_token_id is not None:
+                logger.info(f"Tokenizer vocab size: {len(native_tok)}")
+                logger.info(f"Pad token: {native_tok.pad_token}")
+                logger.info(f"EOS token: {native_tok.eos_token}")
+                return native_tok
+
     prewarm = (
         prewarm_gigatoken_from_dir(config.model_name_or_path)
         if config.mode == "text" and not config.train_on_completions_only and get_global_world_size() <= 1
