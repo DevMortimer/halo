@@ -7,6 +7,7 @@ import logging
 import os
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from accelerate import PartialState
@@ -28,7 +29,9 @@ from halo.data.sources.paths import EVAL_SPLIT_NAMES, METADATA_FILE, parse_datas
 from halo.data.sources.s3_client import S3Client
 from halo.data.vlm_render import apply_image_pixel_bounds
 from halo.hardware import available_cpu_count
+from halo.model_loading.tokenizer_backend import attach_prewarmed_gigatoken, prewarm_gigatoken_from_dir
 from halo.model_loading.tokenizer_setup import adopt_tokenizer_chat_template, resolve_tokenizer, set_run_chat_template
+from halo.runtime.ranks import get_global_world_size
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +84,28 @@ def apply_tokenizer_overrides(tokenizer, config: PreprocessingConfig) -> None:
         tokenizer.pad_token = tokenizer.eos_token
 
 
+def _from_pretrained_local_first(loader_cls, model_name_or_path: str, *, trust_remote_code: bool):
+    """Avoid redundant Hub ETag round-trips when model config/tokenizer files are already in local HF cache."""
+    try:
+        return loader_cls.from_pretrained(
+            model_name_or_path, trust_remote_code=trust_remote_code, local_files_only=True
+        )
+    except (OSError, TypeError):
+        return loader_cls.from_pretrained(model_name_or_path, trust_remote_code=trust_remote_code)
+
+
 def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
     logger.info(f"Loading tokenizer from {config.model_name_or_path}")
-    tokenizer = AutoTokenizer.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+    prewarm = (
+        prewarm_gigatoken_from_dir(config.model_name_or_path)
+        if config.mode == "text" and not config.train_on_completions_only and get_global_world_size() <= 1
+        else None
+    )
+    tokenizer = _from_pretrained_local_first(
+        AutoTokenizer, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+    )
     apply_tokenizer_overrides(tokenizer, config)
+    attach_prewarmed_gigatoken(tokenizer, prewarm)
 
     logger.info(f"Tokenizer vocab size: {len(tokenizer)}")
     logger.info(f"Pad token: {tokenizer.pad_token}")
@@ -95,7 +116,9 @@ def load_tokenizer(config: PreprocessingConfig) -> PreTrainedTokenizer:
 
 def load_vlm_processor(config: PreprocessingConfig):
     logger.info(f"Loading VLM processor from {config.model_name_or_path}")
-    processor = AutoProcessor.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+    processor = _from_pretrained_local_first(
+        AutoProcessor, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+    )
     apply_image_pixel_bounds(processor, config.min_pixels, config.max_pixels)
     tokenizer = resolve_tokenizer(processor)
     apply_tokenizer_overrides(tokenizer, config)
@@ -300,7 +323,9 @@ def run_dataset_preparation(args: PrepareDatasetArguments, config: Preprocessing
     if args.allow_cross_document_linear_attention and not config.pack_sequences:
         raise ValueError("--allow_cross_document_linear_attention needs --pack_sequences: only packed rows cross.")
     if config.pack_sequences:
-        hf_config = AutoConfig.from_pretrained(config.model_name_or_path, trust_remote_code=config.trust_remote_code)
+        hf_config = _from_pretrained_local_first(
+            AutoConfig, config.model_name_or_path, trust_remote_code=config.trust_remote_code
+        )
         reject_unpackable_family(
             hf_config,
             allow_cross_document_linear_attention=args.allow_cross_document_linear_attention,
@@ -344,8 +369,18 @@ def run_dataset_preparation(args: PrepareDatasetArguments, config: Preprocessing
             staged = stage_local_output(destination, args.overwrite)
         else:
             staged = stage_remote_output(output_type, output_key, scratch, args)
-        tokenizer_or_processor = load_vlm_processor(config) if config.is_vlm else load_tokenizer(config)
-        dataset = load_input_dataset(args)
+        if not config.is_vlm and get_global_world_size() <= 1:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                data_future = pool.submit(load_input_dataset, args)
+                try:
+                    tokenizer_or_processor = load_tokenizer(config)
+                except BaseException:
+                    data_future.cancel()
+                    raise
+                dataset = data_future.result()
+        else:
+            tokenizer_or_processor = load_vlm_processor(config) if config.is_vlm else load_tokenizer(config)
+            dataset = load_input_dataset(args)
         require_declared_columns(dataset, config, args.input)
         try:
             bake(dataset, tokenizer_or_processor, config, staged, scratch)

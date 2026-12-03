@@ -1,10 +1,17 @@
 """Offline tokenization of a corpus: text and VLM rows to input_ids, attention_mask and baked labels."""
 
 import functools
+import hashlib
 import logging
+import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
+import pyarrow.compute as pc
+import tokenizers
 import torch
 from datasets import Dataset, Features
 from jinja2 import TemplateError
@@ -22,6 +29,7 @@ from halo.data.completion_spans import (
 )
 from halo.data.conversation import TEMPLATE_COLUMN_KNOBS, reject_unsupported_media_parts, resolve_json_value
 from halo.data.pipeline.coordinated_map import coordinated_filter, coordinated_map, resolve_map_num_proc
+from halo.data.pipeline.map_cache_key import _tokenizer_content_sig, carry_cache_key, rank_stable_dataset_id
 from halo.data.pipeline.rejected_rows import is_valid_example, report_rejected_rows
 from halo.data.pipeline.text_rows import build_chat_row_processor, build_text_row_processor, text_render_kwargs
 from halo.data.pipeline.vlm_rows import build_vlm_history
@@ -36,12 +44,23 @@ from halo.data.vlm_render import (
 )
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.model_loading.model_preparation import find_generation_config
-from halo.model_loading.tokenizer_backend import install_processor_backend, resolve_tokenizer_backend
+from halo.model_loading.tokenizer_backend import (
+    GigatokenTokenizerProxy,
+    install_processor_backend,
+    resolve_tokenizer_backend,
+    resolve_verified_gigatoken,
+)
 from halo.model_loading.tokenizer_setup import (
     record_special_token_id,
     reject_unrendered_reasoning_effort,
     resolve_tokenizer,
 )
+from halo.runtime.ranks import get_global_world_size
+
+try:
+    import awkward as ak
+except ImportError:
+    ak = None
 
 logger = logging.getLogger(__name__)
 
@@ -214,6 +233,323 @@ def _bake_labels(
     )
 
 
+def _arrow_table(dataset: Dataset) -> pa.Table:
+    """Underlying Arrow table in logical dataset row order, honoring ``_indices`` from select/shuffle/split."""
+    table = dataset.data.table
+    if dataset._indices is not None:
+        table = table.take(dataset._indices.column(0).combine_chunks())
+    return table
+
+
+def _lock_free_bpe_backend(backend: Any) -> Any:
+    """Disable Rust BPE's shared RwLock word cache so multi-threaded ``encode_batch_fast`` scales without lock convoys."""
+    raw = backend.to_str()
+    idx = raw.find('"model":{')
+    if idx < 0:
+        return backend
+    head = raw[idx : idx + 256]
+    if '"type":"BPE"' not in head:
+        return backend
+    if '"cache_capacity":' in head:
+        patched_head = re.sub(r'"cache_capacity":\s*(?:null|\d+)', '"cache_capacity":0', head, count=1)
+    elif '"type":"BPE",' in head:
+        patched_head = head.replace('"type":"BPE",', '"type":"BPE","cache_capacity":0,', 1)
+    else:
+        return backend
+    try:
+        return tokenizers.Tokenizer.from_str(raw[:idx] + patched_head + raw[idx + 256 :])
+    except Exception:
+        return backend
+
+
+def _sample_nonempty_texts(text_col: pa.ChunkedArray, limit: int = 4) -> list[str]:
+    """Up to ``limit`` non-empty strings spread across ``text_col`` for backend equivalence verification."""
+    n = len(text_col)
+    if n == 0:
+        return []
+    probes = [0, n // 3, (2 * n) // 3, n - 1]
+    seen: set[int] = set()
+    samples: list[str] = []
+    for idx in probes:
+        if idx in seen or idx < 0 or idx >= n:
+            continue
+        seen.add(idx)
+        val = text_col[idx].as_py()
+        if isinstance(val, str) and val:
+            samples.append(val[:4096])
+            if len(samples) >= limit:
+                break
+    return samples
+
+
+def _arrow_chunk_to_gigatoken_input(chunk: pa.Array) -> Any | None:
+    """Filter null/empty rows in Arrow and expose non-empty UTF-8 buffers zero-copy as an Awkward string array."""
+    arr = chunk
+    if arr.null_count > 0:
+        arr = pc.filter(arr, pc.is_valid(arr))
+    if len(arr) == 0:
+        return None
+    bufs = arr.buffers()
+    off_dtype = np.int64 if pa.types.is_large_string(arr.type) else np.int32
+    raw_offs = np.frombuffer(bufs[1], dtype=off_dtype)
+    if arr.offset != 0 or len(raw_offs) != len(arr) + 1:
+        raw_offs = raw_offs[arr.offset : arr.offset + len(arr) + 1]
+    if np.any(np.diff(raw_offs) == 0):
+        arr = pc.filter(arr, pc.greater(pc.utf8_length(arr), 0))
+        if len(arr) == 0:
+            return None
+        bufs = arr.buffers()
+        raw_offs = np.frombuffer(bufs[1], dtype=off_dtype)
+        if arr.offset != 0 or len(raw_offs) != len(arr) + 1:
+            raw_offs = raw_offs[arr.offset : arr.offset + len(arr) + 1]
+    if ak is None:
+        return arr.to_pylist()
+    raw_offs_i64 = np.ascontiguousarray(raw_offs, dtype=np.int64)
+    raw_data = np.frombuffer(bufs[2], dtype=np.uint8)
+    return ak.Array(
+        ak.contents.ListOffsetArray(
+            ak.index.Index64(raw_offs_i64),
+            ak.contents.NumpyArray(raw_data, parameters={"__array__": "char"}),
+            parameters={"__array__": "string"},
+        )
+    )
+
+
+def _ak_ids_to_arrow(
+    ak_ids: Any,
+    *,
+    eos_id: int | None,
+    add_eos: bool,
+    cap: int | None,
+    emit_mask: bool,
+    workers: int,
+) -> pa.Table | None:
+    """Convert gigatoken's awkward ``ListOffsetArray`` into an Arrow ``int32`` table with optional EOS and truncation."""
+    layout = ak_ids.layout
+    offsets = np.asarray(layout.offsets.data, dtype=np.int64)
+    raw_vals = np.asarray(layout.content.data)
+    values = raw_vals.view(np.int32) if raw_vals.dtype == np.uint32 else raw_vals.astype(np.int32, copy=False)
+    n = len(offsets) - 1
+    if n == 0:
+        return None
+    lens = np.diff(offsets)
+
+    if add_eos and (cap is None or int(lens.max()) <= cap):
+        new_offsets = offsets + np.arange(n + 1, dtype=np.int64)
+        total_out = int(new_offsets[-1])
+        out = np.empty(total_out, dtype=np.int32)
+        n_threads = max(1, min(workers, n // 512)) if workers > 1 else 1
+        step = (n + n_threads - 1) // n_threads
+
+        def _scatter_eos(tid: int) -> None:
+            r0 = tid * step
+            r1 = min(r0 + step, n)
+            if r0 >= r1:
+                return
+            src0, src1 = int(offsets[r0]), int(offsets[r1])
+            dst0, dst1 = int(new_offsets[r0]), int(new_offsets[r1])
+            sub_out = out[dst0:dst1]
+            sub_eos = new_offsets[r0 + 1 : r1 + 1] - 1 - dst0
+            mask = np.ones(dst1 - dst0, dtype=bool)
+            mask[sub_eos] = False
+            sub_out[sub_eos] = eos_id
+            sub_out[mask] = values[src0:src1]
+
+        if n_threads > 1:
+            with ThreadPoolExecutor(max_workers=n_threads) as pool:
+                list(pool.map(_scatter_eos, range(n_threads)))
+        else:
+            _scatter_eos(0)
+    elif not add_eos and cap is None and int(lens.min()) > 0:
+        new_offsets = offsets
+        out = values
+        total_out = len(values)
+    else:
+        kept_lens = np.minimum(lens, cap) if cap is not None else lens
+        if add_eos:
+            valid_idx = np.arange(n, dtype=np.int64)
+            row_out = kept_lens + 1
+        else:
+            valid_idx = np.flatnonzero(kept_lens > 0)
+            if len(valid_idx) == 0:
+                return None
+            row_out = kept_lens[valid_idx]
+        m = len(valid_idx)
+        new_offsets = np.empty(m + 1, dtype=np.int64)
+        new_offsets[0] = 0
+        np.cumsum(row_out, out=new_offsets[1:])
+        total_out = int(new_offsets[-1])
+        out = np.empty(total_out, dtype=np.int32)
+        for out_i, src_i in enumerate(valid_idx):
+            k = int(kept_lens[src_i])
+            s0 = int(offsets[src_i])
+            d0 = int(new_offsets[out_i])
+            if k > 0:
+                out[d0 : d0 + k] = values[s0 : s0 + k]
+            if add_eos:
+                out[d0 + k] = eos_id
+
+    use_large = total_out >= (1 << 31)
+    list_cls = pa.LargeListArray if use_large else pa.ListArray
+    off_arr = pa.array(new_offsets if use_large else new_offsets.astype(np.int32, copy=False))
+    ids_arr = list_cls.from_arrays(off_arr, pa.array(out))
+    if not emit_mask:
+        return pa.table({"input_ids": ids_arr})
+    mask_arr = list_cls.from_arrays(off_arr, pa.array(np.ones(total_out, dtype=np.int8)))
+    return pa.table({"input_ids": ids_arr, "attention_mask": mask_arr})
+
+
+def _encode_text_column_gigatoken(
+    text_col: pa.ChunkedArray,
+    gt: Any,
+    *,
+    eos_id: int | None,
+    add_eos: bool,
+    cap: int | None,
+    emit_mask: bool,
+    workers: int,
+) -> list[pa.Table]:
+    """Encode every string chunk of ``text_col`` via gigatoken's Rust parallel bulk encoder."""
+    tables: list[pa.Table] = []
+    for chunk in text_col.chunks:
+        gt_in = _arrow_chunk_to_gigatoken_input(chunk)
+        if gt_in is None:
+            continue
+        ak_ids = gt.encode_batch(gt_in, parallel=(workers > 1))
+        tbl = _ak_ids_to_arrow(ak_ids, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers)
+        if tbl is not None:
+            tables.append(tbl)
+    return tables
+
+
+def _encode_text_column_hf(
+    text_col: pa.ChunkedArray,
+    backend: Any,
+    *,
+    eos_id: int | None,
+    add_eos: bool,
+    cap: int | None,
+    emit_mask: bool,
+    workers: int,
+) -> list[pa.Table]:
+    """Fallback multi-threaded GIL-free Rust ``encode_batch_fast`` from Arrow strings to ``int32`` Arrow lists."""
+    n_rows = len(text_col)
+    if workers > 1 and n_rows >= 512:
+        backend = _lock_free_bpe_backend(backend)
+    no_nulls = text_col.null_count == 0
+    n_chunks = max(1, workers * 8) if workers > 1 else 1
+    chunk_size = max(32, (n_rows + n_chunks - 1) // n_chunks)
+    ranges = [(s, min(s + chunk_size, n_rows)) for s in range(0, n_rows, chunk_size)]
+
+    def _encode_chunk(bounds: tuple[int, int]) -> pa.Table | None:
+        start, end = bounds
+        raw = text_col.slice(start, end - start).to_pylist()
+        texts = [s for s in raw if s] if no_nulls else [s for s in raw if isinstance(s, str) and s]
+        if not texts:
+            return None
+        encodings = backend.encode_batch_fast(texts, add_special_tokens=False)
+        if add_eos:
+            if cap is None:
+                rows_ids = []
+                append_row = rows_ids.append
+                for enc in encodings:
+                    ids = enc.ids
+                    ids.append(eos_id)
+                    append_row(ids)
+            else:
+                rows_ids = [enc.ids[:cap] + [eos_id] for enc in encodings]
+        else:
+            if cap is None:
+                rows_ids = [ids for enc in encodings if (ids := enc.ids)]
+            else:
+                rows_ids = [ids[:cap] for enc in encodings if (ids := enc.ids)]
+        if not rows_ids:
+            return None
+        ids_arr = pa.array(rows_ids, type=pa.list_(pa.int32()))
+        if not emit_mask:
+            return pa.table({"input_ids": ids_arr})
+        total_toks = int(ids_arr.offsets[-1].as_py())
+        mask_arr = pa.ListArray.from_arrays(ids_arr.offsets, pa.array(np.ones(total_toks, dtype=np.int8)))
+        return pa.table({"input_ids": ids_arr, "attention_mask": mask_arr})
+
+    if workers > 1 and len(ranges) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return [tbl for tbl in pool.map(_encode_chunk, ranges) if tbl is not None]
+    return [tbl for tbl in (_encode_chunk(r) for r in ranges) if tbl is not None]
+
+
+def _tokenize_text_fast(
+    dataset: Dataset,
+    tokenizer: PreTrainedTokenizer,
+    config: PreprocessingConfig,
+    split_name: str,
+) -> Dataset:
+    """Fast raw-text tokenization directly from Arrow strings to ``int32`` Arrow lists with verified gigatoken or HF."""
+    n_rows = len(dataset)
+    emit_mask = not config.pack_sequences
+    if n_rows == 0:
+        cols = {"input_ids": pa.array([], type=pa.list_(pa.int32()))}
+        if emit_mask:
+            cols["attention_mask"] = pa.array([], type=pa.list_(pa.int8()))
+        fp = hashlib.md5(f"fast_text_empty:{rank_stable_dataset_id(dataset)}:{split_name}".encode()).hexdigest()[:16]
+        return carry_cache_key(dataset, Dataset(pa.table(cols), fingerprint=fp), f"fast_text_tok_{split_name}_{fp}")
+
+    if config.text_field not in dataset.column_names:
+        raise ValueError(
+            f"Every example in the '{split_name}' split was dropped during tokenization "
+            f"({n_rows} \u2192 0). The usual cause is a wrong field name (check conversation_field / text_field) or an "
+            f"assistant_message_template that does not match the rendered assistant turn, "
+            f"not max_length={config.max_length}. Inspect one raw example against the config."
+        )
+
+    workers = resolve_map_num_proc(config.num_proc)
+    eos_id = tokenizer.eos_token_id
+    add_eos = config.append_eos and eos_id is not None
+    truncate = not config.pack_sequences
+    cap = max(0, config.max_length - 1 if add_eos else config.max_length) if truncate else None
+
+    logger.info(f"[map operation (tokenizing {split_name})] Main (rank 0)...")
+    text_col = _arrow_table(dataset).column(config.text_field)
+    is_string_col = pa.types.is_string(text_col.type) or pa.types.is_large_string(text_col.type)
+    gt = resolve_verified_gigatoken(tokenizer, _sample_nonempty_texts(text_col)) if is_string_col else None
+    if gt is not None:
+        tables = _encode_text_column_gigatoken(
+            text_col, gt, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers
+        )
+    else:
+        hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
+        tables = _encode_text_column_hf(
+            text_col,
+            hf_tok.backend_tokenizer,
+            eos_id=eos_id,
+            add_eos=add_eos,
+            cap=cap,
+            emit_mask=emit_mask,
+            workers=workers,
+        )
+
+    if not tables:
+        raise ValueError(
+            f"Every example in the '{split_name}' split was dropped during tokenization "
+            f"({n_rows} \u2192 0). The usual cause is a wrong field name (check conversation_field / text_field) or an "
+            f"assistant_message_template that does not match the rendered assistant turn, "
+            f"not max_length={config.max_length}. Inspect one raw example against the config."
+        )
+
+    out_table = pa.concat_tables(tables)
+    logger.info(f"[map operation (tokenizing {split_name})] Main (rank 0) completed")
+    report_rejected_rows(
+        n_rows, out_table.num_rows, f"tokenization of '{split_name}' (rows over max_length={config.max_length})"
+    )
+    tok_name = getattr(tokenizer, "name_or_path", "")
+    fp_raw = (
+        f"fast_text:{rank_stable_dataset_id(dataset)}:{config.text_field}:{tok_name}:{_tokenizer_content_sig(tokenizer)}"
+        f":{eos_id}:{add_eos}:{cap}:{emit_mask}:{split_name}:{out_table.num_rows}"
+    )
+    fp = hashlib.md5(fp_raw.encode()).hexdigest()[:16]
+    return carry_cache_key(dataset, Dataset(out_table, fingerprint=fp), f"fast_text_tok_{split_name}_{fp}")
+
+
 def tokenize_dataset(
     dataset: Dataset,
     tokenizer: PreTrainedTokenizer,
@@ -231,6 +567,18 @@ def tokenize_dataset(
         eos_token_ids = resolve_label_eos_token_ids(config, tokenizer)
 
     logger.info(f"Tokenizing {split_name} split ({len(dataset)} examples)...")
+    hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
+    backend = getattr(hf_tok, "backend_tokenizer", None)
+    if (
+        config.mode == "text"
+        and config.tokenizer_backend in ("hf", "gigatoken")
+        and not config.train_on_completions_only
+        and backend is not None
+        and backend.truncation is None
+        and backend.padding is None
+        and get_global_world_size() <= 1
+    ):
+        return _tokenize_text_fast(dataset, tokenizer, config, split_name)
     tokenized = coordinated_map(
         dataset,
         _row_processor(config, tokenizer, eos_token_ids),
