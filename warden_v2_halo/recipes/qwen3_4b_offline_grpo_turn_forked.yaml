@@ -1,0 +1,74 @@
+# Turn-forked offline GRPO: Warden-Omen v2 on Qwen/Qwen3-4B-Instruct-2507 (ft-hf track), no SFT stage.
+# Data: moonshot/data/offline_grpo_turn_forked_normalized.jsonl (65 groups x 4 forks, built by moonshot/pipeline.py build).
+# Launch (from Halo repo root):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch grpo/offline warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml -- --max_steps=60 --learning_rate=8e-6 --kl_beta=0.02 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --eval_strategy=no --save_strategy=steps --save_steps=30 --save_total_limit=3 --save_only_model=true --report_to=none
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: flash_attention_2
+
+# --- Dataset ---
+dataset:
+  - warden_v2_halo/moonshot/data/offline_grpo_turn_forked_normalized.jsonl
+tools_field: tools
+generate_eval_examples: false
+test_size: 0.05
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# --- Offline GRPO Hyperparameters ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.02
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths ---
+max_prompt_length: 4096
+max_completion_length: 1024
+
+# --- Training ---
+per_device_train_batch_size: 2
+per_device_eval_batch_size: 2
+gradient_accumulation_steps: 8
+num_train_epochs: 4.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 4
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/ft-hf/turn_forked_grpo_lora
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

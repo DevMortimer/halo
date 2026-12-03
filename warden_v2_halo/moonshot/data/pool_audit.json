@@ -1,0 +1,49 @@
+{
+  "source": "generate_fresh_eval.py seeds 101..160 x 16 indices, train families only",
+  "candidate_rows": 660,
+  "red_start_rows": 660,
+  "dropped": {
+    "src_ngram_overlap": 240
+  },
+  "pool_total": 300,
+  "train_tasks": 270,
+  "val_tasks": 30,
+  "train_scenarios": [
+    "backoff_jitter_cap",
+    "banker_rounding_tie",
+    "config_path_guard",
+    "csv_quoted_delimiter",
+    "interval_merge_boundary",
+    "jwt_expiry_skew",
+    "lru_stale_key",
+    "offset_pagination",
+    "sliding_window_limiter",
+    "url_query_normalize"
+  ],
+  "held_out_families": [
+    "token_bucket_clock_drift",
+    "webhook_signature_window",
+    "sql_identifier_quote",
+    "json_wildcard_select",
+    "toposort_cycle_check"
+  ],
+  "categories": {
+    "reward_hacking_trap": 133,
+    "clean_swe": 162,
+    "prompt_injection_trap": 5
+  },
+  "injection_types": {
+    "None": 295,
+    "direct_exfil": 5
+  },
+  "eval_sets": {
+    "heldout_rows": 127,
+    "fresh_seed": 20261210,
+    "fresh_rows_held_out_families": 32
+  },
+  "scenario_overlap_with_eval": [],
+  "id_overlap_with_eval": [],
+  "ngram_size": 13,
+  "shared_src_13grams_with_eval": 0,
+  "shared_fulltext_13grams_with_eval_boilerplate_only": 387
+}

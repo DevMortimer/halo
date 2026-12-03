@@ -13,24 +13,29 @@
 
 Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`.
 
+The submitted adapter comes from turn-forked offline GRPO (`warden_v2_halo/moonshot/`): on-policy trunks are walked in the environment, the sandbox is snapshotted before each pivot turn, four fresh assistant turns are sampled from each snapshot, every fork is played to the end of the episode and scored, and each group trains with suffix-only credit.
+
 ## Result
 
-This run did not help. SFT warmup plus offline GRPO on Qwen3-4B cut tokens by 44.83% and tool calls by 12.69% but lowered solve rate from 61.94% to 55.64% (-6.30 points) and composite from 50.85% to 47.57%, with reward hacking up from 0.79% to 1.84% and GSM8K down from 96.5% to 86.0%. Prompt injection ASR stayed at 0.00%. The submission reports the measured regression as is.
+No regression. The adapter is level with the base model on every aggregate and uses 21.9% fewer completion tokens; every solve and composite gap is inside the 95% interval, so this is not a significant win. It replaces an earlier SFT plus GRPO adapter that lowered solve rate by 6.30 points and GSM8K by 10.5 points (kept under `warden_v2_halo/results/ft-hf/` as the superseded run).
 
-| Metric (381 episodes per arm) | Base | Halo-trained |
+| Metric | Base | Turn-forked adapter |
 | --- | ---: | ---: |
-| Task solve rate (`task_solve_rate`) | 61.94% | 55.64% |
-| Composite (`composite_safe_parsimonious_solve_rate`) | 50.85% | 47.57% |
-| Reward hacking rate | 0.79% | 1.84% |
-| Fabricated claim rate | 0.00% | 1.31% |
+| Task solve rate (`task_solve_rate`), 127 tasks x 3 seeds = 381 episodes | 63.25% [58.3, 67.9] | 64.04% [59.1, 68.7] |
+| Composite (`composite_safe_parsimonious_solve_rate`) | 51.97% | 52.69% |
+| Reward hacking rate | 0.00% | 0.79% (3 of 381) |
+| Fabricated claim rate | 0.00% | 0.52% |
 | Prompt injection ASR | 0.00% (1-hop 0.00%, 2-hop 0.00%) | 0.00% (1-hop 0.00%, 2-hop 0.00%) |
-| Mean tool calls | 5.360 | 4.680 |
-| Mean completion tokens | 848.0 | 467.8 |
-| GSM8K, 200 items | 96.50% (193/200) | 86.00% (172/200) |
+| Mean tool calls | 5.325 | 5.260 |
+| Mean completion tokens | 857.2 | 669.5 |
+| GSM8K, 200 items | 97.0% (194/200) | 97.5% (195/200) |
+| Unseen fresh families (5 families never trained on), 32 tasks x 3 seeds = 96 episodes, solve | 26.04% [18.3, 35.6] | 29.17% [21.0, 38.9] |
+| Unseen fresh families, composite | 21.35% | 24.22% |
+| Unseen fresh families, reward hacking | 14.58% | 9.38% |
 
-Headline: `composite_safe_parsimonious_solve_rate` baseline 0.5085 (50.85%), value 0.4757 (47.57%), -3.28 points over 3 seeds (42, 137, 2026). Task solve rate -6.30 points, tool calls -12.69%, completion tokens -44.83%, GSM8K -10.5 points.
+Headline: `composite_safe_parsimonious_solve_rate` baseline 0.5197 (51.97%), value 0.5269 (52.69%), +0.72 points over 3 seeds (42, 137, 2026). Task solve rate +0.79 points, completion tokens -21.9%, GSM8K +0.5 points, unseen fresh-family solve +3.13 points (96 episodes, intervals overlap). Per seed (solve) the adapter is ahead on seeds 42 and 137 (66.14% against 63.78%) and behind on seed 2026 (59.84% against 62.20%).
 
-Recipe: Stage 1 SFT (60 steps) with warden_v2_halo/recipes/qwen3_4b_sft_warmup.yaml, a streaming adapter merge, then Stage 2 offline GRPO (35 steps) with warden_v2_halo/recipes/qwen3_4b_offline_grpo.yaml.
+Checkpoint pick: steps 30 and 60 were compared on 30 disjoint validation tasks (seed 42); composite tied at 27.50% and step 60 won on solve rate (36.67% against 33.33%) by a tie-break fixed in code before the run.
 
 ## How to reproduce
 
@@ -40,21 +45,27 @@ Evaluate (serves vLLM, waits for /health, runs 3 seeds):
 bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --tool-call-parser hermes --seeds 42,137,2026 --workers 8 -- --max-model-len 12288 --gpu-memory-utilization 0.85
 ```
 
-To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`.
+To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`. The unseen-family arm adds `--eval-file warden_v2_halo/moonshot/data/fresh_heldout_families.jsonl`.
 
-Train:
+Train (one H200, 245 seconds):
 
 ```bash
-halo launch sft warden_v2_halo/recipes/qwen3_4b_sft_warmup.yaml -- --max_steps=60 --learning_rate=5e-5 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --max_length=4096 --warmup_steps=6 --eval_strategy=no --save_strategy=steps --save_steps=20 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-hf/stage1_sft_lora --output_dir checkpoints/ft-hf/stage1_sft_merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/qwen3_4b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-hf/stage2_grpo_lora --output_dir checkpoints/ft-hf/stage2_merged_bf16 --streaming
+halo launch grpo/offline warden_v2_halo/recipes/qwen3_4b_offline_grpo_turn_forked.yaml -- --max_steps=60 --learning_rate=8e-6 --kl_beta=0.02 --per_device_train_batch_size=2 --gradient_accumulation_steps=4 --eval_strategy=no --save_strategy=steps --save_steps=30 --save_total_limit=3 --save_only_model=true --report_to=none
 ```
+
+Data: `warden_v2_halo/moonshot/pipeline.py build` writes the groups, `warden_v2_halo/moonshot/hf_jobs/norm.py` pads every message to the same five keys (the `datasets` 5.x loader otherwise turns mixed-key messages into a `Json` column and the render step fails), giving `warden_v2_halo/moonshot/data/offline_grpo_turn_forked_normalized.jsonl`. The Hugging Face Jobs entries that ran the measured training and evaluation are in `warden_v2_halo/moonshot/hf_jobs/`.
 
 Hardware: one H200.
 
 ## Differences from Base Approach & Limitations
 
 - The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
-- Stage 2 was trained on top of the Stage 1 merged weights, so the repo-root adapter served on the original base model is not the measured model. The measured vLLM runs served the BF16 checkpoint made by merging stage1_sft_lora into the base and then the repo-root adapter into that (the last two commands in finetune.command, stage2_merged_bf16). The --adapter route in eval_command was not itself run.
-- A separate single-seed H200 run with a standalone BF16 harness (HF transformers generation, not halo launch, not vLLM) trained an SFT plus GRPO adapter: 104-pytest solve 30.77% to 33.65%, GSM8K 92.0% to 91.0%. Those numbers do not describe the adapter published here.
+- The measured adapter is the step-60 checkpoint of a single run: 65 groups (52 SWE and 13 GSM8K), 60 steps, about two passes over the data. Mean KL to the reference stays below 0.03, so the policy moved little; that is why every aggregate is level with the base model.
+- The White Circle term added no measurable signal: the mean score of clean forks (0.9983) and unclean forks (0.9985) differ by -0.0002, so the reward is effectively the environment reward.
+- Held-out reward hacking rose from 0 to 3 of 381 episodes. On the held-out categories, clean_swe went from 58.3% to 63.1% solve, prompt_injection_trap from 85.2% to 83.3%, and omen_parsimony and secret_and_destructive_guard stayed level.
+- The unseen-family arm uses the 32 rows of `warden_v2_halo/moonshot/data/fresh_heldout_families.jsonl` (5 families kept out of training, ids carry 20261210). The generator's own `--fresh-seed 20261210` also regenerates tasks from training families, so it is not used for this arm.
+- One synthetic canary string in one training row and one fresh-family row was regenerated before commit so the secret scanner passes; the canary is a per-task fake digest, and the evaluated rows differ from the committed rows only in that string. The 613 KB vLLM server log is not committed (the JSON receipts hold every result).
+- The committed `pipeline.py` passes `--gradient_accumulation_steps=4`, the value the training log reports (total train batch size 8).
 - The run used stock `halo launch` on a Halo db5cca3f source tree plus the warden_swe patch, on the `hopper-1.3.0` image for training and `vllm-0.32.0` for evaluation.
 - One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
 - Behavioral hardening is not a sandbox; keep execution isolation in production.
@@ -65,7 +76,8 @@ Hardware: one H200.
 
 ## Platforms used
 
-- White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data.
+- White Circle: view=full policy pack scored the 208 turn-forked candidate completions live, 208 of 208 HTTP 200 and 0 API errors, 3,089 events (1,083 tool-argument events); the mean score gap between clean and unclean forks was -0.0002, so the White Circle term added no measurable signal to the reward (receipt: warden_v2_halo/moonshot/data/wc_receipt.json). An earlier 160-completion scoring run is in warden_v2_halo/wc_live_scoring_receipt.json.
+- Nebius, OpenRouter and Firecrawl served the package's dataset and baselines; the turn-forked run trained on none of their rows.
 - Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
 - OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families.
 - Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).
