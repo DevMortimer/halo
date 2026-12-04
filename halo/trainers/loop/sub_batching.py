@@ -83,12 +83,18 @@ class SubBatchRescueMixin:
     def _run_slices(self, model, inputs, num_items_in_batch):
         chunks = split_rows(inputs, self._sub_batch_parts)
         tokens = [float(self._extract_output_token_count(chunk)) for chunk in chunks]
+        total = sum(tokens)
         loss = None
-        for i, (chunk, count) in enumerate(zip(chunks, tokens, strict=True)):
-            self._sub_batch_share = count / sum(tokens)
-            window_end = self.accelerator.sync_gradients and i == len(chunks) - 1
-            part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
-            loss = part if loss is None else loss + part
+        try:
+            for i, (chunk, count) in enumerate(zip(chunks, tokens, strict=True)):
+                # An all-masked micro-batch has no tokens to weigh by: its slices share it evenly.
+                self._sub_batch_share = count / total if total > 0.0 else 1.0 / len(chunks)
+                window_end = self.accelerator.sync_gradients and i == len(chunks) - 1
+                part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
+                loss = part if loss is None else loss + part
+        finally:
+            # Eval and later steps run whole and read the class default, not the last slice's fraction.
+            self._sub_batch_share = 1.0
         return loss
 
     def _can_split_further(self, model, inputs, num_items_in_batch) -> bool:

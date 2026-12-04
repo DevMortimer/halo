@@ -193,6 +193,29 @@ def test_free_memory_picks_k_before_the_forward_and_the_slices_match_the_whole()
     assert _grad_gap(busy.model.weight, whole.model.weight) < 1e-5
 
 
+def test_an_all_masked_micro_batch_splits_its_weight_evenly():
+    batch = _batch()
+    batch["labels"][:] = IGNORE
+    trainer = _Trainer(_model())
+    trainer._sub_batch_parts = 4
+    trainer._train_micro_batch(trainer.model, batch, 1)
+    assert trainer.shares == [0.25] * 4
+
+
+@pytest.mark.parametrize("oom_calls", [(), (3,)], ids=["completed", "raised-mid-slices"])
+def test_the_slice_share_is_whole_again_after_the_slices(oom_calls):
+    # A step past the grow window cannot retry, so the third slice's error propagates.
+    trainer = _Trainer(_model(), oom_calls=oom_calls, global_step=GROW_WINDOW_STEPS)
+    trainer._sub_batch_parts = 4
+    if oom_calls:
+        with pytest.raises(torch.OutOfMemoryError):
+            _step(trainer, _batch())
+    else:
+        _step(trainer, _batch())
+    assert max(trainer.shares) < 1.0
+    assert trainer._sub_batch_share == 1.0
+
+
 def _lockstep_worker(rank, result_dir, rows):
     """Rank 1 alone reports a busy device; rank 0 would fit the whole batch. Every all-reduce is counted."""
     sub_batching.estimate_layer_activation_bytes = _estimate_row_bytes
