@@ -10,11 +10,14 @@ from datasets import Dataset, DatasetDict
 from halo.data.chat_render import resolve_final_turn_closers
 from halo.data.pipeline.coordinated_map import coordinated_pack, resolve_map_num_proc
 from halo.data.preprocessed.metadata import PreprocessedDatasetMetadata, PreprocessingConfig, is_chat_bake
+from halo.data.preprocessed.native_engine import write_dataset_dict_direct
 from halo.data.preprocessed.shard_index import SHARD_INDEX_FILE, ShardIndex, ShardInfo, write_stamped_sidecar
 from halo.data.preprocessed.tokenization import resolve_label_eos_token_ids, tokenize_dataset, tokenize_vlm_dataset
 from halo.data.sources.paths import METADATA_FILE, eval_split_name
 from halo.data.vlm_detection import carried_image_columns
+from halo.env import fast_text_native_enabled
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
+from halo.runtime.ranks import get_global_world_size
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +179,10 @@ def _write_artifact(
         _warn_on_shard_count_ceiling(shard_indices, config.num_shards)
     else:
         # No shard index: every rank loads the whole dataset and its DataLoader splits by DP rank, at any DP size.
-        DatasetDict(splits).save_to_disk(output_dir)
+        if not config.is_vlm and get_global_world_size() <= 1 and fast_text_native_enabled():
+            write_dataset_dict_direct(splits, output_dir)
+        else:
+            DatasetDict(splits).save_to_disk(output_dir)
 
     write_stamped_sidecar(os.path.join(output_dir, METADATA_FILE), metadata)
     logger.info(f"Saved metadata to {os.path.join(output_dir, METADATA_FILE)}")
