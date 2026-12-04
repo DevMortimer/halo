@@ -142,3 +142,29 @@ def test_chunked_sweep_scores_real_tokens_and_zero_fills_the_tail():
     reference, reference_entropy = padded._head_projector(padded.model).logprobs((hidden,), ids[:, -4:], 1.0, True)
     torch.testing.assert_close(padded_logps[completion], reference[completion])
     torch.testing.assert_close(padded_entropy[completion], reference_entropy[completion])
+
+
+@pytest.mark.cpu
+def test_prepared_completion_widths_skip_host_sync_in_head_and_chunked_scorers(monkeypatch):
+    model = _gpt_oss().train()
+    ids, mask = _rows(model.config.vocab_size)
+    expected_widths = completion_widths(mask, WINDOW)
+    expected = _Host()._head_logps(model, ids, mask, WINDOW)
+
+    def fail_sync(*_args, **_kwargs):
+        raise AssertionError("completion_widths should not run when _prepared_completion_widths is stashed")
+
+    monkeypatch.setattr(logprob_scoring, "completion_widths", fail_sync)
+    host = _Host()
+    host._prepared_completion_widths = ((mask.size(0), WINDOW), expected_widths)
+    got = host._head_logps(model, ids, mask, WINDOW)
+    torch.testing.assert_close(got, expected)
+
+    c_ids = torch.tensor([[0, 11, 12, 21, 22, 23, 24], [13, 14, 15, 25, 26, 0, 0]])
+    c_mask = torch.tensor([[0, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 0, 0]])
+    padded = EmbeddingBackboneHarness("sdpa")
+    padded._prepared_completion_widths = ((2, 4), [4, 2])
+    padded_logps, _, _ = padded._chunked_logps_impl(padded.model, c_ids, c_mask, 4, 1, False)
+    completion = c_mask[:, -4:].bool()
+    assert torch.count_nonzero(padded_logps[~completion]) == 0
+

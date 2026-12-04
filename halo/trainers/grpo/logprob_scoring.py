@@ -381,7 +381,9 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
                 hidden = self._backbone_hidden_state(unwrapped_model, ids, mask, logits_to_keep)  # (b, ltk, H)
                 if term is None and targets.dim() == 2 and not head.adapters:
                     # The head pays the rows' real tokens, not the padded window; the zero tail is masked downstream.
-                    widths = completion_widths(mask, logits_to_keep)
+                    widths = self._completion_widths_for(
+                        mask, logits_to_keep, rows=rows, batch_size=attention_mask.size(0)
+                    )
                     hidden = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
                     row_targets = torch.cat([row[:width] for row, width in zip(targets, widths, strict=True)])
                     logps, entropies = head.logprobs(
@@ -418,6 +420,20 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         entropies = torch.cat(all_entropies, dim=0) if compute_entropy else None
         return logps, entropies, torch.cat(term_values) if term is not None else None
 
+    def _completion_widths_for(
+        self,
+        attention_mask: torch.Tensor,
+        logits_to_keep: int,
+        *,
+        rows: slice | None = None,
+        batch_size: int | None = None,
+    ) -> list[int]:
+        prepared = getattr(self, "_prepared_completion_widths", None)
+        expected_batch = attention_mask.size(0) if batch_size is None else batch_size
+        if prepared is not None and prepared[0] == (expected_batch, logits_to_keep):
+            return prepared[1][rows] if rows is not None else prepared[1]
+        return completion_widths(attention_mask, logits_to_keep)
+
     def _head_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
         """``[B, logits_to_keep]`` log-probs of the completion tokens as the model's own forward and
         ``selective_log_softmax`` give them, from the backbone's hidden state and the head, over the rows' real tokens in
@@ -435,7 +451,7 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         if head.adapters:
             self._head_scoring_unsupported = True
             return None
-        widths = completion_widths(attention_mask, logits_to_keep)
+        widths = self._completion_widths_for(attention_mask, logits_to_keep)
         hidden = self._backbone_hidden_state(unwrapped_model, input_ids, attention_mask, logits_to_keep)
         completion_ids = input_ids[:, -logits_to_keep:]
         rows = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
