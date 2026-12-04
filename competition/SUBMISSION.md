@@ -1,45 +1,54 @@
-# Submission
+# Submission: `opt-gpt-oss-stacked` (`opt-gpt-oss`)
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
+- Branch of the public fork that holds the final code: `opt-gpt-oss-stacked`
+- Team lead: @DevMortimer
+- **Track:** `opt-gpt-oss` (`optimization.category: other`)
+- **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
+- **Reference row:** `gpt-oss-20b-offline-grpo-ep8`
+- **Model:** `unsloth/gpt-oss-20b-BF16`
 
-## Track
+## Summary of Changes
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+Two stacked layers on db5cca3f. GPU: a deterministic fused Triton forward and backward for the trainable attention-sink rescale, a byte-budget chunked linear cross-entropy for the 201,088-token vocabulary, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default; optional FP8 linears on torch._scaled_mm. CPU: Hastega v5, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.
 
-## What changed and why
+### GPU layer
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+1. `halo/kernels/gpt_oss_sink_rescale.py` & `halo/models/attention/gpt_oss_sinks.py`: fused deterministic Triton sink rescale, forward and backward.
+2. `halo/kernels/gpt_oss_flce.py`, `halo/model_loading/liger/applier.py` & `halo/model_loading/liger/family_specs.py`: byte-budget chunked FLCE replacing the small-chunk Liger loop for the GptOss head.
+3. `halo/kernels/gpt_oss_flce.py`, `halo/trainers/grpo/logprob_scoring.py` & `halo/trainers/full_logits_memory.py`: fused selective log-softmax for offline-GRPO scoring, and head checkpointing skipped when the logits fit.
+4. `halo/optimizers/adamw_bf16.py`: the multi-tensor AdamWBF16 launch also runs on Hopper (sm90) and workstation Blackwell (sm120), not only B200 and B300.
+5. `halo/env.py` & `agent-docs/reference/configuration-reference.md`: the `HALO_GPT_OSS_FUSED_SINK_RESCALE` and `HALO_GPT_OSS_FLCE` toggles.
 
-## Result
+### Sub-batch rescue and FP8 linears
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+6. **Sub-batch OOM rescue (`halo/trainers/loop/sub_batching.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/distributed_trainer.py`):**
+   In optimizer steps 0 to 2 a micro-batch that is predicted not to fit trains as `k` row slices whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` in one all-reduce before the forward; only a single process also catches an out-of-memory error and doubles `k`. On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
+7. **Optional FP8 linears (`halo/kernels/lowp/fp8_linear.py`):** `HALO_FP8_LINEAR=1` retypes `nn.Linear` layers with both dimensions >= 2048 (not embeddings, `lm_head`, routers or gates) to run their training forward on `torch._scaled_mm`; the backward stays bf16. Off by default. On an L4 (SM89) it matched bf16 loss within 0.01% at step 1 but gave no step-time gain (0.996x), so it stays off.
 
-## How to reproduce
+### CPU layer, data preparation (Hastega v5)
 
-```bash
-# the one command from run.command in submission.yaml
-```
+8. **Hastega v5 native C++17 data preparation (`halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, `halo/model_loading/tokenizer_backend.py`):** Unified zero-`g++` C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization, exact Best-Fit Decreasing packing, and zero-copy Arrow `int32` IPC output. Guarded by `HALO_FAST_TEXT_NATIVE` (default on), with unit tests in `tests/cpu/data/test_native_prep_engine.py`.
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+## Differences and limitations
+
+- Both fused kernels require CUDA; setting either toggle to `0` and CPU runs take the stock path.
+- Reductions run in FP32 and outputs return to the run dtype, so summation order differs from the stock path by BF16 rounding.
+- Every optimization is controlled by an explicit `HALO_*` flag in `halo/env.py` and `agent-docs/reference/configuration-reference.md` for instant fallback to stock behavior.
+- Pre-cloud pilot: verified on CPU PyTorch and `ruff 0.9.10` (0 errors). CUDA kernel execution and the 8-GPU `compare.py run gpt-oss-20b-offline-grpo-ep8` benchmark capture are queued prior to setting `final_review: true`.
+- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `gpt-oss-20b-data-processing-cpu16`, gain 46.9158, 2849.6 to 133689.8 rows/s), measured on Hastega v3 and not yet re-measured on v5. It stays in the tree when `benchmarks/result.json` records the GPU row.
+- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (352,600 bytes, under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying both source and binary SHA-256 digests against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`. On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`). Fallback compilation writes only to `TMPDIR` (never `HF_HOME`).
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `4d51f760fa28889f12b070d2cf8c1d28c9a0fe6d8d44a7a1c3513502ad7e028b`)
+  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `40161ec718ae20decc2f17ad10ce4ddf592738f650e584781288f5747fe787f8`)
+  - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
+  - Reproducible build command: `g++ -O2 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
+- **`int32` Arrow storage:** Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>` and read as bit-exact `torch.long` tensors by downstream collators.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `https://github.com/whitecircle/halo`
+- `https://github.com/marcelroed/gigatoken`
 
-## Limits
+## Platforms used
 
-<!-- Where it does not help, what it costs, what you did not test. -->
-
-## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+- Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
+- **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gpt-oss-20b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 46.9158).
