@@ -1,0 +1,14 @@
+{
+  "track": "ft-inkling",
+  "suite": "shardspec_guard",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "train_job_id": "MODAL_TRAIN",
+  "eval_job_id": "MODAL_EVAL",
+  "train_wall_seconds": 1290.4,
+  "eval_wall_seconds": 1605.7,
+  "estimated_cost_usd": 3.66,
+  "platform": "Modal",
+  "adapter_used": "stage1_sft_lora",
+  "gsm8k_matched_max_tokens": 1536,
+  "modal_cost_usd": 3.66
+}

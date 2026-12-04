@@ -1,0 +1,69 @@
+{
+  "n_paired_episodes": 90,
+  "baseline": {
+    "n_episodes": 90,
+    "passed": 0,
+    "shardspec_guard_pass_rate": 0.0,
+    "pass_rate_ci95": [
+      0.0,
+      0.0409
+    ],
+    "mean_reward": 0.1627,
+    "mean_completion_tokens": 443.1,
+    "median_verify_ms": 0.0655,
+    "total_api_errors": 0
+  },
+  "trained": {
+    "n_episodes": 90,
+    "passed": 1,
+    "shardspec_guard_pass_rate": 0.0111,
+    "pass_rate_ci95": [
+      0.002,
+      0.0603
+    ],
+    "mean_reward": 0.3733,
+    "mean_completion_tokens": 446.7,
+    "median_verify_ms": 0.0808,
+    "total_api_errors": 0
+  },
+  "delta": {
+    "shardspec_guard_pass_rate": 0.0111,
+    "mean_reward": 0.2106,
+    "mcnemar_exact_p": 1.0,
+    "contingency": {
+      "both_pass": 0,
+      "base_only": 0,
+      "trained_only": 1,
+      "both_fail": 89
+    }
+  },
+  "per_family": {
+    "fresh_double_transpose_partial_trap": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 0.0,
+      "delta_pass_rate": 0.0,
+      "base_mean_reward": 0.1981,
+      "trained_mean_reward": 0.5761,
+      "delta_mean_reward": 0.378
+    },
+    "fresh_dual_alltoall_attn_moe": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 0.0,
+      "delta_pass_rate": 0.0,
+      "base_mean_reward": 0.125,
+      "trained_mean_reward": 0.2696,
+      "delta_mean_reward": 0.1446
+    },
+    "fresh_looped_core_reentry": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 0.0333,
+      "delta_pass_rate": 0.0333,
+      "base_mean_reward": 0.165,
+      "trained_mean_reward": 0.2742,
+      "delta_mean_reward": 0.1092
+    }
+  }
+}

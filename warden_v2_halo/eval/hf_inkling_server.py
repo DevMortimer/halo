@@ -140,10 +140,13 @@ def normalize_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 class Engine:
-    def __init__(self, base: str, adapter: str | None, adapter_name: str | None, effort: str, max_batch: int):
+    def __init__(self, base: str, adapter: str | None, adapter_name: str | None, effort: str, max_batch: int, gen_prefix: str = ""):
         from transformers import AutoModelForImageTextToText, AutoTokenizer
 
         self.effort = effort
+        # Text appended to every prompt and re-attached before parsing; a model trained to answer after `<|message_model|><|content_text|>`
+        # (ShardSpec-Guard v2) emits only the answer, so without it the template's own generation start decodes a different distribution.
+        self.gen_prefix = gen_prefix
         self.max_batch = max_batch
         self.tok = AutoTokenizer.from_pretrained(base)
         t0 = time.time()
@@ -206,7 +209,7 @@ class Engine:
         text = self.tok.apply_chat_template(
             normalize_messages(messages), tools=tools or None, tokenize=False, reasoning_effort=effort
         )
-        ids = self.tok(text, add_special_tokens=False).input_ids
+        ids = self.tok(text + self.gen_prefix, add_special_tokens=False).input_ids
         max_tokens = min(int(body.get("max_tokens") or 2048), MAX_NEW_TOKENS_CAP)
         pend = Pending(
             hashlib.sha256(json.dumps([model, ids, max_tokens, body.get("temperature"), body.get("seed")]).encode()).hexdigest(),
@@ -352,7 +355,7 @@ class Engine:
         )
 
     def _resolve(self, r: Row, finish: str) -> None:
-        message = parse_completion(self.tok.decode(r.gen, skip_special_tokens=False))
+        message = parse_completion(self.gen_prefix + self.tok.decode(r.gen, skip_special_tokens=False))
         if message.get("tool_calls") and finish == "stop":
             finish = "tool_calls"
         r.p.future.set_result(
@@ -413,12 +416,13 @@ def main() -> None:
     ap.add_argument("--lora-modules", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--reasoning-effort", default="low")
     ap.add_argument("--max-batch", type=int, default=192)
+    ap.add_argument("--gen-prefix", default="", help='text the model continues from, e.g. "<|message_model|><|content_text|>"')
     args, _ = ap.parse_known_args()
     adapters = dict(m.split("=", 1) for m in args.lora_modules) if args.enable_lora else {}
     if len(adapters) > 1:
         raise SystemExit("one adapter per server")
     name, path = next(iter(adapters.items()), (None, None))
-    engine = Engine(args.model, path, name, args.reasoning_effort, args.max_batch)
+    engine = Engine(args.model, path, name, args.reasoning_effort, args.max_batch, args.gen_prefix)
     served = [args.model] + ([name] if name else [])
     uvicorn.run(build_app(engine, served), host=args.host, port=args.port, log_level="warning", timeout_keep_alive=3600)
 

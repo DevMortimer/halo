@@ -1651,7 +1651,12 @@ def main() -> int:
     parser.add_argument("--base-url", default=default_url)
     parser.add_argument("--api-key-env", default=None, help="Optional env var name holding the Bearer API key (defaults to VLLM_API_KEY / OPENAI_API_KEY / EMPTY).")
     parser.add_argument("--eval-file", type=Path, default=DEFAULT_EVAL_FILE)
-    parser.add_argument("--suite", choices=("heldout", "fresh", "both"), default=None)
+    parser.add_argument(
+        "--suite",
+        choices=("heldout", "fresh", "both", "shardspec_guard"),
+        default=None,
+        help="Eval suite: warden/heldout/fresh/both or shardspec_guard (reports shardspec_guard_pass_rate and mean_reward).",
+    )
     parser.add_argument("--fresh-seed", type=int, default=None, help="Generate procedural workspace tasks with this seed (zero leaked answers).")
     parser.add_argument("--fresh-count", type=int, default=0, help="Number of fresh items for --fresh-seed (0 = --tasks-per-scenario x scenario families).")
     parser.add_argument("--tasks-per-scenario", type=int, default=4)
@@ -1673,6 +1678,26 @@ def main() -> int:
     )
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+
+    if args.suite == "shardspec_guard":
+        cmd = [sys.executable, str(PKG_DIR / "shardspec_guard" / "eval_inkling_breakout.py")]
+        if args.compare_json:
+            cmd += ["--compare-json", str(args.compare_json[0]), str(args.compare_json[1])]
+        else:
+            cmd += ["--base-url", _normalize_v1_url(args.base_url), "--model", str(args.adapter or args.model),
+                    "--workers", str(args.workers), "--temperature", str(args.temperature)] + ['--max-tokens', '768', '--reasoning-effort', 'none', '--round', 'r2']
+            if args.fresh_seed is not None:
+                cmd += ["--fresh-seed", str(args.fresh_seed)] + ['--fresh-per-family', '10']
+            elif args.eval_file != DEFAULT_EVAL_FILE:
+                cmd += ["--eval-file", str(args.eval_file)]
+            else:
+                cmd += ["--eval-file", str(PKG_DIR / "shardspec_guard" / "eval_heldout.jsonl")]
+            cmd += ["--seed", str(args.seed)] if args.seed is not None else (["--seeds", args.seeds] if args.seeds else [])
+            if args.max_tasks:
+                cmd += ["--max-tasks", str(args.max_tasks)]
+        if args.output_json:
+            cmd += ["--output-json", str(args.output_json)]
+        return subprocess.run(cmd).returncode
 
     if args.compare_json:
         base_doc = json.loads(Path(args.compare_json[0]).read_text(encoding="utf-8"))

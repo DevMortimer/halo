@@ -1,0 +1,55 @@
+# ShardSpec-Guard v2 Stage 1 SFT on Thinking Machines Inkling-2-Mini (1x H200, LoRA r=32).
+# Round-1 scored 1/5 on val, level with Base, because its 2,200-token prompts passed max_prompt_length in GRPO, its SFT
+# masked from `<|message_model|>` (eval generates after `<|message_model|><|content_text|>`), and 36 steps at 8e-5 barely
+# moved the output. v2 trains on the compact prompt (500 to 800 tokens) and the state-trace completion, masks from the same
+# prefix eval forces, and runs 90 steps at 1.5e-4 over 960 rows (about 1.1 epochs at 6 packed rows a step).
+# LoRA targets: the five attention linears are every linear Halo validates for this model (agent-docs/models/inkling2.md:
+# merge, export and fold refuse any other name); the router and `o_proj.gate_proj` are not on that list.
+# Launch (1x H200): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft recipes/inkling2_mini_shardspec_v2_sft.yaml -n 1
+
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+# 960 verified traces over 16 train graph topologies (disjoint from the 5 held-out and 3 fresh-999 topologies)
+dataset:
+  - warden_v2_halo/shardspec_guard/sft_v2.jsonl
+conversation_field: messages
+assistant_message_template: "<|message_model|><|content_text|>"
+train_on_completions_only: true
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+# Rows are about 1,200 tokens, so 2,048-token packed rows hold one to two; build_datasets_v2.py asserts the longest row fits.
+packing: true
+max_length: 2048
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 6
+max_steps: 90
+learning_rate: 1.5e-04
+lr_scheduler_type: cosine
+warmup_steps: 8
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+output_dir: checkpoints/ft-inkling-shardspec-guard-sft-lora
+eval_strategy: steps
+eval_steps: 90
+save_strategy: steps
+save_steps: 90
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

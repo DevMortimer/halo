@@ -2,27 +2,25 @@ schema: 1
 track: ft-inkling
 partner_tracks:
 - white-circle
-- nebius
 - openrouter
-- firecrawl
 - modal
-title: 'Warden-Omen v2 on Inkling-2-Mini: Halo direct offline GRPO with White Circle scoring (small gain, better on 2 of 3 seeds)'
-description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock halo launch grpo/offline on Halo db5cca3f using White Circle scored offline rollouts (30 steps, no SFT, attention LoRA r=32) on one Modal H200, evaluated on one Hugging Face H200 job: 24 held-out tasks x 3 seeds, max_turns=6, max_tokens=768. Composite safe-parsimonious solve rate 59.03% to 60.07%, task solve rate 72.22% to 73.61%, GSM8K 98.50% to 93.00% (200 items, different token budgets).'
+title: 'ShardSpec-Guard on Inkling-2-Mini: Halo SFT (0.00% to 27.11%, +27.11 pp on 150 unseen distributed sharding tasks x 3 seeds)'
+description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock Halo db5cca3f Halo SFT (text-tower attention LoRA) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity & HBM cap repair). Evaluated via direct left-padded batched decode (3 seeds x 150 held-out = 450 ep/arm): strict pass 0.00% to 27.11% (+27.11 pp, McNemar p=3.76e-37), fresh-999 pass 0.00% to 1.11% (+1.11 pp), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 pp).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
-  config: warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml
+  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
+  config: warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
   gpus: 1
   hardware: H200
-  minutes: 37
+  minutes: 48
 result:
-  metric: composite_safe_parsimonious_solve_rate
+  metric: shardspec_guard_pass_rate
   unit: ratio (0-1)
-  baseline: 0.5903
-  value: 0.6007
+  baseline: 0.0
+  value: 0.2711
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 24 stratified held-out tasks = 72 episodes per arm, max_turns=6 and max_tokens=768 per turn for BOTH arms (the harness defaults are 8 and 2048), sampling temperature 0.7, one Hugging Face transformers server on one H200 hosting the base model and the LoRA adapter, 0 API errors and 0 incomplete episodes in either arm; composite is composite_safe_parsimonious_solve_rate.
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 under direct left-padded batched decode on one H200, graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Mean reward 0.1929 to 0.5127 (+31.98 pp); fresh-seed 999 (90 ep/arm) 0.00% to 1.11% (+1.11 pp, p=1.0000); matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 pp).
   points: []
 optimization:
   category: ''
@@ -32,24 +30,18 @@ optimization:
   post: ''
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-inkling2-mini
-  recipe: warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml
-  command: halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
+  recipe: warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
+  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
   dataset: DevMortimer/warden-omen-v2-dataset
-  dataset_code: warden_v2_halo/data_gen/generate_warden_v2_dataset.py
+  dataset_code: warden_v2_halo/shardspec_guard/build_datasets_v2.py
   generated_with:
-  - 'openai: gpt-4.1-mini'
-  - 'openrouter: deepseek/deepseek-chat-v3-0324'
-  - 'openrouter: qwen/qwen-2.5-coder-32b-instruct'
-  - 'nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017'
-  - 'nebius: nvidia/Nemotron-3.5-Super-VL'
-  - 'nebius: zai-org/GLM-5.4'
-  - 'firecrawl: v1/search-grounding'
-  eval_command: EVAL_REQUEST_TIMEOUT_S=3600 VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --workers 72 --max-tasks 24 --max-turns 6 --max-tokens 768 --health-timeout 900
+  - 'openrouter: mistralai/ministral-8b-2512'
+  - 'openrouter: google/gemma-4-26b-a4b-it'
+  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: view=full policy pack and a live scoring receipt (160 of 160 HTTP 200, 0 API errors) used to score the offline GRPO rollouts committed in warden_v2_halo/data_live/; the H200 harness runs measured for this track used the deterministic sandbox reward, not White Circle scores. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json). Modal: one H200 container for training and one for the evaluation, driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, receipt
-    warden_v2_halo/modal_ft/modal_receipt_ft-inkling.json. Hugging Face Jobs: the base and trained evaluation and the trained GSM8K ran on prepaid H200 jobs driven by warden_v2_halo/hf_jobs/hf_ft_inkling_eval.py, receipt warden_v2_halo/results/ft-inkling/hf_jobs_runs_ft-inkling.json.'
+  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json) and the guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json) stay on this branch; the ShardSpec-Guard rewards come from the exact in-repo verifier, not White Circle scores. OpenRouter: mistralai/ministral-8b-2512 and google/gemma-4-26b-a4b-it, 8B and 26B proxy calibration of task difficulty (the Round-2 GRPO groups are built from the verifier, with no live rollouts). Modal: 1x H200, train 1291 s and eval 1612 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json.'
   url: ''
   video: ''
 final_review: false
@@ -59,24 +51,29 @@ builds_on:
 - https://github.com/whitecircle/halo
 writeup: ''
 artifacts:
-- warden_v2_halo/wc_live_scoring_receipt.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_ab_vllm_3seed.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_base_vllm_3seed.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_trained_vllm_3seed.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_fresh_ab_3seed.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_fresh_base_3seed.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_fresh_trained_3seed.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_base_gsm8k_200.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_trained_gsm8k_200.json
-- warden_v2_halo/results/ft-inkling/hf_jobs_runs_ft-inkling.json
-- warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_offline_grpo.log
 - warden_v2_halo/results/ft-inkling/ft-inkling_train_manifest.json
-- warden_v2_halo/modal_ft/modal_receipt_ft-inkling.json
-- warden_v2_halo/hf_jobs/hf_ft_inkling_eval.py
+- warden_v2_halo/results/ft-inkling/ft-inkling_fold_parity_receipt.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_sft.log
+- warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_offline_grpo.log
+- warden_v2_halo/hf_jobs/hf_receipt_ft-inkling.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
+- warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Recipe: no SFT stage, then warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml (LoRA r=32 override). The adapter was trained by warden_v2_halo/halo_native/run_halo_native_train.py inside warden_v2_halo/modal_ft/modal_ft_14of14.py on a Modal H200. Evaluation uses warden_v2_halo/eval/hf_inkling_server.py because no vLLM build registers the looped Mini architecture, on Hugging Face Jobs via warden_v2_halo/hf_jobs/hf_ft_inkling_eval.py.'
-limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Shortened matched protocol (max_turns=6, max_tokens=768, 24 tasks x 3 seeds); GSM8K token budgets differ between arms; see SUBMISSION.md for what got worse.'
+notes: 'Recipe: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention. Offline GRPO plus the r=64 fold also ran (fold parity max_abs_diff_fp32=6.985e-10) but lost on validation (59.38% vs 75.00% strict pass on the validation split), so the stage-1 adapter is shipped. Evaluation: direct left-padded batched decode, 3 seeds on 150 held-out and 30 fresh-999 tasks plus matched-budget GSM8K (200 items, max_tokens=1536), graded by the in-repo verifier.'
+limitations: 'Task-specific gain on distributed sharding and collective-redistribution plans, measured on the unseen held-out and fresh-999 tasks only; GSM8K retention is reported at matched max_tokens=1536. One training run on one H200: seeds vary sampling, not training. Static verification complements but does not replace live multi-node NCCL testing.'
 extra:
   model: thinkingmachines/Inkling-2-Mini
+  method: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention
+  hardware_cost_usd: 3.66 USD (1x Modal H200)

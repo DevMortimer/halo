@@ -1,0 +1,61 @@
+# ShardSpec-Guard v2 Stage 2 Offline GRPO on Thinking Machines Inkling-2-Mini (1x H200, LoRA r=32, folds with Stage 1 into r=64).
+# 320 four-way groups: the gold trace plus the family's broken plan plus two single-edit near-misses (a dropped or swapped
+# collective, or one weight axis moved), each verified failing by the untouched verifier with distinct rewards.
+# Launch (1x H200): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch grpo/offline recipes/inkling2_mini_shardspec_v2_offline_grpo.yaml -n 1
+
+model_name_or_path: checkpoints/ft-inkling-shardspec-guard-sft-merged
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+dataset:
+  - warden_v2_halo/shardspec_guard/offline_grpo_v2.jsonl
+test_size: 0.05
+
+# Same targets as Stage 1: fold_two_stage_lora.py refuses stages that adapt different modules.
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.005
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# Prompts are 500 to 800 tokens; Halo truncates a long prompt from its start (keep_end), so build_datasets_v2.py asserts none reaches 2,048.
+max_prompt_length: 2048
+max_completion_length: 768
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+max_steps: 50
+learning_rate: 3.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+
+output_dir: checkpoints/ft-inkling-shardspec-guard-grpo-lora
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+# Off: Halo db5cca3f rejects num_eval_examples < 1, and the greedy generation callback would otherwise decode at every eval step
+generate_eval_examples: false
+dataloader_num_workers: 2
