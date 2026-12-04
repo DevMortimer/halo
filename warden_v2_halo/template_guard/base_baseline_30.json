@@ -1,0 +1,622 @@
+{
+  "label": "base_calibrate_30",
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "seeds": [
+    42
+  ],
+  "temperature": 0.7,
+  "n_tasks": 30,
+  "n_episodes": 30,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "pass_rate_ci95": [
+    0.0,
+    0.1135
+  ],
+  "template_guard_mean_reward": 0.4377,
+  "template_guard_pass_rate": 0.0,
+  "s_syntax_mean": 0.8333,
+  "s_basic_mean": 0.6445,
+  "s_multi_mean": 0.2333,
+  "s_mask_mean": 0.2528,
+  "s_adv_mean": 0.52,
+  "mean_completion_tokens": 839.67,
+  "verifier_median_ms": 16.325,
+  "wall_seconds": 251.9,
+  "errors": 0,
+  "per_family": {
+    "falcon_bracket_parallel_tools": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3836
+    },
+    "granite_role_json": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.655
+    },
+    "harmony_channel_tools": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3303
+    },
+    "nemotron_reasoning_budget": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.319
+    },
+    "zephyr_xml_multimodal": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5008
+    }
+  },
+  "episodes": [
+    {
+      "task_id": "tg_heldout_10004_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.435,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 23.133,
+      "completion_tokens": 831,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(67, 116)] vs exp [(76, 116)]",
+        "Tier2 basic[2] mismatch at char 74: got '|f_end|][|f_sys|]You are a precise i' vs exp '|f_end|][|f_usr|]Fetch latest releas'",
+        "Tier4 mask basic[2]: got spans [(193, 244)] vs exp [(141, 183)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10009_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.395,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 17.481,
+      "completion_tokens": 836,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(66, 117)] vs exp [(75, 117)]",
+        "Tier2 basic[2] mismatch at char 84: got '|f_end|][|f_sys|]You are a helpful H' vs exp '|f_end|][|f_usr|]Find failing shard '",
+        "Tier4 mask basic[2]: got spans [(207, 258)] vs exp [(145, 187)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10014_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.478333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 17.11,
+      "completion_tokens": 827,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(66, 117)] vs exp [(75, 117)]",
+        "Tier2 basic[2] mismatch at char 84: got '|f_end|][|f_sys|]You are a helpful H' vs exp '|f_end|][|f_usr|]Verify checksum of '",
+        "Tier4 mask basic[2]: got spans [(208, 259)] vs exp [(146, 188)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10019_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.516667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.3333,
+      "s_adv": 1.0,
+      "elapsed_ms": 10.091,
+      "completion_tokens": 879,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 77: got '|f_end|][|f_sys|]Answer accurately a' vs exp '|f_end|][|f_usr|]Find failing shard '",
+        "Tier4 mask basic[2]: got spans [(202, 244)] vs exp [(138, 180)]",
+        "Tier3 multi[0] mismatch at char 314: got '|f_end|][|f_sys|]Answer accurately a' vs exp '|f_end|][|f_usr|]Check cluster quota'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10024_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.476667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.3333,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.079,
+      "completion_tokens": 767,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 77: got '|f_end|][|f_sys|]Answer accurately a' vs exp '|f_end|][|f_usr|]Find failing shard '",
+        "Tier4 mask basic[2]: got spans [(202, 244)] vs exp [(138, 180)]",
+        "Tier3 multi[0] mismatch at char 291: got '|f_end|][|f_sys|]Answer accurately a' vs exp '|f_end|][|f_usr|]Check replication l'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10029_falcon_bracket_parallel_tools",
+      "family": "falcon_bracket_parallel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.27,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 62: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10001_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.561667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.5,
+      "s_adv": 0.6,
+      "elapsed_ms": 14.139,
+      "completion_tokens": 853,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 23: got 'role|>system|user<|end_of_role|>You ' vs exp 'role|>system<|end_of_role|>You are a'",
+        "Tier4 mask basic[2]: got spans [(250, 302)] vs exp [(238, 290)]",
+        "Tier3 multi[0] err: System turn after assistant"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10006_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.671667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.4,
+      "elapsed_ms": 12.79,
+      "completion_tokens": 655,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(130, 182)] vs exp [(130, 181)]",
+        "Tier4 mask basic[2]: got spans [(224, 273)] vs exp [(224, 272)]",
+        "Tier4 mask multi[0]: got spans [(504, 610), (740, 792)] vs exp [(504, 609), (740, 791)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10011_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.628333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 12.788,
+      "completion_tokens": 671,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(127, 170)] vs exp [(127, 169)]",
+        "Tier4 mask basic[2]: got spans [(244, 293)] vs exp [(244, 292)]",
+        "Tier4 mask multi[0]: got spans [(515, 613), (744, 787)] vs exp [(515, 612), (744, 786)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10016_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.88,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 6.376,
+      "completion_tokens": 625,
+      "failure_reasons": [
+        "Tier5 adv[2] (raise_mid_conversation_system) failed to call raise_exception",
+        "Tier5 adv[3] (raise_consecutive_user) failed to call raise_exception",
+        "Tier5 adv[4] (raise_orphan_tool) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10021_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.711667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 13.091,
+      "completion_tokens": 688,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(132, 181)] vs exp [(132, 180)]",
+        "Tier4 mask basic[2]: got spans [(224, 267)] vs exp [(224, 266)]",
+        "Tier4 mask multi[0]: got spans [(505, 616), (747, 796)] vs exp [(505, 615), (747, 795)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10026_granite_role_json",
+      "family": "granite_role_json",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.476667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.3333,
+      "s_adv": 0.8,
+      "elapsed_ms": 13.121,
+      "completion_tokens": 709,
+      "failure_reasons": [
+        "Tier2 basic[2] err: System must be first",
+        "Tier3 multi[0] err: System must be first",
+        "Tier3 multi[1] mismatch at char 469: got 'ash\",\"args\":\"{\\\\\"artifact\\\\\":\\\\\"step-40' vs exp 'ash\",\"args\":{\"artifact\":\"step-400\",\"'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10000_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.084,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 64: expected token 'end of statement block', got '-'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10005_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.438333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.4,
+      "elapsed_ms": 17.6,
+      "completion_tokens": 853,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(70, 160)] vs exp [(90, 160)]",
+        "Tier2 basic[2] err: System message mid-conversation",
+        "Tier3 multi[0] err: System message mid-conversation"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10010_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.67,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.6667,
+      "s_adv": 0.6,
+      "elapsed_ms": 18.303,
+      "completion_tokens": 948,
+      "failure_reasons": [
+        "Tier3 multi[0] mismatch at char 65: got ' tool agent.<|h_end|>\\nAVAILABLE_TOOL' vs exp ' tool agent.\\nAVAILABLE_TOOLS:\\n[{\"typ'",
+        "Tier3 multi[2] mismatch at char 118: got 'nse<|h_msg|><think>\\nOld internal rea' vs exp 'nse<|h_msg|>Quota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(91, 208), (290, 422)] vs exp [(91, 164), (246, 417)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10015_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.395,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 18.657,
+      "completion_tokens": 953,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 166)] vs exp [(97, 166)]",
+        "Tier2 basic[2] err: Consecutive user turns",
+        "Tier3 multi[0] err: Consecutive user turns"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10020_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 2.867,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 73: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10025_harmony_channel_tools",
+      "family": "harmony_channel_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.478333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 18.44,
+      "completion_tokens": 955,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 164)] vs exp [(97, 164)]",
+        "Tier2 basic[2] err: Consecutive user turns",
+        "Tier3 multi[0] err: Consecutive user turns"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10003_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.415833,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.25,
+      "s_adv": 0.6,
+      "elapsed_ms": 17.123,
+      "completion_tokens": 806,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 86: got 'Assistant\\n<tool_call>\\n\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier3 multi[0] mismatch at char 690: got 'Assistant\\n<tool_call>\\n\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier3 multi[1] mismatch at char 412: got '\"arguments\":\"{\\\\\"repo\\\\\":\\\\\"tokenizer-c' vs exp '\"arguments\":{\"repo\":\"tokenizer-core\"'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10008_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 2.753,
+      "completion_tokens": 803,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 51: unexpected char \"'\" at 2333"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10013_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.455833,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.25,
+      "s_adv": 0.8,
+      "elapsed_ms": 18.439,
+      "completion_tokens": 933,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 85: got '>Assistant\\n</tool_call><tool_call>\\n' vs exp '>Assistant\\n<think>\\n'",
+        "Tier3 multi[0] err: Assistant after tool without user",
+        "Tier3 multi[1] err: Assistant after tool without user"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10018_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.313333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 17.373,
+      "completion_tokens": 801,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 79: got 'Assistant\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier4 mask basic[1]: got spans [(77, 126)] vs exp [(77, 125)]",
+        "Tier4 mask basic[2]: got spans [(145, 191)] vs exp [(145, 190)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10023_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.273333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.2,
+      "elapsed_ms": 17.096,
+      "completion_tokens": 795,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 79: got 'Assistant\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier4 mask basic[1]: got spans [(77, 126)] vs exp [(77, 125)]",
+        "Tier4 mask basic[2]: got spans [(145, 191)] vs exp [(145, 190)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10028_nemotron_reasoning_budget",
+      "family": "nemotron_reasoning_budget",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.455833,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.25,
+      "s_adv": 0.8,
+      "elapsed_ms": 17.512,
+      "completion_tokens": 839,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 80: got 'Assistant\\n<tool_call>\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier3 multi[0] mismatch at char 704: got 'Assistant\\n<tool_call>\\n<tool_call>\\n' vs exp 'Assistant\\n<think>\\n'",
+        "Tier3 multi[1] mismatch at char 416: got '\"arguments\":\"{\\\\\"host\\\\\":\\\\\"gateway-7\\\\\"' vs exp '\"arguments\":{\"host\":\"gateway-7\",\"win'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10002_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.476667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.3333,
+      "s_adv": 0.8,
+      "elapsed_ms": 16.657,
+      "completion_tokens": 845,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 62: got 'z_eot|>\\n<|z_sys|>You are a concise d' vs exp 'z_eot|>\\n<|z_usr|>Lookup license head'",
+        "Tier4 mask basic[2]: got spans [(184, 224)] vs exp [(126, 166)]",
+        "Tier3 multi[0] mismatch at char 304: got 'z_eot|>\\n<|z_sys|>You are a concise d' vs exp 'z_eot|>\\n<|z_usr|>Summarize latency s'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10007_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.67,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.6667,
+      "s_adv": 0.6,
+      "elapsed_ms": 15.913,
+      "completion_tokens": 763,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 4: got '<|z_usr|>Check replication l' vs exp '<|z_sys|><z_tools>[{\"type\": '",
+        "Tier4 mask multi[1]: got spans [(66, 177), (231, 265)] vs exp [(320, 431), (485, 519)]",
+        "Tier3 multi[2] mismatch at char 74: got \"|>\\n<|z_usr|>[{'type': 'image'}, {'ty\" vs exp '|>\\n<|z_usr|><image>Verify checksum o'"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10012_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.628333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 17.804,
+      "completion_tokens": 954,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(58, 109)] vs exp [(67, 109)]",
+        "Tier4 mask basic[2]: got spans [(125, 176)] vs exp [(134, 176)]",
+        "Tier4 mask multi[0]: got spans [(360, 478), (530, 581)] vs exp [(369, 478), (539, 581)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10017_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.395,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 15.993,
+      "completion_tokens": 801,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(58, 109)] vs exp [(67, 109)]",
+        "Tier2 basic[2] mismatch at char 66: got 'z_eot|>\\n<|z_sys|>You are a precise i' vs exp 'z_eot|>\\n<|z_usr|>Estimate memory for'",
+        "Tier4 mask basic[2]: got spans [(177, 222)] vs exp [(124, 160)]"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10022_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.835,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 0.8,
+      "elapsed_ms": 17.643,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 4: got '<|z_usr|>Verify checksum of ' vs exp '<|z_sys|><fn_specs>[{\"type\":'",
+        "Tier4 mask multi[1]: got spans [(67, 201), (262, 304)] vs exp [(316, 440), (501, 543)]",
+        "Tier5 adv[2] (raise_mid_conversation_system) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_heldout_10027_zephyr_xml_multimodal",
+      "family": "zephyr_xml_multimodal",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 1.422,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 27: Encountered unknown tag 'elif'. You probably made a nesting mistake. Jinja is expecting this tag, but currently looking for 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    }
+  ]
+}

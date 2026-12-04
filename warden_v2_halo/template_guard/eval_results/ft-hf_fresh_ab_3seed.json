@@ -1,0 +1,37 @@
+{
+  "n_episodes": 90,
+  "base_pass_rate": 0.0,
+  "trained_pass_rate": 0.2778,
+  "pass_rate_delta_pp": 27.78,
+  "base_mean_reward": 0.274,
+  "trained_mean_reward": 0.5761,
+  "mean_reward_delta_pp": 30.21,
+  "mcnemar_base_fail_trained_pass": 25,
+  "mcnemar_base_pass_trained_fail": 0,
+  "mcnemar_exact_p": 5.960464477539063e-08,
+  "base_tokens": 820.87,
+  "trained_tokens": 835.64,
+  "per_family_delta": {
+    "internlm_dialog_fold": {
+      "base_pass": 0.0,
+      "trained_pass": 0.8333,
+      "pass_delta_pp": 83.33,
+      "base_rew": 0.3289,
+      "trained_rew": 0.9783
+    },
+    "olmo_section_tools": {
+      "base_pass": 0.0,
+      "trained_pass": 0.0,
+      "pass_delta_pp": 0.0,
+      "base_rew": 0.4512,
+      "trained_rew": 0.7498
+    },
+    "smollm_compact_reasoning": {
+      "base_pass": 0.0,
+      "trained_pass": 0.0,
+      "pass_delta_pp": 0.0,
+      "base_rew": 0.042,
+      "trained_rew": 0.0
+    }
+  }
+}

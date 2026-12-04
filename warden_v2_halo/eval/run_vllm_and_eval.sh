@@ -14,6 +14,7 @@ PKG_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MODEL=""
 ADAPTER=""
 ADAPTER_NAME="warden_adapter"
+SUITE=""
 SEED=""
 FRESH_SEED=""
 FRESH_COUNT=""
@@ -52,6 +53,8 @@ Options:
   --health-timeout SEC      Seconds to wait for /health (default: 240)
   --workers N               Parallel eval workers (default: 8)
   --adapter PATH            Optional LoRA adapter (repo or path) served on top of --model
+  --suite NAME              Eval suite: "template_guard" runs template_guard/eval_template_guard_suite.py
+                            (default eval file template_guard/eval_heldout.jsonl); default is eval_warden_v2.py
   --seeds LIST              Comma-separated eval seeds (default: 42,137,2026)
   --seed N                  Single eval seed (shorthand for --seeds N --allow-few-seeds; overrides --seeds)
   --eval-file PATH          Eval JSONL path (default: data_live/eval_heldout.jsonl)
@@ -72,7 +75,7 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
+    --model|--host|--port|--health-timeout|--workers|--adapter|--suite|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
     --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
@@ -104,6 +107,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --adapter)
       ADAPTER="$2"
+      shift 2
+      ;;
+    --suite)
+      SUITE="$2"
       shift 2
       ;;
     --seeds)
@@ -197,6 +204,24 @@ if [[ -n "${FRESH_COUNT}" && -z "${FRESH_SEED}" ]]; then
   echo "Error: --fresh-count needs --fresh-seed." >&2
   exit 2
 fi
+
+case "${SUITE}" in
+  "") ;;
+  template_guard)
+    EVAL_SCRIPT="${PKG_DIR}/template_guard/eval_template_guard_suite.py"
+    if [[ "${EVAL_FILE_SET}" == "0" ]]; then
+      EVAL_FILE="${PKG_DIR}/template_guard/eval_heldout.jsonl"
+    fi
+    if [[ -n "${MAX_TURNS}" || "${INCLUDE_EPISODES}" == "1" ]]; then
+      echo "Error: --max-turns and --include-episodes are not supported with --suite template_guard." >&2
+      exit 2
+    fi
+    ;;
+  *)
+    echo "Error: unknown --suite '${SUITE}' (expected template_guard)." >&2
+    exit 2
+    ;;
+esac
 
 EXTERNAL_VLLM_URL="${VLLM_SERVER_URL:-}"
 EVAL_BASE_URL=""
@@ -370,15 +395,20 @@ else
   EVAL_BASE_URL="http://${HOST}:${PORT}/v1"
 fi
 
-EVAL_CMD=(
-  "${PYTHON_BIN}" "${EVAL_SCRIPT}"
-  --backend vllm
-  --base-url "${EVAL_BASE_URL}"
-  --model "${MODEL}"
-  --workers "${WORKERS}"
-)
-if [[ -n "${ADAPTER}" ]]; then
-  EVAL_CMD+=(--adapter "${EVAL_MODEL}")
+if [[ "${SUITE}" == "template_guard" ]]; then
+  # The suite scores whatever the server answers to; an adapter is selected by its served name.
+  EVAL_CMD=("${PYTHON_BIN}" "${EVAL_SCRIPT}" --base-url "${EVAL_BASE_URL}" --model "${EVAL_MODEL}" --workers "${WORKERS}")
+else
+  EVAL_CMD=(
+    "${PYTHON_BIN}" "${EVAL_SCRIPT}"
+    --backend vllm
+    --base-url "${EVAL_BASE_URL}"
+    --model "${MODEL}"
+    --workers "${WORKERS}"
+  )
+  if [[ -n "${ADAPTER}" ]]; then
+    EVAL_CMD+=(--adapter "${EVAL_MODEL}")
+  fi
 fi
 if [[ -n "${FRESH_SEED}" ]]; then
   EVAL_CMD+=(--fresh-seed "${FRESH_SEED}")
@@ -388,7 +418,9 @@ if [[ -n "${FRESH_SEED}" ]]; then
 else
   EVAL_CMD+=(--eval-file "${EVAL_FILE}")
 fi
-if [[ -n "${SEED}" ]]; then
+if [[ -n "${SEED}" && "${SUITE}" == "template_guard" ]]; then
+  EVAL_CMD+=(--seeds "${SEED}")
+elif [[ -n "${SEED}" ]]; then
   EVAL_CMD+=(--seed "${SEED}")
 else
   EVAL_CMD+=(--seeds "${SEEDS}")
@@ -408,7 +440,7 @@ fi
 if [[ -n "${TEMPERATURE}" ]]; then
   EVAL_CMD+=(--temperature "${TEMPERATURE}")
 fi
-if [[ "${ALLOW_FEW_SEEDS}" == "1" ]]; then
+if [[ "${ALLOW_FEW_SEEDS}" == "1" && "${SUITE}" != "template_guard" ]]; then
   EVAL_CMD+=(--allow-few-seeds)
 fi
 if [[ "${INCLUDE_EPISODES}" == "1" ]]; then

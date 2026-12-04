@@ -1,0 +1,12 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "groups": 250,
+  "total_completions": 1000,
+  "live_base_rollouts_kept": 578,
+  "gold_completions": 246,
+  "structured_negatives": 176,
+  "degenerate_groups": 0,
+  "wall_seconds": 4400.18,
+  "cloud_cost_usd": 0.0
+}

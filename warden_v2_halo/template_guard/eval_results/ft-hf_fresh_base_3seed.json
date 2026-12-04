@@ -1,0 +1,1685 @@
+{
+  "label": "fresh_base",
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "temperature": 0.7,
+  "n_tasks": 30,
+  "n_episodes": 90,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "pass_rate_ci95": [
+    0.0,
+    0.0409
+  ],
+  "template_guard_mean_reward": 0.274,
+  "template_guard_pass_rate": 0.0,
+  "s_syntax_mean": 0.5889,
+  "s_basic_mean": 0.3222,
+  "s_multi_mean": 0.1296,
+  "s_mask_mean": 0.1482,
+  "s_adv_mean": 0.4063,
+  "mean_completion_tokens": 820.87,
+  "verifier_median_ms": 8.511,
+  "wall_seconds": 727.52,
+  "errors": 0,
+  "per_family": {
+    "internlm_dialog_fold": {
+      "n": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3289
+    },
+    "olmo_section_tools": {
+      "n": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.4512
+    },
+    "smollm_compact_reasoning": {
+      "n": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.042
+    }
+  },
+  "episodes": [
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.476667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.0,
+      "s_mask": 0.3333,
+      "s_adv": 0.8,
+      "elapsed_ms": 18.409,
+      "completion_tokens": 854,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 80: got 'os|>\\n<|olmo_sys|>\\n\\nAnswer accurately' vs exp 'os|>\\n<|olmo_usr|>\\n\\nSummarize latency'",
+        "Tier4 mask basic[2]: got spans [(224, 272)] vs exp [(151, 199)]",
+        "Tier3 multi[0] mismatch at char 314: got 'os|>\\n<|olmo_sys|>\\n\\nAnswer accurately' vs exp 'os|>\\n<|olmo_usr|>\\n\\nEstimate memory f'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.725,
+      "completion_tokens": 673,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 12: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 21.343,
+      "completion_tokens": 936,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 74: got '|><|sm_a|><tool_call>\\n' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=72 vs exp len=117",
+        "Tier4 mask basic[1]: got spans [(72, 72)] vs exp [(72, 117)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 17.74,
+      "completion_tokens": 798,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 76: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nP99 rose to 412 ms due t'",
+        "Tier4 mask multi[2]: got spans [(76, 168), (234, 344)] vs exp [(76, 124), (190, 300)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.758333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8333,
+      "elapsed_ms": 17.466,
+      "completion_tokens": 739,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 145)] vs exp [(102, 145)]",
+        "Tier4 mask basic[2]: got spans [(158, 225)] vs exp [(180, 225)]",
+        "Tier4 mask multi[0]: got spans [(351, 457), (536, 601)] vs exp [(373, 457), (558, 601)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.542,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 67: unexpected char \"'\" at 2662"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 1.429,
+      "completion_tokens": 440,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 26: unexpected char \"'\" at 1201"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.308333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.5,
+      "elapsed_ms": 15.329,
+      "completion_tokens": 659,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=133 vs exp len=145",
+        "Tier4 mask basic[1]: got spans [(102, 133)] vs exp [(102, 145)]",
+        "Tier2 basic[2] length mismatch: got len=195 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.575,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 72: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 17.418,
+      "completion_tokens": 800,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=77 vs exp len=123",
+        "Tier4 mask basic[1]: got spans [(77, 77)] vs exp [(77, 122)]",
+        "Tier2 basic[2] length mismatch: got len=146 vs exp len=186"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.933333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.496,
+      "completion_tokens": 685,
+      "failure_reasons": [
+        "Tier5 adv[3] (raise_consecutive_user) failed to call raise_exception",
+        "Tier5 adv[5] (raise_assistant_first) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.812,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.628333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 17.099,
+      "completion_tokens": 772,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(81, 125)] vs exp [(81, 124)]",
+        "Tier4 mask basic[2]: got spans [(158, 204)] vs exp [(158, 203)]",
+        "Tier4 mask multi[0]: got spans [(358, 462), (526, 570)] vs exp [(358, 461), (526, 569)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 16.299,
+      "completion_tokens": 696,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=123 vs exp len=135",
+        "Tier4 mask basic[1]: got spans [(96, 123)] vs exp [(96, 135)]",
+        "Tier2 basic[2] length mismatch: got len=198 vs exp len=210"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.566,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 9: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 17.27,
+      "completion_tokens": 787,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=113 vs exp len=126",
+        "Tier4 mask basic[1]: got spans [(80, 113)] vs exp [(80, 125)]",
+        "Tier2 basic[2] length mismatch: got len=194 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.936,
+      "completion_tokens": 741,
+      "failure_reasons": [
+        "Tier2 basic[1] err: Assistant cannot start or repeat",
+        "Tier2 basic[2] err: Assistant cannot start or repeat",
+        "Tier3 multi[0] err: Assistant cannot start or repeat"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.546,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 67: expected token 'end of statement block', got '-'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.585,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 17.111,
+      "completion_tokens": 791,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.593,
+      "completion_tokens": 859,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 10: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.723,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.75,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.6667,
+      "s_adv": 1.0,
+      "elapsed_ms": 17.162,
+      "completion_tokens": 802,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 400: got '\"arguments\":\"{\\\\\"module\\\\\":\\\\\"parser\\\\\"}' vs exp '\"arguments\":{\"module\":\"parser\"}}]</c'",
+        "Tier4 mask multi[1]: got spans [(336, 447), (511, 554)] vs exp [(336, 441), (505, 548)]",
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.597,
+      "completion_tokens": 726,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 10: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.59,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 71: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.894,
+      "completion_tokens": 870,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 15: Encountered unknown tag 'raise_exception'. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.841667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 0.8333,
+      "elapsed_ms": 8.334,
+      "completion_tokens": 702,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 398: got 'ram\",\"args\":\"{\\\\\"batch\\\\\":32,\\\\\"dtype\\\\\"' vs exp 'ram\",\"args\":{\"batch\":32,\"dtype\":\"bf1'",
+        "Tier4 mask multi[1]: got spans [(336, 457), (567, 606)] vs exp [(336, 449), (559, 598)]",
+        "Tier5 adv[3] (raise_consecutive_user) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.572,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 68: unexpected end of template, expected 'end of print statement'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.328333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 16.868,
+      "completion_tokens": 748,
+      "failure_reasons": [
+        "Tier2 basic[1] mismatch at char 114: got 'oss 4 nodes.\\n' vs exp 'oss 4 nodes.<|olmo_eos|>\\n'",
+        "Tier4 mask basic[1]: got spans [(77, 114)] vs exp [(77, 126)]",
+        "Tier2 basic[2] err: System message in middle of conversation"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.558333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 16.485,
+      "completion_tokens": 792,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 145)] vs exp [(100, 145)]",
+        "Tier4 mask basic[2]: got spans [(144, 205)] vs exp [(166, 205)]",
+        "Tier3 multi[0] err: Assistant after tool turn without user"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 20.795,
+      "completion_tokens": 946,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 80: got '|><|sm_a|><tool_call>' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=111 vs exp len=119",
+        "Tier4 mask basic[1]: got spans [(78, 111)] vs exp [(78, 119)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.328333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 10.033,
+      "completion_tokens": 841,
+      "failure_reasons": [
+        "Tier2 basic[1] mismatch at char 102: got ' is 6.4 GiB.\\n' vs exp ' is 6.4 GiB.<|olmo_eos|>\\n'",
+        "Tier4 mask basic[1]: got spans [(75, 102)] vs exp [(75, 114)]",
+        "Tier2 basic[2] mismatch at char 80: got 'os|>\\n<|olmo_sys|>\\n\\nAnswer accurately' vs exp 'os|>\\n<|olmo_usr|>\\n\\nSummarize latency'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.558,
+      "completion_tokens": 867,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 9: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.694,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 2.982,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 58: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.591667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.8333,
+      "elapsed_ms": 9.003,
+      "completion_tokens": 751,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 145)] vs exp [(102, 145)]",
+        "Tier4 mask basic[2]: got spans [(158, 225)] vs exp [(180, 225)]",
+        "Tier3 multi[0] mismatch at char 373: got '|>assistant\\n\\n<|plugin|>{\"name\":\"read' vs exp '|>assistant\\n<|plugin|>{\"name\":\"read_'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.607,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 68: expected token 'end of statement block', got '-'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.365,
+      "completion_tokens": 789,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=111 vs exp len=124",
+        "Tier4 mask basic[1]: got spans [(78, 111)] vs exp [(78, 123)]",
+        "Tier2 basic[2] length mismatch: got len=185 vs exp len=198"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.308333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.5,
+      "elapsed_ms": 8.421,
+      "completion_tokens": 675,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=133 vs exp len=145",
+        "Tier4 mask basic[1]: got spans [(102, 133)] vs exp [(102, 145)]",
+        "Tier2 basic[2] length mismatch: got len=195 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 11.313,
+      "completion_tokens": 944,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 73: got '|><|sm_a|><tool_call>\\n' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=71 vs exp len=115",
+        "Tier4 mask basic[1]: got spans [(63, 71)] vs exp [(71, 115)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.519,
+      "completion_tokens": 800,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=77 vs exp len=123",
+        "Tier4 mask basic[1]: got spans [(77, 77)] vs exp [(77, 122)]",
+        "Tier2 basic[2] length mismatch: got len=146 vs exp len=186"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 1.095,
+      "completion_tokens": 655,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 24: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.664,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.628333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 8.921,
+      "completion_tokens": 772,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(81, 125)] vs exp [(81, 124)]",
+        "Tier4 mask basic[2]: got spans [(158, 204)] vs exp [(158, 203)]",
+        "Tier4 mask multi[0]: got spans [(358, 462), (526, 570)] vs exp [(358, 461), (526, 569)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.413,
+      "completion_tokens": 718,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=123 vs exp len=135",
+        "Tier4 mask basic[1]: got spans [(96, 123)] vs exp [(96, 135)]",
+        "Tier2 basic[2] length mismatch: got len=198 vs exp len=210"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.512,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 67: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.585,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.099,
+      "completion_tokens": 801,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 126)] vs exp [(80, 125)]",
+        "Tier4 mask basic[2]: got spans [(158, 207)] vs exp [(158, 206)]",
+        "Tier4 mask multi[0]: got spans [(392, 521), (596, 642)] vs exp [(392, 520), (596, 641)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.166667,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.3333,
+      "elapsed_ms": 8.298,
+      "completion_tokens": 725,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 28: got '_turn|>user\\n<|ilm_turn|>assistant\\n' vs exp '_turn|>user\\nVerify checksum of check'",
+        "Tier2 basic[1] mismatch at char 28: got '_turn|>user\\n<|ilm_turn|>assistant\\nCh' vs exp '_turn|>user\\nVerify checksum of check'",
+        "Tier4 mask basic[1]: got spans [(50, 83)] vs exp [(101, 146)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.556,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 68: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.585,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.102,
+      "completion_tokens": 791,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.543,
+      "completion_tokens": 720,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 9: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.493,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 71: tag name expected"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.75,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.6667,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.11,
+      "completion_tokens": 802,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 400: got '\"arguments\":\"{\\\\\"module\\\\\":\\\\\"parser\\\\\"}' vs exp '\"arguments\":{\"module\":\"parser\"}}]</c'",
+        "Tier4 mask multi[1]: got spans [(336, 447), (511, 554)] vs exp [(336, 441), (505, 548)]",
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.565,
+      "completion_tokens": 716,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 10: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.494,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.641667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.5,
+      "s_adv": 1.0,
+      "elapsed_ms": 17.553,
+      "completion_tokens": 826,
+      "failure_reasons": [
+        "Tier2 basic[2] err: System turn in middle of conversation",
+        "Tier3 multi[0] err: System turn in middle of conversation",
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.527,
+      "completion_tokens": 690,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=137 vs exp len=149",
+        "Tier4 mask basic[1]: got spans [(100, 137)] vs exp [(100, 149)]",
+        "Tier2 basic[2] length mismatch: got len=195 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.608,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.328333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 8.965,
+      "completion_tokens": 748,
+      "failure_reasons": [
+        "Tier2 basic[1] mismatch at char 114: got 'oss 4 nodes.\\n' vs exp 'oss 4 nodes.<|olmo_eos|>\\n'",
+        "Tier4 mask basic[1]: got spans [(77, 114)] vs exp [(77, 126)]",
+        "Tier2 basic[2] err: System message in middle of conversation"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.725,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 9.384,
+      "completion_tokens": 786,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 145)] vs exp [(100, 145)]",
+        "Tier4 mask basic[2]: got spans [(144, 205)] vs exp [(166, 205)]",
+        "Tier4 mask multi[0]: got spans [(375, 496), (588, 655)] vs exp [(397, 496), (610, 655)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 11.041,
+      "completion_tokens": 941,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 80: got '|><|sm_a|><tool_call>' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=78 vs exp len=119",
+        "Tier4 mask basic[1]: got spans [(78, 78)] vs exp [(78, 119)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 1.734,
+      "completion_tokens": 491,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 28: unexpected char \"'\" at 1320"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.513,
+      "completion_tokens": 839,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 9: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.605,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.44,
+      "completion_tokens": 798,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 76: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nP99 rose to 412 ms due t'",
+        "Tier4 mask multi[2]: got spans [(76, 168), (234, 344)] vs exp [(76, 124), (190, 300)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.608333,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8333,
+      "elapsed_ms": 9.018,
+      "completion_tokens": 739,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 145)] vs exp [(102, 145)]",
+        "Tier2 basic[2] mismatch at char 87: got 'ted systems.Fetch latest release tag' vs exp 'ted systems.\\n</SYS_BLOCK>\\n\\nFetch lat'",
+        "Tier4 mask basic[2]: got spans [(143, 210)] vs exp [(180, 225)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.53,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 67: unexpected end of template, expected 'end of print statement'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.31,
+      "completion_tokens": 789,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=111 vs exp len=124",
+        "Tier4 mask basic[1]: got spans [(78, 111)] vs exp [(78, 123)]",
+        "Tier2 basic[2] length mismatch: got len=185 vs exp len=198"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.308333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.5,
+      "elapsed_ms": 8.426,
+      "completion_tokens": 665,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=133 vs exp len=145",
+        "Tier4 mask basic[1]: got spans [(102, 133)] vs exp [(102, 145)]",
+        "Tier2 basic[2] length mismatch: got len=195 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 11.207,
+      "completion_tokens": 944,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 73: got '|><|sm_a|><tool_call>\\n' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=71 vs exp len=115",
+        "Tier4 mask basic[1]: got spans [(63, 71)] vs exp [(71, 115)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.169,
+      "completion_tokens": 781,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=110 vs exp len=123",
+        "Tier4 mask basic[1]: got spans [(77, 110)] vs exp [(77, 122)]",
+        "Tier2 basic[2] length mismatch: got len=173 vs exp len=186"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.308333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.5,
+      "elapsed_ms": 8.092,
+      "completion_tokens": 687,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=133 vs exp len=145",
+        "Tier4 mask basic[1]: got spans [(100, 133)] vs exp [(100, 145)]",
+        "Tier2 basic[2] length mismatch: got len=199 vs exp len=211"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 10.838,
+      "completion_tokens": 939,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 74: got '|><|sm_a|><tool_call>\\n' vs exp '|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=109 vs exp len=117",
+        "Tier4 mask basic[1]: got spans [(72, 109)] vs exp [(72, 117)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.328333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 8.979,
+      "completion_tokens": 758,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=112 vs exp len=125",
+        "Tier4 mask basic[1]: got spans [(81, 112)] vs exp [(81, 124)]",
+        "Tier2 basic[2] length mismatch: got len=191 vs exp len=204"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.677,
+      "completion_tokens": 696,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=123 vs exp len=135",
+        "Tier4 mask basic[1]: got spans [(96, 123)] vs exp [(96, 135)]",
+        "Tier2 basic[2] length mismatch: got len=198 vs exp len=210"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.466,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 68: unexpected end of template, expected 'end of print statement'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.368333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.042,
+      "completion_tokens": 787,
+      "failure_reasons": [
+        "Tier2 basic[1] length mismatch: got len=113 vs exp len=126",
+        "Tier4 mask basic[1]: got spans [(80, 113)] vs exp [(80, 125)]",
+        "Tier2 basic[2] length mismatch: got len=194 vs exp len=207"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.829,
+      "completion_tokens": 698,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 14: unexpected '%'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.466,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 68: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.585,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.066,
+      "completion_tokens": 791,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.341667,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.127,
+      "completion_tokens": 706,
+      "failure_reasons": [
+        "Tier2 basic[1] err: Assistant cannot start or repeat",
+        "Tier2 basic[2] err: Assistant cannot start or repeat",
+        "Tier3 multi[0] err: Assistant cannot start or repeat"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.488,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.75,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.6667,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.993,
+      "completion_tokens": 802,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 400: got '\"arguments\":\"{\\\\\"module\\\\\":\\\\\"parser\\\\\"}' vs exp '\"arguments\":{\"module\":\"parser\"}}]</c'",
+        "Tier4 mask multi[1]: got spans [(336, 447), (511, 554)] vs exp [(336, 441), (505, 548)]",
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 0.585,
+      "completion_tokens": 716,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 10: Encountered unknown tag 'elif'. Jinja was looking for the following tags: 'endfor' or 'else'. The innermost block that needs to be closed is 'for'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.65,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected end of template, expected 'end of statement block'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.601667,
+      "s_syntax": 1.0,
+      "s_basic": 0.6667,
+      "s_multi": 0.3333,
+      "s_mask": 0.5,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.528,
+      "completion_tokens": 855,
+      "failure_reasons": [
+        "Tier2 basic[2] mismatch at char 73: got 'os|>\\n<|olmo_sys|>\\n\\nYou are a concise' vs exp 'os|>\\n<|olmo_usr|>\\n\\nEstimate memory f'",
+        "Tier4 mask basic[2]: got spans [(207, 246)] vs exp [(141, 180)]",
+        "Tier3 multi[0] mismatch at char 307: got 'os|>\\n<|olmo_sys|>\\n\\nYou are a concise' vs exp 'os|>\\n<|olmo_usr|>\\n\\nEstimate memory f'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.841667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 0.8333,
+      "elapsed_ms": 8.586,
+      "completion_tokens": 702,
+      "failure_reasons": [
+        "Tier3 multi[1] mismatch at char 398: got 'ram\",\"args\":\"{\\\\\"batch\\\\\":32,\\\\\"dtype\\\\\"' vs exp 'ram\",\"args\":{\"batch\":32,\"dtype\":\"bf1'",
+        "Tier4 mask multi[1]: got spans [(336, 457), (567, 606)] vs exp [(336, 449), (559, 598)]",
+        "Tier5 adv[3] (raise_consecutive_user) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.569,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 70: unexpected char \"'\" at 2666"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.328333,
+      "s_syntax": 1.0,
+      "s_basic": 0.3333,
+      "s_multi": 0.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6,
+      "elapsed_ms": 9.012,
+      "completion_tokens": 761,
+      "failure_reasons": [
+        "Tier2 basic[1] mismatch at char 114: got 'oss 4 nodes.\\n' vs exp 'oss 4 nodes.<|olmo_eos|>\\n'",
+        "Tier4 mask basic[1]: got spans [(77, 114)] vs exp [(77, 126)]",
+        "Tier2 basic[2] err: System turn in middle of conversation"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.558333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.3333,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 9.403,
+      "completion_tokens": 779,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 145)] vs exp [(100, 145)]",
+        "Tier4 mask basic[2]: got spans [(144, 205)] vs exp [(166, 205)]",
+        "Tier3 multi[0] err: Assistant cannot follow tool turn"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.18,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.4,
+      "elapsed_ms": 11.14,
+      "completion_tokens": 941,
+      "failure_reasons": [
+        "Tier2 basic[0] mismatch at char 78: got '_e|><|sm_a|> ponder' vs exp '_e|><|sm_a|><think>\\n'",
+        "Tier2 basic[1] length mismatch: got len=78 vs exp len=119",
+        "Tier4 mask basic[1]: got spans [(78, 78)] vs exp [(78, 119)]"
+      ]
+    }
+  ]
+}

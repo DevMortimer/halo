@@ -1,0 +1,110 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "hardware": "1x NVIDIA GeForce RTX 3060 Ti (8 GiB)",
+  "cloud_cost_usd": 0.0,
+  "lora_r": 32,
+  "lora_alpha": 64,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "sft_rows": 600,
+  "sft_epochs": 1,
+  "sft_steps": 75,
+  "grpo_groups": 250,
+  "grpo_steps": 40,
+  "selected_checkpoint": "sft_ep1",
+  "peak_vram_mib": 6423.0,
+  "wall_seconds": 7944.35,
+  "exported_adapter": {
+    "adapter_dir": "checkpoints/ft-hf-template-guard/final_adapter",
+    "num_tensors": 504,
+    "dtypes": [
+      "torch.bfloat16"
+    ],
+    "bytes": 132188360,
+    "r": 32,
+    "lora_alpha": 64,
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+  },
+  "sft_log_tail": [
+    {
+      "stage": "sft",
+      "epoch": 1,
+      "step": 71,
+      "loss": 0.0074,
+      "lr": 1.9e-06
+    },
+    {
+      "stage": "sft",
+      "epoch": 1,
+      "step": 72,
+      "loss": 0.001,
+      "lr": 1.2e-06
+    },
+    {
+      "stage": "sft",
+      "epoch": 1,
+      "step": 73,
+      "loss": 0.0136,
+      "lr": 7e-07
+    },
+    {
+      "stage": "sft",
+      "epoch": 1,
+      "step": 74,
+      "loss": 0.0073,
+      "lr": 3e-07
+    },
+    {
+      "stage": "sft",
+      "epoch": 1,
+      "step": 75,
+      "loss": 0.0063,
+      "lr": 1e-07
+    }
+  ],
+  "grpo_log_tail": [
+    {
+      "stage": "offline_grpo",
+      "step": 36,
+      "loss": 0.04483,
+      "kl": 0.34625,
+      "lr": 7e-07
+    },
+    {
+      "stage": "offline_grpo",
+      "step": 37,
+      "loss": 0.0565,
+      "kl": 0.23501,
+      "lr": 4e-07
+    },
+    {
+      "stage": "offline_grpo",
+      "step": 38,
+      "loss": 0.0048,
+      "kl": 0.17226,
+      "lr": 2e-07
+    },
+    {
+      "stage": "offline_grpo",
+      "step": 39,
+      "loss": 0.0123,
+      "kl": 0.22971,
+      "lr": 1e-07
+    },
+    {
+      "stage": "offline_grpo",
+      "step": 40,
+      "loss": 0.04792,
+      "kl": 0.19051,
+      "lr": 0.0
+    }
+  ]
+}

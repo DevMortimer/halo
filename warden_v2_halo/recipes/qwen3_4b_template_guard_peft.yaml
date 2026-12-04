@@ -1,0 +1,27 @@
+# TemplateGuard on Qwen/Qwen3-4B-Instruct-2507: record of the run made by
+# scripts/training/template_guard_peft_pipeline.py (the script's argparse defaults carry these values).
+# Stage 1: completions-only SFT. Stage 2: offline GRPO with a frozen-base KL. The checkpoint with the
+# best validation reward on val_train_seed777.jsonl is exported; that was the stage-1 checkpoint.
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+model_revision: cdbee75f17c01a7cc42f958dc650907174af0554
+dataset:
+  - warden_v2_halo/template_guard/sft.jsonl
+  - warden_v2_halo/template_guard/offline_grpo.jsonl
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+quantization: nf4 base for training, pure BF16 adapter export
+sft:
+  epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 1.5e-04
+  max_seq_len: 2560
+offline_grpo:
+  steps: 40
+  gradient_accumulation_steps: 4
+  learning_rate: 1.5e-05
+  kl_beta: 0.03
+seed: 42

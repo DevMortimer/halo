@@ -1,0 +1,21 @@
+{
+  "selection_split": "val_train_seed777.jsonl (30 disjoint train-family tasks; zero held-out peeking)",
+  "selected_checkpoint": "sft_ep1",
+  "selected_val_mean_reward": 0.7591,
+  "candidates": [
+    {
+      "checkpoint": "sft_ep1",
+      "val_pass_rate": 0.6,
+      "val_mean_reward": 0.7591,
+      "passed": 18,
+      "n_tasks": 30
+    },
+    {
+      "checkpoint": "sft_plus_offline_grpo",
+      "val_pass_rate": 0.5667,
+      "val_mean_reward": 0.722,
+      "passed": 17,
+      "n_tasks": 30
+    }
+  ]
+}

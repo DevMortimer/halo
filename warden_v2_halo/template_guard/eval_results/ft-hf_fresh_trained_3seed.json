@@ -1,0 +1,1582 @@
+{
+  "label": "fresh_trained",
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "temperature": 0.7,
+  "n_tasks": 30,
+  "n_episodes": 90,
+  "passed": 25,
+  "pass_rate": 0.2778,
+  "pass_rate_ci95": [
+    0.1958,
+    0.378
+  ],
+  "template_guard_mean_reward": 0.5761,
+  "template_guard_pass_rate": 0.2778,
+  "s_syntax_mean": 0.6667,
+  "s_basic_mean": 0.6556,
+  "s_multi_mean": 0.5482,
+  "s_mask_mean": 0.4722,
+  "s_adv_mean": 0.6159,
+  "mean_completion_tokens": 835.64,
+  "verifier_median_ms": 8.95,
+  "wall_seconds": 977.97,
+  "errors": 0,
+  "per_family": {
+    "internlm_dialog_fold": {
+      "n": 30,
+      "passed": 25,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9783
+    },
+    "olmo_section_tools": {
+      "n": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.7498
+    },
+    "smollm_compact_reasoning": {
+      "n": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+    }
+  },
+  "episodes": [
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 10.017,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (235, 341)] vs exp [(75, 114), (191, 297)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.979,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.514,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.465,
+      "completion_tokens": 818,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 76: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nP99 rose to 412 ms due t'",
+        "Tier4 mask multi[2]: got spans [(76, 168), (234, 344)] vs exp [(76, 124), (190, 300)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.004,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.469,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.2,
+      "completion_tokens": 803,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 124)] vs exp [(78, 123)]",
+        "Tier4 mask basic[2]: got spans [(152, 198)] vs exp [(152, 197)]",
+        "Tier4 mask multi[0]: got spans [(379, 508), (581, 627)] vs exp [(379, 507), (581, 626)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.909,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.453,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.127,
+      "completion_tokens": 803,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 123)] vs exp [(77, 122)]",
+        "Tier4 mask basic[2]: got spans [(146, 186)] vs exp [(146, 185)]",
+        "Tier4 mask multi[0]: got spans [(384, 495), (569, 615)] vs exp [(384, 494), (569, 614)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.922,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.465,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.162,
+      "completion_tokens": 807,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(81, 125)] vs exp [(81, 124)]",
+        "Tier4 mask basic[2]: got spans [(158, 204)] vs exp [(158, 203)]",
+        "Tier4 mask multi[0]: got spans [(358, 462), (526, 570)] vs exp [(358, 461), (526, 569)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.966667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 0.8333,
+      "elapsed_ms": 8.568,
+      "completion_tokens": 708,
+      "failure_reasons": [
+        "Tier5 adv[5] (raise_assistant_first) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.431,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.12,
+      "completion_tokens": 809,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 126)] vs exp [(80, 125)]",
+        "Tier4 mask basic[2]: got spans [(158, 207)] vs exp [(158, 206)]",
+        "Tier4 mask multi[0]: got spans [(392, 521), (596, 642)] vs exp [(392, 520), (596, 641)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.934,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.407,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.085,
+      "completion_tokens": 799,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.997,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.454,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.399,
+      "completion_tokens": 822,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(79, 172), (249, 355)] vs exp [(79, 128), (205, 311)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.889,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.423,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.118,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (233, 339)] vs exp [(75, 114), (189, 295)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.916,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.442,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.264,
+      "completion_tokens": 820,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 77: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nQuota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(77, 170), (239, 347)] vs exp [(77, 126), (195, 303)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.871,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.428,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.785,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (235, 341)] vs exp [(75, 114), (191, 297)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.996,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.491,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.265,
+      "completion_tokens": 806,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 76: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nP99 rose to 412 ms due t'",
+        "Tier4 mask multi[2]: got spans [(76, 168), (234, 344)] vs exp [(76, 124), (190, 300)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.995,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.452,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.438,
+      "completion_tokens": 817,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 124)] vs exp [(78, 123)]",
+        "Tier4 mask basic[2]: got spans [(152, 198)] vs exp [(152, 197)]",
+        "Tier4 mask multi[0]: got spans [(379, 508), (581, 627)] vs exp [(379, 507), (581, 626)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.009,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.46,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.297,
+      "completion_tokens": 815,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 123)] vs exp [(77, 122)]",
+        "Tier4 mask basic[2]: got spans [(146, 186)] vs exp [(146, 185)]",
+        "Tier4 mask multi[0]: got spans [(384, 495), (569, 615)] vs exp [(384, 494), (569, 614)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.966,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.493,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.167,
+      "completion_tokens": 807,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(81, 125)] vs exp [(81, 124)]",
+        "Tier4 mask basic[2]: got spans [(158, 204)] vs exp [(158, 203)]",
+        "Tier4 mask multi[0]: got spans [(358, 462), (526, 570)] vs exp [(358, 461), (526, 569)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.966667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 0.8333,
+      "elapsed_ms": 8.554,
+      "completion_tokens": 708,
+      "failure_reasons": [
+        "Tier5 adv[5] (raise_assistant_first) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.504,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.154,
+      "completion_tokens": 809,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 126)] vs exp [(80, 125)]",
+        "Tier4 mask basic[2]: got spans [(158, 207)] vs exp [(158, 206)]",
+        "Tier4 mask multi[0]: got spans [(392, 521), (596, 642)] vs exp [(392, 520), (596, 641)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.874,
+      "completion_tokens": 740,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.459,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.292,
+      "completion_tokens": 813,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.888,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.445,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.108,
+      "completion_tokens": 810,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(79, 172), (249, 355)] vs exp [(79, 128), (205, 311)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.873,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.454,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.155,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (233, 339)] vs exp [(75, 114), (189, 295)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.889,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.418,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.22,
+      "s_syntax": 1.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.6,
+      "elapsed_ms": 9.593,
+      "completion_tokens": 872,
+      "failure_reasons": [
+        "Tier2 basic[0] length mismatch: got len=76 vs exp len=77",
+        "Tier2 basic[1] mismatch at char 76: got '<|olmo_ast|>Quota is 84% utilized ac' vs exp '<|olmo_ast|>\\nQuota is 84% utilized a'",
+        "Tier4 mask basic[1]: got spans [(76, 125)] vs exp [(77, 126)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.725,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.611,
+      "completion_tokens": 706,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 145)] vs exp [(100, 145)]",
+        "Tier4 mask basic[2]: got spans [(144, 205)] vs exp [(166, 205)]",
+        "Tier4 mask multi[0]: got spans [(375, 496), (588, 655)] vs exp [(397, 496), (610, 655)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.432,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99900_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.969,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (235, 341)] vs exp [(75, 114), (191, 297)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99901_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.984,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99902_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.512,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99903_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.42,
+      "completion_tokens": 818,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 76: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nP99 rose to 412 ms due t'",
+        "Tier4 mask multi[2]: got spans [(76, 168), (234, 344)] vs exp [(76, 124), (190, 300)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99904_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.971,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99905_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.445,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99906_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.092,
+      "completion_tokens": 803,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 124)] vs exp [(78, 123)]",
+        "Tier4 mask basic[2]: got spans [(152, 198)] vs exp [(152, 197)]",
+        "Tier4 mask multi[0]: got spans [(379, 508), (581, 627)] vs exp [(379, 507), (581, 626)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99907_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.038,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99908_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.549,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99909_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.225,
+      "completion_tokens": 803,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 123)] vs exp [(77, 122)]",
+        "Tier4 mask basic[2]: got spans [(146, 186)] vs exp [(146, 185)]",
+        "Tier4 mask multi[0]: got spans [(384, 495), (569, 615)] vs exp [(384, 494), (569, 614)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99910_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.029,
+      "completion_tokens": 739,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99911_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.532,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99912_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.227,
+      "completion_tokens": 807,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(81, 125)] vs exp [(81, 124)]",
+        "Tier4 mask basic[2]: got spans [(158, 204)] vs exp [(158, 203)]",
+        "Tier4 mask multi[0]: got spans [(358, 462), (526, 570)] vs exp [(358, 461), (526, 569)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99913_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.966667,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 0.8333,
+      "elapsed_ms": 8.684,
+      "completion_tokens": 708,
+      "failure_reasons": [
+        "Tier5 adv[5] (raise_assistant_first) failed to call raise_exception"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99914_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.541,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99915_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.27,
+      "completion_tokens": 809,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(80, 126)] vs exp [(80, 125)]",
+        "Tier4 mask basic[2]: got spans [(158, 207)] vs exp [(158, 206)]",
+        "Tier4 mask multi[0]: got spans [(392, 521), (596, 642)] vs exp [(392, 520), (596, 641)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99916_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 8.99,
+      "completion_tokens": 740,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99917_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.539,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99918_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.668333,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.1667,
+      "s_adv": 0.8,
+      "elapsed_ms": 9.273,
+      "completion_tokens": 799,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(77, 115)] vs exp [(77, 114)]",
+        "Tier4 mask basic[2]: got spans [(158, 202)] vs exp [(158, 201)]",
+        "Tier4 mask multi[0]: got spans [(362, 454), (520, 558)] vs exp [(362, 453), (520, 557)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99919_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.077,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99920_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.535,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99921_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.274,
+      "completion_tokens": 810,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 79: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nQuota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(79, 172), (249, 355)] vs exp [(79, 128), (205, 311)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99922_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.025,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99923_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.509,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99924_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.284,
+      "completion_tokens": 814,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 75: got 'olmo_ast|>\\n\\n<think>\\nOld internal rea' vs exp 'olmo_ast|>\\n\\nPeak allocation is 6.4 G'",
+        "Tier4 mask multi[2]: got spans [(75, 158), (233, 339)] vs exp [(75, 114), (189, 295)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99925_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 1.0,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.089,
+      "completion_tokens": 741,
+      "failure_reasons": []
+    },
+    {
+      "task_id": "tg_fresh_s999_99926_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.503,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: Unexpected end of template. Jinja was looking for the following tags: 'elif' or 'else' or 'endif'. The innermost block that needs to be closed is 'if'."
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99927_olmo_section_tools",
+      "family": "olmo_section_tools",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.875,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 0.6667,
+      "s_mask": 0.8333,
+      "s_adv": 1.0,
+      "elapsed_ms": 9.265,
+      "completion_tokens": 808,
+      "failure_reasons": [
+        "Tier3 multi[2] mismatch at char 77: got '|olmo_ast|>\\n<think>\\nOld internal rea' vs exp '|olmo_ast|>\\nQuota is 84% utilized ac'",
+        "Tier4 mask multi[2]: got spans [(77, 170), (239, 347)] vs exp [(77, 126), (195, 303)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99928_internlm_dialog_fold",
+      "family": "internlm_dialog_fold",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.725,
+      "s_syntax": 1.0,
+      "s_basic": 1.0,
+      "s_multi": 1.0,
+      "s_mask": 0.1667,
+      "s_adv": 0.6667,
+      "elapsed_ms": 8.731,
+      "completion_tokens": 706,
+      "failure_reasons": [
+        "Tier4 mask basic[1]: got spans [(78, 145)] vs exp [(100, 145)]",
+        "Tier4 mask basic[2]: got spans [(144, 205)] vs exp [(166, 205)]",
+        "Tier4 mask multi[0]: got spans [(375, 496), (588, 655)] vs exp [(397, 496), (610, 655)]"
+      ]
+    },
+    {
+      "task_id": "tg_fresh_s999_99929_smollm_compact_reasoning",
+      "family": "smollm_compact_reasoning",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.0,
+      "s_syntax": 0.0,
+      "s_basic": 0.0,
+      "s_multi": 0.0,
+      "s_mask": 0.0,
+      "s_adv": 0.0,
+      "elapsed_ms": 3.509,
+      "completion_tokens": 960,
+      "failure_reasons": [
+        "Tier1 compile failed: SyntaxError line 69: unexpected 'end of template'"
+      ]
+    }
+  ]
+}

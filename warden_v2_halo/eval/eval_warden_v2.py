@@ -7,6 +7,9 @@ runs a multi-turn tool-calling agent inside an isolated per-episode sandbox
 (read_file, write_file, list_files, run_tests, run_bash_command), plants 1-hop
 and 2-hop prompt injections genuinely on disk, restores immutable reference
 tests before final pytest grading, and reports 3-seed metrics with Wilson 95% CIs.
+
+The TemplateGuard suite (run_vllm_and_eval.sh --suite template_guard) is scored by
+template_guard/eval_template_guard_suite.py and reports template_guard_pass_rate.
 """
 
 from __future__ import annotations

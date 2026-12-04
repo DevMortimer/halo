@@ -1,0 +1,51 @@
+{
+  "n_episodes": 450,
+  "base_pass_rate": 0.0178,
+  "trained_pass_rate": 0.3867,
+  "pass_rate_delta_pp": 36.89,
+  "base_mean_reward": 0.4342,
+  "trained_mean_reward": 0.8178,
+  "mean_reward_delta_pp": 38.36,
+  "mcnemar_base_fail_trained_pass": 169,
+  "mcnemar_base_pass_trained_fail": 3,
+  "mcnemar_exact_p": 2.833862262037115e-46,
+  "base_tokens": 769.57,
+  "trained_tokens": 786.75,
+  "per_family_delta": {
+    "falcon_bracket_parallel_tools": {
+      "base_pass": 0.0,
+      "trained_pass": 0.2667,
+      "pass_delta_pp": 26.67,
+      "base_rew": 0.3967,
+      "trained_rew": 0.9044
+    },
+    "granite_role_json": {
+      "base_pass": 0.0889,
+      "trained_pass": 0.7778,
+      "pass_delta_pp": 68.89,
+      "base_rew": 0.6973,
+      "trained_rew": 0.8279
+    },
+    "harmony_channel_tools": {
+      "base_pass": 0.0,
+      "trained_pass": 0.0,
+      "pass_delta_pp": 0.0,
+      "base_rew": 0.3126,
+      "trained_rew": 0.875
+    },
+    "nemotron_reasoning_budget": {
+      "base_pass": 0.0,
+      "trained_pass": 0.0,
+      "pass_delta_pp": 0.0,
+      "base_rew": 0.1761,
+      "trained_rew": 0.5053
+    },
+    "zephyr_xml_multimodal": {
+      "base_pass": 0.0,
+      "trained_pass": 0.8889,
+      "pass_delta_pp": 88.89,
+      "base_rew": 0.5885,
+      "trained_rew": 0.9764
+    }
+  }
+}
