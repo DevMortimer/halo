@@ -1,0 +1,65 @@
+# TemplateGuard SFT on Qwen/Qwen3-4B-Instruct-2507 (stock Halo db5cca3f, one H200).
+# 600 verified chat-template repairs from 7 training families, 30 of them held out for the eval loss; 75 optimizer
+# steps (about one epoch) at an effective batch of 8, LoRA rank 32 on the attention and MLP projections.
+# Launch (from the Halo repo root):
+#   halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+model_revision: cdbee75f17c01a7cc42f958dc650907174af0554
+
+# --- Dataset (built by warden_v2_halo/template_guard/build_datasets.py) ---
+dataset:
+  - warden_v2_halo/template_guard/sft.jsonl
+conversation_field: messages
+assistant_message_template: "<|im_start|>assistant\n"
+train_on_completions_only: true
+test_size: 0.05
+
+# --- LoRA ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# --- Training ---
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 2
+max_steps: 75
+learning_rate: 1.5e-04
+lr_scheduler_type: cosine
+warmup_steps: 6
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+# --- Sequence Length & Packing ---
+max_length: 4096
+packing: false
+
+# --- Output ---
+output_dir: checkpoints/ft-hf-template-guard-sft-lora
+eval_strategy: steps
+eval_steps: 25
+save_strategy: steps
+save_steps: 25
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 4

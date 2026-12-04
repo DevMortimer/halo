@@ -1,0 +1,26 @@
+{
+  "serve_command": "vllm serve Qwen/Qwen3-4B-Instruct-2507 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --lora-modules template_guard_adapter=<adapter_dir> --max-model-len 8192 --gpu-memory-utilization 0.85",
+  "arm_rc": {
+    "base_heldout": 0,
+    "base_fresh": 0,
+    "trained_heldout": 0,
+    "trained_fresh": 0,
+    "base_gsm8k": 0,
+    "trained_gsm8k": 0,
+    "compare_heldout": 0,
+    "compare_fresh": 0
+  },
+  "arms_kept_from_earlier_attempt": [
+    "base_heldout",
+    "base_fresh",
+    "trained_heldout",
+    "trained_fresh"
+  ],
+  "server_healthy_seconds": 224.2,
+  "served_models": [
+    "Qwen/Qwen3-4B-Instruct-2507",
+    "template_guard_adapter"
+  ],
+  "arms_seconds": 32.0,
+  "eval_wall_seconds": 676.4
+}

@@ -1,23 +1,24 @@
 schema: 1
 track: ft-hf
-partner_tracks: []
-title: 'TemplateGuard on Qwen3-4B-Instruct-2507: SFT LoRA that repairs Jinja2 chat templates (held-out strict pass 1.78% to 38.67%, GSM8K level)'
-description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (render, whitespace, assistant-mask spans, adversarial inputs). 600 verified SFT repairs from 7 training families, one epoch (75 steps), LoRA rank 32, pure BF16 adapter; a following 40-step offline GRPO stage scored lower on validation and was not selected. Matched evaluation of base and adapter on 5 unseen held-out families (150 tasks x 3 seeds, 450 episodes) and 3 more unseen fresh families (30 tasks x 3 seeds): strict pass 1.78% to 38.67% and 0.00% to 27.78%, mean 5-tier reward 0.434 to 0.818 and 0.274 to 0.576, GSM8K 88.0% to 88.5% (200 items). Four of eight unseen families stay at 0% strict pass. Trained and evaluated on one RTX 3060 Ti with an NF4 base; BF16 vLLM serving is not measured. Supersedes the earlier Warden-Omen v2 turn-forked adapter.'
+partner_tracks:
+- modal
+title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Halo SFT LoRA that repairs Jinja2 chat templates (held-out strict pass 0.44% to 45.78% under vLLM)'
+description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 with stock Halo db5cca3f SFT (halo launch sft, 75 steps, LoRA rank 32, lora_alpha 64) on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs). 600 verified SFT repairs from 7 training families. Matched evaluation of Base and adapter on the BF16 base under vLLM 0.32.0 on one Modal H200: 5 unseen held-out families (150 tasks x 3 seeds, 450 episodes) strict pass 0.44% to 45.78%, 3 more unseen fresh families (30 tasks x 3 seeds) 0.00% to 33.33%, mean 5-tier reward 0.601 to 0.853 and 0.411 to 0.608, GSM8K (first 200 test items, greedy) 94.50% to 96.00%. 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: python scripts/training/template_guard_peft_pipeline.py train --data-dir warden_v2_halo/template_guard --out-dir checkpoints/ft-hf-template-guard
-  config: warden_v2_halo/recipes/qwen3_4b_template_guard_peft.yaml
+  command: halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
+  config: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
   gpus: 1
-  hardware: ''
-  minutes: 120
+  hardware: H200
+  minutes: 14
 result:
   metric: template_guard_pass_rate
   unit: ratio (0-1)
-  baseline: 0.0178
-  value: 0.3867
+  baseline: 0.0044
+  value: 0.4578
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm at temperature 0.7, strict pass (all 5 verifier tiers); base and adapter share one NF4-quantized base on one RTX 3060 Ti through Hugging Face generate with the adapter toggled on and off, same prompts and seeds; adapter is the SFT stage-1 checkpoint picked on 30 disjoint train-family validation tasks.
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm at temperature 0.7, strict pass (all 5 verifier tiers); Base and the adapter are served by one vLLM 0.32.0 server on the BF16 base on one H200, same prompts and seeds. Fresh seed 999 (90 episodes per arm) 0.00% to 33.33%; GSM8K (first 200 test items, greedy) 94.50% to 96.00%.
   points: []
 optimization:
   category: ''
@@ -27,17 +28,17 @@ optimization:
   post: ''
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-qwen3-4b
-  recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_peft.yaml
-  command: python scripts/training/template_guard_peft_pipeline.py train --data-dir warden_v2_halo/template_guard --out-dir checkpoints/ft-hf-template-guard
+  recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
+  command: halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
   dataset: DevMortimer/warden-omen-v2-dataset
   dataset_code: warden_v2_halo/template_guard/build_datasets.py
   generated_with:
   - 'Qwen/Qwen3-4B-Instruct-2507: base-model rollouts mined as negatives for the offline GRPO groups'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --suite template_guard --seeds 42,137,2026 --workers 8 -- --max-model-len 4096 --gpu-memory-utilization 0.85
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'No partner platform scored or trained the submitted TemplateGuard adapter; the White Circle, Nebius, OpenRouter and Firecrawl work belongs to the earlier Warden-Omen package kept in this branch. Compute was one local RTX 3060 Ti, 0 USD on Hugging Face Jobs and Modal.'
+  used: 'No partner platform scored the submitted TemplateGuard adapter; the White Circle, Nebius, OpenRouter and Firecrawl work belongs to the earlier Warden-Omen package kept in this branch. Modal: 1x H200, train 176 s and eval_earlier 413 s and eval 270 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json.'
   url: ''
   video: ''
 final_review: false
@@ -47,6 +48,17 @@ builds_on:
 - https://github.com/whitecircle/halo
 writeup: ''
 artifacts:
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_ab_fresh_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_ab_heldout_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_base_fresh_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_base_gsm8k_200.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_base_heldout_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_trained_fresh_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_trained_gsm8k_200.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_trained_heldout_3seed.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_eval_summary.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_eval_job_receipt.json
+- warden_v2_halo/results/ft-hf-template-guard/ft-hf_train_manifest.json
 - warden_v2_halo/template_guard/eval_results/eval_summary.json
 - warden_v2_halo/template_guard/eval_results/ft-hf_base_3seed.json
 - warden_v2_halo/template_guard/eval_results/ft-hf_trained_3seed.json
@@ -68,6 +80,7 @@ artifacts:
 - warden_v2_halo/results/ft-hf/turn_forked/trained_gsm8k_200.json
 - warden_v2_halo/results/ft-hf/turn_forked/eval_summary.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
+- warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
@@ -75,7 +88,9 @@ agents:
   model: claude-opus-5-5
 - name: Pi Coding Agent
   model: claude-sonnet-5-5
-notes: 'Recipe record: warden_v2_halo/recipes/qwen3_4b_template_guard_peft.yaml, executed by scripts/training/template_guard_peft_pipeline.py (stage 1 completions-only SFT, stage 2 offline GRPO, best-validation checkpoint exported as a clean BF16 PEFT adapter). Splits are built by warden_v2_halo/template_guard/build_datasets.py. The evaluation runner is run_vllm_and_eval.sh --suite template_guard. The earlier Warden-Omen v2 results remain under warden_v2_halo/results/ft-hf/.'
-limitations: 'Tasks and verifier are authored by the same team, so the result is TemplateGuard repair, not general chat-template skill. Training and evaluation used an NF4 base through Hugging Face generate on one RTX 3060 Ti; vLLM BF16 serving and the 120 minute limit on an H200 are not measured. One run; the offline GRPO stage did not beat SFT on validation and is not in the adapter. Four of eight unseen families stay at 0% strict pass. See SUBMISSION.md.'
+notes: 'Recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml, run with halo launch sft on stock Halo db5cca3f. Splits are built by warden_v2_halo/template_guard/build_datasets.py. The evaluation runner is run_vllm_and_eval.sh --suite template_guard. An earlier local pilot of the same task (NF4 base, one RTX 3060 Ti, scripts/training/template_guard_peft_pipeline.py) and the earlier Warden-Omen v2 results stay in the branch as records; neither is the submitted result.'
+limitations: Tasks and verifier are authored by the same team, so the result is TemplateGuard repair, not general chat-template skill. One training run; the seeds vary sampling, not training. 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM compact reasoning. See SUBMISSION.md.
 extra:
   model: Qwen/Qwen3-4B-Instruct-2507
+  method: Halo SFT (completions only), LoRA rank 32 on attention and MLP projections
+  hardware_cost_usd: 1.08 USD (1x Modal H200)

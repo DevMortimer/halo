@@ -1,0 +1,48 @@
+{
+  "track": "ft-hf",
+  "suite": "template_guard",
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "sft_recipe": "warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml",
+  "commands_executed": [
+    "halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml"
+  ],
+  "timings_seconds": {
+    "sft_seconds": 171.0
+  },
+  "total_wall_seconds": 175.3,
+  "adapter": {
+    "r": 32,
+    "lora_alpha": 64,
+    "target_modules": [
+      "down_proj",
+      "gate_proj",
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ],
+    "size_mb": 126.06
+  },
+  "trainer": {
+    "global_step": 75,
+    "epoch": 1.0419580419580419,
+    "first_train_loss": 0.04975147917866707,
+    "last_train_loss": 0.0032349945977330208,
+    "eval_loss": [
+      {
+        "step": 25,
+        "eval_loss": 0.01066400296986103
+      },
+      {
+        "step": 50,
+        "eval_loss": 0.007173505611717701
+      },
+      {
+        "step": 75,
+        "eval_loss": 0.006532640196382999
+      }
+    ]
+  }
+}

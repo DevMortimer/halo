@@ -1,0 +1,12 @@
+{
+  "n_episodes": 450,
+  "base_pass_rate": 0.0044,
+  "trained_pass_rate": 0.4578,
+  "pass_rate_delta_pp": 45.34,
+  "base_mean_reward": 0.6006,
+  "trained_mean_reward": 0.853,
+  "mean_reward_delta_pp": 25.24,
+  "mcnemar_base_fail_trained_pass": 204,
+  "mcnemar_base_pass_trained_fail": 0,
+  "mcnemar_exact_p": 7.778769097326427e-62
+}

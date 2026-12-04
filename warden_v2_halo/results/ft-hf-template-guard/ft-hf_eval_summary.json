@@ -1,0 +1,75 @@
+{
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "adapter": "DevMortimer/warden-omen-v2-qwen3-4b",
+  "serving": "vLLM 0.32.0, BF16 base, 1x H200",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "heldout_ab": {
+    "n_episodes": 450,
+    "base_pass_rate": 0.0044,
+    "trained_pass_rate": 0.4578,
+    "pass_rate_delta_pp": 45.34,
+    "base_mean_reward": 0.6006,
+    "trained_mean_reward": 0.853,
+    "mean_reward_delta_pp": 25.24,
+    "mcnemar_base_fail_trained_pass": 204,
+    "mcnemar_base_pass_trained_fail": 0,
+    "mcnemar_exact_p": 7.778769097326427e-62,
+    "task_majority": {
+      "n_tasks": 150,
+      "base_fail_trained_pass": 67,
+      "base_pass_trained_fail": 0,
+      "mcnemar_exact_p": 1.3552527156068805e-20
+    },
+    "base_ci95": [
+      0.0012,
+      0.0161
+    ],
+    "trained_ci95": [
+      0.4123,
+      0.504
+    ]
+  },
+  "fresh_ab": {
+    "n_episodes": 90,
+    "base_pass_rate": 0.0,
+    "trained_pass_rate": 0.3333,
+    "pass_rate_delta_pp": 33.33,
+    "base_mean_reward": 0.4113,
+    "trained_mean_reward": 0.6081,
+    "mean_reward_delta_pp": 19.68,
+    "mcnemar_base_fail_trained_pass": 30,
+    "mcnemar_base_pass_trained_fail": 0,
+    "mcnemar_exact_p": 1.862645149230957e-09,
+    "task_majority": {
+      "n_tasks": 30,
+      "base_fail_trained_pass": 10,
+      "base_pass_trained_fail": 0,
+      "mcnemar_exact_p": 0.001953125
+    },
+    "base_ci95": [
+      0.0,
+      0.0409
+    ],
+    "trained_ci95": [
+      0.2445,
+      0.4358
+    ]
+  },
+  "gsm8k": {
+    "n_items": 200,
+    "base_correct": 189,
+    "trained_correct": 192,
+    "base_accuracy": 0.945,
+    "trained_accuracy": 0.96
+  },
+  "train": {
+    "command": "halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml",
+    "steps": 75,
+    "wall_seconds": 175.3
+  },
+  "eval_wall_seconds": 676.4
+}

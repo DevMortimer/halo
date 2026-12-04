@@ -1,0 +1,41 @@
+{
+ "receipt": "modal-wave",
+ "platform": "Modal",
+ "dry_run": false,
+ "track": "ft-hf",
+ "app_id": "ap-CbJjdOkL2gIwfRP2BXqiIT",
+ "gpu_name": "NVIDIA H200",
+ "gpu_count": 1,
+ "stages": {
+  "train": {
+   "function": "hopper_h200",
+   "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+   "gpu_names": [
+    "NVIDIA H200"
+   ],
+   "task_id": "ta-01M8ZD10KCPVSBE1Y6RPG53W6R",
+   "seconds": 175.5,
+   "ok": true
+  },
+  "eval_earlier": {
+   "function": "vllm_h200",
+   "image": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+   "gpu_names": [
+    "NVIDIA H200"
+   ],
+   "task_id": "ta-01M8ZD8366QEJYGCC0F0Y920YR",
+   "seconds": 413.4,
+   "ok": false
+  },
+  "eval": {
+   "function": "vllm_h200",
+   "image": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+   "gpu_names": [
+    "NVIDIA H200"
+   ],
+   "task_id": "ta-01M8ZDWJWVGF53RK41Z8CBK5CR",
+   "seconds": 270.4,
+   "ok": true
+  }
+ }
+}

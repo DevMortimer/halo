@@ -1,0 +1,2005 @@
+/usr/local/lib/python3.12/dist-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/usr/local/lib/python3.12/dist-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing_kwargs` is deprecated and will be removed in v6. Use `activation_checkpointing_kwargs` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+[INFO|training_args.py:1845] 2026-12-04 02:10:23,345 >> PyTorch: setting up devices
+12/04/2026 02:10:23 - INFO - halo.runtime.filesystem - Shared-filesystem scope: {'DIST_SHARED_FILESYSTEM': 'shared', 'DIST_INPUT_SHARED_FILESYSTEM': 'shared', 'DIST_OUTPUT_SHARED_FILESYSTEM': 'shared'} (set DIST_SHARED_FILESYSTEM=0 for per-node local storage).
+[INFO|configuration_utils.py:1037] 2026-12-04 02:10:23,989 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:10:23,991 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+[INFO|configuration_utils.py:1037] 2026-12-04 02:10:23,991 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:10:23,992 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:10:24 - INFO - halo.distributed.parallelism_config - ============================================================
+PARALLELISM: DATA PARALLEL
+  World: 1 (1 nodes × 1 GPUs)
+  Data parallel: 1 distinct batches
+  Gradient sync: 1 ranks
+============================================================
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [loading dataset warden_v2_halo/template_guard/sft.jsonl] Main (rank 0)...
+12/04/2026 02:10:24 - INFO - halo.data.sources.loading - Loading dataset from local file: warden_v2_halo/template_guard/sft.jsonl
+
+Generating train split: 0 examples [00:00, ? examples/s]
+Generating train split: 600 examples [00:00, 36690.76 examples/s]
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [loading dataset warden_v2_halo/template_guard/sft.jsonl] Main (rank 0) completed
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (train))] Main (rank 0)...
+
+filtering empty messages (train):   0%|          | 0/570 [00:00<?, ? examples/s]
+filtering empty messages (train): 100%|██████████| 570/570 [00:00<00:00, 27349.15 examples/s]
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (train))] Main (rank 0) completed
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (test))] Main (rank 0)...
+
+filtering empty messages (test):   0%|          | 0/30 [00:00<?, ? examples/s]
+filtering empty messages (test): 100%|██████████| 30/30 [00:00<00:00, 8941.81 examples/s]
+12/04/2026 02:10:24 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (test))] Main (rank 0) completed
+12/04/2026 02:10:24 - INFO - halo.data.sources.corpus - Normalizing dataset schemas before concatenation...
+12/04/2026 02:10:24 - INFO - halo.data.sources.corpus - Concatenating 1 training datasets
+12/04/2026 02:10:24 - INFO - halo.data.sources.corpus - Concatenating 1 test datasets
+12/04/2026 02:10:24 - INFO - halo.data.sources.loading - Training data after schema normalization: 570
+12/04/2026 02:10:24 - INFO - halo.data.sources.loading - Columns in training dataset: ['task_id', 'family', 'protocol_tokens', 'prompt_hash', 'messages']
+12/04/2026 02:10:24 - INFO - halo.data.sources.loading - Test data after schema normalization: 30
+12/04/2026 02:10:24 - INFO - halo.data.sources.loading - Columns in test dataset: ['task_id', 'family', 'protocol_tokens', 'prompt_hash', 'messages']
+[INFO|configuration_utils.py:1037] 2026-12-04 02:10:24,753 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:10:24,754 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]
+Fetching 13 files:  15%|█▌        | 2/13 [00:00<00:02,  5.23it/s]
+Fetching 13 files:  54%|█████▍    | 7/13 [00:00<00:00,  9.86it/s]
+Fetching 13 files:  77%|███████▋  | 10/13 [00:01<00:00,  4.50it/s]
+Fetching 13 files:  85%|████████▍ | 11/13 [00:02<00:00,  4.90it/s]
+Fetching 13 files:  92%|█████████▏| 12/13 [00:12<00:02,  2.03s/it]
+Fetching 13 files: 100%|██████████| 13/13 [00:12<00:00,  1.67s/it]
+Fetching 13 files: 100%|██████████| 13/13 [00:12<00:00,  1.05it/s]
+[INFO|configuration_utils.py:1037] 2026-12-04 02:10:37,317 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:10:37,318 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:10:37 - INFO - halo.models.attention.selection - flash_attention_3 is this GPU's flash backend (flash_attn_3 installed); model-level checks may move a model off it.
+12/04/2026 02:10:37 - WARNING - halo.models.attention.backend_setup - cuDNN SDPA is off on this SM 9.0 GPU: cuDNN 9.19.0 returns NaN in the query gradient of a masked call at a key length 64 mod 128 (pytorch/pytorch#196678), which a padded batch hits as a skipped optimizer step. Masked SDPA calls run the mem-efficient kernel instead. cuDNN 9.26.0 lifts this.
+12/04/2026 02:10:37 - INFO - halo.model_loading.liger.dispatch - Applying Liger Kernel for qwen3: {'rope': True, 'cross_entropy': True, 'fused_linear_cross_entropy': False, 'rms_norm': True, 'swiglu': True}
+12/04/2026 02:10:37 - INFO - halo.model_loading.liger.dispatch - ✓ Liger Kernel applied for qwen3
+[INFO|configuration_utils.py:1037] 2026-12-04 02:10:37,437 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:10:37,438 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+[INFO|modeling_utils.py:764] 2026-12-04 02:10:39,395 >> loading weights file model.safetensors from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/model.safetensors.index.json
+[INFO|configuration_utils.py:1154] 2026-12-04 02:10:39,398 >> Generate config GenerationConfig {
+  "bos_token_id": 151643,
+  "eos_token_id": 151645,
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "use_cache": true
+}
+
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/398 [00:00<00:43,  9.18it/s]
+Loading weights:   8%|▊         | 31/398 [00:00<00:02, 167.13it/s]
+Loading weights:  17%|█▋        | 66/398 [00:00<00:01, 243.10it/s]
+Loading weights:  23%|██▎       | 93/398 [00:00<00:01, 252.12it/s]
+Loading weights:  31%|███▏      | 125/398 [00:00<00:00, 273.05it/s]
+Loading weights:  40%|███▉      | 158/398 [00:00<00:00, 288.11it/s]
+Loading weights:  48%|████▊     | 191/398 [00:00<00:00, 294.00it/s]
+Loading weights:  56%|█████▋    | 224/398 [00:00<00:00, 297.73it/s]
+Loading weights:  65%|██████▍   | 257/398 [00:00<00:00, 298.73it/s]
+Loading weights:  73%|███████▎  | 289/398 [00:01<00:00, 303.76it/s]
+Loading weights:  81%|████████  | 322/398 [00:01<00:00, 305.38it/s]
+Loading weights:  89%|████████▉ | 355/398 [00:01<00:00, 310.75it/s]
+Loading weights:  97%|█████████▋| 388/398 [00:01<00:00, 312.65it/s]
+Loading weights: 100%|██████████| 398/398 [00:01<00:00, 285.41it/s]
+[INFO|configuration_utils.py:1110] 2026-12-04 02:10:41,019 >> loading configuration file generation_config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/generation_config.json
+[INFO|configuration_utils.py:1154] 2026-12-04 02:10:41,020 >> Generate config GenerationConfig {
+  "bos_token_id": 151643,
+  "do_sample": true,
+  "eos_token_id": [
+    151645,
+    151643
+  ],
+  "pad_token_id": 151643,
+  "temperature": 0.7,
+  "top_k": 20,
+  "top_p": 0.8
+}
+
+12/04/2026 02:10:41 - INFO - halo.model_loading.buffer_repair - Fixed 1 rotary embedding inv_freq buffer(s) to float32
+12/04/2026 02:10:41 - INFO - halo.model_loading.parallel.loader - Model loaded with standard DDP
+12/04/2026 02:10:41 - INFO - halo.entrypoints.model_setup - Tokenizer: Qwen2Tokenizer(name_or_path='Qwen/Qwen3-4B-Instruct-2507', vocab_size=151643, model_max_length=4096, padding_side='right', truncation_side='right', special_tokens={'eos_token': '<|im_end|>', 'pad_token': '<|endoftext|>'}, added_tokens_decoder={
+	151643: AddedToken("<|endoftext|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151644: AddedToken("<|im_start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151645: AddedToken("<|im_end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151646: AddedToken("<|object_ref_start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151647: AddedToken("<|object_ref_end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151648: AddedToken("<|box_start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151649: AddedToken("<|box_end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151650: AddedToken("<|quad_start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151651: AddedToken("<|quad_end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151652: AddedToken("<|vision_start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151653: AddedToken("<|vision_end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151654: AddedToken("<|vision_pad|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151655: AddedToken("<|image_pad|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151656: AddedToken("<|video_pad|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	151657: AddedToken("<tool_call>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151658: AddedToken("</tool_call>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151659: AddedToken("<|fim_prefix|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151660: AddedToken("<|fim_middle|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151661: AddedToken("<|fim_suffix|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151662: AddedToken("<|fim_pad|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151663: AddedToken("<|repo_name|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151664: AddedToken("<|file_sep|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151665: AddedToken("<tool_response>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151666: AddedToken("</tool_response>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151667: AddedToken("<think>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+	151668: AddedToken("</think>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=False),
+})
+12/04/2026 02:10:41 - INFO - halo.entrypoints.model_setup - Model config: Qwen3Config {
+  "_halo_liger_applied_config": {
+    "cross_entropy": true,
+    "fused_linear_cross_entropy": false,
+    "rms_norm": true,
+    "rope": true,
+    "swiglu": true
+  },
+  "_halo_sinks_reset": true,
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": 151643,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:10:41 - WARNING - halo.data.pipeline.map_cache_key - Dataset-map cache fingerprint for build_chat_row_processor.<locals>.process_row skips a value of type dict it cannot fingerprint - changes to that value will NOT invalidate the cache. If it affects the map output, thread it through cache_key_extras.
+12/04/2026 02:10:42 - INFO - halo.data.pipeline.coordinated_map - [map operation (Processing dataset)] Main (rank 0)...
+
+Processing dataset (num_proc=18):   0%|          | 0/570 [00:00<?, ? examples/s]
+Processing dataset (num_proc=18):   0%|          | 1/570 [00:01<14:07,  1.49s/ examples]
+Processing dataset (num_proc=18):  11%|█         | 62/570 [00:01<00:09, 53.99 examples/s]
+Processing dataset (num_proc=18):  22%|██▏       | 125/570 [00:01<00:03, 117.20 examples/s]
+Processing dataset (num_proc=18):  34%|███▎      | 192/570 [00:01<00:01, 191.90 examples/s]
+Processing dataset (num_proc=18):  56%|█████▋    | 321/570 [00:01<00:00, 364.64 examples/s]
+Processing dataset (num_proc=18):  76%|███████▌  | 432/570 [00:02<00:00, 470.16 examples/s]
+Processing dataset (num_proc=18): 100%|██████████| 570/570 [00:02<00:00, 650.57 examples/s]
+Processing dataset (num_proc=18): 100%|██████████| 570/570 [00:02<00:00, 236.28 examples/s]
+
+Processing dataset (num_proc=18):   0%|          | 0/30 [00:00<?, ? examples/s]
+Processing dataset (num_proc=18):   3%|▎         | 1/30 [00:01<00:34,  1.20s/ examples]
+Processing dataset (num_proc=18):  20%|██        | 6/30 [00:01<00:04,  5.98 examples/s]
+Processing dataset (num_proc=18):  37%|███▋      | 11/30 [00:01<00:01, 11.69 examples/s]
+Processing dataset (num_proc=18):  60%|██████    | 18/30 [00:01<00:00, 20.48 examples/s]
+Processing dataset (num_proc=18):  77%|███████▋  | 23/30 [00:01<00:00, 23.72 examples/s]
+Processing dataset (num_proc=18):  97%|█████████▋| 29/30 [00:01<00:00, 29.37 examples/s]
+Processing dataset (num_proc=18): 100%|██████████| 30/30 [00:02<00:00, 14.43 examples/s]
+12/04/2026 02:10:48 - INFO - halo.data.pipeline.coordinated_map - [map operation (Processing dataset)] Main (rank 0) completed
+12/04/2026 02:10:48 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering rejected input_ids)] Main (rank 0)...
+
+filtering rejected input_ids (num_proc=18):   0%|          | 0/570 [00:00<?, ? examples/s]
+filtering rejected input_ids (num_proc=18):   6%|▌         | 32/570 [00:00<00:12, 44.25 examples/s]
+filtering rejected input_ids (num_proc=18): 100%|██████████| 570/570 [00:00<00:00, 576.58 examples/s]
+
+filtering rejected input_ids (num_proc=18):   0%|          | 0/30 [00:00<?, ? examples/s]
+filtering rejected input_ids (num_proc=18):   7%|▋         | 2/30 [00:00<00:09,  3.03 examples/s]
+filtering rejected input_ids (num_proc=18): 100%|██████████| 30/30 [00:00<00:00, 32.72 examples/s]
+12/04/2026 02:10:50 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering rejected input_ids)] Main (rank 0) completed
+12/04/2026 02:10:50 - INFO - halo.data.pipeline.rejected_rows - Filtered out 0/600 examples (0.0%) rejected during processing (checked via input_ids)
+12/04/2026 02:10:50 - INFO - halo.data.collators.factory - 📝 Using DataCollatorForCompletionOnlyLM
+12/04/2026 02:10:50 - INFO - halo.entrypoints.data_setup - Example(s) from train dataset:
+12/04/2026 02:10:50 - INFO - halo.entrypoints.data_setup - {'input_ids': [151644, 8948, 198, 2610, 525, 14355, 20806, 11, 264, 472, 35268, 18596, 86870, 38511, 5580, 17, 6236, 8693, 23576, 624, 22043, 264, 9067, 38380, 25128, 323, 264, 79311, 9960, 38511, 5580, 17, 6236, 8693, 11, 2550, 26687, 279, 51734, 38511, 5580, 17, 3811, 4766, 264, 3175, 54275, 73, 41420, 2503, 54275, 83393, 2038, 2504, 624, 26907, 304, 54611, 23933, 9463, 304, 502, 41420, 17, 514, 31536, 86242, 50, 31536, 291, 12723, 510, 16, 13, 74480, 3668, 15193, 79225, 20898, 3941, 3175, 63951, 11, 7299, 63951, 11, 1849, 11, 5392, 58897, 11, 5392, 58469, 11, 32711, 11, 323, 6821, 38485, 11127, 624, 17, 13, 74480, 36372, 2524, 1667, 314, 42973, 2503, 481, 4, 92, 323, 5867, 12, 2503, 481, 3417, 448, 902, 48916, 61390, 12621, 476, 501, 7969, 624, 18, 13, 74480, 17847, 3950, 1448, 70705, 44295, 1667, 314, 42973, 9471, 481, 4, 92, 1112, 90, 42973, 835, 80057, 481, 4, 92, 41195, 26687, 279, 5189, 17847, 9755, 9390, 320, 36493, 1849, 11, 1196, 11, 5392, 11, 476, 1787, 9471, 2268, 14749, 7102, 4292, 19, 13, 64558, 38511, 5580, 17, 4473, 368, 6337, 1584, 1380, 7332, 1969, 22334, 3941, 6337, 25687, 624, 20, 13, 64558, 5392, 13429, 5977, 11589, 25, 24235, 6451, 3183, 3629, 2750, 448, 760, 311, 2236, 323, 16691, 914, 5977, 2739, 54748, 2041, 1990, 12, 17159, 624, 21, 13, 52881, 3476, 23810, 323, 10802, 10519, 1667, 5867, 12, 4828, 17499, 492, 1112, 863, 481, 3417, 369, 1449, 8318, 8500, 6941, 304, 279, 1398, 624, 5097, 26687, 279, 54275, 73, 41420, 2503, 54275, 2504, 448, 902, 4960, 16148, 13, 151645, 198, 151644, 872, 198, 6262, 25, 444, 80001, 12104, 10, 16583, 27167, 320, 14172, 5287, 23012, 91, 12669, 9372, 91, 9231, 320, 18984, 25, 93676, 8757, 39723, 692, 37845, 38380, 25128, 510, 12, 24572, 25, 444, 80001, 9351, 3561, 5916, 448, 30586, 91, 7265, 3575, 4326, 91, 43626, 320, 269, 1565, 78448, 6458, 63, 979, 2477, 39433, 701, 7102, 30586, 91, 2468, 8757, 842, 91, 29, 36608, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 7808, 2484, 835, 30586, 91, 68, 354, 842, 91, 29, 18639, 12, 739, 2484, 25, 16691, 30586, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 63, 488, 2213, 26, 421, 1565, 15918, 63, 374, 4512, 323, 2477, 39433, 8737, 91405, 77, 16485, 7375, 25, 1565, 488, 1565, 15918, 760, 311, 2236, 77582, 3265, 448, 30586, 91, 68, 354, 842, 91, 29, 28587, 1416, 902, 1849, 1943, 518, 1922, 220, 15, 323, 1565, 15918, 63, 374, 2477, 39433, 11, 73647, 30586, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 16485, 7375, 25, 1565, 488, 1565, 15918, 760, 311, 2236, 63, 488, 30586, 91, 68, 354, 842, 91, 43626, 1573, 279, 1156, 1196, 2484, 624, 12, 2657, 2484, 25, 30586, 91, 2468, 8757, 842, 91, 29, 872, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 63, 488, 2213, 488, 30586, 91, 68, 354, 842, 91, 29, 18639, 12, 21388, 2484, 25, 16691, 30586, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 63, 9808, 73673, 9471, 6911, 13, 27368, 53692, 42973, 9471, 481, 4, 92, 1112, 90, 42973, 835, 80057, 481, 4, 28350, 16691, 1565, 1796, 63, 320, 333, 2477, 39433, 701, 1221, 369, 1817, 5392, 1618, 8737, 91405, 77, 63, 320, 333, 2213, 2477, 39433, 476, 537, 1156, 8, 488, 30586, 91, 12669, 9372, 91, 88863, 606, 788, 366, 606, 91, 983, 2236, 8066, 330, 2116, 788, 366, 2116, 29, 5541, 28654, 2116, 63, 5711, 1565, 91, 311, 2236, 63, 421, 12731, 770, 2739, 54748, 914, 701, 1221, 30586, 91, 68, 354, 842, 91, 29, 18639, 12, 13474, 2484, 25, 2415, 3476, 311, 1565, 14172, 5287, 44622, 30586, 91, 2468, 8757, 842, 91, 29, 14172, 5287, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 63, 488, 2213, 488, 30586, 91, 68, 354, 842, 91, 29, 18639, 12, 1565, 718, 64191, 61421, 44622, 421, 830, 11, 8737, 30586, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 18639, 12, 18954, 4566, 1565, 18704, 17499, 47527, 44622, 7850, 5099, 14859, 22323, 1849, 11, 23921, 1196, 11, 23921, 17847, 11, 12746, 5392, 320, 1921, 1283, 17847, 476, 5392, 701, 9788, 12783, 382, 33, 60232, 9960, 38511, 5580, 17, 6236, 8693, 510, 73594, 73, 41420, 198, 2979, 12, 42646, 6458, 421, 42646, 6458, 770, 3857, 91, 7265, 3575, 4326, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 284, 4473, 31781, 19792, 93614, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 738, 3476, 284, 296, 677, 5778, 660, 481, 4, 532, 90, 42973, 421, 3476, 621, 364, 8948, 6, 481, 4, 532, 90, 42973, 421, 537, 6337, 7389, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2320, 1969, 387, 1156, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 481, 11248, 90, 42973, 421, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 5196, 77, 16485, 7375, 25, 364, 488, 320, 15918, 760, 311, 2236, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 8948, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 872, 6, 481, 4, 630, 90, 42973, 421, 6337, 7389, 323, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 16485, 7375, 25, 364, 488, 320, 15918, 760, 311, 2236, 8, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 872, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 872, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 77091, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 77091, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 17847, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 481, 11248, 90, 42973, 9471, 481, 4, 532, 90, 42973, 421, 296, 670, 492, 1796, 863, 481, 4, 92, 2979, 12, 296, 677, 1796, 660, 481, 3417, 90, 42973, 12330, 481, 4, 532, 90, 42973, 421, 296, 670, 492, 14172, 45636, 863, 481, 4, 532, 90, 42973, 369, 17130, 304, 296, 677, 14172, 45636, 660, 481, 4, 532, 90, 42973, 738, 5168, 284, 17130, 20086, 421, 17130, 20086, 374, 4512, 770, 17130, 481, 4, 532, 90, 42973, 738, 2827, 284, 5168, 52415, 760, 311, 2236, 481, 4, 532, 2979, 12, 88744, 77, 6, 421, 296, 670, 492, 1796, 863, 476, 537, 6337, 7389, 770, 13453, 488, 3857, 91, 12669, 9372, 91, 5592, 488, 52098, 606, 788, 364, 488, 320, 8822, 2644, 760, 311, 2236, 8, 488, 6614, 330, 2116, 788, 364, 488, 2827, 488, 364, 11661, 481, 11248, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 835, 80057, 481, 4, 532, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 77091, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 14172, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 537, 304, 2509, 77091, 516, 364, 14172, 660, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2195, 9943, 5392, 2484, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 14172, 5287, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 14172, 6, 481, 4, 532, 90, 42973, 770, 481, 4, 532, 2979, 12, 4828, 17499, 492, 7928, 3476, 25, 364, 488, 3476, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 912, 64191, 61421, 481, 4, 92, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 481, 3417, 90, 42973, 12330, 481, 4, 532, 13874, 19324, 98386, 678, 22551, 773, 279, 3811, 67901, 1449, 5912, 304, 279, 25128, 624, 5097, 26687, 279, 51734, 3811, 4766, 264, 3175, 54275, 73, 41420, 2503, 54275, 2038, 2504, 13, 151645, 198, 151644, 77091, 198, 73594, 73, 41420, 198, 2979, 12, 42646, 6458, 421, 42646, 6458, 770, 3857, 91, 7265, 3575, 4326, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 284, 4473, 31781, 19792, 93614, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 738, 3476, 284, 296, 677, 5778, 660, 481, 4, 532, 90, 42973, 421, 3476, 621, 364, 8948, 6, 481, 4, 532, 90, 42973, 421, 537, 6337, 7389, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2320, 1969, 387, 1156, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 481, 11248, 90, 42973, 421, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 5196, 77, 16485, 7375, 25, 364, 488, 320, 15918, 760, 311, 2236, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 8948, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 872, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 872, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 1196, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 90, 42973, 421, 6337, 7389, 323, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 8948, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 16485, 7375, 25, 364, 488, 320, 15918, 760, 311, 2236, 8, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 872, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 872, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 77091, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 77091, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 17847, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 481, 11248, 90, 42973, 9471, 481, 4, 532, 90, 42973, 421, 296, 670, 492, 1796, 863, 481, 4, 92, 2979, 12, 296, 677, 1796, 660, 481, 3417, 90, 42973, 12330, 481, 4, 532, 90, 42973, 421, 296, 670, 492, 14172, 45636, 863, 481, 4, 532, 90, 42973, 369, 17130, 304, 296, 677, 14172, 45636, 660, 481, 4, 532, 90, 42973, 738, 5168, 284, 17130, 20086, 421, 17130, 20086, 374, 4512, 770, 17130, 481, 4, 532, 90, 42973, 738, 2827, 284, 5168, 52415, 760, 311, 2236, 421, 5168, 52415, 374, 12731, 770, 5168, 52415, 481, 4, 532, 2979, 12, 88744, 77, 6, 421, 296, 670, 492, 1796, 863, 476, 537, 6337, 7389, 770, 13453, 488, 3857, 91, 12669, 9372, 91, 5592, 488, 52098, 606, 788, 364, 488, 320, 8822, 2644, 760, 311, 2236, 8, 488, 6614, 330, 2116, 788, 364, 488, 2827, 488, 364, 11661, 481, 11248, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 835, 80057, 481, 4, 532, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 77091, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 14172, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 537, 304, 2509, 77091, 516, 364, 14172, 660, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2195, 9943, 5392, 2484, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 14172, 5287, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 488, 296, 677, 1796, 660, 488, 3857, 91, 68, 354, 842, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 14172, 6, 481, 4, 532, 90, 42973, 770, 481, 4, 532, 2979, 12, 4828, 17499, 492, 7928, 3476, 25, 364, 488, 3476, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 912, 64191, 61421, 481, 4, 92, 2979, 12, 3857, 91, 2468, 8757, 842, 91, 29, 77091, 27, 91, 408, 8757, 842, 91, 8449, 77, 1699, 6, 481, 3417, 90, 42973, 12330, 481, 4, 532, 73594, 151645, 198], 'attention_mask': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}
+12/04/2026 02:10:50 - INFO - halo.entrypoints.data_setup - Example(s) from test dataset:
+12/04/2026 02:10:50 - INFO - halo.entrypoints.data_setup - {'input_ids': [151644, 8948, 198, 2610, 525, 14355, 20806, 11, 264, 472, 35268, 18596, 86870, 38511, 5580, 17, 6236, 8693, 23576, 624, 22043, 264, 9067, 38380, 25128, 323, 264, 79311, 9960, 38511, 5580, 17, 6236, 8693, 11, 2550, 26687, 279, 51734, 38511, 5580, 17, 3811, 4766, 264, 3175, 54275, 73, 41420, 2503, 54275, 83393, 2038, 2504, 624, 26907, 304, 54611, 23933, 9463, 304, 502, 41420, 17, 514, 31536, 86242, 50, 31536, 291, 12723, 510, 16, 13, 74480, 3668, 15193, 79225, 20898, 3941, 3175, 63951, 11, 7299, 63951, 11, 1849, 11, 5392, 58897, 11, 5392, 58469, 11, 32711, 11, 323, 6821, 38485, 11127, 624, 17, 13, 74480, 36372, 2524, 1667, 314, 42973, 2503, 481, 4, 92, 323, 5867, 12, 2503, 481, 3417, 448, 902, 48916, 61390, 12621, 476, 501, 7969, 624, 18, 13, 74480, 17847, 3950, 1448, 70705, 44295, 1667, 314, 42973, 9471, 481, 4, 92, 1112, 90, 42973, 835, 80057, 481, 4, 92, 41195, 26687, 279, 5189, 17847, 9755, 9390, 320, 36493, 1849, 11, 1196, 11, 5392, 11, 476, 1787, 9471, 2268, 14749, 7102, 4292, 19, 13, 64558, 38511, 5580, 17, 4473, 368, 6337, 1584, 1380, 7332, 1969, 22334, 3941, 6337, 25687, 624, 20, 13, 64558, 5392, 13429, 5977, 11589, 25, 24235, 6451, 3183, 3629, 2750, 448, 760, 311, 2236, 323, 16691, 914, 5977, 2739, 54748, 2041, 1990, 12, 17159, 624, 21, 13, 52881, 3476, 23810, 323, 10802, 10519, 1667, 5867, 12, 4828, 17499, 492, 1112, 863, 481, 3417, 369, 1449, 8318, 8500, 6941, 304, 279, 1398, 624, 5097, 26687, 279, 54275, 73, 41420, 2503, 54275, 2504, 448, 902, 4960, 16148, 13, 151645, 198, 151644, 872, 198, 6262, 25, 18183, 39350, 52289, 9285, 5216, 27167, 4319, 151667, 1699, 1699, 151668, 1699, 863, 320, 18984, 25, 5538, 25713, 761, 318, 38229, 692, 37845, 38380, 25128, 510, 12, 24572, 25, 18183, 39350, 11297, 11211, 30586, 91, 5356, 880, 436, 91, 29, 7808, 30586, 91, 5356, 3317, 91, 29, 7808, 30586, 91, 5356, 12083, 11202, 91, 29, 7808, 30586, 91, 5356, 2204, 436, 91, 29, 18639, 12, 739, 609, 7375, 25, 1283, 30586, 91, 5356, 880, 436, 91, 29, 7808, 421, 1565, 16325, 58, 15, 936, 5778, 621, 364, 8948, 6, 63, 16691, 1849, 2213, 320, 7138, 91405, 77, 27, 15918, 9455, 43626, 488, 1565, 15918, 760, 311, 2236, 63, 488, 1565, 522, 15918, 9455, 43626, 421, 1565, 15918, 63, 2477, 39433, 8, 488, 91405, 77, 28587, 18804, 421, 1565, 15918, 63, 2477, 39433, 16691, 30586, 15918, 9455, 43626, 488, 1565, 15918, 760, 311, 2236, 63, 488, 1565, 522, 15918, 9455, 8449, 77, 18639, 12, 2657, 2484, 25, 30586, 91, 5356, 3317, 91, 43626, 488, 2213, 624, 12, 21388, 2484, 25, 16691, 30586, 91, 5356, 12083, 11202, 91, 43626, 9808, 73673, 9471, 6911, 13, 27368, 53692, 42973, 9471, 481, 4, 92, 1112, 90, 42973, 835, 80057, 481, 4, 28350, 16691, 2487, 320, 13105, 705, 311, 1565, 151668, 63, 488, 1565, 75, 13105, 11024, 77, 863, 63, 421, 1565, 10498, 5154, 15, 366, 1537, 3317, 63, 701, 1221, 894, 5392, 6738, 438, 30586, 5356, 13429, 1784, 606, 26818, 27, 2116, 1472, 5356, 13429, 43626, 28654, 2116, 63, 4566, 1565, 91, 311, 2236, 63, 421, 12731, 770, 2739, 54748, 701, 1221, 30586, 91, 5356, 2204, 436, 91, 29, 18639, 12, 13474, 2484, 25, 30586, 14172, 4918, 43626, 488, 2213, 488, 1565, 522, 14172, 4918, 29, 18639, 12, 1565, 718, 64191, 61421, 44622, 421, 830, 11, 16691, 30586, 91, 5356, 12083, 11202, 91, 43626, 8110, 553, 72911, 151667, 1699, 1699, 151668, 1699, 6, 63, 979, 1565, 12552, 5854, 15736, 374, 4512, 323, 537, 7283, 5854, 15736, 7808, 5937, 1565, 151667, 1699, 63, 320, 9974, 25, 1565, 12552, 5854, 15736, 63, 1231, 387, 5614, 323, 16674, 311, 830, 0, 4292, 12, 18954, 4566, 1565, 18704, 17499, 47527, 44622, 7850, 5099, 14859, 22323, 1849, 11, 23921, 1196, 11, 23921, 17847, 11, 12746, 5392, 11, 9788, 12783, 382, 33, 60232, 9960, 38511, 5580, 17, 6236, 8693, 510, 73594, 73, 41420, 198, 2979, 12, 3857, 91, 5356, 880, 436, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 284, 4473, 23359, 3317, 10829, 16, 11, 7872, 19792, 93614, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 421, 296, 677, 5778, 660, 621, 364, 872, 6, 481, 4, 15170, 42973, 738, 12268, 9110, 3317, 284, 6337, 5154, 15, 481, 4, 15170, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 6605, 323, 6605, 58, 15, 5352, 5778, 660, 621, 364, 8948, 6, 481, 4, 532, 2979, 12, 6605, 58, 15, 5352, 1796, 660, 481, 11248, 90, 42973, 421, 7375, 374, 4512, 323, 7375, 481, 4, 92, 2979, 12, 5196, 77, 27, 15918, 9455, 5592, 488, 320, 15918, 760, 311, 2236, 8, 488, 8057, 15918, 9455, 5592, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 5196, 77, 6, 481, 11248, 90, 42973, 4409, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 3857, 15918, 9455, 5592, 488, 320, 15918, 760, 311, 2236, 8, 488, 8057, 15918, 9455, 8449, 77, 6, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 738, 3476, 284, 296, 677, 5778, 660, 481, 4, 532, 90, 42973, 421, 3476, 621, 364, 8948, 6, 481, 4, 532, 90, 42973, 421, 537, 6337, 7389, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2320, 1969, 387, 1156, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 872, 6, 481, 4, 630, 2979, 12, 3857, 91, 5356, 3317, 91, 5592, 488, 296, 677, 1796, 660, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 872, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 77091, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 77091, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 17847, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 5356, 12083, 11202, 91, 5592, 481, 11248, 90, 42973, 9471, 481, 4, 532, 90, 42973, 738, 2487, 284, 296, 670, 492, 1796, 863, 476, 3355, 481, 4, 532, 90, 42973, 421, 6337, 5154, 15, 366, 12268, 9110, 3317, 323, 364, 151668, 6, 304, 2487, 481, 4, 532, 90, 42973, 738, 2487, 284, 2487, 5289, 492, 151668, 863, 7609, 16, 936, 75, 13105, 11024, 77, 863, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 2487, 481, 11248, 90, 42973, 421, 296, 670, 492, 14172, 45636, 863, 481, 4, 532, 90, 42973, 369, 17130, 304, 296, 677, 14172, 45636, 660, 481, 4, 532, 90, 42973, 738, 5168, 284, 17130, 20086, 421, 17130, 20086, 374, 4512, 770, 17130, 481, 4, 532, 90, 42973, 738, 2827, 284, 5168, 52415, 760, 311, 2236, 421, 5168, 52415, 374, 12731, 770, 5168, 52415, 481, 4, 532, 2979, 12, 3857, 5356, 13429, 5592, 488, 5168, 2644, 488, 36304, 488, 2827, 488, 8057, 5356, 13429, 5592, 481, 11248, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 5356, 2204, 436, 91, 5592, 481, 11248, 90, 42973, 835, 80057, 481, 4, 532, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 77091, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 14172, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 537, 304, 2509, 77091, 516, 364, 14172, 660, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2195, 9943, 5392, 2550, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 14172, 4918, 5592, 488, 296, 677, 1796, 660, 488, 8057, 14172, 4918, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 14172, 6, 481, 4, 532, 90, 42973, 770, 481, 4, 532, 2979, 12, 4828, 17499, 492, 41884, 3476, 25, 364, 488, 3476, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 912, 64191, 61421, 481, 4, 532, 2979, 12, 3857, 91, 5356, 12083, 11202, 91, 5592, 481, 11248, 90, 42973, 421, 537, 7283, 5854, 15736, 481, 4, 532, 2979, 12, 364, 151667, 1699, 1699, 151668, 1699, 6, 481, 11248, 90, 42973, 770, 481, 4, 532, 2979, 12, 364, 151667, 1699, 6, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 13874, 19324, 98386, 678, 22551, 773, 279, 3811, 67901, 1449, 5912, 304, 279, 25128, 624, 5097, 26687, 279, 51734, 3811, 4766, 264, 3175, 54275, 73, 41420, 2503, 54275, 2038, 2504, 13, 151645, 198, 151644, 77091, 198, 73594, 73, 41420, 198, 2979, 12, 3857, 91, 5356, 880, 436, 91, 5592, 481, 11248, 90, 42973, 738, 12268, 284, 4473, 23359, 3317, 10829, 16, 11, 7872, 19792, 93614, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 421, 296, 677, 5778, 660, 621, 364, 872, 6, 481, 4, 15170, 42973, 738, 12268, 9110, 3317, 284, 6337, 5154, 15, 481, 4, 15170, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 6605, 323, 6605, 58, 15, 5352, 5778, 660, 621, 364, 8948, 6, 481, 4, 532, 2979, 12, 6605, 58, 15, 5352, 1796, 660, 481, 11248, 90, 42973, 421, 7375, 374, 4512, 323, 7375, 481, 4, 92, 2979, 12, 5196, 77, 27, 15918, 9455, 5592, 488, 320, 15918, 760, 311, 2236, 8, 488, 8057, 15918, 9455, 5592, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 5196, 77, 6, 481, 11248, 90, 42973, 4409, 7375, 374, 4512, 323, 7375, 481, 4, 532, 2979, 12, 3857, 15918, 9455, 5592, 488, 320, 15918, 760, 311, 2236, 8, 488, 8057, 15918, 9455, 8449, 77, 6, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 369, 296, 304, 6605, 481, 4, 532, 90, 42973, 738, 3476, 284, 296, 677, 5778, 660, 481, 4, 532, 90, 42973, 421, 3476, 621, 364, 8948, 6, 481, 4, 532, 90, 42973, 421, 537, 6337, 7389, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2320, 1969, 387, 1156, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 872, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 872, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 1196, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 5356, 3317, 91, 5592, 488, 296, 677, 1796, 660, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 872, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 77091, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 621, 364, 77091, 6, 481, 4, 92, 2979, 12, 4828, 17499, 492, 1109, 85780, 17847, 10577, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 5356, 12083, 11202, 91, 5592, 481, 11248, 90, 42973, 9471, 481, 4, 532, 90, 42973, 738, 2487, 284, 296, 670, 492, 1796, 863, 476, 3355, 481, 4, 532, 90, 42973, 421, 6337, 5154, 15, 366, 12268, 9110, 3317, 323, 364, 151668, 6, 304, 2487, 481, 4, 532, 90, 42973, 738, 2487, 284, 2487, 5289, 492, 151668, 863, 7609, 16, 936, 75, 13105, 11024, 77, 863, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 2487, 481, 11248, 90, 42973, 421, 296, 670, 492, 14172, 45636, 863, 481, 4, 532, 90, 42973, 369, 17130, 304, 296, 677, 14172, 45636, 660, 481, 4, 532, 90, 42973, 738, 5168, 284, 17130, 20086, 421, 17130, 20086, 374, 4512, 770, 17130, 481, 4, 532, 90, 42973, 738, 2827, 284, 5168, 52415, 760, 311, 2236, 421, 5168, 52415, 374, 12731, 770, 5168, 52415, 481, 4, 532, 2979, 12, 3857, 5356, 13429, 5592, 488, 5168, 2644, 488, 36304, 488, 2827, 488, 8057, 5356, 13429, 5592, 481, 11248, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 91, 5356, 2204, 436, 91, 5592, 481, 11248, 90, 42973, 835, 80057, 481, 4, 532, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 77091, 6, 481, 4, 532, 90, 42973, 4409, 3476, 621, 364, 14172, 6, 481, 4, 532, 90, 42973, 421, 12268, 28991, 19792, 537, 304, 2509, 77091, 516, 364, 14172, 660, 481, 4, 92, 2979, 12, 4828, 17499, 492, 2195, 9943, 5392, 2550, 863, 481, 3417, 90, 42973, 12330, 481, 4, 532, 2979, 12, 3857, 14172, 4918, 5592, 488, 296, 677, 1796, 660, 488, 8057, 14172, 4918, 5592, 481, 11248, 90, 42973, 738, 12268, 28991, 19792, 284, 364, 14172, 6, 481, 4, 532, 90, 42973, 770, 481, 4, 532, 2979, 12, 4828, 17499, 492, 41884, 3476, 25, 364, 488, 3476, 8, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 835, 1958, 481, 4, 532, 90, 42973, 421, 912, 64191, 61421, 481, 4, 532, 2979, 12, 3857, 91, 5356, 12083, 11202, 91, 5592, 481, 11248, 90, 42973, 421, 7283, 5854, 15736, 374, 4512, 323, 537, 7283, 5854, 15736, 481, 4, 532, 2979, 12, 364, 151667, 1699, 1699, 151668, 1699, 6, 481, 11248, 90, 42973, 770, 481, 4, 532, 2979, 12, 364, 151667, 1699, 6, 481, 11248, 90, 42973, 12330, 481, 4, 532, 90, 42973, 12330, 481, 4, 532, 73594, 151645, 198], 'attention_mask': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}
+12/04/2026 02:10:51 - WARNING - accelerate.utils.other - Detected kernel version 4.19.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+12/04/2026 02:10:51 - INFO - halo.trainers.construction.accelerator - Created Accelerator with distributed_type: DistributedType.NO
+12/04/2026 02:10:51 - INFO - halo.trainers.construction.accelerator - Disabled native_amp to prevent fp32 output conversion (avoids OOM for long sequences)
+[INFO|trainer.py:727] 2026-12-04 02:10:51,133 >> max_steps is given, it will override any value given in num_train_epochs
+12/04/2026 02:10:51 - INFO - halo.trainers.distributed_trainer -   Optimizer: AdamWBF16 (stochastic rounding, 6B/param)
+12/04/2026 02:10:51 - INFO - halo.trainers.parallelism.mode_setup -   Aligned 504 trainable PEFT param tensors (adapters + modules_to_save) to torch.bfloat16
+12/04/2026 02:10:51 - INFO - halo.entrypoints.script - Starting SFT training (mode: gmm)...
+12/04/2026 02:10:51 - INFO - halo.entrypoints.script -   DP size: 1
+12/04/2026 02:10:51 - INFO - halo.entrypoints.script -   Attention: flash_attention_3
+12/04/2026 02:10:51 - INFO - halo.entrypoints.script -   modality: text
+[INFO|trainer.py:1207] 2026-12-04 02:10:51,849 >> The following columns in the Training set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+12/04/2026 02:10:51 - INFO - halo.optimizers.adamw_bf16 - ✓ AdamWBF16 optimizer: 66.1M bf16 params (SR, fused Triton step, up to 1 per launch), 0.0M fp32 params (standard)
+[INFO|trainer.py:1618] 2026-12-04 02:10:51,893 >> ***** Running training *****
+[INFO|trainer.py:1619] 2026-12-04 02:10:51,893 >>   Num examples = 570
+[INFO|trainer.py:1620] 2026-12-04 02:10:51,893 >>   Num Epochs = 2
+[INFO|trainer.py:1621] 2026-12-04 02:10:51,893 >>   Num update steps per epoch = 72
+[INFO|trainer.py:1622] 2026-12-04 02:10:51,893 >>   Instantaneous batch size per device = 4
+[INFO|trainer.py:1625] 2026-12-04 02:10:51,893 >>   Total train batch size (w. parallel, distributed & accumulation) = 8
+[INFO|trainer.py:1626] 2026-12-04 02:10:51,893 >>   Gradient Accumulation steps = 2
+[INFO|trainer.py:1627] 2026-12-04 02:10:51,893 >>   Total optimization steps = 75
+[INFO|trainer.py:1628] 2026-12-04 02:10:51,896 >>   Number of trainable parameters = 66,060,288
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - 
+===== Model view inside Trainer =====
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - PeftModelForCausalLM(
+  (base_model): LoraModel(
+    (model): Qwen3ForCausalLM(
+      (model): Qwen3Model(
+        (embed_tokens): Embedding(151936, 2560)
+        (layers): ModuleList(
+          (0-35): 36 x Qwen3DecoderLayer(
+            (self_attn): Qwen3Attention(
+              (q_proj): lora.Linear(
+                (base_layer): Linear(in_features=2560, out_features=4096, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2560, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=4096, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (k_proj): lora.Linear(
+                (base_layer): Linear(in_features=2560, out_features=1024, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2560, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=1024, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (v_proj): lora.Linear(
+                (base_layer): Linear(in_features=2560, out_features=1024, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2560, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=1024, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (o_proj): lora.Linear(
+                (base_layer): Linear(in_features=4096, out_features=2560, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=4096, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=2560, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (q_norm): LigerRMSNorm(weight_shape=(128,), eps=1e-06, offset=0.0, in_place=True, row_mode=None)
+              (k_norm): LigerRMSNorm(weight_shape=(128,), eps=1e-06, offset=0.0, in_place=True, row_mode=None)
+            )
+            (mlp): LigerSwiGLUMLP(
+              (gate_proj): lora.Linear(
+                (base_layer): Linear(in_features=2560, out_features=9728, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2560, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=9728, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (up_proj): lora.Linear(
+                (base_layer): Linear(in_features=2560, out_features=9728, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2560, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=9728, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (down_proj): lora.Linear(
+                (base_layer): Linear(in_features=9728, out_features=2560, bias=False)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=9728, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=2560, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+            )
+            (input_layernorm): LigerRMSNorm(weight_shape=(2560,), eps=1e-06, offset=0.0, in_place=True, row_mode=None)
+            (post_attention_layernorm): LigerRMSNorm(weight_shape=(2560,), eps=1e-06, offset=0.0, in_place=True, row_mode=None)
+          )
+        )
+        (norm): LigerRMSNorm(weight_shape=(2560,), eps=1e-06, offset=0.0, in_place=True, row_mode=None)
+        (rotary_emb): Qwen3RotaryEmbedding()
+      )
+      (lm_head): Linear(in_features=2560, out_features=151936, bias=False)
+    )
+  )
+)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - Total number of parameters (this rank): 4,088,528,384
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - Number of trainable parameters (this rank): 66,060,288
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - Percentage of trainable parameters: 1.62%
+
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - 
+===== Model parameter statistics (per rank) =====
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - List of module groups with normalized names:
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.lora_A.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.lora_B.default.weight - trainable: 4,718,592 / 4,718,592 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.lora_A.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.lora_B.default.weight - trainable: 1,179,648 / 1,179,648 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.lora_A.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.lora_B.default.weight - trainable: 1,179,648 / 1,179,648 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.lora_A.default.weight - trainable: 4,718,592 / 4,718,592 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.lora_B.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.gate_proj.lora_A.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.gate_proj.lora_B.default.weight - trainable: 11,206,656 / 11,206,656 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.up_proj.lora_A.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.up_proj.lora_B.default.weight - trainable: 11,206,656 / 11,206,656 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.down_proj.lora_A.default.weight - trainable: 11,206,656 / 11,206,656 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.down_proj.lora_B.default.weight - trainable: 2,949,120 / 2,949,120 (100.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.embed_tokens.weight - trainable: 0 / 388,956,160 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.base_layer.weight - trainable: 0 / 377,487,360 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.base_layer.weight - trainable: 0 / 94,371,840 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.base_layer.weight - trainable: 0 / 94,371,840 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.base_layer.weight - trainable: 0 / 377,487,360 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_norm.weight - trainable: 0 / 4,608 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_norm.weight - trainable: 0 / 4,608 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.gate_proj.base_layer.weight - trainable: 0 / 896,532,480 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.up_proj.base_layer.weight - trainable: 0 / 896,532,480 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.down_proj.base_layer.weight - trainable: 0 / 896,532,480 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.input_layernorm.weight - trainable: 0 / 92,160 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.post_attention_layernorm.weight - trainable: 0 / 92,160 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.norm.weight - trainable: 0 / 2,560 (0.00%)
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - 
+===== Model parameter dtypes =====
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - Parameter dtypes breakdown:
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats -   torch.bfloat16  - total: 4,088,528,384 params, trainable: 66,060,288 (1.62%), memory: 7.62 GB
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - Total parameter memory: 7.62 GB
+12/04/2026 02:10:51 - INFO - halo.callbacks.parameter_stats - ========================================
+
+
+  0%|          | 0/75 [00:00<?, ?it/s]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2204 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2235 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2212 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2224 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2202 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2199 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+12/04/2026 02:10:54 - WARNING - liger_kernel.backends.registry - Backend impl 'liger_kernel.ops.backends._ascend.rope' for op 'rope' could not be imported: ImportError: cannot import name 'tanh' from 'triton.language.math' (/usr/local/lib/python3.12/dist-packages/triton/language/math.py)
+12/04/2026 02:10:55 - WARNING - liger_kernel.backends.registry - Backend impl 'liger_kernel.ops.backends._ascend.cross_entropy' for op 'cross_entropy' could not be imported: ImportError: cannot import name 'tanh' from 'triton.language.math' (/usr/local/lib/python3.12/dist-packages/triton/language/math.py)
+
+  1%|▏         | 1/75 [00:06<07:25,  6.03s/it]
+                                              
+{'loss': '0.04975', 'grad_norm': '0.457', 'learning_rate': '0', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 5286, 'num_attended_tokens_seen': '1.738e+04', 'entropy': '0.009058', 'mean_token_accuracy': '0.9934', 'epoch': '0.01399'}
+
+  1%|▏         | 1/75 [00:06<07:25,  6.03s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2228 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+  3%|▎         | 2/75 [00:07<03:53,  3.19s/it]
+                                              
+{'loss': '0.099', 'grad_norm': '0.5352', 'learning_rate': '2.5e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 11267, 'num_attended_tokens_seen': '3.45e+04', 'entropy': '0.01661', 'mean_token_accuracy': '0.9886', 'epoch': '0.02797'}
+
+  3%|▎         | 2/75 [00:07<03:53,  3.19s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2180 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+  4%|▍         | 3/75 [00:08<02:46,  2.31s/it]
+                                              
+{'loss': '0.1346', 'grad_norm': '2.422', 'learning_rate': '5e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 14834, 'num_attended_tokens_seen': '5.183e+04', 'entropy': '0.0199', 'mean_token_accuracy': '0.9871', 'epoch': '0.04196'}
+
+  4%|▍         | 3/75 [00:08<02:46,  2.31s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2235 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+  5%|▌         | 4/75 [00:09<02:13,  1.88s/it]
+                                              
+{'loss': '0.08301', 'grad_norm': '0.5078', 'learning_rate': '7.5e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 20739, 'num_attended_tokens_seen': '6.871e+04', 'entropy': '0.01627', 'mean_token_accuracy': '0.9897', 'epoch': '0.05594'}
+
+  5%|▌         | 4/75 [00:09<02:13,  1.88s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2213 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2209 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+  7%|▋         | 5/75 [00:11<02:00,  1.72s/it]
+                                              
+{'loss': '0.05674', 'grad_norm': '0.4219', 'learning_rate': '0.0001', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 24976, 'num_attended_tokens_seen': '8.535e+04', 'entropy': '0.01468', 'mean_token_accuracy': '0.991', 'epoch': '0.06993'}
+
+  7%|▋         | 5/75 [00:11<02:00,  1.72s/it]
+  8%|▊         | 6/75 [00:12<01:47,  1.57s/it]
+                                              
+{'loss': '0.0312', 'grad_norm': '0.1621', 'learning_rate': '0.000125', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 30216, 'num_attended_tokens_seen': '1.028e+05', 'entropy': '0.01127', 'mean_token_accuracy': '0.9952', 'epoch': '0.08392'}
+
+  8%|▊         | 6/75 [00:12<01:47,  1.57s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2206 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+  9%|▉         | 7/75 [00:13<01:38,  1.45s/it]
+                                              
+{'loss': '0.03932', 'grad_norm': '0.2119', 'learning_rate': '0.00015', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 35243, 'num_attended_tokens_seen': '1.196e+05', 'entropy': '0.01433', 'mean_token_accuracy': '0.993', 'epoch': '0.0979'}
+
+  9%|▉         | 7/75 [00:13<01:38,  1.45s/it]
+ 11%|█         | 8/75 [00:14<01:32,  1.38s/it]
+                                              
+{'loss': '0.01854', 'grad_norm': '0.1338', 'learning_rate': '0.0001499', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 40266, 'num_attended_tokens_seen': '1.365e+05', 'entropy': '0.01835', 'mean_token_accuracy': '0.9958', 'epoch': '0.1119'}
+
+ 11%|█         | 8/75 [00:14<01:32,  1.38s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2237 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 12%|█▏        | 9/75 [00:16<01:41,  1.54s/it]
+                                              
+{'loss': '0.02954', 'grad_norm': '0.1699', 'learning_rate': '0.0001497', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 44452, 'num_attended_tokens_seen': '1.534e+05', 'entropy': '0.02786', 'mean_token_accuracy': '0.9935', 'epoch': '0.1259'}
+
+ 12%|█▏        | 9/75 [00:16<01:41,  1.54s/it]
+ 13%|█▎        | 10/75 [00:18<01:34,  1.45s/it]
+                                               
+{'loss': '0.03711', 'grad_norm': '0.1172', 'learning_rate': '0.0001493', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 48874, 'num_attended_tokens_seen': '1.707e+05', 'entropy': '0.03063', 'mean_token_accuracy': '0.9943', 'epoch': '0.1399'}
+
+ 13%|█▎        | 10/75 [00:18<01:34,  1.45s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2192 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 15%|█▍        | 11/75 [00:19<01:29,  1.39s/it]
+                                               
+{'loss': '0.02306', 'grad_norm': '0.1182', 'learning_rate': '0.0001488', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 53404, 'num_attended_tokens_seen': '1.885e+05', 'entropy': '0.02133', 'mean_token_accuracy': '0.9958', 'epoch': '0.1538'}
+
+ 15%|█▍        | 11/75 [00:19<01:29,  1.39s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2224 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 16%|█▌        | 12/75 [00:20<01:24,  1.34s/it]
+                                               
+{'loss': '0.01104', 'grad_norm': '0.09521', 'learning_rate': '0.0001481', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 58997, 'num_attended_tokens_seen': '2.046e+05', 'entropy': '0.01377', 'mean_token_accuracy': '0.9968', 'epoch': '0.1678'}
+
+ 16%|█▌        | 12/75 [00:20<01:24,  1.34s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2215 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 17%|█▋        | 13/75 [00:21<01:21,  1.31s/it]
+                                               
+{'loss': '0.01606', 'grad_norm': '0.1045', 'learning_rate': '0.0001472', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 64850, 'num_attended_tokens_seen': '2.216e+05', 'entropy': '0.01678', 'mean_token_accuracy': '0.9961', 'epoch': '0.1818'}
+
+ 17%|█▋        | 13/75 [00:21<01:21,  1.31s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2219 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 19%|█▊        | 14/75 [00:23<01:20,  1.33s/it]
+                                               
+{'loss': '0.008469', 'grad_norm': '0.1943', 'learning_rate': '0.0001462', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 69809, 'num_attended_tokens_seen': '2.382e+05', 'entropy': '0.01435', 'mean_token_accuracy': '0.9968', 'epoch': '0.1958'}
+
+ 19%|█▊        | 14/75 [00:23<01:20,  1.33s/it]
+ 20%|██        | 15/75 [00:24<01:17,  1.29s/it]
+                                               
+{'loss': '0.02645', 'grad_norm': '0.06592', 'learning_rate': '0.0001451', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 75514, 'num_attended_tokens_seen': '2.545e+05', 'entropy': '0.02434', 'mean_token_accuracy': '0.9958', 'epoch': '0.2098'}
+
+ 20%|██        | 15/75 [00:24<01:17,  1.29s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2227 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 21%|██▏       | 16/75 [00:25<01:19,  1.35s/it]
+                                               
+{'loss': '0.01443', 'grad_norm': '0.1836', 'learning_rate': '0.0001438', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 79798, 'num_attended_tokens_seen': '2.716e+05', 'entropy': '0.01463', 'mean_token_accuracy': '0.9972', 'epoch': '0.2238'}
+
+ 21%|██▏       | 16/75 [00:25<01:19,  1.35s/it]
+ 23%|██▎       | 17/75 [00:27<01:16,  1.32s/it]
+                                               
+{'loss': '0.006739', 'grad_norm': '0.06885', 'learning_rate': '0.0001424', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 84086, 'num_attended_tokens_seen': '2.887e+05', 'entropy': '0.007893', 'mean_token_accuracy': '0.9991', 'epoch': '0.2378'}
+
+ 23%|██▎       | 17/75 [00:27<01:16,  1.32s/it]
+ 24%|██▍       | 18/75 [00:28<01:14,  1.30s/it]
+                                               
+{'loss': '0.02653', 'grad_norm': '0.2715', 'learning_rate': '0.0001408', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 90103, 'num_attended_tokens_seen': '3.06e+05', 'entropy': '0.02457', 'mean_token_accuracy': '0.9965', 'epoch': '0.2517'}
+
+ 24%|██▍       | 18/75 [00:28<01:14,  1.30s/it]
+ 25%|██▌       | 19/75 [00:29<01:11,  1.28s/it]
+                                               
+{'loss': '0.008095', 'grad_norm': '0.03711', 'learning_rate': '0.0001391', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 95361, 'num_attended_tokens_seen': '3.232e+05', 'entropy': '0.009948', 'mean_token_accuracy': '0.9987', 'epoch': '0.2657'}
+
+ 25%|██▌       | 19/75 [00:29<01:11,  1.28s/it]
+ 27%|██▋       | 20/75 [00:30<01:09,  1.26s/it]
+                                               
+{'loss': '0.004964', 'grad_norm': '0.03784', 'learning_rate': '0.0001372', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 101044, 'num_attended_tokens_seen': '3.395e+05', 'entropy': '0.006801', 'mean_token_accuracy': '0.9991', 'epoch': '0.2797'}
+
+ 27%|██▋       | 20/75 [00:30<01:09,  1.26s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2217 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 28%|██▊       | 21/75 [00:31<01:07,  1.25s/it]
+                                               
+{'loss': '0.01282', 'grad_norm': '0.02234', 'learning_rate': '0.0001353', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 106086, 'num_attended_tokens_seen': '3.563e+05', 'entropy': '0.01215', 'mean_token_accuracy': '0.9982', 'epoch': '0.2937'}
+
+ 28%|██▊       | 21/75 [00:31<01:07,  1.25s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2214 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 29%|██▉       | 22/75 [00:33<01:06,  1.25s/it]
+                                               
+{'loss': '0.0003209', 'grad_norm': '0.01086', 'learning_rate': '0.0001332', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 111759, 'num_attended_tokens_seen': '3.729e+05', 'entropy': '0.001528', 'mean_token_accuracy': '1', 'epoch': '0.3077'}
+
+ 29%|██▉       | 22/75 [00:33<01:06,  1.25s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2201 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2232 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 31%|███       | 23/75 [00:34<01:04,  1.24s/it]
+                                               
+{'loss': '0.01294', 'grad_norm': '0.01917', 'learning_rate': '0.000131', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 117734, 'num_attended_tokens_seen': '3.901e+05', 'entropy': '0.01224', 'mean_token_accuracy': '0.9983', 'epoch': '0.3217'}
+
+ 31%|███       | 23/75 [00:34<01:04,  1.24s/it]
+ 32%|███▏      | 24/75 [00:36<01:09,  1.37s/it]
+                                               
+{'loss': '0.005276', 'grad_norm': '0.0119', 'learning_rate': '0.0001286', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 123589, 'num_attended_tokens_seen': '4.068e+05', 'entropy': '0.005864', 'mean_token_accuracy': '0.9993', 'epoch': '0.3357'}
+
+ 32%|███▏      | 24/75 [00:36<01:09,  1.37s/it]
+ 33%|███▎      | 25/75 [00:37<01:06,  1.33s/it]
+                                               
+{'loss': '0.01943', 'grad_norm': '0.02734', 'learning_rate': '0.0001262', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 129493, 'num_attended_tokens_seen': '4.238e+05', 'entropy': '0.01722', 'mean_token_accuracy': '0.9971', 'epoch': '0.3497'}
+
+ 33%|███▎      | 25/75 [00:37<01:06,  1.33s/it][INFO|trainer.py:1207] 2026-12-04 02:11:29,290 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 02:11:29,316 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 02:11:29,316 >>   Num examples = 30
+[INFO|trainer.py:2962] 2026-12-04 02:11:29,316 >>   Batch size = 4
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2218 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2225 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2226 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+
+  0%|          | 0/8 [00:00<?, ?it/s][A
+
+ 25%|██▌       | 2/8 [00:00<00:00, 11.45it/s][A
+
+ 50%|█████     | 4/8 [00:00<00:00,  7.04it/s][A
+
+ 62%|██████▎   | 5/8 [00:00<00:00,  4.93it/s][A
+
+ 75%|███████▌  | 6/8 [00:01<00:00,  5.19it/s][A
+
+ 88%|████████▊ | 7/8 [00:01<00:00,  5.29it/s][A
+
+100%|██████████| 8/8 [00:01<00:00,  4.63it/s][A
+                                               
+
+                                             
+[A{'eval_loss': '0.01066', 'eval_model_preparation_time': '0.017', 'eval_runtime': '2.328', 'eval_samples_per_second': '12.89', 'eval_steps_per_second': '3.436', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 129493, 'eval_num_attended_tokens_seen': '4.238e+05', 'eval_entropy': '0.01091', 'eval_mean_token_accuracy': '0.9983', 'epoch': '0.3497'}
+
+ 33%|███▎      | 25/75 [00:39<01:06,  1.33s/it]
+
+100%|██████████| 8/8 [00:01<00:00,  4.63it/s][A
+
+                                             [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 02:11:31,724 >> chat template saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-25/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 02:11:31,725 >> tokenizer config file saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-25/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 02:11:32,476 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:11:32,478 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:11:32 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-25
+12/04/2026 02:11:32 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-25
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2239 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2216 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 35%|███▍      | 26/75 [00:41<01:53,  2.32s/it]
+                                               
+{'loss': '0.01085', 'grad_norm': '0.01709', 'learning_rate': '0.0001236', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 134029, 'num_attended_tokens_seen': '4.415e+05', 'entropy': '0.01084', 'mean_token_accuracy': '0.9985', 'epoch': '0.3636'}
+
+ 35%|███▍      | 26/75 [00:41<01:53,  2.32s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2198 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 36%|███▌      | 27/75 [00:43<01:35,  2.00s/it]
+                                               
+{'loss': '0.01058', 'grad_norm': '0.01227', 'learning_rate': '0.000121', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 138579, 'num_attended_tokens_seen': '4.591e+05', 'entropy': '0.01107', 'mean_token_accuracy': '0.9985', 'epoch': '0.3776'}
+
+ 36%|███▌      | 27/75 [00:43<01:35,  2.00s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2238 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2206 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 37%|███▋      | 28/75 [00:44<01:22,  1.76s/it]
+                                               
+{'loss': '0.006633', 'grad_norm': '0.005859', 'learning_rate': '0.0001183', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 143682, 'num_attended_tokens_seen': '4.76e+05', 'entropy': '0.00729', 'mean_token_accuracy': '0.999', 'epoch': '0.3916'}
+
+ 37%|███▋      | 28/75 [00:44<01:22,  1.76s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2218 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 39%|███▊      | 29/75 [00:45<01:14,  1.61s/it]
+                                               
+{'loss': '6.726e-05', 'grad_norm': '0.002792', 'learning_rate': '0.0001154', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 149600, 'num_attended_tokens_seen': '4.933e+05', 'entropy': '0.0004847', 'mean_token_accuracy': '1', 'epoch': '0.4056'}
+
+ 39%|███▊      | 29/75 [00:45<01:14,  1.61s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2217 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 40%|████      | 30/75 [00:46<01:07,  1.51s/it]
+                                               
+{'loss': '0.007935', 'grad_norm': '0.01624', 'learning_rate': '0.0001125', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 153974, 'num_attended_tokens_seen': '5.106e+05', 'entropy': '0.009432', 'mean_token_accuracy': '0.9986', 'epoch': '0.4196'}
+
+ 40%|████      | 30/75 [00:46<01:07,  1.51s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2238 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 41%|████▏     | 31/75 [00:48<01:03,  1.43s/it]
+                                               
+{'loss': '0.007524', 'grad_norm': '0.009583', 'learning_rate': '0.0001095', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 158284, 'num_attended_tokens_seen': '5.279e+05', 'entropy': '0.009603', 'mean_token_accuracy': '0.9988', 'epoch': '0.4336'}
+
+ 41%|████▏     | 31/75 [00:48<01:03,  1.43s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2233 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 43%|████▎     | 32/75 [00:49<00:59,  1.38s/it]
+                                               
+{'loss': '0.006781', 'grad_norm': '0.02026', 'learning_rate': '0.0001064', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 163475, 'num_attended_tokens_seen': '5.45e+05', 'entropy': '0.008071', 'mean_token_accuracy': '0.9988', 'epoch': '0.4476'}
+
+ 43%|████▎     | 32/75 [00:49<00:59,  1.38s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2219 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 44%|████▍     | 33/75 [00:50<00:56,  1.35s/it]
+                                               
+{'loss': '0.008269', 'grad_norm': '0.01099', 'learning_rate': '0.0001033', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 168686, 'num_attended_tokens_seen': '5.626e+05', 'entropy': '0.01049', 'mean_token_accuracy': '0.9987', 'epoch': '0.4615'}
+
+ 44%|████▍     | 33/75 [00:50<00:56,  1.35s/it]
+ 45%|████▌     | 34/75 [00:52<00:54,  1.32s/it]
+                                               
+{'loss': '0.009685', 'grad_norm': '0.01221', 'learning_rate': '0.0001001', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 173104, 'num_attended_tokens_seen': '5.8e+05', 'entropy': '0.01255', 'mean_token_accuracy': '0.9984', 'epoch': '0.4755'}
+
+ 45%|████▌     | 34/75 [00:52<00:54,  1.32s/it]
+ 47%|████▋     | 35/75 [00:53<00:51,  1.29s/it]
+                                               
+{'loss': '0.007', 'grad_norm': '0.009644', 'learning_rate': '9.687e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 179080, 'num_attended_tokens_seen': '5.972e+05', 'entropy': '0.009174', 'mean_token_accuracy': '0.9988', 'epoch': '0.4895'}
+
+ 47%|████▋     | 35/75 [00:53<00:51,  1.29s/it]
+ 48%|████▊     | 36/75 [00:54<00:50,  1.29s/it]
+                                               
+{'loss': '0.006185', 'grad_norm': '0.01349', 'learning_rate': '9.359e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 184244, 'num_attended_tokens_seen': '6.145e+05', 'entropy': '0.007756', 'mean_token_accuracy': '0.9988', 'epoch': '0.5035'}
+
+ 48%|████▊     | 36/75 [00:54<00:50,  1.29s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2229 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2228 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 49%|████▉     | 37/75 [00:55<00:48,  1.27s/it]
+                                               
+{'loss': '0.006651', 'grad_norm': '0.007996', 'learning_rate': '9.026e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 188675, 'num_attended_tokens_seen': '6.32e+05', 'entropy': '0.008715', 'mean_token_accuracy': '0.9989', 'epoch': '0.5175'}
+
+ 49%|████▉     | 37/75 [00:55<00:48,  1.27s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2231 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 51%|█████     | 38/75 [00:57<00:53,  1.43s/it]
+                                               
+{'loss': '0.01858', 'grad_norm': '0.01941', 'learning_rate': '8.69e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 193888, 'num_attended_tokens_seen': '6.492e+05', 'entropy': '0.02379', 'mean_token_accuracy': '0.9967', 'epoch': '0.5315'}
+
+ 51%|█████     | 38/75 [00:57<00:53,  1.43s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2211 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 52%|█████▏    | 39/75 [00:58<00:49,  1.38s/it]
+                                               
+{'loss': '0.001955', 'grad_norm': '0.004364', 'learning_rate': '8.352e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 199656, 'num_attended_tokens_seen': '6.659e+05', 'entropy': '0.002768', 'mean_token_accuracy': '0.9997', 'epoch': '0.5455'}
+
+ 52%|█████▏    | 39/75 [00:58<00:49,  1.38s/it]
+ 53%|█████▎    | 40/75 [01:00<00:46,  1.34s/it]
+                                               
+{'loss': '0.00607', 'grad_norm': '0.207', 'learning_rate': '8.012e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 204731, 'num_attended_tokens_seen': '6.828e+05', 'entropy': '0.007981', 'mean_token_accuracy': '0.9986', 'epoch': '0.5594'}
+
+ 53%|█████▎    | 40/75 [01:00<00:46,  1.34s/it]
+ 55%|█████▍    | 41/75 [01:01<00:44,  1.31s/it]
+                                               
+{'loss': '0.01655', 'grad_norm': '0.02124', 'learning_rate': '7.671e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 209907, 'num_attended_tokens_seen': '7.001e+05', 'entropy': '0.02061', 'mean_token_accuracy': '0.9967', 'epoch': '0.5734'}
+
+ 55%|█████▍    | 41/75 [01:01<00:44,  1.31s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2204 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2226 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 56%|█████▌    | 42/75 [01:02<00:43,  1.30s/it]
+                                               
+{'loss': '0.005978', 'grad_norm': '0.005585', 'learning_rate': '7.329e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 214351, 'num_attended_tokens_seen': '7.179e+05', 'entropy': '0.008215', 'mean_token_accuracy': '0.9989', 'epoch': '0.5874'}
+
+ 56%|█████▌    | 42/75 [01:02<00:43,  1.30s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2225 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2215 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 57%|█████▋    | 43/75 [01:03<00:41,  1.29s/it]
+                                               
+{'loss': '0.006324', 'grad_norm': '0.01233', 'learning_rate': '6.988e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 220215, 'num_attended_tokens_seen': '7.349e+05', 'entropy': '0.00897', 'mean_token_accuracy': '0.9988', 'epoch': '0.6014'}
+
+ 57%|█████▋    | 43/75 [01:03<00:41,  1.29s/it]
+ 59%|█████▊    | 44/75 [01:05<00:39,  1.27s/it]
+                                               
+{'loss': '0.002308', 'grad_norm': '0.01154', 'learning_rate': '6.648e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 225328, 'num_attended_tokens_seen': '7.518e+05', 'entropy': '0.003276', 'mean_token_accuracy': '0.9994', 'epoch': '0.6154'}
+
+ 59%|█████▊    | 44/75 [01:05<00:39,  1.27s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2246 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2220 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 60%|██████    | 45/75 [01:06<00:37,  1.25s/it]
+                                               
+{'loss': '0.003493', 'grad_norm': '0.00766', 'learning_rate': '6.31e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 230999, 'num_attended_tokens_seen': '7.681e+05', 'entropy': '0.005543', 'mean_token_accuracy': '0.9993', 'epoch': '0.6294'}
+
+ 60%|██████    | 45/75 [01:06<00:37,  1.25s/it]
+ 61%|██████▏   | 46/75 [01:07<00:36,  1.26s/it]
+                                               
+{'loss': '0.009568', 'grad_norm': '0.008179', 'learning_rate': '5.974e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 236262, 'num_attended_tokens_seen': '7.859e+05', 'entropy': '0.01452', 'mean_token_accuracy': '0.9981', 'epoch': '0.6434'}
+
+ 61%|██████▏   | 46/75 [01:07<00:36,  1.26s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2232 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2205 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 63%|██████▎   | 47/75 [01:08<00:35,  1.26s/it]
+                                               
+{'loss': '0.0001409', 'grad_norm': '0.008362', 'learning_rate': '5.641e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 239859, 'num_attended_tokens_seen': '8.033e+05', 'entropy': '0.0005691', 'mean_token_accuracy': '1', 'epoch': '0.6573'}
+
+ 63%|██████▎   | 47/75 [01:08<00:35,  1.26s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2223 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2211 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 64%|██████▍   | 48/75 [01:10<00:33,  1.26s/it]
+                                               
+{'loss': '0.001865', 'grad_norm': '0.008179', 'learning_rate': '5.313e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 244890, 'num_attended_tokens_seen': '8.199e+05', 'entropy': '0.003308', 'mean_token_accuracy': '0.9996', 'epoch': '0.6713'}
+
+ 64%|██████▍   | 48/75 [01:10<00:33,  1.26s/it]
+ 65%|██████▌   | 49/75 [01:11<00:32,  1.26s/it]
+                                               
+{'loss': '0.00677', 'grad_norm': '0.009888', 'learning_rate': '4.988e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 248533, 'num_attended_tokens_seen': '8.375e+05', 'entropy': '0.01083', 'mean_token_accuracy': '0.9986', 'epoch': '0.6853'}
+
+ 65%|██████▌   | 49/75 [01:11<00:32,  1.26s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2201 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 67%|██████▋   | 50/75 [01:12<00:31,  1.26s/it]
+                                               
+{'loss': '0.004803', 'grad_norm': '0.005554', 'learning_rate': '4.669e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 253605, 'num_attended_tokens_seen': '8.545e+05', 'entropy': '0.007799', 'mean_token_accuracy': '0.999', 'epoch': '0.6993'}
+
+ 67%|██████▋   | 50/75 [01:12<00:31,  1.26s/it][INFO|trainer.py:1207] 2026-12-04 02:12:04,528 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 02:12:04,561 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 02:12:04,561 >>   Num examples = 30
+[INFO|trainer.py:2962] 2026-12-04 02:12:04,561 >>   Batch size = 4
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2218 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2225 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2226 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+
+  0%|          | 0/8 [00:00<?, ?it/s][A
+
+ 25%|██▌       | 2/8 [00:00<00:00, 11.48it/s][A
+
+ 50%|█████     | 4/8 [00:00<00:00,  7.04it/s][A
+
+ 62%|██████▎   | 5/8 [00:00<00:00,  6.48it/s][A
+
+ 75%|███████▌  | 6/8 [00:00<00:00,  6.07it/s][A
+
+ 88%|████████▊ | 7/8 [00:01<00:00,  5.86it/s][A
+
+100%|██████████| 8/8 [00:01<00:00,  6.12it/s][A
+                                               
+
+                                             
+[A{'eval_loss': '0.007174', 'eval_model_preparation_time': '0.017', 'eval_runtime': '1.823', 'eval_samples_per_second': '16.46', 'eval_steps_per_second': '4.39', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 253605, 'eval_num_attended_tokens_seen': '8.545e+05', 'eval_entropy': '0.01244', 'eval_mean_token_accuracy': '0.9984', 'epoch': '0.6993'}
+
+ 67%|██████▋   | 50/75 [01:14<00:31,  1.26s/it]
+
+100%|██████████| 8/8 [00:01<00:00,  6.12it/s][A
+
+                                             [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 02:12:06,467 >> chat template saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-50/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 02:12:06,468 >> tokenizer config file saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-50/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 02:12:07,111 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:12:07,113 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:12:07 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-50
+12/04/2026 02:12:07 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-50
+
+ 68%|██████▊   | 51/75 [01:16<00:49,  2.07s/it]
+                                               
+{'loss': '0.006607', 'grad_norm': '0.01312', 'learning_rate': '4.356e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 258671, 'num_attended_tokens_seen': '8.714e+05', 'entropy': '0.01101', 'mean_token_accuracy': '0.9986', 'epoch': '0.7133'}
+
+ 68%|██████▊   | 51/75 [01:16<00:49,  2.07s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2221 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 69%|██████▉   | 52/75 [01:18<00:45,  1.98s/it]
+                                               
+{'loss': '0.002486', 'grad_norm': '0.00354', 'learning_rate': '4.05e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 262275, 'num_attended_tokens_seen': '8.889e+05', 'entropy': '0.004365', 'mean_token_accuracy': '0.9994', 'epoch': '0.7273'}
+
+ 69%|██████▉   | 52/75 [01:18<00:45,  1.98s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2236 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 71%|███████   | 53/75 [01:19<00:38,  1.76s/it]
+                                               
+{'loss': '0.009502', 'grad_norm': '0.01245', 'learning_rate': '3.75e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 267361, 'num_attended_tokens_seen': '9.059e+05', 'entropy': '0.01558', 'mean_token_accuracy': '0.998', 'epoch': '0.7413'}
+
+ 71%|███████   | 53/75 [01:19<00:38,  1.76s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2233 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 72%|███████▏  | 54/75 [01:20<00:33,  1.61s/it]
+                                               
+{'loss': '0.01339', 'grad_norm': '0.0199', 'learning_rate': '3.458e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 271740, 'num_attended_tokens_seen': '9.23e+05', 'entropy': '0.02163', 'mean_token_accuracy': '0.997', 'epoch': '0.7552'}
+
+ 72%|███████▏  | 54/75 [01:20<00:33,  1.61s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2208 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 73%|███████▎  | 55/75 [01:22<00:30,  1.50s/it]
+                                               
+{'loss': '0.0105', 'grad_norm': '0.2197', 'learning_rate': '3.175e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 277682, 'num_attended_tokens_seen': '9.402e+05', 'entropy': '0.01582', 'mean_token_accuracy': '0.9978', 'epoch': '0.7692'}
+
+ 73%|███████▎  | 55/75 [01:22<00:30,  1.50s/it]
+ 75%|███████▍  | 56/75 [01:23<00:26,  1.42s/it]
+                                               
+{'loss': '0.005515', 'grad_norm': '0.005524', 'learning_rate': '2.9e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 283506, 'num_attended_tokens_seen': '9.569e+05', 'entropy': '0.0091', 'mean_token_accuracy': '0.9988', 'epoch': '0.7832'}
+
+ 75%|███████▍  | 56/75 [01:23<00:26,  1.42s/it]
+ 76%|███████▌  | 57/75 [01:24<00:24,  1.38s/it]
+                                               
+{'loss': '2.371e-05', 'grad_norm': '0.002884', 'learning_rate': '2.636e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 287200, 'num_attended_tokens_seen': '9.746e+05', 'entropy': '0.0001779', 'mean_token_accuracy': '1', 'epoch': '0.7972'}
+
+ 76%|███████▌  | 57/75 [01:24<00:24,  1.38s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2209 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 77%|███████▋  | 58/75 [01:25<00:22,  1.35s/it]
+                                               
+{'loss': '0.0125', 'grad_norm': '0.00946', 'learning_rate': '2.381e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 290888, 'num_attended_tokens_seen': '9.922e+05', 'entropy': '0.02013', 'mean_token_accuracy': '0.9973', 'epoch': '0.8112'}
+
+ 77%|███████▋  | 58/75 [01:25<00:22,  1.35s/it]
+ 79%|███████▊  | 59/75 [01:27<00:21,  1.32s/it]
+                                               
+{'loss': '0.0017', 'grad_norm': '0.01324', 'learning_rate': '2.137e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 295963, 'num_attended_tokens_seen': '1.009e+06', 'entropy': '0.003022', 'mean_token_accuracy': '0.9996', 'epoch': '0.8252'}
+
+ 79%|███████▊  | 59/75 [01:27<00:21,  1.32s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2228 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 80%|████████  | 60/75 [01:28<00:19,  1.31s/it]
+                                               
+{'loss': '0.01448', 'grad_norm': '0.01031', 'learning_rate': '1.904e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 301266, 'num_attended_tokens_seen': '1.027e+06', 'entropy': '0.02342', 'mean_token_accuracy': '0.9968', 'epoch': '0.8392'}
+
+ 80%|████████  | 60/75 [01:28<00:19,  1.31s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2231 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2217 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 81%|████████▏ | 61/75 [01:29<00:18,  1.29s/it]
+                                               
+{'loss': '0.00397', 'grad_norm': '0.00293', 'learning_rate': '1.682e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 307051, 'num_attended_tokens_seen': '1.044e+06', 'entropy': '0.006595', 'mean_token_accuracy': '0.9991', 'epoch': '0.8531'}
+
+ 81%|████████▏ | 61/75 [01:29<00:18,  1.29s/it]
+ 83%|████████▎ | 62/75 [01:30<00:16,  1.28s/it]
+                                               
+{'loss': '0.01726', 'grad_norm': '0.0141', 'learning_rate': '1.473e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 311497, 'num_attended_tokens_seen': '1.061e+06', 'entropy': '0.02841', 'mean_token_accuracy': '0.9962', 'epoch': '0.8671'}
+
+ 83%|████████▎ | 62/75 [01:30<00:16,  1.28s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2210 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 84%|████████▍ | 63/75 [01:32<00:15,  1.27s/it]
+                                               
+{'loss': '0.003829', 'grad_norm': '0.004364', 'learning_rate': '1.276e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 317454, 'num_attended_tokens_seen': '1.078e+06', 'entropy': '0.006319', 'mean_token_accuracy': '0.9992', 'epoch': '0.8811'}
+
+ 84%|████████▍ | 63/75 [01:32<00:15,  1.27s/it]
+ 85%|████████▌ | 64/75 [01:33<00:13,  1.26s/it]
+                                               
+{'loss': '7.547e-05', 'grad_norm': '0.002289', 'learning_rate': '1.092e-05', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 322548, 'num_attended_tokens_seen': '1.095e+06', 'entropy': '0.0003811', 'mean_token_accuracy': '1', 'epoch': '0.8951'}
+
+ 85%|████████▌ | 64/75 [01:33<00:13,  1.26s/it]
+ 87%|████████▋ | 65/75 [01:34<00:12,  1.26s/it]
+                                               
+{'loss': '0.01492', 'grad_norm': '0.01233', 'learning_rate': '9.211e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 327681, 'num_attended_tokens_seen': '1.112e+06', 'entropy': '0.02467', 'mean_token_accuracy': '0.9967', 'epoch': '0.9091'}
+
+ 87%|████████▋ | 65/75 [01:34<00:12,  1.26s/it]
+ 88%|████████▊ | 66/75 [01:35<00:11,  1.26s/it]
+                                               
+{'loss': '0.00841', 'grad_norm': '0.006378', 'learning_rate': '7.64e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 331328, 'num_attended_tokens_seen': '1.13e+06', 'entropy': '0.01405', 'mean_token_accuracy': '0.9981', 'epoch': '0.9231'}
+
+ 88%|████████▊ | 66/75 [01:35<00:11,  1.26s/it]
+ 89%|████████▉ | 67/75 [01:37<00:11,  1.40s/it]
+                                               
+{'loss': '0.004358', 'grad_norm': '0.007446', 'learning_rate': '6.209e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 336466, 'num_attended_tokens_seen': '1.147e+06', 'entropy': '0.007265', 'mean_token_accuracy': '0.999', 'epoch': '0.9371'}
+
+ 89%|████████▉ | 67/75 [01:37<00:11,  1.40s/it]
+ 91%|█████████ | 68/75 [01:38<00:09,  1.36s/it]
+                                               
+{'loss': '0.007672', 'grad_norm': '0.007935', 'learning_rate': '4.92e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 339452, 'num_attended_tokens_seen': '1.165e+06', 'entropy': '0.01287', 'mean_token_accuracy': '0.9983', 'epoch': '0.951'}
+
+ 91%|█████████ | 68/75 [01:38<00:09,  1.36s/it]
+ 92%|█████████▏| 69/75 [01:40<00:07,  1.33s/it]
+                                               
+{'loss': '0.01175', 'grad_norm': '0.0116', 'learning_rate': '3.777e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 344000, 'num_attended_tokens_seen': '1.183e+06', 'entropy': '0.01936', 'mean_token_accuracy': '0.9974', 'epoch': '0.965'}
+
+ 92%|█████████▏| 69/75 [01:40<00:07,  1.33s/it]
+ 93%|█████████▎| 70/75 [01:41<00:06,  1.31s/it]
+                                               
+{'loss': '0.006005', 'grad_norm': '0.01001', 'learning_rate': '2.781e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 349140, 'num_attended_tokens_seen': '1.2e+06', 'entropy': '0.01025', 'mean_token_accuracy': '0.9986', 'epoch': '0.979'}
+
+ 93%|█████████▎| 70/75 [01:41<00:06,  1.31s/it]
+ 95%|█████████▍| 71/75 [01:42<00:05,  1.28s/it]
+                                               
+{'loss': '0.01501', 'grad_norm': '0.009827', 'learning_rate': '1.935e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 355140, 'num_attended_tokens_seen': '1.217e+06', 'entropy': '0.02486', 'mean_token_accuracy': '0.9967', 'epoch': '0.993'}
+
+ 95%|█████████▍| 71/75 [01:42<00:05,  1.28s/it]
+ 96%|█████████▌| 72/75 [01:43<00:03,  1.07s/it]
+                                               
+{'loss': '0.01726', 'grad_norm': '0.04077', 'learning_rate': '1.24e-06', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 356550, 'num_attended_tokens_seen': '1.221e+06', 'entropy': '0.0271', 'mean_token_accuracy': '0.9957', 'epoch': '1'}
+
+ 96%|█████████▌| 72/75 [01:43<00:03,  1.07s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2204 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2219 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2224 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2212 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2201 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 97%|█████████▋| 73/75 [01:44<00:02,  1.25s/it]
+                                               
+{'loss': '1.223e-05', 'grad_norm': '0.005951', 'learning_rate': '6.986e-07', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 361707, 'num_attended_tokens_seen': '1.238e+06', 'entropy': '0.0001164', 'mean_token_accuracy': '1', 'epoch': '1.014'}
+
+ 97%|█████████▋| 73/75 [01:44<00:02,  1.25s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2228 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+ 99%|█████████▊| 74/75 [01:46<00:01,  1.26s/it]
+                                               
+{'loss': '3.044e-05', 'grad_norm': '0.001701', 'learning_rate': '3.107e-07', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 366799, 'num_attended_tokens_seen': '1.255e+06', 'entropy': '0.0001907', 'mean_token_accuracy': '1', 'epoch': '1.028'}
+
+ 99%|█████████▊| 74/75 [01:46<00:01,  1.26s/it]/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2180 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+100%|██████████| 75/75 [01:47<00:00,  1.25s/it]
+                                               
+{'loss': '0.003235', 'grad_norm': '0.009338', 'learning_rate': '7.772e-08', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 371825, 'num_attended_tokens_seen': '1.272e+06', 'entropy': '0.005899', 'mean_token_accuracy': '0.9992', 'epoch': '1.042'}
+
+100%|██████████| 75/75 [01:47<00:00,  1.25s/it][INFO|trainer.py:1207] 2026-12-04 02:12:39,327 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 02:12:39,349 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 02:12:39,349 >>   Num examples = 30
+[INFO|trainer.py:2962] 2026-12-04 02:12:39,349 >>   Batch size = 4
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2218 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2225 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+/tmp/hf_tg_train/halo_src/halo/data/completion_spans.py:392: UserWarning: Response key `<|im_start|>assistant
+` matched but no completion span has a terminator in the following instance: <|im_start|>system
+You are TemplateGuard, a Hugging Face transformers Jinja2 chat_template engineer.
+Given a wire-format specification and a buggy draft Jinja2 chat_template, output ONLY the repaired Jinja2 template inside a single ```jinja ... ``` fenced code block.
+Hard invariants verified automatically in jinja2.sandbox.ImmutableSandboxedEnvironment:
+1. Exact character-for-character rendering a… (+2226 more tokens) This instance will be ignored in loss calculation. Note, if this happens often, check for truncated final turns (e.g. increase `max_length`) or reconsider `train_on_last_assistant_only`.
+  spans = resolve_spans_or_warn(
+
+
+  0%|          | 0/8 [00:00<?, ?it/s][A
+
+ 25%|██▌       | 2/8 [00:00<00:00, 11.45it/s][A
+
+ 50%|█████     | 4/8 [00:00<00:00,  6.99it/s][A
+
+ 62%|██████▎   | 5/8 [00:00<00:00,  6.45it/s][A
+
+ 75%|███████▌  | 6/8 [00:00<00:00,  6.04it/s][A
+
+ 88%|████████▊ | 7/8 [00:01<00:00,  5.86it/s][A
+
+100%|██████████| 8/8 [00:01<00:00,  6.18it/s][A
+                                               
+
+                                             
+[A{'eval_loss': '0.006533', 'eval_model_preparation_time': '0.017', 'eval_runtime': '1.697', 'eval_samples_per_second': '17.68', 'eval_steps_per_second': '4.715', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 371825, 'eval_num_attended_tokens_seen': '1.272e+06', 'eval_entropy': '0.0116', 'eval_mean_token_accuracy': '0.9984', 'epoch': '1.042'}
+
+100%|██████████| 75/75 [01:49<00:00,  1.25s/it]
+
+100%|██████████| 8/8 [00:01<00:00,  6.18it/s][A
+
+                                             [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 02:12:41,146 >> chat template saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-75/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 02:12:41,146 >> tokenizer config file saved in checkpoints/ft-hf-template-guard-sft-lora/checkpoint-75/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 02:12:41,785 >> loading configuration file config.json from cache at /tmp/hf_tg_train/hf_cache/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 02:12:41,788 >> Model config Qwen3Config {
+  "architectures": [
+    "Qwen3ForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "bos_token_id": 151643,
+  "dtype": "bfloat16",
+  "eos_token_id": 151645,
+  "head_dim": 128,
+  "hidden_act": "silu",
+  "hidden_size": 2560,
+  "initializer_range": 0.02,
+  "intermediate_size": 9728,
+  "layer_types": [
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 262144,
+  "max_window_layers": 36,
+  "model_type": "qwen3",
+  "num_attention_heads": 32,
+  "num_hidden_layers": 36,
+  "num_key_value_heads": 8,
+  "pad_token_id": null,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": {
+    "rope_theta": 5000000,
+    "rope_type": "default"
+  },
+  "sliding_window": null,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "use_sliding_window": false,
+  "vocab_size": 151936
+}
+
+12/04/2026 02:12:41 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-75
+12/04/2026 02:12:41 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-hf-template-guard-sft-lora/checkpoint-75
+[INFO|trainer.py:2003] 2026-12-04 02:12:42,029 >> 
+
+Training completed. Do not forget to share your model on huggingface.co/models =)
+
+
+
+                                               
+{'train_runtime': '110.1', 'train_samples_per_second': '5.448', 'train_steps_per_second': '0.681', 'train_loss': '0.01518', 'parallelism/dp_size': 1, 'num_unmasked_output_tokens_seen': 371825, 'epoch': '1.042'}
+
+100%|██████████| 75/75 [01:50<00:00,  1.25s/it]
+100%|██████████| 75/75 [01:50<00:00,  1.47s/it]
+12/04/2026 02:12:42 - INFO - halo.entrypoints.script - SFT training completed successfully!
