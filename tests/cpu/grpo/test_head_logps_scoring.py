@@ -12,6 +12,7 @@ from transformers import (
 from trl.trainer.utils import selective_log_softmax
 
 import halo.trainers.grpo.logprob_scoring as logprob_scoring
+from halo.trainers.full_logits_memory import logits_fit_easily
 from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, completion_widths
 from tests.common.chunked_logprobs import EmbeddingBackboneHarness
 from tests.common.models import TINY_GEMMA4_MOE_CONFIG, TINY_GPTOSS_CONFIG
@@ -167,4 +168,71 @@ def test_prepared_completion_widths_skip_host_sync_in_head_and_chunked_scorers(m
     padded_logps, _, _ = padded._chunked_logps_impl(padded.model, c_ids, c_mask, 4, 1, False)
     completion = c_mask[:, -4:].bool()
     assert torch.count_nonzero(padded_logps[~completion]) == 0
+
+
+@pytest.mark.cpu
+def test_head_logps_skips_checkpoint_when_real_tokens_fit_easily(monkeypatch):
+    model = _gpt_oss().train()
+    ids, mask = _rows(model.config.vocab_size)
+    asked = []
+
+    def fits(tokens, vocab, device, *, bytes_per_logit):
+        asked.append((tokens, vocab, bytes_per_logit))
+        return True
+
+    def fail_chunks(*_args, **_kwargs):
+        raise AssertionError("checkpointed_chunks should not run when logits_fit_easily is True")
+
+    monkeypatch.setattr(logprob_scoring, "logits_fit_easily", fits)
+    monkeypatch.setattr(logprob_scoring, "checkpointed_chunks", fail_chunks)
+    scored = _Host()._head_logps(model, ids, mask, WINDOW)
+    assert scored.shape == (len(COMPLETION_LENGTHS), WINDOW)
+    assert asked == [(sum(COMPLETION_LENGTHS), model.config.vocab_size, 2 * logprob_scoring.FULL_LOGITS_BYTES_PER_LOGIT)]
+
+
+@pytest.mark.cpu
+def test_logits_fit_easily_takes_half_of_the_free_and_cached_memory(monkeypatch):
+    assert not logits_fit_easily(1, 1, torch.device("cpu"), bytes_per_logit=4)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda device: (60, 200))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda device: 140)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda device: 100)
+    assert logits_fit_easily(5, 5, torch.device("cuda", 0), bytes_per_logit=2)
+    assert not logits_fit_easily(5, 5, torch.device("cuda", 0), bytes_per_logit=4)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for fused selective log-softmax parity")
+def test_cuda_fused_selective_log_softmax_head_logps_parity():
+    torch.manual_seed(7)
+    model = _gpt_oss().to(device="cuda", dtype=torch.bfloat16).train()
+    ids, mask = _rows(model.config.vocab_size)
+    cmask_cpu = mask[:, -WINDOW:].clone()
+    ids, mask = ids.cuda(), mask.cuda()
+    completion_mask = mask[:, -WINDOW:].bool()
+    targets = ids[:, -WINDOW:]
+
+    logits = model(input_ids=ids, attention_mask=mask, logits_to_keep=WINDOW + 1).logits[:, :-1][:, -WINDOW:]
+    expected = selective_log_softmax(logits, targets)
+    denom = completion_mask.sum().float()
+    model.zero_grad()
+    ((expected * completion_mask).sum() / denom).backward()
+    expected_grads = {name: p.grad.detach().clone() for name, p in model.named_parameters() if p.grad is not None}
+
+    host = _Host()
+    host._prepared_completion_widths = ((cmask_cpu.size(0), cmask_cpu.size(1)), completion_widths(cmask_cpu, WINDOW))
+    scored = host._head_logps(model, ids, mask, WINDOW)
+    assert scored.dtype == expected.dtype
+    torch.testing.assert_close(scored[completion_mask], expected[completion_mask], atol=1e-5, rtol=1e-5)
+    assert torch.count_nonzero(scored[~completion_mask]) == 0
+
+    model.zero_grad()
+    ((scored * completion_mask).sum() / denom).backward()
+    flat_ref, flat_got = [], []
+    for name, grad in expected_grads.items():
+        got = dict(model.named_parameters())[name].grad
+        flat_ref.append(grad.float().reshape(-1))
+        flat_got.append(got.float().reshape(-1))
+    cos = torch.nn.functional.cosine_similarity(
+        torch.cat(flat_ref).unsqueeze(0), torch.cat(flat_got).unsqueeze(0)
+    ).item()
+    assert cos > 0.9999
 

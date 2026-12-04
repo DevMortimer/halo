@@ -22,6 +22,7 @@ from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.kernels.gpt_oss_flce import fused_selective_log_softmax, gpt_oss_flce_enabled
 from halo.kernels.logprobs import checkpointed_chunks, logit_chunk_rows
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation
@@ -35,7 +36,7 @@ from halo.models.segment_markers import segment_markers_for
 from halo.runtime.collectives import barrier
 from halo.runtime.consensus import rank_consensus
 from halo.runtime.ranks import is_global_main_process
-from halo.trainers.full_logits_memory import LogitsWidth, verify_full_logits_fit
+from halo.trainers.full_logits_memory import LogitsWidth, logits_fit_easily, verify_full_logits_fit
 from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.head_projection import HeadProjector, OutputEmbedding, resolve_output_embedding
 from halo.trainers.hidden_state_forward import HiddenStateForwardMixin
@@ -457,12 +458,27 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         rows = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
         targets = torch.cat([row[:width] for row, width in zip(completion_ids, widths, strict=True)])
 
+        use_fused_log_softmax = (
+            rows.is_cuda
+            and head.transform.softcap is None
+            and head.transform.logit_scale is None
+            and gpt_oss_flce_enabled()
+        )
+
         def score(chunk: torch.Tensor, chunk_targets: torch.Tensor) -> torch.Tensor:
             logits = head.project(head.transform.scale_hidden(chunk))
+            if use_fused_log_softmax:
+                return fused_selective_log_softmax(logits, chunk_targets, inplace_bwd=True)
             return selective_log_softmax(logits.unsqueeze(0), chunk_targets.unsqueeze(0)).squeeze(0)
 
-        scored = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
-        return _completion_window(torch.cat(list(scored)).split(widths), logits_to_keep)
+        # In-place fused backward holds one logits plane; unfused selective_log_softmax holds two.
+        bytes_per_logit = FULL_LOGITS_BYTES_PER_LOGIT if use_fused_log_softmax else 2 * FULL_LOGITS_BYTES_PER_LOGIT
+        if logits_fit_easily(rows.size(0), head.width, rows.device, bytes_per_logit=bytes_per_logit):
+            scored = score(rows, targets)
+        else:
+            chunks = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
+            scored = torch.cat(list(chunks))
+        return _completion_window(scored.split(widths), logits_to_keep)
 
     def _packed_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head):
         """All rows handed in as one flattened varlen backbone call (their ``batch_size`` chunking ignored: the caller
