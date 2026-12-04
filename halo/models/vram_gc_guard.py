@@ -62,7 +62,8 @@ def estimate_layer_activation_bytes(model: nn.Module, num_tokens: int, *, ep_siz
     n_heads = int(get_config_field(cfg, "num_attention_heads", 16) or 16)
     head_dim = int(
         get_config_field(cfg, "global_head_dim", None)
-        or get_config_field(cfg, "head_dim", None)
+        # Gemma 4 has 256 on sliding layers and 512 on global ones; the widest keeps this an upper bound.
+        or get_config_field(cfg, "head_dim", None, per_layer_reduce=max)
         or (hidden // max(n_heads, 1))
     )
     dense_inter = int(get_config_field(cfg, "intermediate_size", 0) or 0)
