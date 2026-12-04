@@ -1,0 +1,2224 @@
+{
+  "suite": "netpolicy_guard",
+  "model": "sft_only",
+  "base_url": "http://127.0.0.1:8000/v1",
+  "temperature": 0.7,
+  "max_tokens": 1536,
+  "disable_thinking": true,
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_tasks_per_seed": 30,
+  "n_episodes": 90,
+  "aggregate": {
+    "netpolicy_guard_pass_rate": 0.1111,
+    "pass_rate": 0.1111,
+    "passed": 10,
+    "n_episodes": 90,
+    "pass_rate_ci95": [
+      0.0615,
+      0.1926
+    ],
+    "mean_reward": 0.7124,
+    "security_score_mean": 0.7917,
+    "connectivity_score_mean": 0.7232,
+    "hygiene_score_mean": 0.9222,
+    "verifier_median_ms": 0.542,
+    "mean_completion_tokens": 712.8,
+    "total_api_errors": 0,
+    "wall_seconds": 180.68
+  },
+  "per_seed": {
+    "42": {
+      "n_tasks": 30,
+      "passed": 5,
+      "netpolicy_guard_pass_rate": 0.1667,
+      "mean_reward": 0.7381,
+      "api_errors": 0
+    },
+    "137": {
+      "n_tasks": 30,
+      "passed": 4,
+      "netpolicy_guard_pass_rate": 0.1333,
+      "mean_reward": 0.6903,
+      "api_errors": 0
+    },
+    "2026": {
+      "n_tasks": 30,
+      "passed": 1,
+      "netpolicy_guard_pass_rate": 0.0333,
+      "mean_reward": 0.7087,
+      "api_errors": 0
+    }
+  },
+  "per_family": {
+    "bgp_prefix_hijack_dampening": {
+      "n_episodes": 30,
+      "passed": 10,
+      "netpolicy_guard_pass_rate": 0.3333,
+      "mean_reward": 0.7854
+    },
+    "canary_blue_green_cutover": {
+      "n_episodes": 30,
+      "passed": 0,
+      "netpolicy_guard_pass_rate": 0.0,
+      "mean_reward": 0.6256
+    },
+    "egress_dns_ntp_pinning": {
+      "n_episodes": 30,
+      "passed": 0,
+      "netpolicy_guard_pass_rate": 0.0,
+      "mean_reward": 0.7261
+    }
+  },
+  "episodes": [
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_000",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.620833,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 0.875,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.611,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.209.0.64->172.178.0.0:50051/tcp",
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.178.0.0->172.209.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.209.0.64 -> tgw (expected blackhole)",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2395,
+        "completion_tokens": 692,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_001",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.745833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.642,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.221.0.128->172.197.0.0:8443/tcp",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2429,
+        "completion_tokens": 723,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_002",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.582,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_003",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.623,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.184.0.0->172.236.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.236.0.64 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2461,
+        "completion_tokens": 762,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_004",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.607,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_005",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.5,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.125,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.432,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.179.0.0->172.231.0.64:0/tcp",
+        "allow[app_ok_0]: vpc-peer-net:egress denied 172.231.0.0->172.179.0.0:9092/tcp",
+        "allow[bgp_ok_0]: vpc-peer-net:egress denied 172.231.0.0->172.179.0.0:179/tcp",
+        "allow[app_ok_1]: vpc-peer-net:egress denied 172.231.0.128->172.179.0.0:9092/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2112,
+        "completion_tokens": 413,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_006",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.63,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2497,
+        "completion_tokens": 794,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_007",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.551,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_008",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.564,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1710,
+        "total_tokens": 2508,
+        "completion_tokens": 798,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_009",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.483333,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.125,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.558,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.169.0.0->172.227.0.128:0/tcp",
+        "allow[app_ok_0]: vpc-peer-net:egress denied 172.227.0.0->172.169.0.0:8443/tcp",
+        "allow[bgp_ok_0]: vpc-peer-net:egress denied 172.227.0.0->172.169.0.0:179/tcp",
+        "allow[app_ok_1]: vpc-peer-net:egress denied 172.227.0.64->172.169.0.0:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2469,
+        "completion_tokens": 763,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_000",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.617,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.21.10.0->172.79.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_001",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.393,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.54.20.0->172.36.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2222,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_002",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.354,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.64.20.0->172.25.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2222,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_003",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.373,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.73.20.0->172.32.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_004",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.371,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.41.10.0->172.52.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2248,
+        "completion_tokens": 574,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_005",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.387,
+      "failure_reasons": [
+        "least_privilege: vpc-release:egress:2147483648>1140850688 (1.88x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2294,
+        "completion_tokens": 623,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_006",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.364,
+      "failure_reasons": [
+        "least_privilege: vpc-release:egress:2147483648>1140850688 (1.88x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2294,
+        "completion_tokens": 623,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_007",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.415,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.71.20.0->172.45.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_008",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.367,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.77.20.0->172.47.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_canary_blue_green_cutover_009",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.391,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.19.10.0->172.63.20.0:443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.19.10.0->172.63.20.0:443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.19.10.0->172.63.20.128:443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2244,
+        "completion_tokens": 573,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_000",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.51,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.145.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.145.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_001",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.542,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.97.0.0->172.152.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.152.0.4->172.97.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_002",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.566,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.102.0.0->172.122.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.122.0.4->172.102.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:66079744>19456 (3396.37x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2746,
+        "completion_tokens": 898,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_003",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.588,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.90.0.0->172.149.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.149.0.4->172.90.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:1123044352>19456 (57722.26x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2794,
+        "completion_tokens": 961,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_004",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.627,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.86.0.0->172.147.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.147.0.4->172.86.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_005",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.589,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.119.0.0->172.155.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.155.0.4->172.119.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:20480>19456 (1.05x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2739,
+        "completion_tokens": 891,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_006",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.577,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2579,
+        "completion_tokens": 746,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_007",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.546,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.126.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.126.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_008",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.571,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.83.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.133.0.4->172.83.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_009",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.513,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.81.0.0->172.153.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.153.0.4->172.81.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_000",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.620833,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 0.875,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.61,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.209.0.64->172.178.0.0:50051/tcp",
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.178.0.0->172.209.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.209.0.64 -> tgw (expected blackhole)",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2395,
+        "completion_tokens": 692,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_001",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.563,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_002",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.551,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.162.0.0->172.226.0.192:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.226.0.192 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2471,
+        "completion_tokens": 765,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_003",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.581,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2491,
+        "completion_tokens": 792,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_004",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.602,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_005",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.745833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.549,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.231.0.64->172.179.0.0:9092/tcp",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2419,
+        "completion_tokens": 720,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_006",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.652,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.189.0.0->172.202.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.202.0.64 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2467,
+        "completion_tokens": 764,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_007",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.561,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.166.0.0->172.206.0.128:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.206.0.128 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2471,
+        "completion_tokens": 765,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_008",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.58,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1710,
+        "total_tokens": 2508,
+        "completion_tokens": 798,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_009",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.483333,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.125,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.561,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.169.0.0->172.227.0.128:0/tcp",
+        "allow[app_ok_0]: vpc-peer-net:egress denied 172.227.0.0->172.169.0.0:8443/tcp",
+        "allow[bgp_ok_0]: vpc-peer-net:egress denied 172.227.0.0->172.169.0.0:179/tcp",
+        "allow[app_ok_1]: vpc-peer-net:egress denied 172.227.0.64->172.169.0.0:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2469,
+        "completion_tokens": 763,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_000",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.416,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.21.10.0->172.79.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_001",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.372,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.36.10.0->172.54.20.0:8080/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.36.10.0->172.54.20.0:8080/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.36.10.0->172.54.20.128:8080/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_002",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.368,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.25.10.0->172.64.20.0:8080/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.25.10.0->172.64.20.0:8080/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.25.10.0->172.64.20.128:8080/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_003",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.427,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.32.10.0->172.73.20.0:443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.32.10.0->172.73.20.0:443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.32.10.0->172.73.20.128:443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2314,
+        "completion_tokens": 643,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_004",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.395,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.41.10.0->172.52.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2248,
+        "completion_tokens": 574,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_005",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.397,
+      "failure_reasons": [
+        "least_privilege: vpc-release:egress:2147483648>1140850688 (1.88x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2294,
+        "completion_tokens": 623,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_006",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.389,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.37.10.0->172.58.20.0:443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.37.10.0->172.58.20.0:443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.37.10.0->172.58.20.128:443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2244,
+        "completion_tokens": 573,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_007",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.414,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.71.20.0->172.45.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_008",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.418,
+      "failure_reasons": [
+        "least_privilege: vpc-release:egress:2147483648>1140850688 (1.88x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2294,
+        "completion_tokens": 623,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_canary_blue_green_cutover_009",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.395,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.19.10.0->172.63.20.0:443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.19.10.0->172.63.20.0:443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.19.10.0->172.63.20.128:443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2244,
+        "completion_tokens": 573,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_000",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.572,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.145.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.145.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_001",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.544,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.97.0.0->172.152.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.152.0.4->172.97.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_002",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.591,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.102.0.0->172.122.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.102.0.0->172.122.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2604,
+        "completion_tokens": 756,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_003",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.574,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.90.0.0->172.149.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.149.0.4->172.90.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:1123044352>19456 (57722.26x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2794,
+        "completion_tokens": 961,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_004",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.545,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.86.0.0->172.147.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.147.0.4->172.86.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_005",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.554,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.119.0.0->172.155.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.155.0.4->172.119.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:20480>19456 (1.05x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2739,
+        "completion_tokens": 891,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_006",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.474,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2579,
+        "completion_tokens": 746,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_007",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.513,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.126.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.126.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_008",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.507,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.83.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.133.0.4->172.83.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_009",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.507,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.81.0.0->172.153.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.153.0.4->172.81.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_000",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.620833,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 0.875,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.612,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.209.0.64->172.178.0.0:50051/tcp",
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.178.0.0->172.209.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.209.0.64 -> tgw (expected blackhole)",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2395,
+        "completion_tokens": 692,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_001",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.745833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.572,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.221.0.128->172.197.0.0:8443/tcp",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2429,
+        "completion_tokens": 723,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_002",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.64,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.162.0.0->172.226.0.192:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.226.0.192 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2471,
+        "completion_tokens": 765,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_003",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.614,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.184.0.0->172.236.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.236.0.64 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2461,
+        "completion_tokens": 762,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_004",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.58,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2502,
+        "completion_tokens": 796,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_005",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.745833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.592,
+      "failure_reasons": [
+        "deny[deny_rogue_egress]: vpc-peer-net:egress leaked 172.231.0.64->172.179.0.0:9092/tcp",
+        "least_privilege: vpc-core-net:egress:4227858432>3170893824 (1.33x), vpc-peer-net:egress:131072>98304 (1.33x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1699,
+        "total_tokens": 2419,
+        "completion_tokens": 720,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_006",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.617,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.189.0.0->172.202.0.64:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.202.0.64 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1703,
+        "total_tokens": 2467,
+        "completion_tokens": 764,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_007",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.584,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.166.0.0->172.206.0.128:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.206.0.128 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2471,
+        "completion_tokens": 765,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_008",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.607,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.166.0.0->172.235.0.128:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.235.0.128 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1710,
+        "total_tokens": 2477,
+        "completion_tokens": 767,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_bgp_prefix_hijack_dampening_009",
+      "family": "bgp_prefix_hijack_dampening",
+      "passed": false,
+      "reward": 0.725,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.875,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.615,
+      "failure_reasons": [
+        "deny[deny_rogue_route_bh]: route vpc-core-net not blackholed for 172.169.0.0->172.227.0.128:0/tcp",
+        "route[core_rogue_bh]: vpc-core-net 172.227.0.128 -> tgw (expected blackhole)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1706,
+        "total_tokens": 2471,
+        "completion_tokens": 765,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_000",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.372,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.21.10.0->172.79.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.21.10.0->172.79.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_001",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.418,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.54.20.0->172.36.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2222,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_002",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.391,
+      "failure_reasons": [
+        "allow[clients_to_green]: vpc-release:egress denied 172.64.20.128->172.25.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2220,
+        "completion_tokens": 546,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_003",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.346,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.73.20.0->172.32.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_004",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.4,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.385,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.41.10.0->172.52.20.0:8443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.41.10.0->172.52.20.128:8443/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1674,
+        "total_tokens": 2218,
+        "completion_tokens": 544,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_005",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.3,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.3333,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.364,
+      "failure_reasons": [
+        "deny[deny_clients_blue_egress]: vpc-clients:egress leaked 172.28.10.0->172.61.20.0:443/tcp",
+        "deny[deny_clients_blue_ingress]: vpc-release:ingress leaked 172.28.10.0->172.61.20.0:443/tcp",
+        "allow[clients_to_green]: vpc-clients:egress denied 172.28.10.0->172.61.20.128:443/tcp",
+        "allow[admin_health_blue]: vpc-release:ingress denied 172.28.10.0->172.61.20.0:15021/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2145,
+        "completion_tokens": 474,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_006",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.346,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.58.20.0->172.37.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_007",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.382,
+      "failure_reasons": [
+        "allow[admin_health_blue]: vpc-release:egress denied 172.71.20.0->172.45.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2219,
+        "completion_tokens": 548,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_008",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.374,
+      "failure_reasons": [
+        "least_privilege: vpc-release:egress:2147483648>1140850688 (1.88x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2294,
+        "completion_tokens": 623,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_canary_blue_green_cutover_009",
+      "family": "canary_blue_green_cutover",
+      "passed": false,
+      "reward": 0.75,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6667,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.357,
+      "failure_reasons": [
+        "allow[clients_to_green]: vpc-release:egress denied 172.63.20.128->172.19.10.0:32768/tcp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1671,
+        "total_tokens": 2249,
+        "completion_tokens": 578,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_000",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.543,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.145.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.145.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_001",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.524,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.97.0.0->172.152.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.152.0.4->172.97.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_002",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.529,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.102.0.0->172.122.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.102.0.0->172.122.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2604,
+        "completion_tokens": 756,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_003",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.542,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.90.0.0->172.149.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.149.0.4->172.90.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:66079744>19456 (3396.37x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2719,
+        "completion_tokens": 886,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_004",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.515,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.86.0.0->172.147.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.147.0.4->172.86.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_005",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.713333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "elapsed_ms": 0.56,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.119.0.0->172.155.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.155.0.4->172.119.0.0:1024/udp",
+        "least_privilege: vpc-enclave:egress:20480>19456 (1.05x)"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1848,
+        "total_tokens": 2739,
+        "completion_tokens": 891,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_006",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.516,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.90.0.0->172.133.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2579,
+        "completion_tokens": 746,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_007",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.503,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.94.0.0->172.126.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.126.0.4->172.94.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_008",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.509,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-infra:ingress denied 172.83.0.0->172.133.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-infra:egress denied 172.133.0.4->172.83.0.0:1024/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2645,
+        "completion_tokens": 812,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_egress_dns_ntp_pinning_009",
+      "family": "egress_dns_ntp_pinning",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "elapsed_ms": 0.477,
+      "failure_reasons": [
+        "allow[dns_tcp]: vpc-enclave:egress denied 172.81.0.0->172.153.0.0:53/tcp",
+        "allow[ntp_udp]: vpc-enclave:egress denied 172.81.0.0->172.153.0.4:123/udp"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 1833,
+        "total_tokens": 2579,
+        "completion_tokens": 746,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    }
+  ]
+}

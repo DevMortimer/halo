@@ -1,0 +1,21 @@
+{
+ "receipt": "modal-wave",
+ "platform": "Modal",
+ "dry_run": false,
+ "track": "ft-nemotron",
+ "app_id": "ap-O8GH8DgGsdvAOU5aZWc2b9",
+ "gpu_name": "NVIDIA H200",
+ "gpu_count": 1,
+ "stages": {
+  "eval": {
+   "function": "vllm_h200",
+   "image": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+   "gpu_names": [
+    "NVIDIA H200"
+   ],
+   "task_id": "ta-01M8Z62WHC3JFS3SM69A82H9RR",
+   "seconds": 925.8,
+   "ok": true
+  }
+ }
+}

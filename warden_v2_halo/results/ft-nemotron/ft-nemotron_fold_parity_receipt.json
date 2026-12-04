@@ -1,0 +1,13 @@
+{
+  "modules_checked": 70,
+  "r1": 32,
+  "alpha1": 64,
+  "r2": 32,
+  "alpha2": 64,
+  "r_folded": 64,
+  "alpha_folded": 64,
+  "max_abs_diff_fp32": 1.3969838619232178e-09,
+  "worst_module": "base_model.model.model.layers.44.mixer.in_proj",
+  "tolerance": 1e-06,
+  "passed": true
+}

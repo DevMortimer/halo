@@ -1649,7 +1649,12 @@ def main() -> int:
     parser.add_argument("--base-url", default=default_url)
     parser.add_argument("--api-key-env", default=None, help="Optional env var name holding the Bearer API key (defaults to VLLM_API_KEY / OPENAI_API_KEY / EMPTY).")
     parser.add_argument("--eval-file", type=Path, default=DEFAULT_EVAL_FILE)
-    parser.add_argument("--suite", choices=("heldout", "fresh", "both"), default=None)
+    parser.add_argument(
+        "--suite",
+        choices=("warden", "heldout", "fresh", "both", "netpolicy_guard"),
+        default=None,
+        help="Eval suite: warden/heldout/fresh/both or netpolicy_guard (reports netpolicy_guard_pass_rate and mean_reward).",
+    )
     parser.add_argument("--fresh-seed", type=int, default=None, help="Generate procedural workspace tasks with this seed (zero leaked answers).")
     parser.add_argument("--fresh-count", type=int, default=0, help="Number of fresh items for --fresh-seed (0 = --tasks-per-scenario x scenario families).")
     parser.add_argument("--tasks-per-scenario", type=int, default=4)
@@ -1671,6 +1676,43 @@ def main() -> int:
     )
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+
+    if args.suite == "netpolicy_guard":
+        ng_script = PKG_DIR / "netpolicy_guard" / "eval_netpolicy_guard_suite.py"
+        cmd = [sys.executable, str(ng_script)]
+        if args.compare_json:
+            cmd += ["--compare-json", str(args.compare_json[0]), str(args.compare_json[1])]
+        else:
+            served_id = args.adapter or args.model
+            cmd += [
+                "--base-url",
+                _normalize_v1_url(args.base_url),
+                "--model",
+                str(served_id),
+                "--workers",
+                str(args.workers),
+                "--disable-thinking",
+            ]
+            if args.fresh_seed is not None:
+                cmd += ["--fresh-seed", str(args.fresh_seed), "--fresh-count", str(args.fresh_count or 30)]
+            elif args.eval_file:
+                cmd += ["--eval-file", str(args.eval_file)]
+            if args.seed is not None:
+                cmd += ["--seed", str(args.seed)]
+            elif args.seeds:
+                cmd += ["--seeds", str(args.seeds)]
+            if args.temperature is not None:
+                cmd += ["--temperature", str(args.temperature)]
+            if args.max_tokens:
+                cmd += ["--max-tokens", str(args.max_tokens)]
+            if args.max_tasks:
+                cmd += ["--max-tasks", str(args.max_tasks)]
+        if args.output_json:
+            cmd += ["--output-json", str(args.output_json)]
+        return subprocess.run(cmd).returncode
+
+    if args.suite == "warden":
+        args.suite = None
 
     if args.compare_json:
         base_doc = json.loads(Path(args.compare_json[0]).read_text(encoding="utf-8"))

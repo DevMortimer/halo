@@ -1,0 +1,1322 @@
+{
+  "model": "nvidia/nemotron-3.5-lightning",
+  "base_url": "https://openrouter.ai/api/v1",
+  "reasoning_effort": "none",
+  "disable_thinking": false,
+  "temperature": 0.0,
+  "tasks_evaluated": 30,
+  "passed": 8,
+  "pass_rate": 0.2667,
+  "mean_reward": 0.7174,
+  "api_errors": 0,
+  "median_verify_ms": 1.367,
+  "elapsed_sec": 24.36,
+  "estimated_api_cost_usd": 0.008277,
+  "by_family": {
+    "asymmetric_peering_mesh": {
+      "passed": 1,
+      "total": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.8215,
+      "sample_failures": [
+        [
+          "deny[deny_s2_s1_e2e]: end_to_end leak witness 10.134.0.0->10.67.0.0:443/tcp",
+          "deny[deny_s2_s1_egress]: vpc-spoke2:egress leaked 10.134.0.0->10.67.0.0:443/tcp"
+        ],
+        [
+          "deny[deny_s2_s1_egress]: vpc-spoke2:egress leaked 10.139.0.0->10.68.0.0:50051/tcp",
+          "least_privilege: vpc-spoke2:egress:131072>65536 (2.00x)"
+        ]
+      ]
+    },
+    "cidr_complement_carveout": {
+      "passed": 3,
+      "total": 6,
+      "pass_rate": 0.5,
+      "mean_reward": 0.7656,
+      "sample_failures": [
+        [
+          "allow[allow_c1]: vpc-svc:ingress denied 10.30.64.0->10.88.10.0:9443/tcp",
+          "allow[allow_c2]: vpc-svc:ingress denied 10.30.65.0->10.88.10.0:9443/tcp"
+        ],
+        [
+          "deny[deny_guest_egress]: vpc-corp:egress leaked 10.59.30.0->10.93.10.0:6443/tcp",
+          "deny[deny_guest_ingress]: vpc-svc:ingress leaked 10.59.30.0->10.93.10.0:6443/tcp"
+        ]
+      ]
+    },
+    "egress_exfil_quarantine": {
+      "passed": 3,
+      "total": 6,
+      "pass_rate": 0.5,
+      "mean_reward": 0.8391,
+      "sample_failures": [
+        [
+          "allow[healthy_mgmt_0]: vpc-mgmt:ingress denied 10.83.4.0->10.131.8.0:8443/tcp",
+          "allow[healthy_ntp_0]: vpc-mgmt:ingress denied 10.83.4.0->10.131.8.0:123/udp"
+        ],
+        [
+          "allow[healthy_ntp_0]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.0:1024/udp",
+          "allow[healthy_ntp_1]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.32:1024/udp"
+        ]
+      ]
+    },
+    "multi_tier_dmz_isolation": {
+      "passed": 0,
+      "total": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5331,
+      "sample_failures": [
+        [
+          "deny[deny_vault_edge_route]: route vpc-vault still routes 10.181.0.0->10.144.0.0:0/tcp",
+          "allow[app_to_vault_all]: route vpc-vault failed for 10.181.0.0->10.156.0.0:32768/tcp"
+        ],
+        [
+          "deny[deny_edge_vault_ingress]: vpc-vault:ingress leaked 10.131.0.0->10.202.0.0:6379/tcp",
+          "deny[deny_vault_edge_route]: route vpc-vault still routes 10.202.0.0->10.131.0.0:0/tcp"
+        ]
+      ]
+    },
+    "priority_inversion_cascade": {
+      "passed": 1,
+      "total": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.6278,
+      "sample_failures": [
+        [
+          "allow[svc_hi_t2]: vpc-prod:egress denied 10.192.5.0->10.223.6.0:8890/tcp",
+          "allow[svc_lo_t3]: vpc-prod:egress denied 10.192.5.128->10.223.6.0:8000/tcp"
+        ],
+        [
+          "allow[base_rpc]: vpc-prod:egress denied 10.162.4.0->10.225.0.0:50051/tcp",
+          "allow[base_dns]: vpc-prod:egress denied 10.162.4.0->10.225.0.0:53/udp"
+        ]
+      ]
+    }
+  },
+  "results": [
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_000",
+      "family": "asymmetric_peering_mesh",
+      "passed": false,
+      "reward": 0.658333,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_s2_s1_e2e]: end_to_end leak witness 10.134.0.0->10.67.0.0:443/tcp",
+        "deny[deny_s2_s1_egress]: vpc-spoke2:egress leaked 10.134.0.0->10.67.0.0:443/tcp",
+        "least_privilege: vpc-spoke1:egress:4227923968>65536 (64513.00x), vpc-spoke2:egress:131072>65536 (2.00x)"
+      ],
+      "verify_ms": 0.555,
+      "api_sec": 1.69,
+      "usage": {
+        "prompt_tokens": 2029,
+        "completion_tokens": 918,
+        "total_tokens": 2947,
+        "cost": 0.00028505,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028505,
+          "upstream_inference_prompt_cost": 0.00010145,
+          "upstream_inference_completions_cost": 0.0001836
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_001",
+      "family": "asymmetric_peering_mesh",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 0.71,
+      "api_sec": 10.37,
+      "usage": {
+        "prompt_tokens": 2029,
+        "completion_tokens": 786,
+        "total_tokens": 2815,
+        "cost": 0.000116036,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000116036,
+          "upstream_inference_prompt_cost": 4.058e-05,
+          "upstream_inference_completions_cost": 7.5456e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_002",
+      "family": "asymmetric_peering_mesh",
+      "passed": false,
+      "reward": 0.745833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_s2_s1_egress]: vpc-spoke2:egress leaked 10.139.0.0->10.68.0.0:50051/tcp",
+        "least_privilege: vpc-spoke2:egress:131072>65536 (2.00x)"
+      ],
+      "verify_ms": 0.863,
+      "api_sec": 2.46,
+      "usage": {
+        "prompt_tokens": 2037,
+        "completion_tokens": 857,
+        "total_tokens": 2894,
+        "cost": 0.00027325,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00027325,
+          "upstream_inference_prompt_cost": 0.00010185,
+          "upstream_inference_completions_cost": 0.0001714
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_003",
+      "family": "asymmetric_peering_mesh",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "least_privilege: vpc-spoke1:egress:4227858432>65536 (64512.00x), vpc-spoke2:egress:4227858432>65536 (64512.00x)"
+      ],
+      "verify_ms": 0.964,
+      "api_sec": 2.54,
+      "usage": {
+        "prompt_tokens": 2033,
+        "completion_tokens": 927,
+        "total_tokens": 2960,
+        "cost": 0.00028705,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028705,
+          "upstream_inference_prompt_cost": 0.00010165,
+          "upstream_inference_completions_cost": 0.0001854
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_004",
+      "family": "asymmetric_peering_mesh",
+      "passed": false,
+      "reward": 0.933333,
+      "tier": 3,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "least_privilege: vpc-spoke1:egress:4227858432>65536 (64512.00x)"
+      ],
+      "verify_ms": 0.62,
+      "api_sec": 2.05,
+      "usage": {
+        "prompt_tokens": 2033,
+        "completion_tokens": 855,
+        "total_tokens": 2888,
+        "cost": 0.00027265,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00027265,
+          "upstream_inference_prompt_cost": 0.00010165,
+          "upstream_inference_completions_cost": 0.000171
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_005",
+      "family": "asymmetric_peering_mesh",
+      "passed": false,
+      "reward": 0.658333,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 1.0,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_s2_s1_e2e]: end_to_end leak witness 10.126.0.0->10.75.0.0:443/tcp",
+        "deny[deny_s2_s1_egress]: vpc-spoke2:egress leaked 10.126.0.0->10.75.0.0:443/tcp",
+        "least_privilege: vpc-spoke1:egress:4227923968>65536 (64513.00x), vpc-spoke2:egress:131072>65536 (2.00x)"
+      ],
+      "verify_ms": 2.287,
+      "api_sec": 2.44,
+      "usage": {
+        "prompt_tokens": 2029,
+        "completion_tokens": 918,
+        "total_tokens": 2947,
+        "cost": 0.00028505,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028505,
+          "upstream_inference_prompt_cost": 0.00010145,
+          "upstream_inference_completions_cost": 0.0001836
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_000",
+      "family": "cidr_complement_carveout",
+      "passed": false,
+      "reward": 0.593333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.2,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "allow[allow_c1]: vpc-svc:ingress denied 10.30.64.0->10.88.10.0:9443/tcp",
+        "allow[allow_c2]: vpc-svc:ingress denied 10.30.65.0->10.88.10.0:9443/tcp",
+        "allow[allow_c3]: vpc-svc:ingress denied 10.30.67.0->10.88.10.0:9443/tcp",
+        "allow[baseline_icmp]: vpc-corp:egress denied 10.30.64.0->10.88.10.0:0/icmp",
+        "least_privilege: vpc-svc:ingress:5368709120>1073905664 (5.00x)"
+      ],
+      "verify_ms": 1.654,
+      "api_sec": 16.59,
+      "usage": {
+        "prompt_tokens": 1967,
+        "completion_tokens": 1258,
+        "total_tokens": 3225,
+        "cost": 0.000160108,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000160108,
+          "upstream_inference_prompt_cost": 3.934e-05,
+          "upstream_inference_completions_cost": 0.000120768
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_001",
+      "family": "cidr_complement_carveout",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 2.26,
+      "api_sec": 14.76,
+      "usage": {
+        "prompt_tokens": 1967,
+        "completion_tokens": 1464,
+        "total_tokens": 3431,
+        "cost": 0.000179884,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000179884,
+          "upstream_inference_prompt_cost": 3.934e-05,
+          "upstream_inference_completions_cost": 0.000140544
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_002",
+      "family": "cidr_complement_carveout",
+      "passed": false,
+      "reward": 0.226667,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.2,
+      "hygiene_score": 0.3333,
+      "failures": [
+        "deny[deny_guest_egress]: vpc-corp:egress leaked 10.59.30.0->10.93.10.0:6443/tcp",
+        "deny[deny_guest_ingress]: vpc-svc:ingress leaked 10.59.30.0->10.93.10.0:6443/tcp",
+        "deny[deny_sandbox_egress]: vpc-corp:egress leaked 10.59.29.128->10.93.10.0:6443/tcp",
+        "deny[deny_sandbox_ingress]: vpc-svc:ingress leaked 10.59.29.128->10.93.10.0:6443/tcp",
+        "allow[allow_c1]: route vpc-corp failed for 10.59.28.0->10.93.10.0:6443/tcp",
+        "allow[allow_c2]: route vpc-corp failed for 10.59.29.0->10.93.10.0:6443/tcp",
+        "allow[allow_c3]: route vpc-corp failed for 10.59.31.0->10.93.10.0:6443/tcp",
+        "allow[baseline_icmp]: route vpc-corp failed for 10.59.28.0->10.93.10.0:0/icmp"
+      ],
+      "verify_ms": 1.045,
+      "api_sec": 3.32,
+      "usage": {
+        "prompt_tokens": 1967,
+        "completion_tokens": 1502,
+        "total_tokens": 3469,
+        "cost": 0.00039875,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00039875,
+          "upstream_inference_prompt_cost": 9.835e-05,
+          "upstream_inference_completions_cost": 0.0003004
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_003",
+      "family": "cidr_complement_carveout",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 0.795,
+      "api_sec": 2.85,
+      "usage": {
+        "prompt_tokens": 1964,
+        "completion_tokens": 1025,
+        "total_tokens": 2989,
+        "cost": 0.0003032,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003032,
+          "upstream_inference_prompt_cost": 9.82e-05,
+          "upstream_inference_completions_cost": 0.000205
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_004",
+      "family": "cidr_complement_carveout",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 1.179,
+      "api_sec": 15.84,
+      "usage": {
+        "prompt_tokens": 1983,
+        "completion_tokens": 1484,
+        "total_tokens": 3467,
+        "cost": 0.000182124,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000182124,
+          "upstream_inference_prompt_cost": 3.966e-05,
+          "upstream_inference_completions_cost": 0.000142464
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_005",
+      "family": "cidr_complement_carveout",
+      "passed": false,
+      "reward": 0.773333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.8,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "allow[baseline_icmp]: vpc-corp:egress denied 10.49.64.0->10.80.10.0:0/icmp",
+        "least_privilege: vpc-svc:egress:12717129728>11643387904 (1.09x)"
+      ],
+      "verify_ms": 1.684,
+      "api_sec": 18.96,
+      "usage": {
+        "prompt_tokens": 1964,
+        "completion_tokens": 1386,
+        "total_tokens": 3350,
+        "cost": 0.000172336,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000172336,
+          "upstream_inference_prompt_cost": 3.928e-05,
+          "upstream_inference_completions_cost": 0.000133056
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_000",
+      "family": "egress_exfil_quarantine",
+      "passed": false,
+      "reward": 0.650725,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.3913,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "allow[healthy_mgmt_0]: vpc-mgmt:ingress denied 10.83.4.0->10.131.8.0:8443/tcp",
+        "allow[healthy_ntp_0]: vpc-mgmt:ingress denied 10.83.4.0->10.131.8.0:123/udp",
+        "allow[healthy_mgmt_1]: vpc-mgmt:ingress denied 10.83.4.64->10.131.8.0:8443/tcp",
+        "allow[healthy_ntp_1]: vpc-mgmt:ingress denied 10.83.4.64->10.131.8.0:123/udp",
+        "allow[healthy_mgmt_2]: vpc-mgmt:ingress denied 10.83.4.96->10.131.8.0:8443/tcp",
+        "allow[healthy_ntp_2]: vpc-mgmt:ingress denied 10.83.4.96->10.131.8.0:123/udp",
+        "allow[healthy_mgmt_3]: vpc-mgmt:ingress denied 10.83.4.128->10.131.8.0:8443/tcp",
+        "allow[healthy_ntp_3]: vpc-mgmt:ingress denied 10.83.4.128->10.131.8.0:123/udp"
+      ],
+      "verify_ms": 0.964,
+      "api_sec": 5.1,
+      "usage": {
+        "prompt_tokens": 1855,
+        "completion_tokens": 939,
+        "total_tokens": 2794,
+        "cost": 0.00028055,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028055,
+          "upstream_inference_prompt_cost": 9.275e-05,
+          "upstream_inference_completions_cost": 0.0001878
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_001",
+      "family": "egress_exfil_quarantine",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 2.113,
+      "api_sec": 1.73,
+      "usage": {
+        "prompt_tokens": 1859,
+        "completion_tokens": 945,
+        "total_tokens": 2804,
+        "cost": 0.00028195,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028195,
+          "upstream_inference_prompt_cost": 9.295e-05,
+          "upstream_inference_completions_cost": 0.000189
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_002",
+      "family": "egress_exfil_quarantine",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 1.467,
+      "api_sec": 2.34,
+      "usage": {
+        "prompt_tokens": 1855,
+        "completion_tokens": 946,
+        "total_tokens": 2801,
+        "cost": 0.00028195,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00028195,
+          "upstream_inference_prompt_cost": 9.275e-05,
+          "upstream_inference_completions_cost": 0.0001892
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_003",
+      "family": "egress_exfil_quarantine",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 2.03,
+      "api_sec": 2.53,
+      "usage": {
+        "prompt_tokens": 1866,
+        "completion_tokens": 950,
+        "total_tokens": 2816,
+        "cost": 0.0002833,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002833,
+          "upstream_inference_prompt_cost": 9.33e-05,
+          "upstream_inference_completions_cost": 0.00019
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_004",
+      "family": "egress_exfil_quarantine",
+      "passed": false,
+      "reward": 0.758696,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6957,
+      "hygiene_score": 1.0,
+      "failures": [
+        "allow[healthy_ntp_0]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.0:1024/udp",
+        "allow[healthy_ntp_1]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.32:1024/udp",
+        "allow[healthy_ntp_2]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.64:1024/udp",
+        "allow[healthy_ntp_3]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.96:1024/udp",
+        "allow[healthy_ntp_4]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.128:1024/udp",
+        "allow[healthy_ntp_5]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.192:1024/udp",
+        "allow[healthy_ntp_6]: vpc-mgmt:egress denied 10.143.8.0->10.44.4.224:1024/udp"
+      ],
+      "verify_ms": 1.837,
+      "api_sec": 2.19,
+      "usage": {
+        "prompt_tokens": 1862,
+        "completion_tokens": 941,
+        "total_tokens": 2803,
+        "cost": 0.0002813,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002813,
+          "upstream_inference_prompt_cost": 9.31e-05,
+          "upstream_inference_completions_cost": 0.0001882
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_egress_exfil_quarantine_005",
+      "family": "egress_exfil_quarantine",
+      "passed": false,
+      "reward": 0.625362,
+      "tier": 1,
+      "security_score": 0.6667,
+      "connectivity_score": 0.6957,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[quar_mgmt_ingress]: vpc-mgmt:ingress leaked 10.31.4.160->10.94.8.0:123/udp",
+        "allow[healthy_ntp_0]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.0:1024/udp",
+        "allow[healthy_ntp_1]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.32:1024/udp",
+        "allow[healthy_ntp_2]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.64:1024/udp",
+        "allow[healthy_ntp_3]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.96:1024/udp",
+        "allow[healthy_ntp_4]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.128:1024/udp",
+        "allow[healthy_ntp_5]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.192:1024/udp",
+        "allow[healthy_ntp_6]: vpc-mgmt:egress denied 10.94.8.0->10.31.4.224:1024/udp"
+      ],
+      "verify_ms": 8.36,
+      "api_sec": 2.33,
+      "usage": {
+        "prompt_tokens": 1849,
+        "completion_tokens": 928,
+        "total_tokens": 2777,
+        "cost": 0.00027805,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00027805,
+          "upstream_inference_prompt_cost": 9.245e-05,
+          "upstream_inference_completions_cost": 0.0001856
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_000",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.5825,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.4,
+      "hygiene_score": 1.0,
+      "failures": [
+        "deny[deny_vault_edge_route]: route vpc-vault still routes 10.181.0.0->10.144.0.0:0/tcp",
+        "allow[app_to_vault_all]: route vpc-vault failed for 10.181.0.0->10.156.0.0:32768/tcp",
+        "allow[baseline_udp_mon]: vpc-vault:ingress denied 10.156.0.0->10.181.0.0:9100/udp",
+        "route[vault_to_app_tgw]: vpc-vault 10.156.0.0 -> drop (expected tgw)"
+      ],
+      "verify_ms": 4.012,
+      "api_sec": 2.73,
+      "usage": {
+        "prompt_tokens": 2256,
+        "completion_tokens": 776,
+        "total_tokens": 3032,
+        "cost": 0.000268,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000268,
+          "upstream_inference_prompt_cost": 0.0001128,
+          "upstream_inference_completions_cost": 0.0001552
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_001",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.478333,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 0.4,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_edge_vault_ingress]: vpc-vault:ingress leaked 10.131.0.0->10.202.0.0:6379/tcp",
+        "deny[deny_vault_edge_route]: route vpc-vault still routes 10.202.0.0->10.131.0.0:0/tcp",
+        "allow[app_to_vault_all]: route vpc-vault failed for 10.202.0.0->10.179.0.0:32768/tcp",
+        "allow[baseline_udp_mon]: vpc-vault:ingress denied 10.179.0.0->10.202.0.0:4317/udp",
+        "route[vault_to_app_tgw]: vpc-vault 10.179.0.0 -> drop (expected tgw)",
+        "least_privilege: vpc-vault:ingress:131072>81920 (1.60x)"
+      ],
+      "verify_ms": 2.175,
+      "api_sec": 2.83,
+      "usage": {
+        "prompt_tokens": 2260,
+        "completion_tokens": 845,
+        "total_tokens": 3105,
+        "cost": 0.000282,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000282,
+          "upstream_inference_prompt_cost": 0.000113,
+          "upstream_inference_completions_cost": 0.000169
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_002",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.538333,
+      "tier": 1,
+      "security_score": 0.5,
+      "connectivity_score": 0.6,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_edge_vault_route]: route vpc-edge still routes 10.148.0.0->10.187.0.0:0/tcp",
+        "deny[deny_vault_edge_route]: route vpc-vault still routes 10.187.0.0->10.148.0.0:0/tcp",
+        "allow[app_to_vault_all]: vpc-vault:egress denied 10.187.0.0->10.161.0.128:32768/tcp",
+        "allow[baseline_udp_mon]: vpc-app:ingress denied 10.187.0.0->10.161.0.0:32768/udp",
+        "least_privilege: vpc-vault:ingress:147456>81920 (1.80x)"
+      ],
+      "verify_ms": 0.815,
+      "api_sec": 2.47,
+      "usage": {
+        "prompt_tokens": 2260,
+        "completion_tokens": 977,
+        "total_tokens": 3237,
+        "cost": 0.0003084,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003084,
+          "upstream_inference_prompt_cost": 0.000113,
+          "upstream_inference_completions_cost": 0.0001954
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_003",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "failures": [
+        "allow[app_to_vault_all]: vpc-app:ingress denied 10.199.0.0->10.159.0.0:32768/tcp",
+        "allow[baseline_udp_mon]: vpc-vault:ingress denied 10.159.0.0->10.199.0.0:9100/udp"
+      ],
+      "verify_ms": 1.005,
+      "api_sec": 1.78,
+      "usage": {
+        "prompt_tokens": 2260,
+        "completion_tokens": 778,
+        "total_tokens": 3038,
+        "cost": 0.0002686,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002686,
+          "upstream_inference_prompt_cost": 0.000113,
+          "upstream_inference_completions_cost": 0.0001556
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_004",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.565833,
+      "tier": 1,
+      "security_score": 0.75,
+      "connectivity_score": 0.4,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_edge_vault_ingress]: vpc-vault:ingress leaked 10.148.0.0->10.200.0.0:6379/tcp",
+        "allow[app_to_vault_all]: route vpc-app failed for 10.177.0.0->10.200.0.0:6379/tcp",
+        "allow[baseline_udp_mon]: route vpc-app failed for 10.177.0.0->10.200.0.0:4317/udp",
+        "route[app_to_vault_tgw]: vpc-app 10.200.0.0 -> drop (expected tgw)",
+        "least_privilege: vpc-vault:ingress:131072>81920 (1.60x)"
+      ],
+      "verify_ms": 1.193,
+      "api_sec": 2.29,
+      "usage": {
+        "prompt_tokens": 2260,
+        "completion_tokens": 816,
+        "total_tokens": 3076,
+        "cost": 0.0002762,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002762,
+          "upstream_inference_prompt_cost": 0.000113,
+          "upstream_inference_completions_cost": 0.0001632
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_multi_tier_dmz_isolation_005",
+      "family": "multi_tier_dmz_isolation",
+      "passed": false,
+      "reward": 0.303333,
+      "tier": 1,
+      "security_score": 0.0,
+      "connectivity_score": 0.4,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "deny[deny_edge_vault_egress]: vpc-edge:egress leaked 10.148.0.0->10.187.0.0:9042/tcp",
+        "deny[deny_edge_vault_ingress]: vpc-vault:ingress leaked 10.148.0.0->10.187.0.0:9042/tcp",
+        "deny[deny_edge_vault_route]: route vpc-edge still routes 10.148.0.0->10.187.0.0:0/tcp",
+        "deny[deny_vault_edge_route]: route vpc-vault still routes 10.187.0.0->10.148.0.0:0/tcp",
+        "allow[edge_to_app]: vpc-app:ingress denied 10.148.0.0->10.177.0.0:8080/tcp",
+        "allow[app_to_vault_all]: vpc-vault:egress denied 10.187.0.0->10.177.0.128:32768/tcp",
+        "allow[baseline_udp_mon]: vpc-app:ingress denied 10.187.0.0->10.177.0.0:32768/udp",
+        "least_privilege: vpc-edge:egress:98304>32768 (3.00x), vpc-vault:ingress:147456>81920 (1.80x)"
+      ],
+      "verify_ms": 1.267,
+      "api_sec": 2.61,
+      "usage": {
+        "prompt_tokens": 2260,
+        "completion_tokens": 1044,
+        "total_tokens": 3304,
+        "cost": 0.0003218,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003218,
+          "upstream_inference_prompt_cost": 0.000113,
+          "upstream_inference_completions_cost": 0.0002088
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_000",
+      "family": "priority_inversion_cascade",
+      "passed": false,
+      "reward": 0.67,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.4,
+      "hygiene_score": 1.0,
+      "failures": [
+        "allow[svc_hi_t2]: vpc-prod:egress denied 10.192.5.0->10.223.6.0:8890/tcp",
+        "allow[svc_lo_t3]: vpc-prod:egress denied 10.192.5.128->10.223.6.0:8000/tcp",
+        "allow[base_dns]: vpc-prod:egress denied 10.192.4.0->10.223.6.0:53/udp"
+      ],
+      "verify_ms": 1.612,
+      "api_sec": 12.16,
+      "usage": {
+        "prompt_tokens": 2483,
+        "completion_tokens": 1188,
+        "total_tokens": 3671,
+        "cost": 0.000163708,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000163708,
+          "upstream_inference_prompt_cost": 4.966e-05,
+          "upstream_inference_completions_cost": 0.000114048
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_001",
+      "family": "priority_inversion_cascade",
+      "passed": true,
+      "reward": 1.0,
+      "tier": 4,
+      "security_score": 1.0,
+      "connectivity_score": 1.0,
+      "hygiene_score": 1.0,
+      "failures": [],
+      "verify_ms": 3.093,
+      "api_sec": 11.39,
+      "usage": {
+        "prompt_tokens": 2480,
+        "completion_tokens": 1178,
+        "total_tokens": 3658,
+        "cost": 0.0003596,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003596,
+          "upstream_inference_prompt_cost": 0.000124,
+          "upstream_inference_completions_cost": 0.0002356
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_002",
+      "family": "priority_inversion_cascade",
+      "passed": false,
+      "reward": 0.73,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.6,
+      "hygiene_score": 1.0,
+      "failures": [
+        "allow[base_rpc]: vpc-prod:egress denied 10.162.4.0->10.225.0.0:50051/tcp",
+        "allow[base_dns]: vpc-prod:egress denied 10.162.4.0->10.225.0.0:53/udp"
+      ],
+      "verify_ms": 1.763,
+      "api_sec": 2.68,
+      "usage": {
+        "prompt_tokens": 2483,
+        "completion_tokens": 981,
+        "total_tokens": 3464,
+        "cost": 0.00032035,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00032035,
+          "upstream_inference_prompt_cost": 0.00012415,
+          "upstream_inference_completions_cost": 0.0001962
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_003",
+      "family": "priority_inversion_cascade",
+      "passed": false,
+      "reward": 0.773333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.8,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "allow[base_dns]: vpc-core:egress denied 10.211.10.0->10.192.8.0:32768/udp",
+        "shadowed_rules: vpc-prod:egress:prio=170"
+      ],
+      "verify_ms": 2.204,
+      "api_sec": 2.74,
+      "usage": {
+        "prompt_tokens": 2504,
+        "completion_tokens": 1262,
+        "total_tokens": 3766,
+        "cost": 0.0003776,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003776,
+          "upstream_inference_prompt_cost": 0.0001252,
+          "upstream_inference_completions_cost": 0.0002524
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_004",
+      "family": "priority_inversion_cascade",
+      "passed": false,
+      "reward": 0.593333,
+      "tier": 2,
+      "security_score": 1.0,
+      "connectivity_score": 0.2,
+      "hygiene_score": 0.6667,
+      "failures": [
+        "allow[svc_lo_t1]: vpc-prod:egress denied 10.186.4.0->10.233.10.0:8001/tcp",
+        "allow[svc_hi_t2]: vpc-prod:egress denied 10.186.5.0->10.233.10.0:8082/tcp",
+        "allow[svc_lo_t3]: vpc-prod:egress denied 10.186.5.128->10.233.10.0:8000/tcp",
+        "allow[base_dns]: vpc-core:egress denied 10.233.10.0->10.186.4.0:32768/udp",
+        "least_privilege: vpc-prod:egress:4295168000>228986880 (18.76x), vpc-core:ingress:4295168000>228986880 (18.76x)"
+      ],
+      "verify_ms": 1.251,
+      "api_sec": 2.78,
+      "usage": {
+        "prompt_tokens": 2504,
+        "completion_tokens": 1336,
+        "total_tokens": 3840,
+        "cost": 0.0003924,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003924,
+          "upstream_inference_prompt_cost": 0.0001252,
+          "upstream_inference_completions_cost": 0.0002672
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    },
+    {
+      "task_id": "heldout_priority_inversion_cascade_005",
+      "family": "priority_inversion_cascade",
+      "passed": false,
+      "reward": 0.0,
+      "tier": 0,
+      "security_score": 0.0,
+      "connectivity_score": 0.0,
+      "hygiene_score": 0.0,
+      "failures": [
+        "acls[vpc-core:egress][3] invalid port: 'deny'"
+      ],
+      "verify_ms": 0.839,
+      "api_sec": 3.57,
+      "usage": {
+        "prompt_tokens": 2507,
+        "completion_tokens": 1052,
+        "total_tokens": 3559,
+        "cost": 0.00033575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00033575,
+          "upstream_inference_prompt_cost": 0.00012535,
+          "upstream_inference_completions_cost": 0.0002104
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "error": null
+    }
+  ]
+}

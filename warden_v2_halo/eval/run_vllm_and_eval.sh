@@ -12,6 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 MODEL=""
+SUITE="warden"
 ADAPTER=""
 ADAPTER_NAME="warden_adapter"
 SEED=""
@@ -27,6 +28,7 @@ WORKERS="${EVAL_WORKERS:-8}"
 SEEDS="42,137,2026"
 EVAL_FILE="${PKG_DIR}/data_live/eval_heldout.jsonl"
 OUTPUT_JSON=""
+CHECKPOINT_JSON=""
 MAX_TASKS=""
 MAX_TURNS=""
 MAX_TOKENS=""
@@ -47,6 +49,7 @@ Usage: run_vllm_and_eval.sh --model MODEL [options] [-- EXTRA_VLLM_FLAGS...]
 
 Options:
   --model MODEL             Served model name or checkpoint ID (required)
+  --suite NAME              Eval suite: warden (default) or netpolicy_guard
   --host HOST               Server host (default: 127.0.0.1)
   --port PORT               Server port (default: 8000, or VLLM_PORT)
   --health-timeout SEC      Seconds to wait for /health (default: 240)
@@ -58,6 +61,7 @@ Options:
   --fresh-seed N            Generate fresh procedural items from seed N and score them instead
   --fresh-count N           Number of fresh items for --fresh-seed (default: 64)
   --output-json PATH        Optional JSON report output path
+  --checkpoint-json PATH    Per-episode checkpoint, rewritten after every episode and reused on restart
   --max-tasks N             Optional task cap forwarded to eval_warden_v2.py
   --max-turns N             Optional turn cap forwarded to eval_warden_v2.py
   --max-tokens N            Optional token cap forwarded to eval_warden_v2.py
@@ -72,8 +76,8 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
-    --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
+    --model|--suite|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
+    --output-json|--checkpoint-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
         usage >&2
@@ -84,6 +88,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --model)
       MODEL="$2"
+      shift 2
+      ;;
+    --suite)
+      SUITE="$2"
       shift 2
       ;;
     --host)
@@ -134,6 +142,10 @@ while [[ $# -gt 0 ]]; do
       OUTPUT_JSON="$2"
       shift 2
       ;;
+    --checkpoint-json)
+      CHECKPOINT_JSON="$2"
+      shift 2
+      ;;
     --max-tasks)
       MAX_TASKS="$2"
       shift 2
@@ -182,6 +194,10 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${SUITE}" == "netpolicy_guard" && "${EVAL_FILE_SET}" == "0" ]]; then
+  EVAL_FILE="${PKG_DIR}/netpolicy_guard/eval_heldout.jsonl"
+fi
 
 if [[ -z "${MODEL}" ]]; then
   echo "Error: --model is required." >&2
@@ -372,6 +388,7 @@ fi
 
 EVAL_CMD=(
   "${PYTHON_BIN}" "${EVAL_SCRIPT}"
+  --suite "${SUITE}"
   --backend vllm
   --base-url "${EVAL_BASE_URL}"
   --model "${MODEL}"
@@ -395,6 +412,9 @@ else
 fi
 if [[ -n "${OUTPUT_JSON}" ]]; then
   EVAL_CMD+=(--output-json "${OUTPUT_JSON}")
+fi
+if [[ -n "${CHECKPOINT_JSON}" ]]; then
+  EVAL_CMD+=(--checkpoint-json "${CHECKPOINT_JSON}")
 fi
 if [[ -n "${MAX_TASKS}" ]]; then
   EVAL_CMD+=(--max-tasks "${MAX_TASKS}")

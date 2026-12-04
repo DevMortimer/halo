@@ -1,0 +1,64 @@
+{
+  "serve_command": "vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 2 --lora-modules sft_only=/tmp/ng_eval/sft_only folded_final=/tmp/ng_eval/folded_final --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88",
+  "candidates": [
+    "sft_only",
+    "folded_final"
+  ],
+  "arm_rc": {
+    "sft_only_gsm8k": 0,
+    "folded_final_gsm8k": 0,
+    "base_gsm8k": 0,
+    "sft_only_fresh": 0,
+    "folded_final_fresh": 0,
+    "base_fresh": 0,
+    "sft_only_heldout": 0,
+    "folded_final_heldout": 0,
+    "base_heldout": 0,
+    "ab_heldout": 0,
+    "ab_fresh": 0,
+    "ab_folded_heldout": 0,
+    "ab_folded_fresh": 0
+  },
+  "server_healthy_seconds": 464.2,
+  "served_models": [
+    "folded_final",
+    "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "sft_only"
+  ],
+  "lora_log_lines": [
+    "(APIServer pid=27) INFO 12-04 00:09:01 [api_utils.py:286] non-default args: {'model_tag': 'nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16', 'lora_modules': [LoRAModulePath(name='sft_only', path='/tmp/ng_eval/sft_only', base_model_name=None, is_3d_lora_weight=False), LoRAModulePath(name='folded_final', path='/tmp/ng_eval/folded_final', base_model_name=None, is_3d_lora_weight=False)], 'host': '127.0.0.1', 'model': 'nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16', 'trust_remote_code': True, 'max_model_len': 8192, 'gpu_memory_utilization': 0.88, 'mamba_ssm_cache_dtype': 'float32', 'enable_lora': True, 'max_loras': 2, 'max_lora_rank': 128}",
+    "(EngineCore pid=114) INFO 12-04 00:09:33 [unquantized.py:255] Using TRITON Unquantized MoE LoRA backend",
+    "(EngineCore pid=114) INFO 12-04 00:13:41 [utils.py:102] MoE model detected. Using fused MoE LoRA implementation.",
+    "(EngineCore pid=114) WARNING 12-04 00:14:04 [utils.py:276] Using default LoRA kernel configs",
+    "(APIServer pid=27) INFO 12-04 00:16:26 [serving.py:226] Loaded new LoRA adapter: name 'sft_only', path '/tmp/ng_eval/sft_only'",
+    "(APIServer pid=27) INFO 12-04 00:16:26 [serving.py:226] Loaded new LoRA adapter: name 'folded_final', path '/tmp/ng_eval/folded_final'"
+  ],
+  "validation": {
+    "source": "val_train_seed777.jsonl",
+    "n_tasks": 30,
+    "seed": 42,
+    "temperature": 0.0,
+    "disable_thinking": true,
+    "winner": "sft_only",
+    "scores": {
+      "sft_only": {
+        "netpolicy_guard_pass_rate": 1.0,
+        "mean_reward": 1.0,
+        "passed": 30,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      },
+      "folded_final": {
+        "netpolicy_guard_pass_rate": 0.9667,
+        "mean_reward": 0.9906,
+        "passed": 29,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      }
+    },
+    "seconds": 25.6
+  },
+  "arms_seconds": 422.2,
+  "eval_wall_seconds": 922.6,
+  "estimated_cost_usd": 1.2814
+}

@@ -1,0 +1,69 @@
+# Stage 2 Offline GRPO: NetPolicy-Guard Breakout on NVIDIA Nemotron 3.5 Lightning (30B-A3B, single H200)
+# Uses 250 contrastive groups with real verified Nemotron-3.5-Lightning rollouts (0% degenerate groups).
+
+# --- Model (merged Stage 1 SFT checkpoint produced by halo run after-training/merge-peft-adapters --streaming) ---
+model_name_or_path: checkpoints/ft-nemotron-netpolicy-guard-sft-merged
+moe_balancing: none
+pad_token: <unk>
+
+# --- Dataset (250 verified contrastive groups; prompt / completions / rewards) ---
+dataset:
+  - warden_v2_halo/netpolicy_guard/offline_grpo.jsonl
+test_size: 0.05
+
+# --- LoRA (Attention q/k/v/o_proj + Mamba-2 in_proj/out_proj; excludes conv1d and routed experts) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - in_proj
+  - out_proj
+
+# --- Offline GRPO Hyperparameters ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.02
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths (measured max prompt ~1430 toks, max completion ~900 toks) ---
+max_prompt_length: 2048
+max_completion_length: 1536
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 6
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/ft-nemotron-netpolicy-guard-grpo-lora
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 60
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 2

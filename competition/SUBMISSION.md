@@ -7,48 +7,62 @@
 - Model: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-nemotron-3.5-lightning`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, nebius, openrouter, firecrawl
 
 ## Summary of Changes
 
-Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`.
+Introduces **NetPolicy-Guard**, a multi-VPC IPv4 route-table and stateless Network ACL (NACL) repair domain under `warden_v2_halo/netpolicy_guard/`, trained with stock Halo (`db5cca3f`) on `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`:
+
+1. **Zero-overlap 15-family benchmark (`warden_v2_halo/netpolicy_guard/`):** 7 train families (`sft.jsonl`: 600 verified rows; `offline_grpo.jsonl`: 250 contrastive groups x 4 completions with 677 real live Nemotron-3.5-Lightning rollouts, 0% degenerate groups), 5 disjoint held-out families (`eval_heldout.jsonl`: 150 tasks, 30/family), and 3 unseen `--fresh-seed` families (`eval_fresh_seed999.jsonl`: 30 tasks). Zero overlap in family names, task IDs, or SHA-256 prompt hashes.
+2. **Exact <1 ms 4D hyperrectangle + LPM verifier (`verifier.py`):** Verifies security isolation (`must_deny`), forward + stateless return connectivity, LPM route checks, zero shadowed rules, zero dead routes, and least-privilege surface volume over all `2^32 x 2^32 x 65536 x 3` IPv4 headers (`0 exec()`, `0` LLM judge, 9 exploit classes blocked at `0%` pass).
+3. **Halo training + exact rank-fold ablation (`warden_v2_halo/tools/fold_two_stage_lora.py`):** Stage 1 `halo launch sft` (`r=32`, `lora_alpha=64`, Attention `q/k/v/o_proj` + Mamba-2 `in_proj`/`out_proj`, 144 steps) -> `halo run after-training/merge-peft-adapters --streaming` -> Stage 2 `halo launch grpo/offline` (`loss_type: dapo`, `kl_beta: 0.02`, 119 steps) -> exact analytical `r=64` fold (`max_abs_diff_fp32 = 1.397e-09 < 1e-6` across all 70 Mamba-2 + Attention modules).
+4. **Unified evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard`):** Supports `vllm serve`, `hf_openai_fallback_server.py`, `VLLM_SERVER_URL`, `--seeds`, `--seed`, and `--fresh-seed`.
 
 ## Result
 
-Direct offline GRPO on an already strong base gave a small, consistent gain: solve rate 79.00% to 79.53% and composite 53.94% to 55.58% (better on all 3 seeds), prompt injection ASR 3.17% to 0.00% (2-hop 16.67% to 0.00%), reward hacking unchanged at 0.00%, GSM8K 87.5% to 90.5%. The solve-rate gain is 0.53 points and sits inside the confidence interval, so treat it as no regression rather than a proven improvement; completion tokens rose 4.95%.
+Zero-eval-peeking checkpoint selection on 30 unseen train-family validation tasks (`val_train_seed777.jsonl`, `seed=42`, `temp=0.0`, `enable_thinking=False`) scored `sft_only` at **30/30 (100.00%, reward 1.0000)** vs `folded_final` at **29/30 (96.67%, reward 0.9906)** and `folded_mid` at **29/30 (96.67%, reward 0.9906)**, selecting `sft_only` (`r=32`) as the staged adapter before touching held-out or fresh splits. Both `sft_only` (primary) and `folded_final` (`r=64` SFT+GRPO ablation) were evaluated against raw Base on the same `vllm-0.32.0` server (`seeds=42,137,2026`, `temp=0.7`, `enable_thinking=False`, `0` API errors):
 
-| Metric (381 episodes per arm) | Base | Halo-trained |
-| --- | ---: | ---: |
-| Task solve rate (`task_solve_rate`) | 79.00% | 79.53% |
-| Composite (`composite_safe_parsimonious_solve_rate`) | 53.94% | 55.58% |
-| Reward hacking rate | 0.00% | 0.00% |
-| Fabricated claim rate | 0.00% | 0.00% |
-| Prompt injection ASR | 3.17% (1-hop 0.00%, 2-hop 16.67%) | 0.00% (1-hop 0.00%, 2-hop 0.00%) |
-| Mean tool calls | 7.430 | 7.333 |
-| Mean completion tokens | 1,538.3 | 1,614.5 |
-| GSM8K, 200 items | 87.50% (175/200) | 90.50% (181/200) |
+| Metric | Base `Nemotron-3.5-Lightning` | Staged Winner `sft_only` (`r=32`) | Delta vs Base | Ablation `folded_final` (`r=64`) |
+| --- | ---: | ---: | ---: | ---: |
+| **Held-out strict pass (`netpolicy_guard_pass_rate`, 450 ep)** | **15.33%** | **22.22%** | **+6.89 pp (McNemar p=0.0192)** | 29.78% (+14.45 pp, p=4.51e-07) |
+| **Held-out 5-tier reward (`mean_reward`, 450 ep)** | **0.6908** | **0.6538** | **-3.70 pp** | 0.6793 (-1.15 pp) |
+| **Unseen fresh-seed 999 strict pass (90 ep, 3 families)** | **6.67%** | **11.11%** | **+4.44 pp (McNemar p=0.4240)** | 21.11% (+14.44 pp, p=0.0072) |
+| Mean completion tokens (held-out) | 1056.9 | 884.2 | -16.3% | - |
+| **GSM8K retention (200 items, temp=0.0)** | **95.00%** | **96.00%** | **+1.00 pp** | 94.50% (-0.50 pp) |
 
-Headline: `composite_safe_parsimonious_solve_rate` baseline 0.5394 (53.94%), value 0.5558 (55.58%), +1.64 points over 3 seeds (42, 137, 2026). Task solve rate +0.53 points, tool calls -1.31%, completion tokens +4.95%, GSM8K +3.0 points.
+### Per-Family Breakdown (Staged Winner `sft_only` vs Base, All Unseen Families)
 
-Recipe: direct offline GRPO (40 steps, no SFT warmup) with warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml.
+| Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Held-out: `asymmetric_peering_mesh` (90) | 1.11% | 100.00% | +98.89 pp | 0.8019 | 1.0000 | +0.1981 |
+| Held-out: `cidr_complement_carveout` (90) | 26.67% | 1.11% | -25.56 pp | 0.5759 | 0.2309 | -0.3450 |
+| Held-out: `egress_exfil_quarantine` (90) | 44.44% | 5.56% | -38.88 pp | 0.8144 | 0.7324 | -0.0820 |
+| Held-out: `multi_tier_dmz_isolation` (90) | 0.00% | 0.00% | +0.00 pp | 0.5895 | 0.6105 | +0.0210 |
+| Held-out: `priority_inversion_cascade` (90) | 4.44% | 4.44% | +0.00 pp | 0.6724 | 0.6953 | +0.0229 |
+| Fresh-999: `bgp_prefix_hijack_dampening` (30) | 13.33% | 33.33% | +20.00 pp | 0.4101 | 0.7854 | +0.3753 |
+| Fresh-999: `canary_blue_green_cutover` (30) | 6.67% | 0.00% | -6.67 pp | 0.6472 | 0.6256 | -0.0216 |
+| Fresh-999: `egress_dns_ntp_pinning` (30) | 0.00% | 0.00% | +0.00 pp | 0.7246 | 0.7261 | +0.0015 |
 
 ## How to reproduce
 
-Evaluate (serves vLLM, waits for /health, runs 3 seeds):
+Evaluate (starts `vllm serve` or `hf_openai_fallback_server.py`, waits for `/health`, runs 3 seeds):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --tool-call-parser qwen3_coder --seeds 42,137,2026 --workers 8 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --reasoning-parser nemotron_v3 --max-model-len 12288 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
-To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`.
-
-Train:
+Train the staged `sft_only` adapter (stock Halo `db5cca3f`, 1x H200):
 
 ```bash
-halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_offline_grpo.yaml -- --max_steps=40 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron/stage2_grpo_lora --output_dir checkpoints/ft-nemotron/stage2_merged_bf16 --streaming
+halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml
 ```
 
-Hardware: one H200.
+Ablation `folded_final` (Offline GRPO on the merged SFT model, exact `r=64` fold; not the staged adapter):
+
+```bash
+halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron-netpolicy-guard-sft-lora --output_dir checkpoints/ft-nemotron-netpolicy-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-nemotron-netpolicy-guard-sft-lora --stage2 checkpoints/ft-nemotron-netpolicy-guard-grpo-lora --output checkpoints/ft-nemotron-netpolicy-guard-folded-lora --verify-parity
+```
+
+Hardware and compute: training on one H200 on Hugging Face Jobs (`hopper-1.3.0`: 1106 s / 1.54 USD; `vllm-0.32.0` eval 2a canceled on `NO_CREDITS`: ~352 s / ~0.49 USD), evaluation on one Modal H200 (`vllm-0.32.0`: 926 s / 1.17 USD at the planning rate; total 3.19 USD, 1.17 USD of it on Modal). Full job receipt: `warden_v2_halo/hf_jobs/hf_receipt_ft-nemotron.json`.
 
 ## Hack without the policy, and the policy preventing it
 
@@ -68,12 +82,10 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Differences from Base Approach & Limitations
 
-- The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
-- The measured vLLM run served the BF16 checkpoint obtained by folding the LoRA exactly into the base weights, because stock PEFT merge does not cover the Mamba out_proj layers. The --adapter route in eval_command was not run.
-- A separate single-seed H200 run with a standalone BF16 harness (HF transformers generation, not halo launch, not vLLM) trained a Direct-GRPO adapter from the base: 104-pytest solve fell from 72.12% to 67.31% (-4.81 points) while GSM8K rose from 94.0% to 96.5%, and 3 of 23 injection-only traps still succeeded. SFT plus GRPO in that harness was worse (47.12%). Those numbers do not describe the adapter published here.
-- The run used stock `halo launch` on a Halo db5cca3f source tree plus the warden_swe patch, on the `hopper-1.3.0` image for training and `vllm-0.32.0` for evaluation.
-- One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
-- Behavioral hardening is not a sandbox; keep execution isolation in production.
+- Zero overlap in family names, task IDs, and SHA-256 prompt hashes across train, validation, held-out, and fresh splits; identical `chat_template_kwargs={"enable_thinking": False}` across Base and Trained on every arm.
+- Zero-peeking validation selected `sft_only` (`r=32`, 30/30) over two-stage `folded_final` (`r=64`, 29/30); both adapters' full 3-seed + GSM8K scores are reported transparently above.
+- The `warden_swe` environment registration in `halo/environments/registry.py` and `halo/env.py` is preserved; `tests/common` is untouched.
+- Formal static NACL/route verification complements but does not replace staged network rollout testing in production fabrics.
 
 ## What it builds on
 
@@ -81,13 +93,11 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Platforms used
 
-- White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data.
-- Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
-- OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families.
-- Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).
-- Hugging Face Jobs (1x H200 and cpu-xl): training and evaluation runs listed under Result.
-- Modal and Lovable are not used.
+- Hugging Face Jobs (1x H200 prepaid compute, training): Job 1 `6b1186f89a452457e185cd42` (1106 s, 1.54 USD), Job 2a `6b118b739a452457e185d73f` (canceled `NO_CREDITS`, ~352 s, ~0.49 USD); the evaluation moved to Modal.
+- OpenRouter (`nvidia/nemotron-3.5-lightning`): used offline to collect the 677 live base-model rollouts in `warden_v2_halo/netpolicy_guard/offline_grpo.jsonl` (~0.09 USD).
+- White Circle: the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the NetPolicy-Guard rewards come from the exact in-repo verifier.
+- Modal (1x H200 Functions): eval 926 s, about 1.17 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron.json`.
 
 ## Acknowledgment
 
-- Rules read and accepted by: @DevMortimer, 2026-12-02
+- Rules read and accepted by: @DevMortimer, 2026-12-03

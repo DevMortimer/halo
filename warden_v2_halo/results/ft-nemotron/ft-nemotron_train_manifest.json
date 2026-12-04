@@ -1,0 +1,46 @@
+{
+  "track": "ft-nemotron",
+  "suite": "netpolicy_guard",
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "sft_recipe": "warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml",
+  "grpo_recipe": "warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_offline_grpo.yaml",
+  "commands_executed": [
+    "halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml",
+    "halo run after-training/merge-peft-adapters -- --adapter_dir /tmp/halo_src/checkpoints/ft-nemotron-netpolicy-guard-sft-lora/checkpoint-144 --output_dir /tmp/halo_src/checkpoints/ft-nemotron-netpolicy-guard-sft-merged --streaming",
+    "halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_offline_grpo.yaml",
+    "/usr/bin/python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 /tmp/ng_out/checkpoints/stage1_sft_lora --stage2 /tmp/ng_out/checkpoints/stage2_grpo_lora --output /tmp/ng_out/checkpoints/folded_r64_lora --verify-parity --parity-json /tmp/ng_out/fold_parity_receipt.json"
+  ],
+  "timings_seconds": {
+    "sft_seconds": 501.2,
+    "stage1_merge_seconds": 41.6,
+    "offline_grpo_seconds": 494.2,
+    "fold_seconds": 22.3
+  },
+  "total_wall_seconds": 1093.1,
+  "estimated_cost_usd": 1.5182,
+  "parity": {
+    "modules_checked": 70,
+    "r1": 32,
+    "alpha1": 64,
+    "r2": 32,
+    "alpha2": 64,
+    "r_folded": 64,
+    "alpha_folded": 64,
+    "max_abs_diff_fp32": 1.3969838619232178e-09,
+    "worst_module": "base_model.model.model.layers.44.mixer.in_proj",
+    "tolerance": 1e-06,
+    "passed": true
+  },
+  "saved_adapters": [
+    "folded_r64_lora",
+    "folded_r64_mid_lora",
+    "stage1_sft_lora",
+    "stage1_sft_lora_step120",
+    "stage1_sft_lora_step144",
+    "stage2_grpo_lora",
+    "stage2_grpo_lora_step119",
+    "stage2_grpo_lora_step60"
+  ],
+  "folded_size_mb": 69.79
+}

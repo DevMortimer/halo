@@ -181,6 +181,7 @@ def _call_vllm_chat(
     seed: int,
     api_key: str,
     preserve_special_tokens: bool,
+    disable_thinking: bool = False,
     timeout: float = 120.0,
     retries: int = 4,
 ) -> tuple[str, int]:
@@ -193,6 +194,8 @@ def _call_vllm_chat(
     }
     if preserve_special_tokens:
         payload["skip_special_tokens"] = False
+    if disable_thinking:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     body = json.dumps(payload).encode("utf-8")
     url = f"{_normalize_v1_url(base_url)}/chat/completions"
     headers = {
@@ -230,6 +233,7 @@ def evaluate_gsm8k_vllm(
     api_key: str,
     preserve_special_tokens: bool,
     label: str,
+    disable_thinking: bool = False,
 ) -> dict[str, Any]:
     t0 = time.time()
     results_by_idx: dict[int, tuple[bool, str, int]] = {}
@@ -245,6 +249,7 @@ def evaluate_gsm8k_vllm(
             seed=seed,
             api_key=api_key,
             preserve_special_tokens=preserve_special_tokens,
+            disable_thinking=disable_thinking,
         )
         pred, src = extract_gsm8k_pred(text)
         return item["idx"], is_numeric_match(pred, item["gold"]), src, comp_toks
@@ -427,6 +432,7 @@ def main() -> int:
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--preserve-special-tokens", action="store_true")
+    parser.add_argument("--disable-thinking", action="store_true")
     parser.add_argument("--label", default="candidate")
     parser.add_argument("--compare-baseline-json", type=Path, default=None)
     parser.add_argument("--output-json", type=Path, default=None)
@@ -447,6 +453,7 @@ def main() -> int:
             api_key=api_key,
             preserve_special_tokens=args.preserve_special_tokens,
             label=args.label,
+            disable_thinking=args.disable_thinking,
         )
     else:
         res = evaluate_gsm8k_hf(

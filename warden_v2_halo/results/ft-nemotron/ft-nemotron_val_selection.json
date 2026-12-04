@@ -1,0 +1,25 @@
+{
+  "source": "val_train_seed777.jsonl",
+  "n_tasks": 30,
+  "seed": 42,
+  "temperature": 0.0,
+  "disable_thinking": true,
+  "winner": "sft_only",
+  "scores": {
+    "sft_only": {
+      "netpolicy_guard_pass_rate": 1.0,
+      "mean_reward": 1.0,
+      "passed": 30,
+      "n_episodes": 30,
+      "total_api_errors": 0
+    },
+    "folded_final": {
+      "netpolicy_guard_pass_rate": 0.9667,
+      "mean_reward": 0.9906,
+      "passed": 29,
+      "n_episodes": 30,
+      "total_api_errors": 0
+    }
+  },
+  "seconds": 25.6
+}
