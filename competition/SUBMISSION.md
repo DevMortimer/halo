@@ -31,19 +31,91 @@ Numerical and precision disclosures vs stock `db5cca3f2f52`:
   in `halo/env.py` and documented in `agent-docs/reference/configuration-reference.md`, allowing instant fallback to
   stock PyTorch/Liger behavior.
 
-- **Measurement provenance:** the result below was measured on one H200 with head `5c7f45b14474805c0bd7231b0f5f42ebc0d0e29a` (the earlier unrebased version of this branch) against base `6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2`. This branch is that work rebased onto `db5cca3f2f529557a50dc9c76d116469dfbbdb32` and reduced to 12 files. The rebased tree passes ruff and the conventions tests but has not been re-measured on a GPU.
-
 ## Result
 
-Geometric mean gain 1.1910x over the 9 points both sides fit, peak memory down by up to 45.6 GiB (seq 4k, largest batch 5: 125.3 to 79.7 GiB), and seq 32k, batch 1 fits only with this change (92.9 GiB). All 7 checks passed on every repeat. seq 1k, batch 1 is within noise.
+Official complete `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu`: 12/12 points (9/10 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.426 (geometric mean of the speedups). Head-only fit rescues (base OOM, head fits): seq 32k, batch 1. Measured on Modal (`NVIDIA H200`), head `bd0b1877ede0cd4b2c8c61faedbd2b2a03447337`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Files: `benchmarks/result.json`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt`.
+
+```yaml
+result:
+  metric: tokens per second per GPU, geometric mean over the reference row's points
+  unit: tokens/s/GPU
+  repeats: 3
+  seed: 42
+  baseline: 2358.9
+  value: 3363.2
+  conditions: 'reference row muse-glimmer-30b-sft-lora-1gpu (scripts/benchmarks/reference/rows.yaml), 25 steps, one discarded
+    warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.4258 (+42.58%):
+    the geometric mean of the speedups of the 9 points both sides fit, a point within noise counted as 1.0 (none). Not measured:
+    seq 32k, batch 1 does not fit on the base; seq 32k, largest batch that fits (1) does not fit on the base. Checks passed
+    on every repeat: finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean. Peak allocated GiB, base/head:
+    seq 1k, batch 1 61.1/74.9; seq 1k, largest batch that fits (16) 111.8/109.6; seq 2k, batch 1 64.4/91.8; seq 2k, largest
+    batch that fits (8) 111.8/109.6; seq 4k, batch 1 71.2/109.6; seq 4k, largest batch that fits (5) 125.3/110.1; seq 8k,
+    batch 1 84.7/109.1; seq 8k, largest batch that fits (2) 111.8/109.6; seq 16k, batch 1 111.8/109.6; seq 16k, largest batch
+    that fits (1) 111.8/109.6; seq 32k, batch 1 -/91.6; seq 32k, largest batch that fits (1) -/91.6. Median seconds from launch
+    to the end of step 1, base/head: seq 1k, batch 1 47.1/47.0; seq 1k, largest batch that fits (16) 56.3/52.1; seq 2k, batch
+    1 47.3/46.5; seq 2k, largest batch that fits (8) 52.7/51.0; seq 4k, batch 1 48.8/48.4; seq 4k, largest batch that fits
+    (5) 54.2/53.0; seq 8k, batch 1 49.5/51.3; seq 8k, largest batch that fits (2) 53.3/51.3; seq 16k, batch 1 54.5/52.4; seq
+    16k, largest batch that fits (1) 54.5/52.4; seq 32k, batch 1 -/57.5; seq 32k, largest batch that fits (1) -/57.5. Median
+    seconds from launch to the start of the measured window, base/head: seq 1k, batch 1 49.7/49.4; seq 1k, largest batch that
+    fits (16) 81.0/71.6; seq 2k, batch 1 51.0/49.4; seq 2k, largest batch that fits (8) 77.6/70.7; seq 4k, batch 1 55.4/53.7;
+    seq 4k, largest batch that fits (5) 85.7/78.1; seq 8k, batch 1 62.4/61.2; seq 8k, largest batch that fits (2) 78.8/71.8;
+    seq 16k, batch 1 80.4/73.1; seq 16k, largest batch that fits (1) 80.4/73.1; seq 32k, batch 1 -/101.2; seq 32k, largest
+    batch that fits (1) -/101.2. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not
+    judged: seq 1k, batch 1 2.3 (2.3 to 2.3)/2.3; seq 1k, largest batch that fits (16) 1.3 (1.3 to 1.3)/1.1; seq 2k, batch
+    1 1.9 (1.9 to 1.9)/1.9; seq 2k, largest batch that fits (8) 3.7 (3.7 to 3.7)/1.0; seq 4k, batch 1 1.2 (1.2 to 1.2)/1.2;
+    seq 4k, largest batch that fits (5) 1.2 (1.2 to 1.2)/1.0; seq 8k, batch 1 1.8 (1.8 to 1.8)/1.0; seq 8k, largest batch
+    that fits (2) 1.2 (1.2 to 1.2)/0.9; seq 16k, batch 1 4.3 (4.2 to 4.3)/1.0; seq 16k, largest batch that fits (1) 4.3 (4.2
+    to 4.3)/1.0; seq 32k, batch 1 - (- to -)/1.0; seq 32k, largest batch that fits (1) - (- to -)/1.0. The update record,
+    printed and not judged: the fewest parameters an optimizer step ran over while they held a gradient, base/head, and whether
+    every repeat''s optimizer steps matched the first base repeat''s: seq 1k, batch 1 728/728, as the first base repeat; seq
+    1k, largest batch that fits (16) 728/728, as the first base repeat; seq 2k, batch 1 728/728, as the first base repeat;
+    seq 2k, largest batch that fits (8) 728/728, as the first base repeat; seq 4k, batch 1 728/728, as the first base repeat;
+    seq 4k, largest batch that fits (5) 728/728, as the first base repeat; seq 8k, batch 1 728/728, as the first base repeat;
+    seq 8k, largest batch that fits (2) 728/728, as the first base repeat; seq 16k, batch 1 728/728, as the first base repeat;
+    seq 16k, largest batch that fits (1) 728/728, as the first base repeat.'
+  points:
+  - label: seq 1k, batch 1
+    baseline: 1541.8
+    value: 2771.8
+  - label: seq 1k, largest batch that fits (16)
+    baseline: 2608.3
+    value: 3365.2
+  - label: seq 2k, batch 1
+    baseline: 2151.7
+    value: 3877.6
+  - label: seq 2k, largest batch that fits (8)
+    baseline: 2607.0
+    value: 3371.5
+  - label: seq 4k, batch 1
+    baseline: 2418.7
+    value: 3882.7
+  - label: seq 4k, largest batch that fits (5)
+    baseline: 2591.7
+    value: 3297.2
+  - label: seq 8k, batch 1
+    baseline: 2513.5
+    value: 3422.0
+  - label: seq 8k, largest batch that fits (2)
+    baseline: 2549.5
+    value: 3221.3
+  - label: seq 16k, batch 1
+    baseline: 2495.4
+    value: 3199.5
+  - label: seq 16k, largest batch that fits (1)
+    baseline: 2495.4
+    value: 3199.5
+```
 
 ## How to reproduce
 
 ```bash
-python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora-1gpu --point 4096x1
+python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora-1gpu --point 1024x1
 ```
 
-One H200, one launch at seq 4k, batch 1, about 15 minutes.
+One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run muse-glimmer-30b-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
 
 ## What it builds on
 
@@ -54,59 +126,4 @@ One H200, one launch at seq 4k, batch 1, about 15 minutes.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU):** Verified `ruff 0.9.10`, `tests/cpu/conventions/`, and family unit tests
   inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`.
 - **Hugging Face Jobs (`H200`):** Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`.
-
-## Official `compare.py report` Output
-
-```yaml
-result:
-  metric: tokens per second per GPU, geometric mean over the reference row's points
-  unit: tokens/s/GPU
-  repeats: 3
-  seed: 42
-  baseline: 2312.1
-  value: 2753.7
-  conditions: 'reference row muse-glimmer-30b-sft-lora-1gpu (scripts/benchmarks/reference/rows.yaml), 25 steps, one discarded
-    warm-up launch per side, 3 interleaved repeats per side, base 6fe2d75d1a099a2a4648d18ea526f0fc8f463ff2, gain 1.1910 (+19.10%):
-    the geometric mean of the speedups of the 9 points both sides fit, a point within noise counted as 1.0 (seq 1k, batch
-    1). Not measured: seq 32k, batch 1 does not fit on the base; seq 32k, largest batch that fits (1) does not fit on the
-    base. Checks passed on every repeat: finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean. Peak allocated
-    GiB, base/head: seq 1k, batch 1 61.1/58.8; seq 1k, largest batch that fits (16) 111.8/75.3; seq 2k, batch 1 64.4/59.9;
-    seq 2k, largest batch that fits (8) 111.8/75.3; seq 4k, batch 1 71.2/62.1; seq 4k, largest batch that fits (5) 125.3/79.7;
-    seq 8k, batch 1 84.7/66.5; seq 8k, largest batch that fits (2) 111.8/75.3; seq 16k, batch 1 111.8/75.3; seq 16k, largest
-    batch that fits (1) 111.8/75.3; seq 32k, batch 1 -/92.9; seq 32k, largest batch that fits (1) -/92.9. Median seconds from
-    launch to the end of step 1, base/head: seq 1k, batch 1 36.7/37.9; seq 1k, largest batch that fits (16) 42.8/43.0; seq
-    2k, batch 1 39.4/39.3; seq 2k, largest batch that fits (8) 43.9/43.5; seq 4k, batch 1 37.5/37.2; seq 4k, largest batch
-    that fits (5) 44.4/42.8; seq 8k, batch 1 39.6/38.6; seq 8k, largest batch that fits (2) 43.2/41.4; seq 16k, batch 1 43.0/41.9;
-    seq 16k, largest batch that fits (1) 43.0/41.9; seq 32k, batch 1 -/48.3; seq 32k, largest batch that fits (1) -/48.3.'
-  points:
-  - label: seq 1k, batch 1
-    baseline: 1633.2
-    value: 1691.0
-  - label: seq 1k, largest batch that fits (16)
-    baseline: 2541.3
-    value: 3097.2
-  - label: seq 2k, batch 1
-    baseline: 2135.1
-    value: 2622.2
-  - label: seq 2k, largest batch that fits (8)
-    baseline: 2513.6
-    value: 3067.7
-  - label: seq 4k, batch 1
-    baseline: 2401.8
-    value: 2909.8
-  - label: seq 4k, largest batch that fits (5)
-    baseline: 2479.1
-    value: 3022.7
-  - label: seq 8k, batch 1
-    baseline: 2410.4
-    value: 2921.1
-  - label: seq 8k, largest batch that fits (2)
-    baseline: 2444.1
-    value: 2978.4
-  - label: seq 16k, batch 1
-    baseline: 2416.5
-    value: 2924.2
-  - label: seq 16k, largest batch that fits (1)
-    baseline: 2416.5
-    value: 2924.2
-```
+- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`).
