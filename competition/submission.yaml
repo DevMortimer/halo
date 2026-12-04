@@ -1,55 +1,61 @@
 schema: 1
-track: "opt-mistral"
+track: opt-mistral
 partner_tracks: []
-title: "Packed Offline-GRPO Scoring, Fused Softmax-TopK MoE Router, and Fused MLA RoPE for Mistral-Small-4"
-description: "Surgical GPU training-loop and offline-GRPO optimization branch for Mistral-Small-4-119B on db5cca3f: collapses B serial B=1 offline-GRPO backbone passes into one packed varlen pass with per-row restarting position_ids, eliminates Mistral4TopkRouter's discarded routing work via direct linear projection plus a single-launch Triton softmax-top-k router kernel, fuses Mistral4Attention MLA interleaved RoPE + Llama-4 query scaling in Triton, and switches Mistral4RMSNorm to native F.rms_norm."
-base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
+title: 'Stacked GPU and CPU Acceleration for Mistral-Small-4: Packed Offline-GRPO, Fused MoE Router, Fused MLA RoPE and Hastega v3 Native Data Prep'
+description: 'Two stacked layers on db5cca3f. GPU: packed varlen offline-GRPO scoring with per-row restarting position_ids, direct router linear projection plus fused Triton softmax-top-k MoE router, fused Triton MLA interleaved RoPE with Llama-4 query scaling, and native F.rms_norm for Mistral4RMSNorm. CPU: Hastega v3, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path.'
+base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: "python scripts/benchmarks/reference/compare.py run mistral-small-4-offline-grpo-ep8 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3"
-  config: "scripts/benchmarks/reference/configs/mistral-small-4-offline-grpo-ep8.yaml"
+  command: python scripts/benchmarks/reference/compare.py run mistral-small-4-offline-grpo-ep8 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3
+  config: scripts/benchmarks/reference/configs/mistral-small-4-offline-grpo-ep8.yaml
   gpus: 8
-  hardware: "RTX 6000 PRO"
+  hardware: RTX 6000 PRO
   minutes: 20
 result:
-  metric: "trained completions per second per GPU"
-  unit: "samples/s/GPU"
+  metric: trained completions per second per GPU
+  unit: samples/s/GPU
   baseline: null
   value: null
   repeats: 3
   seed: 42
-  conditions: "Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32 (394 halo/ LoC across 6 files). Verified on CPU PyTorch (78 passed, 1039 convention subtests passed; Mistral4ForCausalLM offline-GRPO packed vs serial cos > 0.99999, rel loss diff < 1e-5 across arbitrary non-power-of-two lengths; EPMistral4MoELayer direct router parity < 1e-6; native F.rms_norm parity) plus ruff 0.9.10 clean; CUDA Triton kernel micro-verify queued for idle GPU / 8-GPU sweep."
+  conditions: Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32 (394 halo/ LoC across 6 files). Verified on CPU PyTorch (78 passed, 1039 convention subtests passed; Mistral4ForCausalLM offline-GRPO packed vs serial cos > 0.99999, rel loss diff < 1e-5 across arbitrary non-power-of-two lengths; EPMistral4MoELayer direct router parity < 1e-6; native F.rms_norm parity) plus ruff 0.9.10 clean; CUDA Triton kernel micro-verify queued for idle GPU / 8-GPU sweep.
   points: []
 optimization:
-  category: "other"
-  dataset: "openbmb/UltraFeedback"
-  subset: ""
-  dataset_reason: "Reference row mistral-small-4-offline-grpo-ep8 pins openbmb/UltraFeedback rollouts."
-  post: ""
+  category: other
+  dataset: openbmb/UltraFeedback
+  subset: ''
+  dataset_reason: Reference row mistral-small-4-offline-grpo-ep8 pins openbmb/UltraFeedback rollouts.
+  post: ''
 finetune:
-  checkpoint: ""
-  recipe: ""
-  command: ""
-  dataset: ""
-  dataset_code: ""
+  checkpoint: ''
+  recipe: ''
+  command: ''
+  dataset: ''
+  dataset_code: ''
   generated_with: []
-  eval_command: ""
-  eval_data: ""
-  post: ""
+  eval_command: ''
+  eval_data: ''
+  post: ''
 partner:
-  used: ""
-  url: ""
-  video: ""
+  used: ''
+  url: ''
+  video: ''
 final_review: false
 trajectories:
-  - "competition/trajectories/opt-mistral.tar.gz"
+- competition/trajectories/opt-mistral.tar.gz
 builds_on:
-  - "https://github.com/whitecircle/halo"
-writeup: ""
-artifacts: []
+- https://github.com/whitecircle/halo
+- https://github.com/marcelroed/gigatoken
+writeup: ''
+artifacts:
+- benchmarks/hastega_cpu_result.json
+- artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/job.log
+- artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/meta.json
+- artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/report.txt
 agents:
-  - {name: "Pi Coding Agent", model: "gemini-4-neon"}
-notes: "Surgical Mistral-Small-4 GPU pilot on db5cca3f (alternative to opt-mistral-stacked CPU data-processing branch). Every optimization is guarded by a HALO_* env flag registered in halo/env.py and agent-docs/reference/configuration-reference.md. Ready for 8x RTX 6000 PRO / H200 / B200 compare.py verification on mistral-small-4-offline-grpo-ep8 (1 point) and mistral-small-4-sft-ep8."
-limitations: "Triton router and MLA RoPE kernels require CUDA; CPU runs fall back to eager PyTorch. Packed offline-GRPO chunked scoring applies to multi-row batches on document-isolating attention backends."
+- name: Pi Coding Agent
+  model: gemini-4-neon
+notes: Stacked GPU and CPU (Hastega v3) optimization branch for Mistral-Small-4 on db5cca3f. GPU optimizations are guarded by HALO_OFFLINE_GRPO_PACK_MICROBATCH, HALO_MISTRAL4_FUSED_ROUTER and HALO_MISTRAL4_FUSED_MLA_ROPE; CPU data preparation (Hastega v3, prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json) is guarded by HALO_FAST_TEXT_NATIVE and HALO_FAST_TEXT_GIGATOKEN. Official CPU receipt (mistral-small-4-data-processing-cpu16, gain 45.7409) is kept in benchmarks/hastega_cpu_result.json.
+limitations: Triton router and MLA RoPE kernels require CUDA; CPU runs fall back to eager PyTorch. Packed offline-GRPO chunked scoring applies to multi-row batches on document-isolating attention backends. Hastega v3 applies to single-process text-mode preprocessing on Linux x86_64 via the verified prebuilt halo_native_prep_linux_x86_64.so (zero disk writes, no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers.
 extra:
-  model: "mistralai/Mistral-Small-4-119B-2603"
-  reference_row: "mistral-small-4-offline-grpo-ep8"
+  model: mistralai/Mistral-Small-4-119B-2603
+  reference_row: mistral-small-4-offline-grpo-ep8

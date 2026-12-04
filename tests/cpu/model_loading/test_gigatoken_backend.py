@@ -2,22 +2,30 @@
 """The gigatoken tokenizer backend. Equivalence-probe tests drive a fake backend, so the guard is pinned without the
 optional extra."""
 
+import copy
 import pickle
 
+import datasets
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from datasets import Dataset
 from PIL import Image
 
+from halo.data.pipeline.map_cache_key import CACHE_KEY_ATTR, packed_cache_file_name
 from halo.data.preprocessed.metadata import PreprocessingConfig
 from halo.data.preprocessed.tokenization import tokenize_dataset
+from halo.data.sources.loading import load_dataset_from_source
 from halo.distributed.tensor_parallel.hf_plan import is_input_embedding_tp_sharded
 from halo.model_loading import tokenizer_backend as tb
 from halo.model_loading.tokenizer_backend import (
     TOKENIZER_BACKENDS,
     GigatokenTokenizerProxy,
     install_processor_backend,
+    prewarm_gigatoken_from_dir,
     resolve_tokenizer_backend,
+    resolve_verified_gigatoken,
 )
 from halo.model_loading.tokenizer_setup import configure_run_tokenizer
 from tests.common.models import PINNED_REVISIONS, QWEN2_5_VL_3B, QWEN3_0_6B
@@ -230,6 +238,135 @@ def test_a_backend_that_diverges_on_special_tokens_is_rejected(monkeypatch):
     tokenizer = load_cached_tokenizer(MODEL_NAME)
     with pytest.raises(ValueError, match="diverges"):
         tb.resolve_tokenizer_backend(tokenizer, "gigatoken")
+
+
+FAST_TEXT_ROWS = [
+    "A raw pretraining document.\n\nWith newlines.",
+    "Another one. \U0001f680",
+    "Third row <custom_99> here.",
+]
+
+
+@pytest.fixture
+def caching_enabled():
+    was_enabled = datasets.is_caching_enabled()
+    datasets.enable_caching()
+    yield
+    if not was_enabled:
+        datasets.disable_caching()
+
+
+def _text_config(**overrides) -> PreprocessingConfig:
+    return PreprocessingConfig(
+        model_name_or_path=MODEL_NAME, mode="text", tokenizer_backend="hf", max_length=64, **overrides
+    )
+
+
+def test_fast_text_cache_key_separates_every_input_that_changes_the_rows(tmp_path, caching_enabled):
+    """The key feeds ``packed_cache_file_name``: a collision serves one run's packed rows to another."""
+    path = tmp_path / "corpus.parquet"
+    pq.write_table(pa.table({"text": FAST_TEXT_ROWS, "body": [row[::-1] for row in FAST_TEXT_ROWS]}), path)
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    extended = copy.deepcopy(tokenizer)
+    extended.add_tokens(["<custom_99>"])
+
+    variants = {
+        "baseline": (tokenizer, _text_config()),
+        "other tokenizer": (extended, _text_config()),
+        "other text_field": (tokenizer, _text_config(text_field="body")),
+        "no eos": (tokenizer, _text_config(append_eos=False)),
+        "other max_length": (
+            tokenizer,
+            PreprocessingConfig(model_name_or_path=MODEL_NAME, mode="text", max_length=32),
+        ),
+    }
+    keys, names = {}, {}
+    for label, (variant_tokenizer, config) in variants.items():
+        source = load_dataset_from_source(str(path))["train"]
+        tokenized = tokenize_dataset(source, variant_tokenizer, config, "train")
+        keys[label] = getattr(tokenized, CACHE_KEY_ATTR)
+        names[label] = packed_cache_file_name(tokenized, "bfd", 64, "train")
+
+    assert len(set(keys.values())) == len(variants), f"two settings share a cache key: {keys}"
+    assert len(set(names.values())) == len(variants), f"two settings share a packed cache file: {names}"
+
+
+class _CountingGigatoken:
+    """Counts constructions, so a bypass is told from a package that is simply absent."""
+
+    def __init__(self):
+        self.built = 0
+        outer = self
+
+        class Tokenizer:
+            def __init__(self, hf):
+                outer.built += 1
+                raise RuntimeError("counted")
+
+            @staticmethod
+            def from_json(raw):
+                outer.built += 1
+                raise RuntimeError("counted")
+
+        self.Tokenizer = Tokenizer
+
+
+def test_env_opt_out_bypasses_gigatoken(monkeypatch):
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    counter = _CountingGigatoken()
+    monkeypatch.setattr(tb, "gigatoken", counter)
+
+    assert resolve_verified_gigatoken(tokenizer, FAST_TEXT_ROWS) is None
+    assert counter.built > 0, "anti-vacuity: with the flag unset the backend is tried"
+
+    counter.built = 0
+    monkeypatch.setenv("HALO_FAST_TEXT_GIGATOKEN", "0")
+    assert resolve_verified_gigatoken(tokenizer, FAST_TEXT_ROWS) is None
+    assert prewarm_gigatoken_from_dir(MODEL_NAME) is None
+    assert counter.built == 0, "HALO_FAST_TEXT_GIGATOKEN=0 still built a gigatoken tokenizer"
+
+
+def test_env_opt_out_tokenizes_on_hf_with_identical_ids(monkeypatch):
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    dataset = Dataset.from_dict({"text": FAST_TEXT_ROWS})
+    monkeypatch.setenv("HALO_FAST_TEXT_GIGATOKEN", "0")
+    ids = tokenize_dataset(dataset, tokenizer, _text_config(), "train")["input_ids"]
+    expected = [
+        [*tokenizer(row, add_special_tokens=False)["input_ids"], tokenizer.eos_token_id] for row in FAST_TEXT_ROWS
+    ]
+    assert [list(row) for row in ids] == expected
+
+
+def test_in_memory_add_tokens_never_reaches_a_stale_gigatoken(monkeypatch):
+    """A tokenizer.json read before ``add_tokens`` knows nothing of the new id; it must lose to HF, not diverge."""
+    gigatoken = pytest.importorskip("gigatoken")
+    tokenizer = load_cached_tokenizer(MODEL_NAME)
+    stale = gigatoken.Tokenizer.from_json(tokenizer.backend_tokenizer.to_str().encode())
+
+    class Handle:
+        def get(self):
+            return stale
+
+    tb.attach_prewarmed_gigatoken(tokenizer, Handle())
+    tokenizer.add_tokens(["<custom_99>"])
+
+    # Sampled rows that miss the new token: only the tokenizer's own added vocabulary can expose the stale build.
+    resolved = resolve_verified_gigatoken(tokenizer, FAST_TEXT_ROWS[:2])
+    assert resolved is not stale, "a gigatoken built before add_tokens was trusted"
+    text = FAST_TEXT_ROWS[-1]
+    if resolved is not None:
+        assert (
+            resolved.encode_batch([text], parallel=False)[0].tolist()
+            == tokenizer(text, add_special_tokens=False)["input_ids"]
+        )
+
+    dataset = Dataset.from_dict({"text": FAST_TEXT_ROWS})
+    ids = tokenize_dataset(dataset, tokenizer, _text_config(), "train")["input_ids"]
+    expected = [
+        [*tokenizer(row, add_special_tokens=False)["input_ids"], tokenizer.eos_token_id] for row in FAST_TEXT_ROWS
+    ]
+    assert [list(row) for row in ids] == expected
+    assert tokenizer.convert_tokens_to_ids("<custom_99>") in ids[-1]
 
 
 if __name__ == "__main__":

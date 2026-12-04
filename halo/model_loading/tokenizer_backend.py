@@ -3,8 +3,15 @@ encoding through gigatoken's Rust encoder after verifying on a probe set that bo
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import threading
+from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, get_args
+from weakref import WeakKeyDictionary
+
+from halo.env import fast_text_gigatoken_enabled
 
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizer
@@ -18,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 TokenizerBackend = Literal["hf", "gigatoken"]
 TOKENIZER_BACKENDS: tuple[str, ...] = get_args(TokenizerBackend)
+
+_prewarmed_gigatoken: WeakKeyDictionary[Any, _GigatokenPrewarm] = WeakKeyDictionary()
+_verified_gigatoken: WeakKeyDictionary[Any, Any] = WeakKeyDictionary()
 
 _PROBE_TEXTS = (
     "The quick brown fox jumps over the lazy dog. 12345",
@@ -141,3 +151,129 @@ def install_processor_backend(processor: Any, backend: str) -> Any:
         raise ValueError(f"tokenizer_backend={backend!r} requires a processor with a .tokenizer attribute.")
     processor.tokenizer = resolve_tokenizer_backend(tokenizer, backend)
     return processor
+
+
+class _GigatokenPrewarm:
+    """Background ``gigatoken.Tokenizer`` construction overlapped with HF tokenizer and dataset loading."""
+
+    def __init__(self, tokenizer_json: Path) -> None:
+        self._done = threading.Event()
+        self._result: Any = None
+        self._thread = threading.Thread(target=self._build, args=(tokenizer_json,), daemon=True)
+        self._thread.start()
+
+    def _build(self, tokenizer_json: Path) -> None:
+        try:
+            self._result = gigatoken.Tokenizer.from_json(tokenizer_json.read_bytes())
+        except Exception:
+            self._result = None
+        finally:
+            self._done.set()
+
+    def get(self) -> Any | None:
+        self._done.wait()
+        return self._result
+
+
+def prewarm_gigatoken_from_dir(model_name_or_path: str) -> _GigatokenPrewarm | None:
+    """Start parsing a local ``tokenizer.json`` into gigatoken on a background thread, or return None."""
+    if gigatoken is None or not model_name_or_path or not fast_text_gigatoken_enabled():
+        return None
+    tokenizer_json = Path(model_name_or_path) / "tokenizer.json"
+    if not tokenizer_json.is_file():
+        return None
+    return _GigatokenPrewarm(tokenizer_json)
+
+
+def attach_prewarmed_gigatoken(tokenizer: Any, handle: _GigatokenPrewarm | None) -> None:
+    """Associate a prewarm handle with ``tokenizer`` without mutating its attributes or pickle state."""
+    if handle is None:
+        return
+    with contextlib.suppress(TypeError):
+        _prewarmed_gigatoken[tokenizer] = handle
+
+
+def _gigatoken_matches_hf_raw(hf_backend: Any, gt: Any, probes: Sequence[str]) -> bool:
+    """Return True iff ``gt.encode_batch`` matches ``hf_backend.encode_batch_fast(..., add_special_tokens=False)``."""
+    if not probes:
+        return True
+    try:
+        expected = hf_backend.encode_batch_fast(list(probes), add_special_tokens=False)
+        actual = gt.encode_batch(list(probes), parallel=False)
+        return all(exp_enc.ids == act_row.tolist() for exp_enc, act_row in zip(expected, actual, strict=True))
+    except Exception:
+        return False
+
+
+def _vocabulary_matches(tokenizer: Any, gt: Any) -> bool:
+    """A size gap is a token only one side knows."""
+    size = getattr(gt, "vocab_size", None)
+    return size is None or size == len(tokenizer)
+
+
+def resolve_verified_gigatoken(
+    tokenizer: PreTrainedTokenizer,
+    sample_texts: Sequence[str] = (),
+) -> Any | None:
+    """Return a bit-exact ``gigatoken.Tokenizer`` for raw-text encoding (``add_special_tokens=False``), or None."""
+    if gigatoken is None or not fast_text_gigatoken_enabled():
+        return None
+    if type(tokenizer) is GigatokenTokenizerProxy:
+        if tokenizer._compat is None:
+            object.__setattr__(tokenizer, "_compat", gigatoken.Tokenizer(tokenizer._wrapped).as_hf())
+        gt_proxy = tokenizer._compat.tokenizer
+        return gt_proxy if _vocabulary_matches(tokenizer, gt_proxy) else None
+    hf_backend = getattr(tokenizer, "backend_tokenizer", None)
+    if hf_backend is None:
+        return None
+
+    probes = list(_PROBE_TEXTS)
+    # Every special and added token: an ``add_tokens`` call in memory is invisible to a tokenizer.json read from disk.
+    marked_tokens = list(
+        dict.fromkeys(
+            [
+                *(tok for tok in getattr(tokenizer, "all_special_tokens", ()) if isinstance(tok, str)),
+                *getattr(tokenizer, "get_added_vocab", dict)(),
+            ]
+        )
+    )
+    if marked_tokens:
+        probes.append(" text between ".join(marked_tokens))
+    for text in sample_texts:
+        if isinstance(text, str) and text:
+            probes.append(text)
+
+    cached = _verified_gigatoken.get(tokenizer)
+    if cached is not None:
+        # The cache outlives the verification: re-check what a later ``add_tokens`` can change.
+        if _vocabulary_matches(tokenizer, cached) and _gigatoken_matches_hf_raw(hf_backend, cached, probes):
+            return cached
+        return None
+
+    candidates: list[Any] = []
+    handle = _prewarmed_gigatoken.get(tokenizer)
+    if handle is not None:
+        prewarmed = handle.get()
+        if prewarmed is not None:
+            candidates.append(prewarmed)
+    if not candidates:
+        name_or_path = getattr(tokenizer, "name_or_path", "")
+        tj = Path(name_or_path) / "tokenizer.json" if name_or_path else None
+        if tj is not None and tj.is_file():
+            with contextlib.suppress(Exception):
+                candidates.append(gigatoken.Tokenizer.from_json(tj.read_bytes()))
+    for gt in candidates:
+        if _vocabulary_matches(tokenizer, gt) and _gigatoken_matches_hf_raw(hf_backend, gt, probes):
+            with contextlib.suppress(TypeError):
+                _verified_gigatoken[tokenizer] = gt
+            return gt
+
+    try:
+        gt_live = gigatoken.Tokenizer(tokenizer)
+    except Exception:
+        return None
+    if _vocabulary_matches(tokenizer, gt_live) and _gigatoken_matches_hf_raw(hf_backend, gt_live, probes):
+        with contextlib.suppress(TypeError):
+            _verified_gigatoken[tokenizer] = gt_live
+        return gt_live
+    return None

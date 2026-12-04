@@ -15,12 +15,31 @@ Surgical (< 400 LoC) GPU optimization branch for `mistralai/Mistral-Small-4-119B
 4. **Native `F.rms_norm` for `Mistral4RMSNorm` (`halo/model_loading/liger/family_specs.py`):**
    Switches Mistral 4's 4 RMSNorms per layer (144 per forward, including small `q_a_layernorm` and `kv_a_layernorm`) from Liger Triton RMSNorm to PyTorch's native fused `F.rms_norm` under exact `llama` casting mode.
 
+
+### CPU layer, data preparation (Hastega v3)
+
+5. **Hastega v3 native C++17 data preparation (`halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, `halo/model_loading/tokenizer_backend.py`):** Unified 7-family zero-`g++` C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization (with parity-verified `gigatoken` fallback via `HALO_FAST_TEXT_GIGATOKEN`), exact Best-Fit Decreasing packing, and zero-copy Arrow `int32` IPC output. Guarded by `HALO_FAST_TEXT_NATIVE` (default on) and `HALO_FAST_TEXT_GIGATOKEN` (default on), with unit tests in `tests/cpu/data/test_native_prep_engine.py` and `tests/cpu/model_loading/test_gigatoken_backend.py`.
+
 ## Differences and limitations
 
 - Fused Triton kernels accumulate softmax, normalization, and rotary reductions in FP32 and cast outputs back to the run dtype (BF16/FP32), supporting arbitrary non-power-of-two sequence lengths and packed `position_ids`.
 - Every optimization is controlled by an explicit `HALO_*` flag in `halo/env.py` and `agent-docs/reference/configuration-reference.md` for instant fallback to stock behavior.
 - Pre-cloud pilot: verified on CPU PyTorch (78 passed tests, 1,039 Halo convention subtests, `Mistral4ForCausalLM` packed vs serial offline-GRPO gradient `cos > 0.99999` and relative loss diff `< 1e-5`, `EPMistral4MoELayer` direct router parity `< 1e-6`, `Mistral4RMSNorm` native `F.rms_norm` parity, `ruff 0.9.10` 0 errors). CUDA Triton kernel execution and 8-GPU `compare.py run mistral-small-4-offline-grpo-ep8` benchmark capture are queued prior to setting `final_review: true`.
 
+- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `mistral-small-4-data-processing-cpu16`, gain 45.7409, 2646.8 to 121065.4 rows/s). It stays in the tree when `benchmarks/result.json` records the GPU row.
+- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes, under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying both source and binary SHA-256 digests against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`. On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`). Fallback compilation writes only to `TMPDIR` (never `HF_HOME`).
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `b45c145285ede16c3ee8d6b922dde476318035b380be1373136cdb22f66d82e8`)
+  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `b13210ca752f37ae8130dc10a508052304d0918b6fb1327e7dc800ee5ca69c6d`)
+  - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
+  - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
+- **Automatic `gigatoken` fallback (`HALO_FAST_TEXT_GIGATOKEN`, default on) and `int32` Arrow storage:** Text-mode runs probe live token-ID parity against the HF tokenizer across multilingual/code/punctuation inputs and every special/added token; any mismatch falls back to the stock HF Rust tokenizer. Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>` and read as bit-exact `torch.long` tensors by downstream collators.
+
+## What it builds on
+
+- `https://github.com/whitecircle/halo`
+- `https://github.com/marcelroed/gigatoken`
+
 ## Platforms used
 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit, packed-offline-GRPO parity, native RMSNorm parity, and Halo convention verification at `$0.00` cloud spend.
+- **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `mistral-small-4-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 45.7409).
