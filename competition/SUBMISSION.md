@@ -123,7 +123,9 @@ One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `pytho
 
 ## Platforms used
 
-- **Hugging Face Jobs (`cpu-xl`, 16 vCPU):** Verified `ruff 0.9.10`, `tests/cpu/conventions/`, and family unit tests
-  inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`.
-- **Hugging Face Jobs (`H200`):** Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`.
-- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`).
+
+| Platform | What we used it for |
+|---|---|
+| Hugging Face Jobs (`cpu-xl`, 16 vCPU) | Verified `ruff 0.9.10`, `tests/cpu/conventions/`, and family unit tests inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`. |
+| Hugging Face Jobs (`H200`) | Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`. |
+| Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`). |
