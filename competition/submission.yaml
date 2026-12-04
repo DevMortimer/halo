@@ -70,7 +70,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (1x NVIDIA H200 for official 3-repeat compare.py 1024x1 verification; 1x NVIDIA B200 for single-launch 4096x1 and 16384x1 wall-time checks), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2).
+  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep).
   url: ''
   video: ''
 final_review: false

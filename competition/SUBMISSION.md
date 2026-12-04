@@ -110,7 +110,6 @@ One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `pytho
 
 ## Platforms used
 
-- **Modal (`NVIDIA H200`, `NVIDIA B200`):** Executed the official 3-repeat `compare.py` `1024x1` verification (`benchmarks/result.json`, `1266.4` -> `2163.9` tokens/s/GPU, `1.709x`, `7/7` PASS) and single-launch `B200` wall-time checks at `4096x1` and `16384x1`.
 - **Google Colab (`Tesla T4`, CUDA 13.0, Triton 3.8.0):** Verified exhaustive `16,777,216`-element PTX `div.rn.f32` + `sqrt.rn.f32` bit parity (`0 / 16,777,216` mismatches vs PyTorch FP32, `artifacts/inkling_gpu/colab_t4_divrn_receipt.json`).
 - **Hugging Face Jobs (`cpu-xl`, `H200`):** Verified Halo conventions, unit tests, and prior pre-rebase 12-point H200 sweep.
 - **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `inkling2-mini-sft-lora-1gpu` (12/12 points, head `2417b87c27d2`).
