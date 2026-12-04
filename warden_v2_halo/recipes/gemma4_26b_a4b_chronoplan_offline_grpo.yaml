@@ -1,0 +1,79 @@
+# Stage 2 Offline GRPO: ChronoPlan-Guard on Google Gemma 4 26B-A4B-it (1x H200, LoRA r=64)
+# Validated single-H200 (141 GiB) stock Halo Offline GRPO recipe:
+#   - 250 non-degenerate 4-completion contrastive groups (1,000 completions, 500+ real live Gemma-4 rollouts)
+#   - use_chunked_grpo_logprobs: true prevents [tokens x 262k] logits OOM on Gemma 4 vocabulary
+#   - lora_target_modules: [q_proj, k_proj, v_proj, o_proj] stays native vllm-0.32.0 --enable-lora compatible
+#   - chat_template uses Halo Gemma 4 reasoning-effort template; eval runs with enable_thinking=False
+# Launch (1x H200):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+#     halo launch grpo/offline recipes/gemma4_26b_a4b_offline_grpo.yaml -n 1
+
+# --- Model ---
+model_name_or_path: checkpoints/ft-gemma-chronoplan-guard-sft-merged
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+moe_balancing: none
+expert_parallel_size: 1
+
+# --- Dataset (250 real-rollout contrastive groups, 0% degenerate, 0% overlap with heldout/fresh) ---
+dataset:
+  - warden_v2_halo/chronoplan_guard/offline_grpo.jsonl
+test_size: 0.05
+
+# --- LoRA (language-tower attention only; folded or adapter serves natively on vllm-0.32.0) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+
+# --- Offline GRPO (chunked logprobs for 262k vocab) ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.03
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths ---
+max_prompt_length: 1280
+max_completion_length: 512
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 5
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/ft-gemma-chronoplan-guard-grpo-lora
+eval_strategy: steps
+eval_steps: 25
+save_strategy: steps
+save_steps: 25
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+# Off: Halo db5cca3f rejects num_eval_examples < 1, and the greedy generation callback would otherwise decode at every eval step
+generate_eval_examples: false
+dataloader_num_workers: 2

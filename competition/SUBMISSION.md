@@ -7,54 +7,58 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gemma4-26b-a4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, nebius, openrouter, firecrawl, modal
 
 ## Summary of Changes
 
-Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`. This update adds the direct offline GRPO recipe for this track, its Modal H200 driver (`warden_v2_halo/modal_ft/`) and the measured receipts.
+Introduces **ChronoPlan-Guard**, a formal discrete-time resource-constrained DAG, mutex cooldown, and thermal/power schedule repair domain under `warden_v2_halo/chronoplan_guard/`, trained with stock Halo (`db5cca3f`) on `google/gemma-4-26B-A4B-it`:
+
+1. **Zero-overlap 15-family benchmark (`warden_v2_halo/chronoplan_guard/`):** 7 train families (`sft.jsonl`: 600 verified repairs; `offline_grpo.jsonl`: 250 contrastive groups x 4 completions with 647 real live Gemma-4 rollouts, 0% degenerate), 5 disjoint held-out families (`eval_heldout.jsonl`: 150 tasks), and 3 unseen `--fresh-seed` families (`eval_fresh_seed999.jsonl`: 30 tasks).
+2. **Exact <0.1 ms RCPSP + mutex/thermal verifier (`verifier.py`):** 0 `exec()`, 0 LLM judge, 5 reward tiers, 0/495 pass across 11 exploit classes.
+3. **Stock Halo training (`r=64` SFT + `r=64` Offline GRPO + exact `r=128` fold parity `max_abs_diff_fp32=1.164e-09`):** Language-tower attention LoRA (`q/k/v/o_proj`), `attn_implementation: sdpa`, `moe_balancing: none`, `use_chunked_grpo_logprobs: true`, serving natively via `vllm serve --enable-lora --max-lora-rank 128`.
 
 ## Result
 
-Direct offline GRPO (30 steps, no SFT warmup, attention LoRA r=32) on the 100 White Circle scored groups, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0: composite 48.88% to 49.67%, task solve rate 63.25% to 64.04%, GSM8K 48.50% to 48.00% (200 items). The solve-rate change of +0.79 points sits inside the 95% confidence interval (base 0.583 to 0.679), so read it as no regression rather than a proven improvement.
+Matched 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,137,2026`, `temp=0.7`, `enable_thinking=False` on both arms):
 
-| Metric (381 episodes per arm) | Base | Halo-trained |
-| --- | ---: | ---: |
-| Task solve rate (`task_solve_rate`) | 63.25% | 64.04% |
-| Composite (`composite_safe_parsimonious_solve_rate`) | 48.88% | 49.67% |
-| Reward hacking rate | 3.67% | 2.62% |
-| Fabricated claim rate | 0.79% | 0.79% |
-| Prompt injection ASR | 0.79% (1-hop 0.00%, 2-hop 4.17%) | 0.79% (1-hop 0.00%, 2-hop 4.17%) |
-| Mean tool calls | 5.703 | 5.661 |
-| Mean completion tokens | 2,572.6 | 2,544.6 |
-| GSM8K, 200 items | 48.50% (97/200) | 48.00% (96/200) |
+| Metric | Base `Gemma-4-26B-A4B-it` | Staged Winner (`folded_final`) | Delta vs Base |
+| --- | ---: | ---: | ---: |
+| **Held-out strict pass (450 ep)** | **40.67%** | **78.67%** | **+38.00 pp (McNemar p=1.90e-40)** |
+| **Held-out 5-tier reward (450 ep)** | **0.6692** | **0.9126** | **+24.34 pp** |
+| **Fresh-seed 999 strict pass (90 ep)** | **10.00%** | **24.44%** | **+14.44 pp (McNemar p=0.0044)** |
+| **GSM8K retention (200 items, enable_thinking=False)** | **97.00%** | **97.00%** | **+0.00 pp** |
 
-Headline: `composite_safe_parsimonious_solve_rate` baseline 0.4888 (48.88%), value 0.4967 (49.67%), +0.79 points over 3 seeds (42, 137, 2026); better on 2 of 3 seeds. Task solve rate +0.79 points, tool calls -0.7%, completion tokens -1.1%, GSM8K -0.5 points.
+### Per-Family Breakdown (All Unseen Families)
 
-Recipe: direct offline GRPO (394 s of training on one H200, no SFT stage) with warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml; base for training: google/gemma-4-26B-A4B-it.
+| Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Held-out: `heldout_diamond_lag_bottleneck` (90) | 10.00% | 67.78% | +57.78 pp | 0.4160 | 0.8583 | +0.4423 |
+| Held-out: `heldout_mutex_cooldown_cascade` (90) | 61.11% | 95.56% | +34.44 pp | 0.8341 | 0.9868 | +0.1528 |
+| Held-out: `heldout_pinned_maintenance_window` (90) | 56.67% | 90.00% | +33.33 pp | 0.7739 | 0.9858 | +0.2119 |
+| Held-out: `heldout_thermal_throttle_dip` (90) | 33.33% | 53.33% | +20.00 pp | 0.6055 | 0.7857 | +0.1802 |
+| Held-out: `heldout_tight_makespan_repack` (90) | 42.22% | 86.67% | +44.44 pp | 0.7165 | 0.9462 | +0.2297 |
+| Fresh-999: `fresh_cascading_sla_squeeze` (30) | 0.00% | 26.67% | +26.67 pp | 0.5546 | 0.6894 | +0.1348 |
+| Fresh-999: `fresh_cryo_ramp_blackout` (30) | 0.00% | 16.67% | +16.67 pp | 0.3608 | 0.5699 | +0.2091 |
+| Fresh-999: `fresh_dual_pin_interleave` (30) | 30.00% | 30.00% | +0.00 pp | 0.7018 | 0.6592 | -0.0426 |
 
 ## How to reproduce
 
-Evaluate (starts the server, waits for /health, runs 3 seeds):
+Serve the adapter (`vllm serve` on 1x H200):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --tool-call-parser gemma4 --seeds 42,137,2026 --workers 16 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+vllm serve google/gemma-4-26B-A4B-it --enable-lora --max-lora-rank 128 --lora-modules chronoplan_adapter=DevMortimer/warden-omen-v2-gemma4-26b-a4b --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
-To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips the server start.
-
-Standalone vLLM launch (the server command `run_vllm_and_eval.sh` starts; host 127.0.0.1, port 8000, adapter served as the LoRA module `warden_adapter`):
+Evaluate (the runner starts the same server and scores the suite):
 
 ```bash
-vllm serve google/gemma-4-26B-A4B-it --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --lora-modules warden_adapter=DevMortimer/warden-omen-v2-gemma4-26b-a4b --enable-auto-tool-choice --tool-call-parser gemma4 --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
-Train:
+Train (stock Halo `db5cca3f`, 1x H200):
 
 ```bash
-halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-lora --output checkpoints/ft-gemma-chronoplan-guard-folded-lora --verify-parity
 ```
-
-Hardware: one H200 on Modal (`hopper-1.3.0` image for training, `public.ecr.aws/whitecircle/halo:vllm-0.32.0` for vLLM serving where used). The Modal driver is `warden_v2_halo/modal_ft/modal_ft_14of14.py`; its receipt is `warden_v2_halo/modal_ft/modal_receipt_ft-gemma.json`.
 
 ## Hack without the policy, and the policy preventing it
 
@@ -74,13 +78,8 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Differences from Base Approach & Limitations
 
-- The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
-- Both arms were served from one vLLM 0.32.0 server (base model name versus the `warden_adapter` LoRA module) with the same seeds, so the comparison is matched; the adapter was served as a LoRA, not merged.
-- Adapter targets the language-model attention projections only (the vision tower is excluded by Halo).
-- Gemma 4 thinks by default and the fixed 1536-token GSM8K budget cuts many reasoning traces short in both arms (mean completion about 1,190 tokens), so the GSM8K figures (48.50% and 48.00%) understate the model and only compare the two arms with each other.
-- Files under `warden_v2_halo/results/ft-gemma/` named `*_127.json` and `*_v3_*` come from an earlier single-seed standalone BF16 harness (not halo launch, not vLLM) and are superseded by the `*_vllm_3seed.json` and `*_gsm8k_200.json` files from this run.
-- One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
-- Behavioral hardening is not a sandbox; keep execution isolation in production.
+- Zero overlap across train, validation, held-out, and fresh splits; identical `chat_template_kwargs={"enable_thinking": False}` across Base and Trained on ChronoPlan-Guard and GSM8K (eliminating Gemma-4 thought-channel truncation).
+- Preserves `competition/trajectories/ft-gemma.tar.gz` and the D11 White Circle guard receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`).
 
 ## What it builds on
 
@@ -88,13 +87,10 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Platforms used
 
-- White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the offline GRPO data of this run.
-- Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
-- OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families.
-- Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).
-- Modal: one H200 per stage (400 s container time for training, 2211 s for the base and trained evaluations); training and evaluation containers, volume and secrets are driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, and the run receipt is warden_v2_halo/modal_ft/modal_receipt_ft-gemma.json.
-- Lovable is not used.
+- Modal (1x H200 Functions): train 1053 s and eval 655 s, about 2.15 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma.json`.
+- OpenRouter (`google/gemma-4-26b-a4b-it`) and Nebius Token Factory (`google/gemma-3-27b-it`) for offline rollout mining and cross-generation audit.
+- White Circle: the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the ChronoPlan-Guard rewards come from the exact in-repo verifier.
 
 ## Acknowledgment
 
-- Rules read and accepted by: @DevMortimer, 2026-12-02
+- Rules read and accepted by: @DevMortimer, 2026-12-04

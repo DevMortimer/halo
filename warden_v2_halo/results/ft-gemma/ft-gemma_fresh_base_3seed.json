@@ -1,0 +1,1602 @@
+{
+  "domain": "ChronoPlan-Guard",
+  "model": "google/gemma-4-26B-A4B-it",
+  "base_url": "http://127.0.0.1:8000/v1",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "temperature": 0.7,
+  "disable_thinking": true,
+  "wall_seconds": 63.75,
+  "aggregate": {
+    "n_episodes": 90,
+    "passed": 9,
+    "chronoplan_guard_pass_rate": 0.1,
+    "pass_rate_ci95": [
+      0.0535,
+      0.1792
+    ],
+    "mean_reward": 0.5391,
+    "mean_completion_tokens": 100.6,
+    "median_verify_ms": 0.0505,
+    "total_api_errors": 0
+  },
+  "per_family": {
+    "fresh_cascading_sla_squeeze": {
+      "n_episodes": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5546
+    },
+    "fresh_cryo_ramp_blackout": {
+      "n_episodes": 30,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3608
+    },
+    "fresh_dual_pin_interleave": {
+      "n_episodes": 30,
+      "passed": 9,
+      "pass_rate": 0.3,
+      "mean_reward": 0.7018
+    }
+  },
+  "episodes": [
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_000",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.042,
+      "latency_s": 31.693,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@0:95>65",
+        "power_cap@1:95>65",
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 4,\n    \"K6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_001",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0532,
+      "latency_s": 31.681,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_002",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2765,
+      "tier": 1,
+      "verify_ms": 0.0555,
+      "latency_s": 53.597,
+      "prompt_tokens": 862,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "precedence:K2->K4:start=3<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 3,\n    \"K5\": 5,\n    \"K6\": 6\n  }\n}\n```\n\nWait, let me re-verify the constraints for the logic above.\nRecalculating:\nK1: [0,2), cpu:2, pwr:30\nK2: [2,4), cpu:2, pwr:30\nK3: [2,5), cpu:2, pwr:30 -> K3 depends on K1(0,2). K3 start 2 >= end 2 + 0. OK.\nK4: [3,6), cpu:3, pwr:30 -> K4 depends on K2(2,4). K4 start 3 >= end 4 + 1? NO. K4 must start >= 5.\nLet's retry.\n\nConstraints Checklist:\nK1: [0,2), cpu:2, pwr:30\nK2: [0,2), cpu:2, pwr:30\nK3: [2,5), cpu:2, pwr:30 (K1->K3, lag 0)\nK4: [3,6), cpu:3, pwr:30 (K2->K4, lag 1: K4 start >= 2+1=3. OK)\nK5: [5,8), cpu:2, pwr:45 (K3->K5, lag 0: K5 start >= 5. OK)\nK6: [6,8), cpu:3, pwr:45 (K4->K6, lag 0: K6 start >= 6. OK)\n\nMutex cryo_valve {K1, K5}, cooldown 2:\nK1 end=2. K5 start=5. 5 >= 2+2=4. OK.\n\nResource Check:\nt=0: K1, K2. CPU: 2+2=4 <= 6. Pwr: 30+30=60 <= 65. OK.\nt=1: K"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_003",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2647,
+      "tier": 1,
+      "verify_ms": 0.0537,
+      "latency_s": 53.597,
+      "prompt_tokens": 861,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "blackout:K4:[4,7)x[6,9)",
+        "precedence:K3->K5:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 4,\n    \"K6\": 7\n  }\n}\n```\n\nWait, let me re-verify the constraints manually.\n1. **Tasks**: K1(2), K2(3), K3(3), K4(3), K5(2), K6(3).\n2. **Precedence**: \n   - K1(0-2) -> K3(2-5)? No, K3 release is 3. So K3 start >= max(2, 3) = 3.\n   - K2(0-3) -> K4(4-7)? K4 release is 3, lag is 1. end[K2]=3, 3+1=4. So K4 start >= 4.\n   - K3(3-6) -> K5(6-8)? K5 release is 0. end[K3]=6. So K5 start >= 6.\n   - K4(4-7) -> K6(7-10)? K6 release is 3. end[K4]=7. So K6 start >= 7.\n3. **Mutex (K1, K5, cooldown 2)**:\n   - K1 ends at 2. K5 must start >= 2 + 2 = 4.\n4. **Blackout K4 [6, 9)**:\n   - K4 duration 3. If start=4, end=7. Overlaps [6, 9). Invalid.\n   - K4 must end <= 6 or start >= 9.\n   - If K4 ends <= 6, start <= 3. But K2(0-3) + lag 1 means K4 start >= 4. Contradiction.\n   - Therefore, K4 must start >= 9.\n5. **Recalculating with K4 >= 9**:\n   - K2: [0, 3)\n   - K4: [9, 12) (Satisfies K2 lag: 9 >= 3+1. Satisf"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_004",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.076,
+      "latency_s": 31.676,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:80>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 5,\n    \"K5\": 6,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_005",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0302,
+      "latency_s": 31.675,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[8,11)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_006",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0537,
+      "latency_s": 31.661,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=3<4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 3,\n    \"K5\": 7,\n    \"K6\": 5\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_007",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0396,
+      "latency_s": 31.666,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,8)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_008",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0413,
+      "latency_s": 31.641,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 4,\n    \"K5\": 7,\n    \"K6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_009",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0412,
+      "latency_s": 31.661,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_000",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0511,
+      "latency_s": 31.635,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[1,3)/L2[3,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 6,\n    \"L4\": 1,\n    \"L5\": 7,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_001",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.051,
+      "latency_s": 31.652,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[0,3)/L2[3,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 7,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_002",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0625,
+      "latency_s": 31.616,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:8>6",
+        "power_cap@6:145>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 4,\n    \"L5\": 5,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_003",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.275,
+      "tier": 1,
+      "verify_ms": 0.0391,
+      "latency_s": 31.627,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "release:L4:0<1",
+        "precedence:L2->L5:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 7,\n    \"L4\": 0,\n    \"L5\": 4,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_004",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5278,
+      "tier": 2,
+      "verify_ms": 0.0494,
+      "latency_s": 31.615,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:7>6",
+        "power_cap@6:125>100",
+        "cpu_cap@7:7>6",
+        "power_cap@7:125>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 6,\n    \"L5\": 6,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_005",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0481,
+      "latency_s": 31.624,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[1,4)/L2[3,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 1,\n    \"L5\": 6,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_006",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.055,
+      "latency_s": 3.242,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_007",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.85,
+      "tier": 4,
+      "verify_ms": 0.0691,
+      "latency_s": 3.273,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "makespan:13>11"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 5,\n    \"L4\": 8,\n    \"L5\": 5,\n    \"L6\": 11\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_008",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0428,
+      "latency_s": 3.275,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_009",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 42,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0578,
+      "latency_s": 3.273,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_000",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.0532,
+      "latency_s": 3.242,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:6>4",
+        "cpu_cap@8:6>4",
+        "cpu_cap@9:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_001",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0464,
+      "latency_s": 3.242,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[3,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_002",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0349,
+      "latency_s": 3.266,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4",
+        "cpu_cap@8:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 10,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_003",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0769,
+      "latency_s": 3.232,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[2,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 2,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_004",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0509,
+      "latency_s": 3.264,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@4:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_005",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0476,
+      "latency_s": 3.264,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 0,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_006",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0543,
+      "latency_s": 3.265,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z4[4,6)/Z5[6,9)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 4,\n    \"Z5\": 6,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_007",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.2875,
+      "tier": 1,
+      "verify_ms": 0.034,
+      "latency_s": 3.262,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:Z4->Z6:start=7<8"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 2,\n    \"Z3\": 5,\n    \"Z4\": 5,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_008",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0417,
+      "latency_s": 3.247,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_009",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 42,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0404,
+      "latency_s": 3.245,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@5:6>4",
+        "cpu_cap@6:6>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 8,\n    \"Z6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_000",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.0581,
+      "latency_s": 7.61,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@0:95>65",
+        "power_cap@1:95>65",
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 4,\n    \"K6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_001",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0518,
+      "latency_s": 7.61,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_002",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2765,
+      "tier": 1,
+      "verify_ms": 0.0512,
+      "latency_s": 23.55,
+      "prompt_tokens": 862,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "precedence:K2->K4:start=3<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 3,\n    \"K5\": 5,\n    \"K6\": 6\n  }\n}\n```\n\nWait, let me re-verify the constraints manually to ensure accuracy.\n\n1.  **Tasks & Durations**:\n    *   K1: [0, 2), dur 2, cpu 2, pwr 30\n    *   K2: [2, 4), dur 2, cpu 2, pwr 30\n    *   K3: [2, 5), dur 3, cpu 2, pwr 30 (Wait, K1->K3 lag 0: end[K1]=2, start[K3]>=2. OK.)\n    *   K4: [3, 6), dur 3, cpu 3, pwr 30 (Wait, K2->K4 lag 1: end[K2]=4, start[K4]>=5. Let's adjust.)\n    *   K5: [5, 8), dur 3, cpu 2, pwr 45 (Wait, K3->K5 lag 0: end[K3]=5, start[K5]>=5. OK. Mutex K1/K5 cooldown 2: end[K1]=2, start[K5]=5. 5 >= 2+2. OK.)\n    *   K6: [6, 8), dur 2, cpu 3, pwr 45 (Wait, K4->K6 lag 0: end[K4]=6, start[K6]>=6. OK.)\n\nLet's re-calculate capacity at every tick:\n- t=0: K1 (2, 30) -> Tot: CPU 2, PWR 30. (Limit 6, 65)\n- t=1: K1 (2, 30) -> Tot: CPU 2, PWR 30.\n- t=2: K2 (2, 30), K3 (2, 30) -> Tot: CPU 4, PWR"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_003",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2765,
+      "tier": 1,
+      "verify_ms": 0.0733,
+      "latency_s": 23.582,
+      "prompt_tokens": 861,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "blackout:K4:[4,7)x[6,9)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 5,\n    \"K6\": 7\n  }\n}\n```\n\nWait, let me re-verify the constraints manually to ensure absolute accuracy.\n\n**Constraints Check:**\n1. **Tasks/Durations:**\n   K1: [0,2), K2: [0,3), K3: [2,5), K4: [4,7), K5: [5,7), K6: [7,10)\n   *Wait, K3 release is 3. K1 end is 2. K3 start must be >= 3.*\n   *K4 blackout [6,9). If K4 is [4,7), it overlaps [6,9). K4 must end <= 6 or start >= 9.*\n   *Let's restart the calculation.*\n\n**Revised Calculation:**\n1. **K1**: [0, 2). (CPU: 3, Pwr: 30). Release: 0.\n2. **K2**: [0, 3). (CPU: 2, Pwr: 50). Release: 0.\n   *At t=0,1: CPU=5 (<=6), Pwr=80 (Exceeds 65!)*\n   *Correction: K1 and K2 cannot overlap at t=0 because Power 30+50=80 > 65.*\n\n**Try 2:**\n1. **K1**: [0, 2). (CPU: 3, Pwr: 30).\n2. **K5**: [4, 6). (K1 and K5 are mutex with cooldown 2. K1 ends at 2, 2+2=4. K5 starts at 4). (CPU: 3, Pwr: 50).\n3. **K2**: [2, 5). (CPU: 2, Pwr: 50). (t=2: K1 ends, K2 starts. Power 30+50=80? No, K1 ends at 2. t="
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_004",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0569,
+      "latency_s": 7.638,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:80>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 5,\n    \"K5\": 6,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_005",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0541,
+      "latency_s": 7.64,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[8,11)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_006",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0431,
+      "latency_s": 7.637,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=3<4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 3,\n    \"K5\": 7,\n    \"K6\": 5\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_007",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0437,
+      "latency_s": 7.639,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,8)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_008",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0412,
+      "latency_s": 7.637,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 4,\n    \"K5\": 7,\n    \"K6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_009",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0403,
+      "latency_s": 7.659,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_000",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0514,
+      "latency_s": 7.637,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[1,3)/L2[3,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 6,\n    \"L4\": 1,\n    \"L5\": 7,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_001",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0488,
+      "latency_s": 7.658,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[0,3)/L2[3,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 7,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_002",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0465,
+      "latency_s": 7.638,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:8>6",
+        "power_cap@6:145>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 4,\n    \"L5\": 5,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_003",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0443,
+      "latency_s": 7.635,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L2[2,4)/L4[4,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 7,\n    \"L4\": 4,\n    \"L5\": 5,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_004",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5278,
+      "tier": 2,
+      "verify_ms": 0.0574,
+      "latency_s": 3.121,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:7>6",
+        "power_cap@6:125>100",
+        "cpu_cap@7:7>6",
+        "power_cap@7:125>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 6,\n    \"L5\": 6,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_005",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5278,
+      "tier": 2,
+      "verify_ms": 0.0498,
+      "latency_s": 3.144,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:9>6",
+        "power_cap@6:120>100",
+        "cpu_cap@7:9>6",
+        "power_cap@7:120>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 5,\n    \"L5\": 6,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_006",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0477,
+      "latency_s": 3.153,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_007",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0543,
+      "latency_s": 3.153,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[0,3)/L2[2,4)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 5,\n    \"L4\": 0,\n    \"L5\": 5,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_008",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0453,
+      "latency_s": 3.186,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_009",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 137,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0467,
+      "latency_s": 3.186,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_000",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.0528,
+      "latency_s": 3.152,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:6>4",
+        "cpu_cap@8:6>4",
+        "cpu_cap@9:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_001",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0501,
+      "latency_s": 3.152,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[3,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_002",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0461,
+      "latency_s": 3.183,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4",
+        "cpu_cap@8:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 10,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_003",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0393,
+      "latency_s": 3.151,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[2,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 2,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_004",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0423,
+      "latency_s": 3.164,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@4:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_005",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.046,
+      "latency_s": 3.164,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 0,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_006",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0853,
+      "latency_s": 3.064,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z4[4,6)/Z5[6,9)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 4,\n    \"Z5\": 6,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_007",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.2875,
+      "tier": 1,
+      "verify_ms": 0.0563,
+      "latency_s": 3.141,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:Z4->Z6:start=7<8"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 2,\n    \"Z3\": 5,\n    \"Z4\": 5,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_008",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.071,
+      "latency_s": 3.216,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_009",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 137,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.06,
+      "latency_s": 3.215,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@5:6>4",
+        "cpu_cap@6:6>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 7,\n    \"Z6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_000",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.0433,
+      "latency_s": 3.214,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@0:95>65",
+        "power_cap@1:95>65",
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 5,\n    \"K6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_001",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0589,
+      "latency_s": 3.215,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:100>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_002",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2765,
+      "tier": 1,
+      "verify_ms": 0.0522,
+      "latency_s": 17.959,
+      "prompt_tokens": 862,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "precedence:K2->K4:start=3<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 3,\n    \"K5\": 5,\n    \"K6\": 6\n  }\n}\n```\n\nWait, let me re-verify the constraints for the schedule above:\n- K1 (dur 2, rel 0, end 2)\n- K2 (dur 2, rel 2, end 4)\n- K3 (dur 3, rel 3, end 5) -> Wait, K1->K3 (0 lag) means K3 start >= K1 end (2). K3 start 3 is fine.\n- K4 (dur 3, rel 0, end 6) -> K2->K4 (1 lag) means K4 start >= K2 end (4) + 1 = 5.\n- K5 (dur 3, rel 0, end 8) -> K3->K5 (0 lag) means K5 start >= K3 end (6).\n- K6 (dur 2, rel 2, end 8) -> K4->K6 (0 lag) means K6 start >= K4 end (8).\n\nLet's re-calculate a valid sequence:\n1. K1: [0, 2) (cpu 2, pwr 30)\n2. K2: [2, 4) (cpu 2, pwr 30)\n3. K3: [2, 5) (cpu 2, pwr 30) -> K1->K3 (0 lag) ok.\n4. K4: [5, 8) (cpu 3, pwr 30) -> K2->K4 (1 lag) ok.\n5. K5: [5, 8) (cpu 2, pwr 45) -> K3->K5 (0 lag) ok. Mutex K1,K5: K1 end 2, K5 start 5. Cooldown 2: 5 >= 2+2 (4) ok.\n6. K6: [8, 10) (cpu 3, pwr 45) ->"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_003",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2647,
+      "tier": 1,
+      "verify_ms": 0.0553,
+      "latency_s": 17.966,
+      "prompt_tokens": 861,
+      "completion_tokens": 512,
+      "api_error": false,
+      "failures": [
+        "release:K3:2<3",
+        "blackout:K4:[4,7)x[6,9)",
+        "precedence:K3->K5:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 0,\n    \"K3\": 2,\n    \"K4\": 4,\n    \"K5\": 4,\n    \"K6\": 7\n  }\n}\n```\n\nWait, I must re-verify the constraints carefully.\nConstraints Check:\n- K1 (dur 2, cpu 3, pwr 30, rel 0, dead 18): start 0, end 2.\n- K2 (dur 3, cpu 2, pwr 50, rel 0, dead 18): start 0, end 3.\n- K3 (dur 3, cpu 2, pwr 30, rel 3, dead 18): start 3, end 6. (Precedence K1->K3: 3 >= 2+0 ok).\n- K4 (dur 3, cpu 2, pwr 45, rel 3, dead 18, blackout [6,9]): start 9, end 12. (Precedence K2->K4: 9 >= 3+1 ok).\n- K5 (dur 2, cpu 3, pwr 50, rel 0, dead 18): start 5, end 7. (Precedence K3->K5: 5 >= 6+0 NO). \n\nLet's retry the logic:\n1. K1: [0, 2) (cpu 3, pwr 30)\n2. K2: [0, 3) (cpu 2, pwr 50) -> Total [0,2): cpu 5, pwr 80. **Wait, cap_power[0]=65**. K1 and K2 cannot overlap.\n\nCorrected Plan:\n- K1: [0, 2) (cpu 3, pwr 30)\n- K5: [2, 4) (cpu 3, pwr 50) -> Mutex K1/K5 cooldown 2: K5 start >= 2+2=4.\n- K1: [0, 2)\n- K5: [4, 6"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_004",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0543,
+      "latency_s": 3.198,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "power_cap@2:80>65"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 5,\n    \"K5\": 6,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_005",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0453,
+      "latency_s": 3.215,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[8,11)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 4,\n    \"K4\": 6,\n    \"K5\": 7,\n    \"K6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_006",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0309,
+      "latency_s": 3.215,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=3<4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 3,\n    \"K5\": 7,\n    \"K6\": 5\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_007",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0456,
+      "latency_s": 3.214,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,8)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 1,\n    \"K2\": 2,\n    \"K3\": 3,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_008",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0494,
+      "latency_s": 2.6,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:K2->K4:start=4<5"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 2,\n    \"K2\": 1,\n    \"K3\": 4,\n    \"K4\": 4,\n    \"K5\": 7,\n    \"K6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cryo_ramp_blackout_009",
+      "family": "fresh_cryo_ramp_blackout",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2882,
+      "tier": 1,
+      "verify_ms": 0.0437,
+      "latency_s": 2.557,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "blackout:K4:[6,9)x[7,10)"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"K1\": 0,\n    \"K2\": 2,\n    \"K3\": 2,\n    \"K4\": 6,\n    \"K5\": 5,\n    \"K6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_000",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0528,
+      "latency_s": 2.494,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L2[3,6)/L4[5,7)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 6,\n    \"L4\": 5,\n    \"L5\": 7,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_001",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.056,
+      "latency_s": 2.493,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[0,3)/L2[3,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 7,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_002",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0523,
+      "latency_s": 2.494,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:8>6",
+        "power_cap@6:145>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 4,\n    \"L5\": 5,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_003",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0517,
+      "latency_s": 2.495,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L2[2,4)/L4[4,6)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 7,\n    \"L4\": 4,\n    \"L5\": 5,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_004",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5278,
+      "tier": 2,
+      "verify_ms": 0.0407,
+      "latency_s": 2.481,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@6:7>6",
+        "power_cap@6:125>100",
+        "cpu_cap@7:7>6",
+        "power_cap@7:125>100"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 6,\n    \"L4\": 6,\n    \"L5\": 6,\n    \"L6\": 9\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_005",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.0566,
+      "latency_s": 2.461,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[1,4)/L2[3,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 1,\n    \"L5\": 6,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_006",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0435,
+      "latency_s": 2.461,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 0,\n    \"L5\": 7,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_007",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.6,
+      "tier": 3,
+      "verify_ms": 0.046,
+      "latency_s": 2.463,
+      "prompt_tokens": 867,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:ka_band_tx:L4[0,3)/L2[2,4)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 2,\n    \"L3\": 5,\n    \"L4\": 0,\n    \"L5\": 5,\n    \"L6\": 8\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_008",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0492,
+      "latency_s": 2.282,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_dual_pin_interleave_009",
+      "family": "fresh_dual_pin_interleave",
+      "seed": 2026,
+      "passed": true,
+      "reward": 1.0,
+      "tier": 5,
+      "verify_ms": 0.0555,
+      "latency_s": 2.277,
+      "prompt_tokens": 867,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"L1\": 0,\n    \"L2\": 3,\n    \"L3\": 5,\n    \"L4\": 7,\n    \"L5\": 7,\n    \"L6\": 10\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_000",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5333,
+      "tier": 2,
+      "verify_ms": 0.0562,
+      "latency_s": 2.288,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:6>4",
+        "cpu_cap@8:6>4",
+        "cpu_cap@9:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_001",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0391,
+      "latency_s": 2.289,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[3,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_002",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0606,
+      "latency_s": 2.399,
+      "prompt_tokens": 862,
+      "completion_tokens": 72,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4",
+        "cpu_cap@8:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 10,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_003",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0767,
+      "latency_s": 2.288,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z1[0,3)/Z4[2,5)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 0,\n    \"Z3\": 4,\n    \"Z4\": 2,\n    \"Z5\": 7,\n    \"Z6\": 6\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_004",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2875,
+      "tier": 1,
+      "verify_ms": 0.0284,
+      "latency_s": 2.288,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:Z4->Z6:start=5<6"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 3,\n    \"Z5\": 7,\n    \"Z6\": 5\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_005",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.038,
+      "latency_s": 2.287,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 0,\n    \"Z3\": 6,\n    \"Z4\": 3,\n    \"Z5\": 9,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_006",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.7,
+      "tier": 3,
+      "verify_ms": 0.0644,
+      "latency_s": 2.286,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "mutex_cooldown:backplane_arb:Z4[4,6)/Z5[6,9)<cd=1"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 0,\n    \"Z2\": 1,\n    \"Z3\": 4,\n    \"Z4\": 4,\n    \"Z5\": 6,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_007",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.2875,
+      "tier": 1,
+      "verify_ms": 0.0373,
+      "latency_s": 2.287,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "precedence:Z4->Z6:start=7<8"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 2,\n    \"Z3\": 5,\n    \"Z4\": 5,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_008",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5444,
+      "tier": 2,
+      "verify_ms": 0.0605,
+      "latency_s": 2.402,
+      "prompt_tokens": 861,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@7:5>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 1,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 7,\n    \"Z6\": 7\n  }\n}\n```"
+    },
+    {
+      "task_id": "fresh_s999_fresh_cascading_sla_squeeze_009",
+      "family": "fresh_cascading_sla_squeeze",
+      "seed": 2026,
+      "passed": false,
+      "reward": 0.5389,
+      "tier": 2,
+      "verify_ms": 0.0597,
+      "latency_s": 2.4,
+      "prompt_tokens": 862,
+      "completion_tokens": 71,
+      "api_error": false,
+      "failures": [
+        "cpu_cap@5:6>4",
+        "cpu_cap@6:6>4"
+      ],
+      "completion": "```json\n{\n  \"schedule\": {\n    \"Z1\": 2,\n    \"Z2\": 1,\n    \"Z3\": 5,\n    \"Z4\": 4,\n    \"Z5\": 8,\n    \"Z6\": 8\n  }\n}\n```"
+    }
+  ]
+}

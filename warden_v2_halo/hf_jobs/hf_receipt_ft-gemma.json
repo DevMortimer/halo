@@ -1,0 +1,13 @@
+{
+  "track": "ft-gemma",
+  "suite": "chronoplan_guard",
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "train_job_id": "MODAL_TRAIN",
+  "eval_job_id": "MODAL_EVAL",
+  "train_wall_seconds": 1052.8,
+  "eval_wall_seconds": 644.9,
+  "estimated_cost_usd": 2.15,
+  "platform": "Modal",
+  "winner": "folded_final",
+  "modal_cost_usd": 2.15
+}
