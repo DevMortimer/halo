@@ -205,3 +205,9 @@ def fast_offline_grpo_enabled() -> bool:
     """Whether offline GRPO scores completions from the backbone's hidden state and the head in chunks over real tokens,
     with the logits plane of a full forward never built; ``HALO_FAST_OFFLINE_GRPO=0`` takes the model's own forward."""
     return env_flag("HALO_FAST_OFFLINE_GRPO", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
