@@ -10,7 +10,6 @@ from typing import Any
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 import tokenizers
 import torch
 from datasets import Dataset, Features
@@ -49,7 +48,6 @@ from halo.model_loading.tokenizer_backend import (
     GigatokenTokenizerProxy,
     install_processor_backend,
     resolve_tokenizer_backend,
-    resolve_verified_gigatoken,
 )
 from halo.model_loading.tokenizer_setup import (
     record_special_token_id,
@@ -57,11 +55,6 @@ from halo.model_loading.tokenizer_setup import (
     resolve_tokenizer,
 )
 from halo.runtime.ranks import get_global_world_size
-
-try:
-    import awkward as ak
-except ImportError:
-    ak = None
 
 logger = logging.getLogger(__name__)
 
@@ -263,166 +256,6 @@ def _lock_free_bpe_backend(backend: Any) -> Any:
         return backend
 
 
-def _sample_nonempty_texts(text_col: pa.ChunkedArray, limit: int = 4) -> list[str]:
-    """Up to ``limit`` non-empty strings spread across ``text_col`` for backend equivalence verification."""
-    n = len(text_col)
-    if n == 0:
-        return []
-    probes = [0, n // 3, (2 * n) // 3, n - 1]
-    seen: set[int] = set()
-    samples: list[str] = []
-    for idx in probes:
-        if idx in seen or idx < 0 or idx >= n:
-            continue
-        seen.add(idx)
-        val = text_col[idx].as_py()
-        if isinstance(val, str) and val:
-            samples.append(val[:4096])
-            if len(samples) >= limit:
-                break
-    return samples
-
-
-def _arrow_chunk_to_gigatoken_input(chunk: pa.Array) -> Any | None:
-    """Filter null/empty rows in Arrow and expose non-empty UTF-8 buffers zero-copy as an Awkward string array."""
-    arr = chunk
-    if arr.null_count > 0:
-        arr = pc.filter(arr, pc.is_valid(arr))
-    if len(arr) == 0:
-        return None
-    bufs = arr.buffers()
-    off_dtype = np.int64 if pa.types.is_large_string(arr.type) else np.int32
-    raw_offs = np.frombuffer(bufs[1], dtype=off_dtype)
-    if arr.offset != 0 or len(raw_offs) != len(arr) + 1:
-        raw_offs = raw_offs[arr.offset : arr.offset + len(arr) + 1]
-    if np.any(np.diff(raw_offs) == 0):
-        arr = pc.filter(arr, pc.greater(pc.utf8_length(arr), 0))
-        if len(arr) == 0:
-            return None
-        bufs = arr.buffers()
-        raw_offs = np.frombuffer(bufs[1], dtype=off_dtype)
-        if arr.offset != 0 or len(raw_offs) != len(arr) + 1:
-            raw_offs = raw_offs[arr.offset : arr.offset + len(arr) + 1]
-    if ak is None:
-        return arr.to_pylist()
-    raw_offs_i64 = np.ascontiguousarray(raw_offs, dtype=np.int64)
-    raw_data = np.frombuffer(bufs[2], dtype=np.uint8)
-    return ak.Array(
-        ak.contents.ListOffsetArray(
-            ak.index.Index64(raw_offs_i64),
-            ak.contents.NumpyArray(raw_data, parameters={"__array__": "char"}),
-            parameters={"__array__": "string"},
-        )
-    )
-
-
-def _ak_ids_to_arrow(
-    ak_ids: Any,
-    *,
-    eos_id: int | None,
-    add_eos: bool,
-    cap: int | None,
-    emit_mask: bool,
-    workers: int,
-) -> pa.Table | None:
-    """Convert gigatoken's awkward ``ListOffsetArray`` into an Arrow ``int32`` table with optional EOS and truncation."""
-    layout = ak_ids.layout
-    offsets = np.asarray(layout.offsets.data, dtype=np.int64)
-    raw_vals = np.asarray(layout.content.data)
-    values = raw_vals.view(np.int32) if raw_vals.dtype == np.uint32 else raw_vals.astype(np.int32, copy=False)
-    n = len(offsets) - 1
-    if n == 0:
-        return None
-    lens = np.diff(offsets)
-
-    if add_eos and (cap is None or int(lens.max()) <= cap):
-        new_offsets = offsets + np.arange(n + 1, dtype=np.int64)
-        total_out = int(new_offsets[-1])
-        out = np.empty(total_out, dtype=np.int32)
-        n_threads = max(1, min(workers, n // 512)) if workers > 1 else 1
-        step = (n + n_threads - 1) // n_threads
-
-        def _scatter_eos(tid: int) -> None:
-            r0 = tid * step
-            r1 = min(r0 + step, n)
-            if r0 >= r1:
-                return
-            src0, src1 = int(offsets[r0]), int(offsets[r1])
-            dst0, dst1 = int(new_offsets[r0]), int(new_offsets[r1])
-            sub_out = out[dst0:dst1]
-            sub_eos = new_offsets[r0 + 1 : r1 + 1] - 1 - dst0
-            mask = np.ones(dst1 - dst0, dtype=bool)
-            mask[sub_eos] = False
-            sub_out[sub_eos] = eos_id
-            sub_out[mask] = values[src0:src1]
-
-        if n_threads > 1:
-            with ThreadPoolExecutor(max_workers=n_threads) as pool:
-                list(pool.map(_scatter_eos, range(n_threads)))
-        else:
-            _scatter_eos(0)
-    elif not add_eos and cap is None and int(lens.min()) > 0:
-        new_offsets = offsets
-        out = values
-        total_out = len(values)
-    else:
-        kept_lens = np.minimum(lens, cap) if cap is not None else lens
-        if add_eos:
-            valid_idx = np.arange(n, dtype=np.int64)
-            row_out = kept_lens + 1
-        else:
-            valid_idx = np.flatnonzero(kept_lens > 0)
-            if len(valid_idx) == 0:
-                return None
-            row_out = kept_lens[valid_idx]
-        m = len(valid_idx)
-        new_offsets = np.empty(m + 1, dtype=np.int64)
-        new_offsets[0] = 0
-        np.cumsum(row_out, out=new_offsets[1:])
-        total_out = int(new_offsets[-1])
-        out = np.empty(total_out, dtype=np.int32)
-        for out_i, src_i in enumerate(valid_idx):
-            k = int(kept_lens[src_i])
-            s0 = int(offsets[src_i])
-            d0 = int(new_offsets[out_i])
-            if k > 0:
-                out[d0 : d0 + k] = values[s0 : s0 + k]
-            if add_eos:
-                out[d0 + k] = eos_id
-
-    use_large = total_out >= (1 << 31)
-    list_cls = pa.LargeListArray if use_large else pa.ListArray
-    off_arr = pa.array(new_offsets if use_large else new_offsets.astype(np.int32, copy=False))
-    ids_arr = list_cls.from_arrays(off_arr, pa.array(out))
-    if not emit_mask:
-        return pa.table({"input_ids": ids_arr})
-    mask_arr = list_cls.from_arrays(off_arr, pa.array(np.ones(total_out, dtype=np.int8)))
-    return pa.table({"input_ids": ids_arr, "attention_mask": mask_arr})
-
-
-def _encode_text_column_gigatoken(
-    text_col: pa.ChunkedArray,
-    gt: Any,
-    *,
-    eos_id: int | None,
-    add_eos: bool,
-    cap: int | None,
-    emit_mask: bool,
-    workers: int,
-) -> list[pa.Table]:
-    """Encode every string chunk of ``text_col`` via gigatoken's Rust parallel bulk encoder."""
-    tables: list[pa.Table] = []
-    for chunk in text_col.chunks:
-        gt_in = _arrow_chunk_to_gigatoken_input(chunk)
-        if gt_in is None:
-            continue
-        ak_ids = gt.encode_batch(gt_in, parallel=(workers > 1))
-        tbl = _ak_ids_to_arrow(ak_ids, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers)
-        if tbl is not None:
-            tables.append(tbl)
-    return tables
-
-
 def _encode_text_column_hf(
     text_col: pa.ChunkedArray,
     backend: Any,
@@ -528,22 +361,16 @@ def _tokenize_text_fast(
             tables = [native_tbl]
             used_native = True
     if tables is None:
-        gt = resolve_verified_gigatoken(tokenizer, _sample_nonempty_texts(text_col)) if is_string_col else None
-        if gt is not None:
-            tables = _encode_text_column_gigatoken(
-                text_col, gt, eos_id=eos_id, add_eos=add_eos, cap=cap, emit_mask=emit_mask, workers=workers
-            )
-        else:
-            hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
-            tables = _encode_text_column_hf(
-                text_col,
-                hf_tok.backend_tokenizer,
-                eos_id=eos_id,
-                add_eos=add_eos,
-                cap=cap,
-                emit_mask=emit_mask,
-                workers=workers,
-            )
+        hf_tok = tokenizer._wrapped if type(tokenizer) is GigatokenTokenizerProxy else tokenizer
+        tables = _encode_text_column_hf(
+            text_col,
+            hf_tok.backend_tokenizer,
+            eos_id=eos_id,
+            add_eos=add_eos,
+            cap=cap,
+            emit_mask=emit_mask,
+            workers=workers,
+        )
 
     if not tables:
         raise ValueError(

@@ -16,8 +16,8 @@ import pytest
 from datasets import Dataset, DatasetDict, load_from_disk
 from tokenizers import Regex, decoders, models, normalizers, pre_tokenizers, trainers
 from tokenizers import Tokenizer as HFTokenizer
+from trl.data_utils import _pack_bfd
 
-from halo.data.pipeline.coordinated_map import _fast_pack_bfd
 from halo.data.preprocessed import native_engine
 from halo.env import env_pinned, fast_text_native_enabled
 
@@ -82,7 +82,7 @@ def test_native_bfd_pack_matches_python_bfd(strategy: str, split_overflow: bool)
         [pa.array(rows_a, type=pa.list_(pa.int32())), pa.array(rows_b, type=pa.list_(pa.int32()))]
     )
     tbl = pa.table({"input_ids": chunked})
-    expected = _fast_pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
+    expected = _pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
     actual = native_engine.pack_bfd_native(
         tbl, seq_length=6, split_overflow=split_overflow, batch_rows=1000, workers=2
     )
@@ -228,19 +228,28 @@ def test_native_bytelevel_bpe_matches_hf(tmp_path: Path, family: str):
     ref = HFTokenizer.from_file(str(tmp_path / "tokenizer.json"))
     assert len(native_tok) == ref.get_vocab_size()
     assert native_tok.eos_token_id == ref.token_to_id("<eos>")
-    out = native_engine.encode_text_column_native(
-        pa.chunked_array([pa.array(samples, type=pa.string())]),
-        native_tok,
-        eos_id=native_tok.eos_token_id,
-        add_eos=True,
-        cap=None,
-        emit_mask=False,
-        workers=2,
-    )
+
+    def encode(rows):
+        return native_engine.encode_text_column_native(
+            pa.chunked_array([pa.array(rows, type=pa.string())]),
+            native_tok,
+            eos_id=native_tok.eos_token_id,
+            add_eos=True,
+            cap=None,
+            emit_mask=False,
+            workers=2,
+        )
+
+    out = encode(samples)
     assert out is not None
     got = out.column("input_ids").to_pylist()
     want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
     assert got == want
+    if use_nfc:  # one non-NFC window deep inside a long row defers the batch; unsafe-but-NFC characters do not
+        filler = "plain text " * 400
+        assert encode([filler + "e\u0301" + filler]) is None
+        assert encode([filler + "\u1100\u1161" + filler]) is None
+        assert encode(["\u0301" + filler, filler + "\u00e9 \uac00 " + filler]) is not None
 
 
 def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
