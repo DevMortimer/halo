@@ -36,6 +36,7 @@ def _get_triton_kernels():
         targets_ptr,
         loss_ptr,
         pred_ptr,
+        grad_scale_ptr,
         stride_row,
         n_cols,
         ignore_index,
@@ -49,23 +50,32 @@ def _get_triton_kernels():
         row = tl.program_id(0).to(tl.int64)
         target = tl.load(targets_ptr + row).to(tl.int64)
         row_ptr = logits_ptr + row * stride_row
+        out_dtype = logits_ptr.dtype.element_ty
 
         if target == ignore_index:
             tl.store(loss_ptr + row, 0.0)
             if RETURN_PRED:
                 tl.store(pred_ptr + row, -1)
             if NEED_GRAD:
-                zeros = tl.zeros((BLOCK_V,), dtype=tl.float32)
+                zeros = tl.zeros((BLOCK_V,), dtype=out_dtype)
                 for col_start in range(0, n_cols, BLOCK_V):
                     cols = col_start + tl.arange(0, BLOCK_V)
                     mask = cols < n_cols
                     tl.store(row_ptr + cols, zeros, mask=mask)
             return
 
-        # Pass 1: streaming online max + sum(exp) + target logit + argmax with softcap in registers.
+        # Direct scalar load for target logit (avoids scanning every tile for target).
+        z_t = tl.load(row_ptr + target).to(tl.float32)
+        if HAS_SOFTCAP:
+            q_t = (z_t / softcap).to(out_dtype).to(tl.float32)
+            t_t = libdevice.tanh(q_t).to(out_dtype).to(tl.float32)
+            target_logit = (t_t * softcap).to(out_dtype).to(tl.float32)
+        else:
+            target_logit = z_t
+
+        # Pass 1: streaming online max + sum(exp) + optional argmax, matching Gemma 4's dtype-stepped softcap in registers.
         m = tl.full((), float("-inf"), dtype=tl.float32)
         d = tl.zeros((), dtype=tl.float32)
-        target_logit = tl.zeros((), dtype=tl.float32)
         best_val = tl.full((), float("-inf"), dtype=tl.float32)
         best_idx = tl.full((), -1, dtype=tl.int64)
 
@@ -73,15 +83,17 @@ def _get_triton_kernels():
             cols = col_start + tl.arange(0, BLOCK_V)
             mask = cols < n_cols
             z = tl.load(row_ptr + cols, mask=mask, other=0.0).to(tl.float32)
-            s = softcap * libdevice.tanh(z * inv_softcap) if HAS_SOFTCAP else z
+            if HAS_SOFTCAP:
+                q = (z / softcap).to(out_dtype).to(tl.float32)
+                t = libdevice.tanh(q).to(out_dtype).to(tl.float32)
+                s = (t * softcap).to(out_dtype).to(tl.float32)
+            else:
+                s = z
             s_masked = tl.where(mask, s, float("-inf"))
             block_max = tl.max(s_masked, axis=0)
             m_new = tl.maximum(m, block_max)
             d = d * tl.exp(m - m_new) + tl.sum(tl.where(mask, tl.exp(s_masked - m_new), 0.0), axis=0)
             m = m_new
-
-            is_target = mask & (cols.to(tl.int64) == target)
-            target_logit += tl.sum(tl.where(is_target, s, 0.0), axis=0)
 
             if RETURN_PRED:
                 better = block_max > best_val
@@ -94,23 +106,25 @@ def _get_triton_kernels():
         if RETURN_PRED:
             tl.store(pred_ptr + row, best_idx)
 
-        # Pass 2: fuse softmax gradient with softcap Jacobian (1 - tanh(z / softcap)^2) in registers.
+        # Pass 2: fuse softmax gradient with softcap Jacobian (1 - tanh(z / softcap)^2) and loss scale in registers.
         if NEED_GRAD:
+            grad_scale = tl.load(grad_scale_ptr).to(tl.float32)
             for col_start in range(0, n_cols, BLOCK_V):
                 cols = col_start + tl.arange(0, BLOCK_V)
                 mask = cols < n_cols
                 z = tl.load(row_ptr + cols, mask=mask, other=0.0).to(tl.float32)
                 if HAS_SOFTCAP:
-                    t = libdevice.tanh(z * inv_softcap)
-                    s = softcap * t
+                    q = (z / softcap).to(out_dtype).to(tl.float32)
+                    t_f32 = libdevice.tanh(q)
+                    s = (t_f32.to(out_dtype).to(tl.float32) * softcap).to(out_dtype).to(tl.float32)
                 else:
-                    t = 0.0
+                    t_f32 = 0.0
                     s = z
                 p = tl.exp(s - lse)
                 is_target = cols.to(tl.int64) == target
-                ds = p - tl.where(is_target, 1.0, 0.0)
-                dz = ds * (1.0 - t * t) if HAS_SOFTCAP else ds
-                tl.store(row_ptr + cols, dz, mask=mask)
+                ds = (p - tl.where(is_target, 1.0, 0.0)) * grad_scale
+                dz = ds * (1.0 - t_f32 * t_f32) if HAS_SOFTCAP else ds
+                tl.store(row_ptr + cols, dz.to(out_dtype), mask=mask)
 
     @triton.jit
     def _scale_fp32_kernel(x_ptr, scale_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
@@ -121,7 +135,18 @@ def _get_triton_kernels():
         x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
         tl.store(out_ptr + offs, x * s, mask=mask)
 
-    return _softcap_ce_inplace_kernel, _scale_fp32_kernel
+    @triton.jit
+    def _scale_inplace_if_not_one_kernel(x_ptr, scale_ptr, n_elements, BLOCK: tl.constexpr):
+        s = tl.load(scale_ptr).to(tl.float32)
+        if s == 1.0:
+            return
+        pid = tl.program_id(0).to(tl.int64)
+        offs = pid * BLOCK + tl.arange(0, BLOCK).to(tl.int64)
+        mask = offs < n_elements
+        x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+        tl.store(x_ptr + offs, x * s, mask=mask)
+
+    return _softcap_ce_inplace_kernel, _scale_fp32_kernel, _scale_inplace_if_not_one_kernel
 
 
 def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None) -> torch.Tensor:
@@ -133,9 +158,21 @@ def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch
     out = torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     block = 1024
-    _, scale_kernel = _get_triton_kernels()
+    _, scale_kernel, _ = _get_triton_kernels()
     scale_kernel[((n + block - 1) // block,)](xc, sc, out, n, BLOCK=block)
     return out
+
+
+def _scale_inplace_if_not_one(x: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
+    if not x.is_cuda or x.numel() == 0:
+        return x * scale.to(dtype=x.dtype, device=x.device)
+    xc = x.contiguous()
+    sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
+    n = xc.numel()
+    block = 1024
+    _, _, inplace_kernel = _get_triton_kernels()
+    inplace_kernel[((n + block - 1) // block,)](xc, sc, n, BLOCK=block)
+    return xc
 
 
 class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
@@ -149,9 +186,10 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         softcap: float | None,
         ignore_index: int,
         reduction: str,
+        denom: torch.Tensor | float | None,
         return_predicted_tokens: bool,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        ce_kernel, _ = _get_triton_kernels()
+        ce_kernel, _, _ = _get_triton_kernels()
         num_tokens, hidden_size = hidden.shape
         vocab_size = weight.shape[0]
         device = hidden.device
@@ -167,16 +205,48 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         b_work = None if bias is None else (bias if bias.dtype == compute_dtype else bias.to(compute_dtype))
         t_work = target.contiguous()
 
-        if reduction == "mean":
-            valid_count = (t_work != ignore_index).sum(dtype=torch.float32)
-            inv_scale = torch.where(valid_count > 0, valid_count.reciprocal(), valid_count.new_zeros(()))
+        # Skip -100 prompt and padding tokens before the [N, vocab] GEMM, Triton CE, and backward GEMMs.
+        valid_idx = torch.nonzero(t_work != ignore_index, as_tuple=False).squeeze(-1)
+        n_active = int(valid_idx.numel())
+        if n_active == 0:
+            loss = torch.zeros((), device=device, dtype=torch.float32)
+            pred_1d = torch.full((num_tokens,), -1, dtype=torch.int64, device=device) if return_predicted_tokens else None
+            if pred_1d is not None:
+                ctx.mark_non_differentiable(pred_1d)
+            grad_input = torch.zeros((num_tokens, hidden_size), dtype=hidden.dtype, device=device) if need_dx else None
+            grad_weight = torch.zeros_like(weight) if need_dw else None
+            grad_bias = torch.zeros_like(bias) if need_db else None
+            ctx.save_for_backward(grad_input, grad_weight, grad_bias)
+            return loss, pred_1d
+
+        if denom is not None:
+            d_t = (
+                denom.to(device=device, dtype=torch.float32)
+                if isinstance(denom, torch.Tensor)
+                else torch.tensor(float(denom), device=device, dtype=torch.float32)
+            )
+            inv_scale = torch.where(d_t > 0, d_t.reciprocal(), d_t.new_zeros(()))
+            has_scale = True
+        elif reduction == "mean":
+            inv_scale = torch.tensor(1.0 / n_active, device=device, dtype=torch.float32)
+            has_scale = True
         else:
             inv_scale = torch.ones((), device=device, dtype=torch.float32)
+            has_scale = False
 
-        chunk_size = _chunk_rows(num_tokens, vocab_size, max(compute_dtype.itemsize, 1))
-        num_chunks = (num_tokens + chunk_size - 1) // chunk_size
+        compacted = n_active < num_tokens
+        h_active = h_work.index_select(0, valid_idx) if compacted else h_work
+        t_active = t_work.index_select(0, valid_idx) if compacted else t_work
 
-        grad_input = torch.empty((num_tokens, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
+        chunk_size = _chunk_rows(n_active, vocab_size, max(compute_dtype.itemsize, 1))
+        num_chunks = (n_active + chunk_size - 1) // chunk_size
+
+        # Fold inv_scale into dz in registers for fp32/bf16 (full 8-bit exponent range; matches PyTorch backward order
+        # and avoids separate dX/dW/db scaling passes). Keep fp16 unscaled until after GEMMs to avoid fp16 underflow.
+        fuse_scale_in_ce = has_scale and compute_dtype != torch.float16
+        ce_grad_scale = inv_scale if fuse_scale_in_ce else torch.ones((), device=device, dtype=torch.float32)
+
+        grad_input_active = torch.empty((n_active, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
         use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
         use_fp32_addmm = (
             use_fp32_accum
@@ -187,8 +257,8 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         grad_weight = torch.empty((vocab_size, hidden_size), dtype=dw_dtype, device=device) if need_dw else None
         grad_bias = torch.zeros((vocab_size,), dtype=torch.float32, device=device) if need_db else None
 
-        loss_1d = torch.empty(num_tokens, dtype=torch.float32, device=device)
-        pred_1d = torch.empty(num_tokens, dtype=torch.int64, device=device) if return_predicted_tokens else None
+        loss_1d = torch.empty(n_active, dtype=torch.float32, device=device)
+        pred_active = torch.empty(n_active, dtype=torch.int64, device=device) if return_predicted_tokens else None
         logits_buf = torch.empty((chunk_size, vocab_size), dtype=compute_dtype, device=device)
 
         block_v = min(4096, 1 << (max(64, vocab_size) - 1).bit_length())
@@ -199,10 +269,10 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
 
         for ci in range(num_chunks):
             start = ci * chunk_size
-            end = min(start + chunk_size, num_tokens)
+            end = min(start + chunk_size, n_active)
             rows = end - start
-            hc = h_work[start:end]
-            tc = t_work[start:end]
+            hc = h_active[start:end]
+            tc = t_active[start:end]
             lc = logits_buf[:rows]
             torch.mm(hc, w_work.t(), out=lc)
             if b_work is not None:
@@ -212,7 +282,8 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
                 lc,
                 tc,
                 loss_1d[start:end],
-                pred_1d[start:end] if pred_1d is not None else loss_1d,
+                pred_active[start:end] if pred_active is not None else loss_1d,
+                ce_grad_scale,
                 lc.stride(0),
                 vocab_size,
                 int(ignore_index),
@@ -225,8 +296,8 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
                 num_warps=num_warps,
             )
 
-            if grad_input is not None:
-                torch.mm(lc, w_work, out=grad_input[start:end])
+            if grad_input_active is not None:
+                torch.mm(lc, w_work, out=grad_input_active[start:end])
             if grad_weight is not None:
                 if grad_weight.dtype == compute_dtype:
                     if ci == 0:
@@ -252,33 +323,58 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
                 grad_bias.add_(lc.sum(dim=0, dtype=torch.float32))
 
         del logits_buf
-        if grad_input is not None and grad_input.dtype != hidden.dtype:
-            grad_input = grad_input.to(hidden.dtype)
-        dw_prescaled = False
-        if grad_weight is not None and grad_weight.dtype != weight.dtype:
-            grad_weight = _scale_tensor_fp32(grad_weight, inv_scale, out_dtype=weight.dtype)
-            dw_prescaled = True
-        if grad_bias is not None and grad_bias.dtype != bias.dtype:
-            grad_bias = grad_bias.to(bias.dtype)
+
+        need_post_scale = has_scale and not fuse_scale_in_ce
+        grad_input = None
+        if grad_input_active is not None:
+            if need_post_scale:
+                grad_input_active = _scale_tensor_fp32(grad_input_active, inv_scale, out_dtype=hidden.dtype)
+            elif grad_input_active.dtype != hidden.dtype:
+                grad_input_active = grad_input_active.to(hidden.dtype)
+            if compacted:
+                grad_input = torch.zeros((num_tokens, hidden_size), dtype=hidden.dtype, device=device)
+                grad_input.index_copy_(0, valid_idx, grad_input_active)
+            else:
+                grad_input = grad_input_active
+
+        if grad_weight is not None:
+            if grad_weight.dtype != weight.dtype:
+                if need_post_scale:
+                    grad_weight = _scale_tensor_fp32(grad_weight, inv_scale, out_dtype=weight.dtype)
+                else:
+                    grad_weight = grad_weight.to(weight.dtype)
+            elif need_post_scale:
+                grad_weight = _scale_inplace_if_not_one(grad_weight, inv_scale)
+
+        if grad_bias is not None:
+            if need_post_scale:
+                grad_bias = _scale_tensor_fp32(grad_bias, inv_scale, out_dtype=bias.dtype)
+            elif grad_bias.dtype != bias.dtype:
+                grad_bias = grad_bias.to(bias.dtype)
+
+        pred_1d = None
+        if pred_active is not None:
+            if compacted:
+                pred_1d = torch.full((num_tokens,), -1, dtype=torch.int64, device=device)
+                pred_1d.index_copy_(0, valid_idx, pred_active)
+            else:
+                pred_1d = pred_active
+            ctx.mark_non_differentiable(pred_1d)
 
         loss = loss_1d.sum() * inv_scale
-        if pred_1d is not None:
-            ctx.mark_non_differentiable(pred_1d)
-        ctx.dw_prescaled = dw_prescaled
-        ctx.save_for_backward(grad_input, grad_weight, grad_bias, inv_scale)
+        ctx.save_for_backward(grad_input, grad_weight, grad_bias)
         return loss, pred_1d
 
     @staticmethod
     def backward(ctx, grad_loss: torch.Tensor, _grad_pred: torch.Tensor | None):
-        grad_input, grad_weight, grad_bias, inv_scale = ctx.saved_tensors
+        grad_input, grad_weight, grad_bias = ctx.saved_tensors
         gl_f32 = grad_loss.to(torch.float32)
-        scale = gl_f32 * inv_scale
-        dw_scale = gl_f32 if ctx.dw_prescaled else scale
         return (
-            None if grad_input is None else _scale_tensor_fp32(grad_input, scale),
-            None if grad_weight is None else _scale_tensor_fp32(grad_weight, dw_scale),
+            None if grad_input is None else _scale_inplace_if_not_one(grad_input, gl_f32),
+            None if grad_weight is None else _scale_inplace_if_not_one(grad_weight, gl_f32),
             None,
-            None if grad_bias is None else _scale_tensor_fp32(grad_bias, scale),
+            None if grad_bias is None else _scale_inplace_if_not_one(grad_bias, gl_f32),
+            None,
             None,
             None,
             None,
@@ -295,6 +391,7 @@ def register_fused_softcap_flce(
     softcap: float | None = 30.0,
     ignore_index: int = LABEL_IGNORE_INDEX,
     reduction: str = "sum",
+    denom: torch.Tensor | float | None = None,
     return_predicted_tokens: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
     """Chunked linear cross-entropy with register-fused ``softcap * tanh(z / softcap)`` fwd/bwd on CUDA."""
@@ -303,13 +400,20 @@ def register_fused_softcap_flce(
     flat_h = hidden.reshape(-1, hidden.shape[-1])
     flat_t = target.reshape(-1)
     if not hidden.is_cuda or flat_h.shape[0] == 0:
-        logits = F.linear(flat_h, weight, bias).float()
+        logits = F.linear(flat_h, weight, bias)
         if softcap is not None:
-            logits = softcap * torch.tanh(logits / softcap)
-        loss = F.cross_entropy(logits, flat_t, ignore_index=ignore_index, reduction=reduction)
+            logits = logits / softcap
+            logits = torch.tanh(logits)
+            logits = logits * softcap
+        logits_f32 = logits.float()
+        ce_reduction = "sum" if denom is not None else reduction
+        loss = F.cross_entropy(logits_f32, flat_t, ignore_index=ignore_index, reduction=ce_reduction)
+        if denom is not None:
+            d_f32 = denom.to(device=loss.device, dtype=torch.float32) if isinstance(denom, torch.Tensor) else float(denom)
+            loss = loss / d_f32
         preds = None
         if return_predicted_tokens:
-            preds = torch.where(flat_t == ignore_index, -1, logits.argmax(dim=-1))
+            preds = torch.where(flat_t == ignore_index, -1, logits_f32.argmax(dim=-1))
         return loss, preds
     return _RegisterFusedSoftcapFLCE.apply(
         flat_h.contiguous(),
@@ -319,6 +423,7 @@ def register_fused_softcap_flce(
         softcap,
         ignore_index,
         reduction,
+        denom,
         return_predicted_tokens,
     )
 

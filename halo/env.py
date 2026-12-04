@@ -206,3 +206,9 @@ def fast_offline_grpo_enabled() -> bool:
 def fused_wrapper_loss_enabled() -> bool:
     """Whether a Gemma 4 multimodal wrapper's SFT forward scores its labels through the fused head loss."""
     return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
+
+
+def dynamic_gc_guard_enabled() -> bool:
+    """Whether SFT runs a dynamic ``mem_get_info`` selective gradient-checkpointing guard when ``gradient_checkpointing``
+    is off; ``HALO_DYNAMIC_GC_GUARD=0`` disables it."""
+    return env_flag("HALO_DYNAMIC_GC_GUARD", True)

@@ -90,3 +90,24 @@ def test_forwards_that_need_logits_take_the_wrappers_own():
     assert model.train()(**batch, output_router_logits=True).logits is not None
     assert model(**batch, use_token_scaling=True).logits is not None
     assert model(**batch).logits is None
+
+
+@pytest.mark.cpu
+def test_install_fused_wrapper_loss_handles_fsdp2_class_swap():
+    """FSDP2 swaps model.__class__ to a torch-module subclass FSDPGemma4ForConditionalGeneration."""
+    model = _wrapper()
+
+    class _FakeFSDP:
+        pass
+
+    _FakeFSDP.__module__ = "torch.distributed.fsdp._fully_shard._fsdp_state"
+    fsdp_cls = type("FSDPGemma4ForConditionalGeneration", (_FakeFSDP, type(model)), {})
+    fsdp_cls.__module__ = "torch.distributed.fsdp._fully_shard._fsdp_state"
+    model.__class__ = fsdp_cls
+
+    batch = _batch()
+    own = model(**batch)
+    assert install_fused_wrapper_loss(model)
+    fused = model(**batch, skip_logits=True, return_token_accuracy=True)
+    assert fused.logits is None
+    torch.testing.assert_close(fused.loss, own.loss, atol=1e-5, rtol=1e-5)

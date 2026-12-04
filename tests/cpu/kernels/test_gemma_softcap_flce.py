@@ -112,3 +112,51 @@ def test_gemma_softcap_flce_fused_head_ce_sum_integration():
     assert preds.shape == targets.shape
     assert torch.allclose(h_tr.grad, h_ref.grad, atol=3e-2, rtol=3e-2)
     assert torch.allclose(head_tr.weight.grad, head_ref.weight.grad, atol=5e-2, rtol=5e-2)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+def test_gemma_softcap_flce_cuda_heavy_ignore_and_denom():
+    torch.manual_seed(7)
+    device = torch.device("cuda")
+    n_tokens, hidden_dim, vocab = 512, 128, 4099
+    h0 = torch.randn(n_tokens, hidden_dim, device=device, dtype=torch.bfloat16) * 0.5
+    w0 = torch.randn(vocab, hidden_dim, device=device, dtype=torch.bfloat16) * 0.3
+    targets = torch.randint(0, vocab, (n_tokens,), device=device)
+    targets[:340] = -100  # ~66% prompt/padding masked
+
+    h_ref = h0.clone().requires_grad_(True)
+    w_ref = w0.clone().requires_grad_(True)
+    logits = F.linear(h_ref, w_ref)
+    logits = (torch.tanh(logits / 30.0)) * 30.0
+    denom = torch.tensor(344, device=device)
+    loss_ref = F.cross_entropy(logits.float(), targets, ignore_index=-100, reduction="sum") / denom.float()
+    loss_ref.backward()
+
+    h_tr = h0.clone().requires_grad_(True)
+    w_tr = w0.clone().requires_grad_(True)
+    loss_tr, preds = register_fused_softcap_flce(
+        h_tr, w_tr, targets, softcap=30.0, ignore_index=-100, reduction="sum", denom=denom, return_predicted_tokens=True
+    )
+    loss_tr.backward()
+
+    assert abs(loss_tr.item() - loss_ref.item()) < 1e-5
+    assert (preds[:340] == -1).all()
+    assert (h_tr.grad[:340] == 0).all()
+    cos_h = F.cosine_similarity(h_tr.grad.float().flatten(), h_ref.grad.float().flatten(), dim=0).item()
+    cos_w = F.cosine_similarity(w_tr.grad.float().flatten(), w_ref.grad.float().flatten(), dim=0).item()
+    assert cos_h > 0.9999
+    assert cos_w > 0.9999
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+def test_gemma_softcap_flce_cuda_all_ignored():
+    device = torch.device("cuda")
+    h = torch.randn(32, 64, device=device, dtype=torch.bfloat16, requires_grad=True)
+    w = torch.randn(256, 64, device=device, dtype=torch.bfloat16, requires_grad=True)
+    targets = torch.full((32,), -100, device=device, dtype=torch.long)
+    loss, preds = register_fused_softcap_flce(h, w, targets, softcap=30.0, return_predicted_tokens=True)
+    loss.backward()
+    assert loss.item() == 0.0
+    assert (preds == -1).all()
+    assert (h.grad == 0).all()
+    assert (w.grad == 0).all()

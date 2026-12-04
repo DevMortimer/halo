@@ -19,6 +19,7 @@ from halo.kernels.gemma4_softcap_flce import gemma_softcap_flce_enabled, registe
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
+from halo.models.introspection.model_classes import transformers_model_class
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy_cache_names
 
@@ -100,7 +101,8 @@ def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_label
         raise ValueError("skip_logits is True, but labels and shift_labels are None")
     if skip_logits is None:
         skip_logits = model.training and has_labels
-    transform = resolve_head_transform_spec(type(model)).transform(model.config)
+    model_cls = transformers_model_class(model) or type(model)
+    transform = resolve_head_transform_spec(model_cls).transform(model.config)
     unsupported_softcap = transform.softcap is not None and not gemma_softcap_flce_enabled()
     if skip_logits and (unsupported_softcap or transform.vocab_size is not None):
         raise ValueError(
@@ -165,15 +167,9 @@ def _fused_causal_lm_loss(
             softcap=transform.softcap,
             ignore_index=ignore_index,
             reduction=reduction,
+            denom=num_items_in_batch,
             return_predicted_tokens=return_acc,
         )
-        if num_items_in_batch is not None:
-            denom = (
-                num_items_in_batch.to(device=loss.device, dtype=torch.float32)
-                if isinstance(num_items_in_batch, torch.Tensor)
-                else float(num_items_in_batch)
-            )
-            loss = loss / denom
         token_accuracy = None
         if return_acc and preds is not None:
             valid = flat_targets != ignore_index

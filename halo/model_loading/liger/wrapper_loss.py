@@ -14,6 +14,7 @@ from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutpu
 from transformers.modeling_utils import slice_logits_to_keep
 
 from halo.model_loading.liger.cross_entropy import _fused_causal_lm_loss, _resolve_fused_scoring
+from halo.models.introspection.model_classes import transformers_model_class
 
 WRAPPER_FUSED_LOSS_ATTR = "_halo_wrapper_fused_loss"
 # The wrappers this forward reproduces: it follows ``Gemma4ForConditionalGeneration.forward``'s call into ``self.model``.
@@ -24,7 +25,8 @@ def install_fused_wrapper_loss(model: nn.Module) -> bool:
     """Replace ``model.forward`` with one that scores a training forward with labels through the fused head loss; every
     other call takes the wrapper's own forward. False for a model that is not a listed wrapper, has no plain head or a
     forward Liger already patched."""
-    if type(model).__name__ not in FUSED_LOSS_WRAPPERS or getattr(model, WRAPPER_FUSED_LOSS_ATTR, False):
+    model_cls = transformers_model_class(model) or type(model)
+    if model_cls.__name__ not in FUSED_LOSS_WRAPPERS or getattr(model, WRAPPER_FUSED_LOSS_ATTR, False):
         return False
     head = getattr(model, "lm_head", None)
     original_forward = model.forward
@@ -83,7 +85,7 @@ def install_fused_wrapper_loss(model: nn.Module) -> bool:
             aux_loss=None,
             token_accuracy=token_accuracy,
             logits=None,
-            cache=outputs.cache,
+            cache=getattr(outputs, "cache", getattr(outputs, "past_key_values", None)),
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
             router_logits=getattr(outputs, "router_logits", None),
