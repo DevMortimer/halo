@@ -44,7 +44,7 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
-from halo.env import offline_grpo_pack_microbatch_enabled
+from halo.env import mistral4_fused_mla_rope_enabled, offline_grpo_pack_microbatch_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
@@ -482,7 +482,19 @@ class OfflineGRPOTrainer(
         attn_impl = effective_attn_implementation(cfg)
         if is_document_isolating_attn_implementation(attn_impl):
             return True
-        return attn_impl == "sdpa" and model_type_matches(cfg, "mistral4", "mistral3")
+        if attn_impl == "sdpa" and model_type_matches(cfg, "mistral4", "mistral3"):
+            if not input_ids.is_cuda:
+                return True
+            # On CUDA SDPA, only pack when per-document varlen SDPA is patched in; dense [1, 1, N, N] SDPA is O(B^2).
+            if not mistral4_fused_mla_rope_enabled():
+                return False
+            from halo.model_loading.liger.fused_modules import _PATCHED_MARKER
+
+            return any(
+                getattr(type(m), _PATCHED_MARKER, None) == "mistral4_mla_rope"
+                for m in unwrapped.modules()
+            )
+        return False
 
     def _packed_chunked_logps_impl(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
         head = self._head_projector(unwrapped_model)

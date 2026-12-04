@@ -37,9 +37,13 @@ def build_packed_rows(
     device = input_ids.device
     kwargs = packed_row_segment_kwargs(positions, markers)
     moved = {id(value): value.to(device, non_blocking=True) for value in kwargs.values() if torch.is_tensor(value)}
+    out_kwargs = {key: moved.get(id(value), value) for key, value in kwargs.items()}
+    if "cu_seq_lens_q" in out_kwargs:
+        # Host document boundaries attached so varlen SDPA skips any per-layer D2H sync.
+        out_kwargs["cu_seq_lens_q"]._halo_doc_bounds = (0, *ends)
     return PackedRows(
         input_ids.reshape(-1)[source.to(device, non_blocking=True)].unsqueeze(0),
         positions.to(device, non_blocking=True),
-        {key: moved.get(id(value), value) for key, value in kwargs.items()},
+        out_kwargs,
         hidden_index.to(device, non_blocking=True),
     )

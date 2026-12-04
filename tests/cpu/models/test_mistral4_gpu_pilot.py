@@ -278,12 +278,14 @@ def test_cuda_end_to_end_mistral4_sft_loss_and_grad_parity():
     """End-to-end Mistral4ForCausalLM forward+backward loss diff < 0.2% and grad cos > 0.9995 on CUDA."""
     torch.manual_seed(303)
     cfg = _tiny_mistral4_config(attn_impl="sdpa")
+    apply_liger_kernel(cfg)
     base_model = m4.Mistral4ForCausalLM(cfg).to(device="cuda", dtype=torch.bfloat16)
     opt_model = m4.Mistral4ForCausalLM(cfg).to(device="cuda", dtype=torch.bfloat16)
     opt_model.load_state_dict(base_model.state_dict())
 
-    apply_liger_kernel(cfg, model=opt_model)
     ep_cfg = _tiny_ep_config(cfg.n_routed_experts)
+    for layer in base_model.model.layers:
+        layer.mlp = EPMistral4MoELayer(layer.mlp, ep_cfg)
     for layer in opt_model.model.layers:
         layer.mlp = EPMistral4MoELayer(layer.mlp, ep_cfg)
 
@@ -304,3 +306,68 @@ def test_cuda_end_to_end_mistral4_sft_loss_and_grad_parity():
     base_emb_grad = base_model.model.embed_tokens.weight.grad.float().reshape(1, -1)
     opt_emb_grad = opt_model.model.embed_tokens.weight.grad.float().reshape(1, -1)
     assert F.cosine_similarity(base_emb_grad, opt_emb_grad).item() > 0.9995
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for packed varlen SDPA parity")
+def test_cuda_packed_mistral4_varlen_sdpa_parity():
+    """Packed CUDA offline-GRPO scoring passes cu_seq_lens_q and runs per-doc causal SDPA with exact parity."""
+    torch.manual_seed(404)
+    cfg = _tiny_mistral4_config(attn_impl="sdpa")
+    apply_liger_kernel(cfg)
+    model = m4.Mistral4ForCausalLM(cfg).to(device="cuda", dtype=torch.bfloat16).train()
+
+    prompt_lens = [5, 9, 4, 11]
+    comp_lens = [8, 12, 5, 6]
+    max_p, max_c, bsz = max(prompt_lens), max(comp_lens), len(prompt_lens)
+    input_ids = torch.zeros((bsz, max_p + max_c), dtype=torch.long, device="cuda")
+    attention_mask = torch.zeros((bsz, max_p + max_c), dtype=torch.long, device="cuda")
+    g = torch.Generator().manual_seed(88)
+    for i, (pl, cl) in enumerate(zip(prompt_lens, comp_lens, strict=True)):
+        input_ids[i, max_p - pl : max_p] = torch.randint(4, cfg.vocab_size, (pl,), generator=g).cuda()
+        attention_mask[i, max_p - pl : max_p] = 1
+        input_ids[i, max_p : max_p + cl] = torch.randint(4, cfg.vocab_size, (cl,), generator=g).cuda()
+        attention_mask[i, max_p : max_p + cl] = 1
+
+    trainer = OfflineGRPOTrainer.__new__(OfflineGRPOTrainer)
+    trainer.accelerator = types.SimpleNamespace(unwrap_model=lambda m: m)
+    trainer.parallelism_config = types.SimpleNamespace(is_cp_mode=False)
+    trainer._pp_runner = None
+    trainer._use_chunked_grpo_logprobs = True
+    trainer.temperature = 1.0
+    trainer._armed_completion_term = None
+    trainer._armed_candidate_ids = None
+    trainer._armed_row_spans = None
+    trainer._given_row_spans = None
+    trainer._packs_microbatches = False
+    trainer._output_embeddings = None
+    trainer.model = model
+    trainer.args = types.SimpleNamespace(per_device_train_batch_size=bsz, per_device_eval_batch_size=bsz)
+
+    seen_cu = []
+    orig_fwd = model.model.forward
+
+    def spy_fwd(*args, **kwargs):
+        seen_cu.append(kwargs.get("cu_seq_lens_q"))
+        return orig_fwd(*args, **kwargs)
+
+    model.model.forward = spy_fwd
+    comp_mask = attention_mask[:, max_p:].float()
+
+    with env_pinned("HALO_OFFLINE_GRPO_PACK_MICROBATCH", "0"):
+        serial_logps = trainer._get_per_token_logps(model, input_ids, attention_mask, max_c)
+    serial_loss = -(serial_logps * comp_mask).sum() / comp_mask.sum()
+    serial_loss.backward()
+    serial_grads = {n: p.grad.detach().clone() for n, p in model.named_parameters() if p.grad is not None}
+    model.zero_grad(set_to_none=True)
+
+    seen_cu.clear()
+    with env_pinned("HALO_OFFLINE_GRPO_PACK_MICROBATCH", "1"):
+        packed_logps = trainer._get_per_token_logps(model, input_ids, attention_mask, max_c)
+    packed_loss = -(packed_logps * comp_mask).sum() / comp_mask.sum()
+    packed_loss.backward()
+
+    assert len(seen_cu) == 1 and seen_cu[0] is not None and hasattr(seen_cu[0], "_halo_doc_bounds")
+    assert abs(packed_loss.item() - serial_loss.item()) / max(abs(serial_loss.item()), 1e-8) < 1e-5
+    flat_ref = torch.cat([serial_grads[n].float().reshape(-1) for n in serial_grads])
+    flat_got = torch.cat([p.grad.detach().float().reshape(-1) for n, p in model.named_parameters() if n in serial_grads])
+    assert F.cosine_similarity(flat_ref.unsqueeze(0), flat_got.unsqueeze(0)).item() > 0.9999

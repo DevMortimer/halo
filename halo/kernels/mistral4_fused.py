@@ -133,10 +133,10 @@ def fused_softmax_topk_routing(
     )
 
 
-@triton.jit(do_not_specialize=["seq_len", "q_sb", "q_sh", "q_ss"])
+@triton.jit(do_not_specialize=["seq_len", "q_sb", "q_sh", "q_ss", "cs_sb", "pos_sb"])
 def _mla_rope_scale_kernel(
     q_ptr, k_ptr, cos_ptr, sin_ptr, pos_ptr, q_out_ptr, k_out_ptr,
-    seq_len, num_heads, q_sb, q_sh, q_ss, beta, inv_orig_max_pe,
+    seq_len, num_heads, q_sb, q_sh, q_ss, cs_sb, pos_sb, beta, inv_orig_max_pe,
     D_NOPE: tl.constexpr, HALF_ROPE: tl.constexpr, BLOCK_NOPE: tl.constexpr,
     BLOCK_HALF: tl.constexpr, IS_BWD: tl.constexpr,
 ):  # fmt: skip
@@ -147,11 +147,12 @@ def _mla_rope_scale_kernel(
     d_rope = 2 * HALF_ROPE
     j = tl.arange(0, BLOCK_HALF)
     rmask = j < HALF_ROPE
-    cos_h = tl.load(cos_ptr + bs * d_rope + j, mask=rmask, other=0.0).to(tl.float32)
-    sin_h = tl.load(sin_ptr + bs * d_rope + j, mask=rmask, other=0.0).to(tl.float32)
+    cs_off = b * cs_sb + s * d_rope
+    cos_h = tl.load(cos_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
+    sin_h = tl.load(sin_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
 
     if head < num_heads:
-        scale = 1.0 + beta * tl.log(1.0 + tl.floor(tl.load(pos_ptr + bs).to(tl.float32) * inv_orig_max_pe))
+        scale = 1.0 + beta * tl.log(1.0 + tl.floor(tl.load(pos_ptr + b * pos_sb + s).to(tl.float32) * inv_orig_max_pe))
         d_total = D_NOPE + d_rope
         q_in = b * q_sb + head * q_sh + s * q_ss
         q_out = (b * num_heads + head) * seq_len * d_total + s * d_total
@@ -193,10 +194,12 @@ def _launch_mla(q_in, k_in, cos_in, sin_in, pos_in, d_nope, d_rope, beta, orig_m
     q_out = torch.empty((bsz, num_heads, seq_len, d_total), device=q_in.device, dtype=q_in.dtype)
     k_out = torch.empty((bsz, 1, seq_len, d_rope), device=k_in.device, dtype=k_in.dtype)
     half_rope = d_rope // 2
+    cs_sb = 0 if cos_in.size(0) == 1 else cos_in.stride(0)
+    pos_sb = 0 if pos_in.size(0) == 1 else pos_in.stride(0)
     if bsz * seq_len > 0:
         _mla_rope_scale_kernel[(bsz * seq_len, num_heads + 1)](
             q_in, k_in, cos_in, sin_in, pos_in, q_out, k_out, seq_len, num_heads,
-            q_in.stride(0), q_in.stride(1), q_in.stride(2), float(beta), 1.0 / float(orig_max_pe),
+            q_in.stride(0), q_in.stride(1), q_in.stride(2), cs_sb, pos_sb, float(beta), 1.0 / float(orig_max_pe),
             D_NOPE=d_nope, HALF_ROPE=half_rope, BLOCK_NOPE=max(16, triton.next_power_of_2(d_nope)),
             BLOCK_HALF=max(16, triton.next_power_of_2(half_rope)), IS_BWD=is_bwd,
         )  # fmt: skip

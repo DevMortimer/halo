@@ -273,9 +273,32 @@ def _patch_mistral4_attention(module: ModuleType) -> bool:
             qk_rope_head_dim=self.qk_rope_head_dim, beta=float(beta), orig_max_pe=int(orig_max_pe),
         )  # fmt: skip
         k_out, v_out = self.expand_kv(k_pass, k_rot)
-        attn_fn = all_attn_fns.get_interface(self.config._attn_implementation, eager_attn)
+        attn_impl = self.config._attn_implementation
+        dropout_p = 0.0 if not self.training else self.attention_dropout
+        cu_q = kwargs.get("cu_seq_lens_q")
+        if attn_impl == "sdpa" and bsz == 1 and cu_q is not None:
+            bounds = getattr(cu_q, "_halo_doc_bounds", None)
+            if bounds is None and cu_q.numel() > 2:
+                bounds = tuple(cu_q.tolist())
+            if bounds is not None and len(bounds) > 2:
+                # Per-document causal SDPA runs O(sum(L_i^2)) with no 4D mask instead of O((sum L_i)^2) masked SDPA.
+                seg_outs = [
+                    torch.nn.functional.scaled_dot_product_attention(
+                        q_out[:, :, s:e, :],
+                        k_out[:, :, s:e, :],
+                        v_out[:, :, s:e, :],
+                        attn_mask=None,
+                        dropout_p=dropout_p,
+                        is_causal=True,
+                        scale=self.scaling,
+                    )
+                    for s, e in zip(bounds[:-1], bounds[1:], strict=True)
+                ]
+                out = torch.cat(seg_outs, dim=2).transpose(1, 2)
+                return self.o_proj(out.reshape(bsz, seq_len, -1).contiguous()), None
+        attn_fn = all_attn_fns.get_interface(attn_impl, eager_attn)
         out, weights = attn_fn(
-            self, q_out, k_out, v_out, attention_mask, dropout=0.0 if not self.training else self.attention_dropout,
+            self, q_out, k_out, v_out, attention_mask, dropout=dropout_p,
             scaling=self.scaling, position_ids=position_ids, **kwargs,
         )  # fmt: skip
         return self.o_proj(out.reshape(bsz, seq_len, -1).contiguous()), weights
