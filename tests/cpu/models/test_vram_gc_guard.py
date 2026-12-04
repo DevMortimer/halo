@@ -75,49 +75,83 @@ def test_dynamic_gc_policies_monotonic():
 
 
 @pytest.mark.cpu
-def test_select_policy_keeps_gc_off_when_under_88pct_and_rescues_h100_and_h200():
-    model = _StubModel(num_layers=30)
-    per_layer_2k, layer_in_2k = estimate_layer_activation_bytes(model, 2048, ep_size=2)
-    per_layer_16k, layer_in_16k = estimate_layer_activation_bytes(model, 16384, ep_size=2)
-
-    # 2048 tokens on 141 GiB H200 with ~80 GiB static: fits comfortably -> GC stays 100% OFF.
-    policy_2k, _ = select_dynamic_gc_policy(
-        num_layers=30,
-        live_used_bytes=80 * GiB,
+def _select(model, rows, seq, *, total_gib, live_gib, grad_gib=0.0, unsharded_gib=0.0):
+    layer_bytes, layer_input = estimate_layer_activation_bytes(model, rows, seq, ep_size=2)
+    return select_dynamic_gc_policy(
+        layer_bytes=layer_bytes,
+        live_used_bytes=int(live_gib * GiB),
         pending_opt_bytes=0,
-        per_layer_bytes=per_layer_2k,
-        layer_input_bytes=layer_in_2k,
+        pending_grad_bytes=int(grad_gib * GiB),
+        unsharded_bytes=int(unsharded_gib * GiB),
+        layer_input_bytes=layer_input,
         head_bytes=128 * 1024 * 1024,
-        total_bytes=141 * GiB,
+        total_bytes=int(total_gib * GiB),
     )
+
+
+@pytest.mark.cpu
+def test_select_policy_keeps_gc_off_when_under_the_threshold_and_rescues_long_rows():
+    model = _StubModel(num_layers=30)
+
+    # 2048 tokens on a 141 GB H200 with ~80 GiB static: fits comfortably -> GC stays 100% OFF.
+    policy_2k, _ = _select(model, 1, 2048, total_gib=140.4, live_gib=80)
     assert policy_2k == CHECKPOINTING_OFF
 
-    # 16384 tokens on 141 GiB H200 with ~80 GiB static: exceeds 88% (124 GiB) -> selective GC engages.
-    policy_16k_h200, pred_h200 = select_dynamic_gc_policy(
-        num_layers=30,
-        live_used_bytes=80 * GiB,
-        pending_opt_bytes=0,
-        per_layer_bytes=per_layer_16k,
-        layer_input_bytes=layer_in_16k,
-        head_bytes=128 * 1024 * 1024,
-        total_bytes=141 * GiB,
-    )
+    # 16384 tokens: past the threshold -> selective GC engages and its prediction fits.
+    policy_16k_h200, pred_h200 = _select(model, 1, 16384, total_gib=140.4, live_gib=80)
     assert policy_16k_h200 != CHECKPOINTING_OFF
-    assert pred_h200 <= int(141 * GiB * 0.88)
+    assert pred_h200 <= int(140.4 * GiB * 0.92)
 
-    # 80 GiB H100 with ~55 GiB static at 16384 tokens -> engages tighter GC to fit under 88% (70.4 GiB).
-    policy_16k_h100, pred_h100 = select_dynamic_gc_policy(
-        num_layers=30,
-        live_used_bytes=55 * GiB,
-        pending_opt_bytes=0,
-        per_layer_bytes=per_layer_16k,
-        layer_input_bytes=layer_in_16k,
-        head_bytes=128 * 1024 * 1024,
-        total_bytes=80 * GiB,
-    )
-    assert policy_16k_h100 != CHECKPOINTING_OFF
-    assert dynamic_gc_checkpointed_count(30, policy_16k_h100) >= dynamic_gc_checkpointed_count(30, policy_16k_h200)
-    assert pred_h100 <= int(80 * GiB * 0.88)
+    # 80 GB H100 with ~55 GiB static at 16384 tokens -> a tighter policy.
+    policy_16k_h100, pred_h100 = _select(model, 1, 16384, total_gib=79.6, live_gib=55)
+    assert dynamic_gc_checkpointed_count(30, policy_16k_h100) > dynamic_gc_checkpointed_count(30, policy_16k_h200)
+    assert pred_h100 <= int(79.6 * GiB * 0.92)
+
+
+@pytest.mark.cpu
+def test_pending_gradients_count_against_the_budget_only_past_the_activations():
+    """Full fine-tuning's gradients are as large as the weights. The backward trades activations for them, so the
+    peak holds the larger of the two, never their sum."""
+    model = _StubModel(num_layers=30)
+    layer_bytes, _ = estimate_layer_activation_bytes(model, 1, 1024, ep_size=2)
+    activations = sum(layer_bytes)
+    assert activations < 20 * GiB
+
+    _, without = _select(model, 1, 1024, total_gib=140.4, live_gib=75)
+    _, small = _select(model, 1, 1024, total_gib=140.4, live_gib=75, grad_gib=5)
+    policy, large = _select(model, 1, 1024, total_gib=140.4, live_gib=75, grad_gib=25, unsharded_gib=7)
+    assert small == without
+    assert large == 100 * GiB
+    assert policy == CHECKPOINTING_OFF
+
+    # Past the device with every layer checkpointed: the static state is the bound, and the caller is told its size.
+    policy, predicted = _select(model, 1, 1024, total_gib=95.6, live_gib=75, grad_gib=25, unsharded_gib=7)
+    assert policy == 1
+    assert predicted > 95.6 * GiB
+
+
+@pytest.mark.cpu
+def test_layer_estimate_holds_the_measured_gemma4_widths():
+    """Measured on CUDA at Gemma 4 26B-A4B's layer widths with the MoE block off: a sliding layer saves 97.9 kB a
+    token and a global one 103 kB. The estimate must cover both and stay within a quarter of them."""
+
+    class _PerLayer(_StubModel):
+        def __init__(self):
+            super().__init__(num_layers=6)
+            sliding = SimpleNamespace(num_attention_heads=16, num_key_value_heads=8, head_dim=256)
+            wide = SimpleNamespace(num_attention_heads=16, num_key_value_heads=2, head_dim=512)
+            self.config = SimpleNamespace(
+                hidden_size=2816,
+                intermediate_size=2112,
+                vocab_size=262144,
+                layer_types=["sliding_attention"] * 5 + ["full_attention"],
+                per_layer_config=[sliding] * 5 + [wide],
+            )
+
+    layer_bytes, layer_input = estimate_layer_activation_bytes(_PerLayer(), 1, 1024)
+    assert layer_input == 1024 * 2816 * 2
+    assert 97.9e3 <= layer_bytes[0] / 1024 <= 1.05 * 97.9e3
+    assert 103e3 <= layer_bytes[5] / 1024 <= 1.25 * 103e3
 
 
 @pytest.mark.cpu
@@ -131,8 +165,7 @@ def test_guard_keeps_gc_uninstalled_until_vram_exceeds_threshold(monkeypatch):
             self._n = n
             self.device = fake_device
 
-        def numel(self):
-            return self._n
+            self.shape = (1, n)
 
     calls = {"mem": 0}
     state = {"free": 100 * GiB, "total": 141 * GiB}
