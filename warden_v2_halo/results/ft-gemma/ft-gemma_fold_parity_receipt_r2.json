@@ -1,0 +1,13 @@
+{
+  "modules_checked": 115,
+  "r1": 64,
+  "alpha1": 128,
+  "r2": 64,
+  "alpha2": 128,
+  "r_folded": 128,
+  "alpha_folded": 128,
+  "max_abs_diff_fp32": 9.313225746154785e-10,
+  "worst_module": "base_model.model.model.language_model.layers.26.self_attn.k_proj",
+  "tolerance": 1e-06,
+  "passed": true
+}

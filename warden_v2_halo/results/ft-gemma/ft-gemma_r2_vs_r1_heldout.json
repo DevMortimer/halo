@@ -1,0 +1,87 @@
+{
+  "n_paired_episodes": 450,
+  "baseline": {
+    "n_episodes": 450,
+    "passed": 354,
+    "chronoplan_guard_pass_rate": 0.7867,
+    "pass_rate_ci95": [
+      0.7465,
+      0.822
+    ],
+    "mean_reward": 0.9126,
+    "mean_completion_tokens": 51.0,
+    "median_verify_ms": 0.0509,
+    "total_api_errors": 0
+  },
+  "trained": {
+    "n_episodes": 450,
+    "passed": 359,
+    "chronoplan_guard_pass_rate": 0.7978,
+    "pass_rate_ci95": [
+      0.7582,
+      0.8323
+    ],
+    "mean_reward": 0.9189,
+    "mean_completion_tokens": 50.0,
+    "median_verify_ms": 0.046,
+    "total_api_errors": 0
+  },
+  "delta": {
+    "chronoplan_guard_pass_rate": 0.0111,
+    "mean_reward": 0.0063,
+    "mcnemar_exact_p": 0.542384011856484,
+    "contingency": {
+      "both_pass": 335,
+      "base_only": 19,
+      "trained_only": 24,
+      "both_fail": 72
+    }
+  },
+  "per_family": {
+    "heldout_diamond_lag_bottleneck": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.6778,
+      "trained_pass_rate": 0.7333,
+      "delta_pass_rate": 0.0556,
+      "base_mean_reward": 0.8583,
+      "trained_mean_reward": 0.8754,
+      "delta_mean_reward": 0.0171
+    },
+    "heldout_mutex_cooldown_cascade": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.9556,
+      "trained_pass_rate": 0.9444,
+      "delta_pass_rate": -0.0111,
+      "base_mean_reward": 0.9868,
+      "trained_mean_reward": 0.9911,
+      "delta_mean_reward": 0.0043
+    },
+    "heldout_pinned_maintenance_window": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.9,
+      "trained_pass_rate": 0.9222,
+      "delta_pass_rate": 0.0222,
+      "base_mean_reward": 0.9858,
+      "trained_mean_reward": 0.9892,
+      "delta_mean_reward": 0.0033
+    },
+    "heldout_thermal_throttle_dip": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.5333,
+      "trained_pass_rate": 0.5444,
+      "delta_pass_rate": 0.0111,
+      "base_mean_reward": 0.7857,
+      "trained_mean_reward": 0.7927,
+      "delta_mean_reward": 0.007
+    },
+    "heldout_tight_makespan_repack": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.8667,
+      "trained_pass_rate": 0.8444,
+      "delta_pass_rate": -0.0222,
+      "base_mean_reward": 0.9462,
+      "trained_mean_reward": 0.9461,
+      "delta_mean_reward": -0.0001
+    }
+  }
+}

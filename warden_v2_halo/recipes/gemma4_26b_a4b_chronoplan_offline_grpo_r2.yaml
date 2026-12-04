@@ -1,0 +1,54 @@
+model_name_or_path: checkpoints/ft-gemma-chronoplan-guard-sft-merged
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+moe_balancing: none
+expert_parallel_size: 1
+dataset:
+- warden_v2_halo/chronoplan_guard/offline_grpo_r2.jsonl
+test_size: 0.05
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.05
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+max_prompt_length: 1280
+max_completion_length: 512
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 4.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 4
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+remove_unused_columns: false
+dataloader_drop_last: true
+output_dir: checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora
+eval_strategy: 'no'
+eval_steps: 25
+save_strategy: steps
+save_steps: 35
+save_total_limit: 1
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 2
+max_steps: 35

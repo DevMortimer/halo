@@ -1,0 +1,43 @@
+{
+  "track": "ft-gemma-r2",
+  "suite": "chronoplan_guard",
+  "pipeline": "onpolicy_sft_rollouts_hard_mined",
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "rollout_adapter": "stage1_sft_lora",
+  "seed": 3003,
+  "n_tasks_sampled": 160,
+  "n_completions": 6,
+  "temperature": 0.8,
+  "max_tokens": 512,
+  "server_healthy_seconds": 400.2,
+  "sampling_seconds": 64.8,
+  "total_wall_seconds": 465.6,
+  "sampling_stats": {
+    "total_prompts": 160,
+    "total_sampled": 960,
+    "api_errors": 0,
+    "total_tokens": 47398
+  },
+  "dataset": {
+    "groups": 100,
+    "completions": 400,
+    "nondegenerate_groups": 100,
+    "degenerate_groups": 0,
+    "onpolicy_completions": 314,
+    "overlap_count": 0
+  },
+  "mining_tiers": {
+    "A_onpolicy_mixed": 77,
+    "B_onpolicy_allfail_gold": 23
+  },
+  "top_mined_fail_cats": {
+    "power_cap": 97,
+    "cpu_cap": 65,
+    "mutex_cooldown": 47,
+    "makespan": 22,
+    "precedence": 20,
+    "deadline": 7,
+    "blackout": 3,
+    "release": 1
+  }
+}

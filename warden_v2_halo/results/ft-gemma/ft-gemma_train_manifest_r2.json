@@ -1,0 +1,51 @@
+{
+  "track": "ft-gemma-r2",
+  "suite": "chronoplan_guard",
+  "pipeline": "onpolicy_r2_offline_grpo_fold",
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "reused_stage1_adapter": "stage1_sft_lora",
+  "grpo_recipe": "warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml",
+  "max_steps": 35,
+  "kl_beta": 0.05,
+  "learning_rate": 4e-06,
+  "dataset": {
+    "groups": 100,
+    "completions": 400,
+    "nondegenerate_groups": 100,
+    "degenerate_groups": 0,
+    "onpolicy_completions": 314,
+    "overlap_count": 0
+  },
+  "commands_executed": [
+    "halo run after-training/merge-peft-adapters -- --adapter_dir /tmp/gemma_cp_r2_train/out/checkpoints/stage1_sft_lora --output_dir /tmp/gemma_cp_r2_train/halo_src/checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming",
+    "halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml",
+    "/usr/bin/python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 /tmp/gemma_cp_r2_train/out/checkpoints/stage1_sft_lora --stage2 /tmp/gemma_cp_r2_train/out/checkpoints/stage2_grpo_r2_lora --output /tmp/gemma_cp_r2_train/out/checkpoints/folded_r128_r2_lora --verify-parity --parity-json /tmp/gemma_cp_r2_train/out/fold_parity_receipt_r2.json"
+  ],
+  "timings_seconds": {
+    "stage1_merge_seconds": 131.9,
+    "offline_grpo_r2_seconds": 206.1,
+    "fold_seconds": 5.6
+  },
+  "total_wall_seconds": 348.3,
+  "estimated_cost_usd": 0.4392,
+  "parity": {
+    "modules_checked": 115,
+    "r1": 64,
+    "alpha1": 128,
+    "r2": 64,
+    "alpha2": 128,
+    "r_folded": 128,
+    "alpha_folded": 128,
+    "max_abs_diff_fp32": 9.313225746154785e-10,
+    "worst_module": "base_model.model.model.language_model.layers.26.self_attn.k_proj",
+    "tolerance": 1e-06,
+    "passed": true
+  },
+  "saved_adapters": [
+    "folded_r128_r2_lora",
+    "stage1_sft_lora",
+    "stage2_grpo_r2_lora"
+  ],
+  "folded_size_mb": 175.35
+}

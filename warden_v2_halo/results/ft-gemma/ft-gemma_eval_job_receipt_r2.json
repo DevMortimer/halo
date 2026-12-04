@@ -1,0 +1,34 @@
+{
+  "track": "ft-gemma-r2",
+  "serve_command": "vllm serve google/gemma-4-26B-A4B-it --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 1 --lora-modules folded_r2=/tmp/gemma_cp_r2_eval/folded_r2 --chat-template /tmp/gemma_cp_r2_eval/halo_tpl/jinja-templates/gemma4/gemma4-reasoning-effort.jinja --moe-backend triton --reasoning-parser gemma4 --max-model-len 8192 --gpu-memory-utilization 0.88",
+  "adapter_used": "folded_r128_r2_lora",
+  "adapter_sha256_prefix": "bd182cb8274c7001",
+  "resume_base": true,
+  "reused_receipts": [
+    "ft-gemma_base_vllm_3seed.json",
+    "ft-gemma_fresh_base_3seed.json",
+    "ft-gemma_base_gsm8k_200.json",
+    "ft-gemma_trained_vllm_3seed.json",
+    "ft-gemma_fresh_trained_3seed.json"
+  ],
+  "arm_rc": {
+    "base_heldout": 0,
+    "base_fresh": 0,
+    "base_gsm8k": 0,
+    "r2_fresh": 0,
+    "r2_heldout": 0,
+    "r2_gsm8k": 0,
+    "ab_r2_vs_base_heldout": 0,
+    "ab_r2_vs_base_fresh": 0,
+    "ab_r2_vs_r1_heldout": 0,
+    "ab_r2_vs_r1_fresh": 0
+  },
+  "server_healthy_seconds": 378.2,
+  "served_models": [
+    "folded_r2",
+    "google/gemma-4-26B-A4B-it"
+  ],
+  "arms_seconds": 76.0,
+  "eval_wall_seconds": 456.5,
+  "estimated_cost_usd": 0.5757
+}

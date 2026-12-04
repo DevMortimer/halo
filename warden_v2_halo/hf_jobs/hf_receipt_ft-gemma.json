@@ -1,13 +1,29 @@
 {
   "track": "ft-gemma",
+  "round": 2,
   "suite": "chronoplan_guard",
   "base_model": "google/gemma-4-26B-A4B-it",
-  "train_job_id": "MODAL_TRAIN",
-  "eval_job_id": "MODAL_EVAL",
-  "train_wall_seconds": 1052.8,
-  "eval_wall_seconds": 644.9,
-  "estimated_cost_usd": 2.15,
-  "platform": "Modal",
-  "winner": "folded_final",
-  "modal_cost_usd": 2.15
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "selected_adapter": "folded_r128_r2_lora (r=128, lora_alpha=128, Stage-1 SFT + Round-2 on-policy hard-mined Offline GRPO)",
+  "hardware": "1x Modal H200 Functions",
+  "r2_modal_cost_usd": 1.62,
+  "total_cost_usd": 3.77,
+  "promotion_gate": "pareto",
+  "headline_results": {
+    "heldout_pass_rate_base": 0.4067,
+    "heldout_pass_rate_r1": 0.7867,
+    "heldout_pass_rate_r2": 0.7978,
+    "heldout_delta_vs_base": 0.3911,
+    "heldout_delta_vs_r1": 0.0111,
+    "heldout_mcnemar_p_vs_base": 1.7199363249134e-39,
+    "heldout_mcnemar_p_vs_r1": 0.542384011856484,
+    "fresh999_pass_rate_base": 0.1,
+    "fresh999_pass_rate_r1": 0.2444,
+    "fresh999_pass_rate_r2": 0.3,
+    "fresh999_mcnemar_p_vs_base": 0.0002771615982055664,
+    "fresh999_delta_vs_r1": 0.0556,
+    "fresh999_mcnemar_p_vs_r1": 0.0625,
+    "gsm8k_base": 0.97,
+    "gsm8k_r2": 0.97
+  }
 }
