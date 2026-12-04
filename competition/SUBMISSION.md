@@ -87,9 +87,12 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Platforms used
 
-- Modal (1x H200 Functions): train 1053 s and eval 655 s, about 2.15 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma.json`.
-- OpenRouter (`google/gemma-4-26b-a4b-it`) and Nebius Token Factory (`google/gemma-3-27b-it`) for offline rollout mining and cross-generation audit.
-- White Circle: the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the ChronoPlan-Guard rewards come from the exact in-repo verifier.
+
+| Platform | What we used it for |
+|---|---|
+| Modal (1x H200 Functions) | train 1053 s and eval 655 s, about 2.15 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma.json`. |
+| Nebius Token Factory & OpenRouter | OpenRouter (`google/gemma-4-26b-a4b-it`) and Nebius Token Factory (`google/gemma-3-27b-it`) for offline rollout mining and cross-generation audit. |
+| White Circle | the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the ChronoPlan-Guard rewards come from the exact in-repo verifier. |
 
 ## Acknowledgment
 
