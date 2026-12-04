@@ -107,6 +107,7 @@ class OfflineGRPOTrainer(
     # is scored by the shared reference sweep before training.
     PP_REFUSAL = None
     SUPPORTS_CP = True
+    SUPPORTS_SUB_BATCHING = True
     POLICY_GRADIENT_LOSS = True
     # Each micro-batch divides by its share of the step's denominator, so the parent's grad-accum division stands.
     LOSS_IS_OWN_MEAN = True
@@ -488,7 +489,8 @@ class OfflineGRPOTrainer(
             # On CUDA SDPA, only pack when per-document varlen SDPA is patched in; dense [1, 1, N, N] SDPA is O(B^2).
             if not mistral4_fused_mla_rope_enabled():
                 return False
-            from halo.model_loading.liger.fused_modules import _PATCHED_MARKER
+            # Inline: fused_modules imports fla, which a CPU host lacks.
+            from halo.model_loading.liger.fused_modules import _PATCHED_MARKER  # noqa: PLC0415
 
             return any(
                 getattr(type(m), _PATCHED_MARKER, None) == "mistral4_mla_rope"

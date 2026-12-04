@@ -206,3 +206,9 @@ def mistral4_fused_mla_rope_enabled() -> bool:
 def offline_grpo_pack_microbatch_enabled() -> bool:
     """Whether OfflineGRPOTrainer packs multi-row chunked scoring batches into one varlen forward."""
     return env_flag("HALO_OFFLINE_GRPO_PACK_MICROBATCH", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
