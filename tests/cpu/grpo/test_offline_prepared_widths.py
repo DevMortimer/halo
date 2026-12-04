@@ -1,8 +1,10 @@
 """Offline GRPO stashes CPU row spans and completion widths in _prepare_inputs so scoring avoids CUDA stream syncs."""
 
+from types import SimpleNamespace
+
 import pytest
 import torch
-from transformers import Trainer
+from transformers import Qwen3Config, Qwen3ForCausalLM, Trainer
 
 import halo.trainers.grpo.logprob_scoring as logprob_scoring
 from halo.trainers.grpo.logprob_scoring import (
@@ -54,9 +56,6 @@ def test_prepared_row_spans_and_widths_skip_host_sync(monkeypatch):
 
 @pytest.mark.cpu
 def test_fast_packed_per_token_logps_is_not_blocked_by_qwen3_class_tp_plan(monkeypatch):
-    from types import SimpleNamespace
-    from transformers import Qwen3Config, Qwen3ForCausalLM
-
     cfg = Qwen3Config(
         vocab_size=64,
         hidden_size=16,
