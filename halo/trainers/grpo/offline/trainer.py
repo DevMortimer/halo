@@ -15,6 +15,8 @@ step's denominator."""
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
+from itertools import accumulate
 from typing import Any, Union
 
 import datasets
@@ -49,6 +51,7 @@ from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.packed_sdpa import attach_document_bounds, ensure_per_document_sdpa
 from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
 from halo.models.introspection.context_window import is_bounded_length
 from halo.models.segment_markers import packing_isolation_is_measured, segment_markers_for
@@ -489,8 +492,8 @@ class OfflineGRPOTrainer(
         return selected_logps
 
     def _fast_packed_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
-        """Pack non-pad tokens through the backbone (when document-isolating) and score only real completion tokens
-        with zero-sync selective_log_softmax."""
+        """Pack non-pad tokens through the backbone (on a document-isolating backend, or per-document SDPA) and score
+        only real completion tokens with zero-sync selective_log_softmax."""
         if (
             not input_ids.is_cuda
             or logits_to_keep <= 0
@@ -515,14 +518,20 @@ class OfflineGRPOTrainer(
             return None
         batch_size = input_ids.size(0)
         cfg = getattr(unwrapped, "config", None)
-        can_pack = packing_isolation_is_measured(cfg) and (
-            batch_size == 1 or is_document_isolating_attn_implementation(effective_attn_implementation(cfg))
-        )
+        attn = effective_attn_implementation(cfg)
+        measured = packing_isolation_is_measured(cfg)
+        per_document = measured and batch_size > 1 and ensure_per_document_sdpa(cfg, attn)
+        can_pack = measured and (batch_size == 1 or per_document or is_document_isolating_attn_implementation(attn))
         if can_pack:
             spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
             widths = [max(n_comp, 1) for n_comp in n_comps]
             if batch_size > 1:
-                rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped.config))
+                markers = segment_markers_for(unwrapped.config)
+                rows = build_packed_rows(
+                    input_ids, spans, widths, replace(markers, cu_seq_lens=True) if per_document else markers
+                )
+                if per_document:
+                    attach_document_bounds(rows.kwargs["cu_seq_lens_q"], (0, *accumulate(hi - lo for lo, hi in spans)))
                 hidden = self._packed_hidden_state(unwrapped, rows)
                 completion_ids = input_ids[:, -logits_to_keep:]
                 targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
