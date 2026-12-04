@@ -34,8 +34,9 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
    UTF-8 buffers zero-copy into the verified BPE encoder, avoids redundant per-row Python object creation, stamps
    fingerprinted cache keys covering tokenizer content hash, `text_field`, EOS handling, `max_length`, and row count,
    and stores token IDs as Arrow `int32` lists.
-5. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Vectorizes BFD bin packing directly
-   on PyArrow list columns (`_fast_pack_bfd`) and skips redundant map overhead when already materialized in Arrow.
+5. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Packs BFD bins directly on
+   PyArrow list columns through the native packer (`pack_bfd_native`, TRL's stock packer as the fallback) and skips
+   redundant map overhead when already materialized in Arrow.
 6. **Hastega v3: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
    `ctypes` loader, switched by `HALO_FAST_TEXT_NATIVE` (documented in `agent-docs/reference/configuration-reference.md`),
    wired in through `halo/data/preprocessed/tokenization.py`, `prepare_dataset_tool.py`, `preparation.py` and
@@ -91,7 +92,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   (`DataCollatorWithPacking`, `DataCollatorForLanguageModelingWithVarlen`, `DataCollatorForCompletionOnlyLM`, and
   `FixedShapeCollator`) read standard Python `list[int]` rows from `datasets.load_from_disk` (and `with_format("torch")`
   also promotes to `torch.int64`) and emit `torch.long` tensors with bit-exact token IDs.
-- **Host RAM residency during Arrow BFD packing:** `_fast_pack_bfd` operates directly on the split's Arrow table in
+- **Host RAM residency during Arrow BFD packing:** `pack_bfd_native` operates directly on the split's Arrow table in
   host RAM and reconstructs packed `ListArray` offsets in one pass rather than streaming through multi-worker Python
   pickle IPC. Very large corpora should be processed in shards that fit comfortably in host RAM.
 - **Shared-host benchmark environment (`loadavg`):** Official 3-repeat `compare.py` sweeps ran on Hugging Face Jobs

@@ -61,6 +61,36 @@ bool snappy_uncompress(const uint8_t* src, size_t src_len, uint8_t* dst, size_t 
     }
     if (uncomp_len != expected_len) return false; uint8_t* out = dst;
     uint8_t* out_end = dst + expected_len;
+    // Fast loop: 16-byte chunk copies overrun a literal or match by up to 15 bytes, so it runs only with 80 bytes of
+    // output and 72 of input left (an op moves at most 64); the checked loop below finishes the tail.
+    while (end - p >= 72 && out_end - out >= 80) {
+        const uint8_t tag = *p;
+        if ((tag & 3) == 0) {
+            size_t len = (tag >> 2) + 1;
+            ++p;
+            if (len <= 60) {
+                for (size_t i = 0; i < len; i += 16) std::memcpy(out + i, p + i, 16);
+            } else {
+                const size_t extra = len - 60;
+                len = (rd_le32(p) & (0xFFFFFFFFu >> (32 - 8 * extra))) + static_cast<size_t>(1);
+                p += extra;
+                if (len > static_cast<size_t>(end - p) || len > static_cast<size_t>(out_end - out)) return false;
+                std::memcpy(out, p, len);
+            }
+            p += len; out += len;
+        } else {
+            size_t len, off;
+            if ((tag & 3) == 1) { len = ((tag >> 2) & 7) + 4; off = (static_cast<size_t>(tag & 0xE0) << 3) | p[1]; p += 2; }
+            else if ((tag & 3) == 2) { len = (tag >> 2) + 1; off = rd_le16(p + 1); p += 3; }
+            else { len = (tag >> 2) + 1; off = rd_le32(p + 1); p += 5; }
+            if (off == 0 || off > static_cast<size_t>(out - dst)) return false;
+            const uint8_t* src = out - off;
+            if (off >= 16) for (size_t i = 0; i < len; i += 16) std::memcpy(out + i, src + i, 16);
+            else if (off >= 8) for (size_t i = 0; i < len; i += 8) std::memcpy(out + i, src + i, 8);
+            else for (size_t i = 0; i < len; ++i) out[i] = src[i];
+            out += len;
+        }
+    }
     while (p < end) {
         uint8_t tag = *p++; uint32_t kind = tag & 3;
         if (kind == 0) {
@@ -904,8 +934,9 @@ inline int parse_byte_fallback_tok(const uint8_t* s, size_t len) {
 }
 // vstate: 0 unchecked, 1 the merge walk of this token's own bytes yields this token alone, 2 it does not.
 struct VocabSlot { uint64_t hash; uint32_t off; uint16_t len; uint32_t id; uint8_t vstate = 0; };
-struct PairSlot { std::atomic<uint64_t> key; uint64_t val; };
 struct AddedTok { std::string content; uint32_t id; };
+struct alignas(32) MemoSlot { std::atomic<uint64_t> tag; uint64_t w0, w1, res; };
+static constexpr size_t MEMO_BITS = 20, MEMO_SLOTS = 1u << MEMO_BITS, MEMO_PROBES = 4;
 struct BpeEngine {
     int32_t regex_mode = -1;
     bool needs_nfc = false;
@@ -921,16 +952,17 @@ struct BpeEngine {
     std::vector<uint8_t> vocab_arena;
     std::vector<VocabSlot> vocab_slots;
     uint64_t vocab_mask = 0;
-    PairSlot* pair_slots = nullptr;
+    std::atomic<uint64_t>* pair_slots = nullptr; // rank << 40 | left id << 20 | right id: 8 bytes per merge rule
     uint64_t pair_mask = 0;
-    size_t pair_cap = 0;
+    std::vector<uint32_t> merged_by_rank;
+    MemoSlot* memo = nullptr; int memo_mmap = 0;
     std::vector<AddedTok> added;
     uint8_t added_first[256] = {0};
     uint64_t added_bloom2[1024] = {0};
     std::vector<uint32_t> added_by_first[256];
     uint8_t distinct_first_bytes[4] = {0};
     int num_distinct_first = 0;
-    ~BpeEngine() { delete[] pair_slots; }
+    ~BpeEngine() { delete[] pair_slots; halo_free_huge(memo, sizeof(MemoSlot) * MEMO_SLOTS, memo_mmap); }
     inline VocabSlot* find_vocab_slot(const uint8_t* ptr, size_t len) const {
         if (len > 65535) return nullptr;
         uint64_t h = hash_bytes(ptr, len);
@@ -947,40 +979,29 @@ struct BpeEngine {
         const VocabSlot* s = find_vocab_slot(ptr, len);
         return s ? s->id : UINT32_MAX;
     }
+    static constexpr uint64_t kPairKeyMask = (1ULL << 40) - 1;
+    static inline uint64_t pair_key(uint32_t a, uint32_t b) { return (static_cast<uint64_t>(a) << 20) | b; }
     inline void prefetch_pair(uint32_t a, uint32_t b) const {
-        uint64_t key = (static_cast<uint64_t>(a) << 32) | static_cast<uint64_t>(b);
-        __builtin_prefetch(&pair_slots[hash_u64(key) & pair_mask], 0, 1);
+        __builtin_prefetch(&pair_slots[hash_u64(pair_key(a, b)) & pair_mask], 0, 1);
     }
-    inline bool lookup_pair(uint32_t a, uint32_t b, uint32_t& out_rank, uint32_t& out_merged) const {
-        uint64_t key = (static_cast<uint64_t>(a) << 32) | static_cast<uint64_t>(b);
-        uint64_t idx = hash_u64(key) & pair_mask;
-        while (true) {
-            uint64_t k = pair_slots[idx].key.load(std::memory_order_relaxed);
-            if (k == UINT64_MAX) return false;
-            if (k == key) {
-                uint64_t v = pair_slots[idx].val;
-                out_rank = static_cast<uint32_t>(v >> 32);
-                out_merged = static_cast<uint32_t>(v & 0xFFFFFFFFu);
-                return true;
-            }
-            idx = (idx + 1) & pair_mask;
+    inline bool lookup_pair(uint32_t a, uint32_t b, uint32_t& rank) const {
+        uint64_t key = pair_key(a, b);
+        for (uint64_t idx = hash_u64(key) & pair_mask;; idx = (idx + 1) & pair_mask) {
+            uint64_t v = pair_slots[idx].load(std::memory_order_relaxed);
+            if (v == UINT64_MAX) return false;
+            if ((v & kPairKeyMask) == key) { rank = static_cast<uint32_t>(v >> 40); return true; }
         }
     }
-    inline void insert_pair_atomic(uint32_t a, uint32_t b, uint32_t rank, uint32_t merged) {
-        uint64_t key = (static_cast<uint64_t>(a) << 32) | static_cast<uint64_t>(b);
-        uint64_t val = (static_cast<uint64_t>(rank) << 32) | static_cast<uint64_t>(merged);
-        uint64_t idx = hash_u64(key) & pair_mask;
-        while (true) {
-            uint64_t expected = UINT64_MAX;
-            if (pair_slots[idx].key.compare_exchange_weak(expected, key, std::memory_order_relaxed)) {
-                pair_slots[idx].val = val;
-                return;
+    inline void insert_pair_atomic(uint32_t a, uint32_t b, uint32_t rank) {
+        uint64_t key = pair_key(a, b), val = (static_cast<uint64_t>(rank) << 40) | key;
+        for (uint64_t idx = hash_u64(key) & pair_mask;; idx = (idx + 1) & pair_mask) {
+            uint64_t cur = pair_slots[idx].load(std::memory_order_relaxed);
+            while (true) {
+                if (cur == UINT64_MAX) { if (pair_slots[idx].compare_exchange_weak(cur, val, std::memory_order_relaxed)) return; continue; }
+                if ((cur & kPairKeyMask) != key) break;
+                if (rank >= (cur >> 40)) return;
+                if (pair_slots[idx].compare_exchange_weak(cur, val, std::memory_order_relaxed)) return;
             }
-            if (expected == key) {
-                if (rank < static_cast<uint32_t>(pair_slots[idx].val >> 32)) pair_slots[idx].val = val;
-                return;
-            }
-            idx = (idx + 1) & pair_mask;
         }
     }
 };
@@ -1060,7 +1081,8 @@ void merges_parse_worker(int tid, int, void* vctx) {
                 tab.clear(); tab.insert(tab.end(), ta.begin(), ta.end()); tab.insert(tab.end(), tb.begin(), tb.end());
                 uint32_t idm = eng->lookup_vocab(tab.data(), tab.size());
                 if (idm != UINT32_MAX) {
-                    eng->insert_pair_atomic(ida, idb, rank, idm);
+                    eng->merged_by_rank[rank] = idm;
+                    eng->insert_pair_atomic(ida, idb, rank);
                     if (eng->is_metaspace) {
                         bool b_starts_meta = tb.size() >= 3 && tb[0] == 0xE2u && tb[1] == 0x96u && tb[2] == 0x81u;
                         bool a_ends_meta = ta.size() >= 3 && ta[ta.size() - 3] == 0xE2u && ta[ta.size() - 2] == 0x96u && ta[ta.size() - 1] == 0x81u;
@@ -1345,7 +1367,7 @@ static_assert(sizeof(MedSlot) == 64, "MedSlot must be 64 bytes");
 static constexpr size_t MED_CACHE_SIZE = 1024; // 64 KiB
 static constexpr size_t MED_CACHE_MASK = MED_CACHE_SIZE - 1;
 struct LongHeapItem {
-    uint32_t rank; int32_t pos; uint32_t merged;
+    uint32_t rank; int32_t pos;
     bool operator>(const LongHeapItem& o) const { return (rank != o.rank) ? (rank > o.rank) : (pos > o.pos); }
 };
 struct ThreadCaches {
@@ -1465,33 +1487,24 @@ inline int init_metaspace_syms(const BpeEngine& eng, const uint8_t* ptr, size_t 
     }
     return n;
 }
-inline int bpe_merge_inline(const BpeEngine& eng, uint32_t* syms, uint32_t* pr, uint32_t* pm, int n) {
+inline int bpe_merge_inline(const BpeEngine& eng, uint32_t* syms, uint32_t* pr, int n) {
     if (n <= 1) return n;
     for (int i = 0; i + 1 < n; ++i) eng.prefetch_pair(syms[i], syms[i + 1]);
-    for (int i = 0; i + 1 < n; ++i) {
-        uint32_t r, m;
-        if (eng.lookup_pair(syms[i], syms[i + 1], r, m)) { pr[i] = r; pm[i] = m; } else pr[i] = UINT32_MAX;
-    }
+    for (int i = 0; i + 1 < n; ++i) if (!eng.lookup_pair(syms[i], syms[i + 1], pr[i])) pr[i] = UINT32_MAX;
     while (n > 1) {
         uint32_t best_rank = UINT32_MAX;
         int best_pos = -1;
         for (int i = 0; i + 1 < n; ++i) if (pr[i] < best_rank) { best_rank = pr[i]; best_pos = i; }
         if (best_pos < 0) break;
-        uint32_t merged = pm[best_pos];
+        uint32_t merged = eng.merged_by_rank[best_rank];
         if (best_pos > 0) eng.prefetch_pair(syms[best_pos - 1], merged);
         if (best_pos + 2 < n) eng.prefetch_pair(merged, syms[best_pos + 2]);
         syms[best_pos] = merged;
         --n;
         for (int i = best_pos + 1; i < n; ++i) syms[i] = syms[i + 1];
-        for (int i = best_pos + 1; i + 1 < n; ++i) { pr[i] = pr[i + 1]; pm[i] = pm[i + 1]; }
-        if (best_pos > 0) {
-            uint32_t r, m;
-            if (eng.lookup_pair(syms[best_pos - 1], merged, r, m)) { pr[best_pos - 1] = r; pm[best_pos - 1] = m; } else pr[best_pos - 1] = UINT32_MAX;
-        }
-        if (best_pos + 1 < n) {
-            uint32_t r, m;
-            if (eng.lookup_pair(merged, syms[best_pos + 1], r, m)) { pr[best_pos] = r; pm[best_pos] = m; } else pr[best_pos] = UINT32_MAX;
-        }
+        for (int i = best_pos + 1; i + 1 < n; ++i) pr[i] = pr[i + 1];
+        if (best_pos > 0 && !eng.lookup_pair(syms[best_pos - 1], merged, pr[best_pos - 1])) pr[best_pos - 1] = UINT32_MAX;
+        if (best_pos + 1 < n && !eng.lookup_pair(merged, syms[best_pos + 1], pr[best_pos])) pr[best_pos] = UINT32_MAX;
     }
     return n;
 }
@@ -1505,13 +1518,64 @@ inline uint32_t single_token(const BpeEngine& eng, const uint8_t* ptr, size_t le
     if (!slot || len > 64) return UINT32_MAX;
     uint8_t st = __atomic_load_n(&slot->vstate, __ATOMIC_RELAXED);
     if (st == 0) {
-        uint32_t syms[64], pr[64], pm[64];
+        uint32_t syms[64], pr[64];
         for (size_t i = 0; i < len; ++i) syms[i] = eng.byte_token_id[ptr[i]];
-        int n = bpe_merge_inline(eng, syms, pr, pm, static_cast<int>(len));
+        int n = bpe_merge_inline(eng, syms, pr, static_cast<int>(len));
         st = (n == 1 && syms[0] == slot->id) ? 1 : 2;
         __atomic_store_n(&slot->vstate, st, __ATOMIC_RELAXED);
     }
     return st == 1 ? slot->id : UINT32_MAX;
+}
+// Shared across threads: a word of 2..16 bytes that missed a thread cache is merged once per process, not once per
+// thread (3-4x fewer merge walks on 100k FineWeb rows). A slot is claimed (tag 1), filled, then published with its
+// tag, so a reader only ever sees a complete entry; the result is a pure function of the word, so races never change output.
+inline uint64_t memo_index(uint64_t w0, uint64_t w1, size_t len) {
+    return ((w0 ^ (w1 * 0x9E3779B97F4A7C15ULL) ^ (len << 56)) * 0xBF58476D1CE4E5B9ULL) >> (64 - MEMO_BITS);
+}
+inline bool memo_find(const BpeEngine& eng, uint64_t w0, uint64_t w1, size_t len, uint64_t& res) {
+    if (!eng.memo) return false;
+    const uint64_t i = memo_index(w0, w1, len);
+    for (uint64_t k = 0; k < MEMO_PROBES; ++k) {
+        const MemoSlot& m = eng.memo[(i + k) & (MEMO_SLOTS - 1)];
+        uint64_t t = m.tag.load(std::memory_order_acquire);
+        if (t == 0) return false;
+        if (t == (0x100u | len) && m.w0 == w0 && m.w1 == w1) { res = m.res; return true; }
+    }
+    return false;
+}
+inline void memo_put(const BpeEngine& eng, uint64_t w0, uint64_t w1, size_t len, uint64_t res) {
+    if (!eng.memo) return;
+    const uint64_t i = memo_index(w0, w1, len);
+    for (uint64_t k = 0; k < MEMO_PROBES; ++k) {
+        MemoSlot& m = eng.memo[(i + k) & (MEMO_SLOTS - 1)];
+        uint64_t t = m.tag.load(std::memory_order_acquire);
+        if (t == 0 && m.tag.compare_exchange_strong(t, 1, std::memory_order_acquire)) {
+            m.w0 = w0; m.w1 = w1; m.res = res;
+            m.tag.store(0x100u | len, std::memory_order_release);
+            return;
+        }
+        if (t == (0x100u | len) && m.w0 == w0 && m.w1 == w1) return;
+    }
+}
+// Tokens of a 2..16 byte piece that missed the thread cache: shared memo, else a single vocabulary token, else the merge walk.
+inline int resolve_short(const BpeEngine& eng, const uint8_t* ptr, size_t len, uint64_t w0, uint64_t w1, uint32_t* syms) {
+    uint64_t res;
+    if (memo_find(eng, w0, w1, len, res)) {
+        int n = static_cast<int>(res >> 60);
+        for (int i = 0; i < n; ++i) syms[i] = static_cast<uint32_t>((res >> (20 * i)) & 0xFFFFFu);
+        return n;
+    }
+    int n = 1;
+    uint32_t vid = single_token(eng, ptr, len);
+    if (vid != UINT32_MAX) syms[0] = vid;
+    else {
+        uint32_t pr[16];
+        n = eng.is_metaspace ? init_metaspace_syms(eng, ptr, len, syms) : static_cast<int>(len);
+        if (!eng.is_metaspace) for (int i = 0; i < n; ++i) syms[i] = eng.byte_token_id[ptr[i]];
+        n = bpe_merge_inline(eng, syms, pr, n);
+    }
+    if (n <= 3) memo_put(eng, w0, w1, len, static_cast<uint64_t>(syms[0]) | (n > 1 ? static_cast<uint64_t>(syms[1]) << 20 : 0) | (n > 2 ? static_cast<uint64_t>(syms[2]) << 40 : 0) | (static_cast<uint64_t>(n) << 60));
+    return n;
 }
 // Direct pointer-writing BPE encoder (zero std::vector::push_back overhead!).
 // Caller guarantees out has at least len + 16 tokens of slack (SlabArena::ensure_space).
@@ -1532,80 +1596,48 @@ inline void bpe_encode_piece_direct(
         *out++ = static_cast<int32_t>(id);
         return;
     }
-    if (len <= 8) {
-        uint64_t w = load_le_small_fast(ptr, len, safe8);
-        SmallSlot& sl = tc.small[small_index(w, len)];
-        uint64_t pk = sl.packed;
-        if (sl.w == w && ((pk >> 59) & 0xFu) == len) {
-            out[0] = static_cast<int32_t>(pk & 0x7FFFFu);
-            out[1] = static_cast<int32_t>((pk >> 19) & 0x7FFFFu);
-            out[2] = static_cast<int32_t>((pk >> 38) & 0x7FFFFu);
-            out += (pk >> 57) & 3u;
-            return;
-        }
-        {
-            uint32_t vid = single_token(eng, ptr, len);
-            if (vid != UINT32_MAX) {
-                if (vid < SMALL_TOK_LIMIT) {
-                    sl.w = w;
-                    sl.packed = static_cast<uint64_t>(vid) | (1ULL << 57) | (static_cast<uint64_t>(len) << 59);
-                }
-                *out++ = static_cast<int32_t>(vid);
+    if (len <= 16) {
+        const bool small = len <= 8;
+        const uint64_t w0 = small ? load_le_small_fast(ptr, len, safe8) : rd_le64(ptr);
+        const uint64_t w1 = small ? 0 : rd_le64(ptr + len - 8);
+        SmallSlot* sl = small ? &tc.small[small_index(w0, len)] : nullptr;
+        Med16Slot* s = small ? nullptr : &tc.med16[med16_index(w0, w1, len)];
+        if (small) {
+            uint64_t pk = sl->packed;
+            if (sl->w == w0 && ((pk >> 59) & 0xFu) == len) {
+                out[0] = static_cast<int32_t>(pk & 0x7FFFFu);
+                out[1] = static_cast<int32_t>((pk >> 19) & 0x7FFFFu);
+                out[2] = static_cast<int32_t>((pk >> 38) & 0x7FFFFu);
+                out += (pk >> 57) & 3u;
                 return;
             }
-        }
-        uint32_t syms[8], pr[8], pm[8];
-        int n = eng.is_metaspace ? init_metaspace_syms(eng, ptr, len, syms) : static_cast<int>(len);
-        if (!eng.is_metaspace) for (int i = 0; i < n; ++i) syms[i] = eng.byte_token_id[ptr[i]];
-        n = bpe_merge_inline(eng, syms, pr, pm, n);
-        if (n >= 1 && n <= 3 && syms[0] < SMALL_TOK_LIMIT
-            && (n < 2 || syms[1] < SMALL_TOK_LIMIT) && (n < 3 || syms[2] < SMALL_TOK_LIMIT)) {
-            sl.w = w;
-            uint64_t t1 = (n >= 2) ? static_cast<uint64_t>(syms[1]) : 0ULL;
-            uint64_t t2 = (n == 3) ? static_cast<uint64_t>(syms[2]) : 0ULL;
-            sl.packed = static_cast<uint64_t>(syms[0]) | (t1 << 19) | (t2 << 38)
-                | (static_cast<uint64_t>(n) << 57) | (static_cast<uint64_t>(len) << 59);
-        }
-        for (int i = 0; i < n; ++i) *out++ = static_cast<int32_t>(syms[i]);
-        return;
-    }
-    if (len <= 16) {
-        uint64_t w0 = rd_le64(ptr);
-        uint64_t w1 = rd_le64(ptr + len - 8);
-        Med16Slot& s = tc.med16[med16_index(w0, w1, len)];
-        if (s.w0 == w0 && s.w1 == w1 && s.blen == static_cast<uint8_t>(len)) {
-            uint64_t pk = s.packed;
+        } else if (s->w0 == w0 && s->w1 == w1 && s->blen == static_cast<uint8_t>(len)) {
+            uint64_t pk = s->packed;
             out[0] = static_cast<int32_t>(pk & 0x1FFFFFu);
             out[1] = static_cast<int32_t>((pk >> 21) & 0x1FFFFFu);
             out[2] = static_cast<int32_t>((pk >> 42) & 0x1FFFFFu);
-            out[3] = static_cast<int32_t>(s.t3);
-            out += s.ntoks;
+            out[3] = static_cast<int32_t>(s->t3);
+            out += s->ntoks;
             return;
         }
-        {
-            uint32_t vid = single_token(eng, ptr, len);
-            if (vid != UINT32_MAX) {
-                if (vid < MED16_TOK_LIMIT) {
-                    s.w0 = w0; s.w1 = w1; s.packed = static_cast<uint64_t>(vid);
-                    s.t3 = 0; s.blen = static_cast<uint8_t>(len); s.ntoks = 1;
-                }
-                *out++ = static_cast<int32_t>(vid);
-                return;
+        uint32_t syms[16];
+        const int n = resolve_short(eng, ptr, len, w0, w1, syms);
+        if (small) {
+            if (n <= 3 && syms[0] < SMALL_TOK_LIMIT && (n < 2 || syms[1] < SMALL_TOK_LIMIT) && (n < 3 || syms[2] < SMALL_TOK_LIMIT)) {
+                sl->w = w0;
+                uint64_t t1 = (n >= 2) ? static_cast<uint64_t>(syms[1]) : 0ULL;
+                uint64_t t2 = (n == 3) ? static_cast<uint64_t>(syms[2]) : 0ULL;
+                sl->packed = static_cast<uint64_t>(syms[0]) | (t1 << 19) | (t2 << 38)
+                    | (static_cast<uint64_t>(n) << 57) | (static_cast<uint64_t>(len) << 59);
             }
-        }
-        uint32_t syms[16], pr[16], pm[16];
-        int n = eng.is_metaspace ? init_metaspace_syms(eng, ptr, len, syms) : static_cast<int>(len);
-        if (!eng.is_metaspace) for (int i = 0; i < n; ++i) syms[i] = eng.byte_token_id[ptr[i]];
-        n = bpe_merge_inline(eng, syms, pr, pm, n);
-        if (n >= 1 && n <= 4 && syms[0] < MED16_TOK_LIMIT
-            && (n < 2 || syms[1] < MED16_TOK_LIMIT) && (n < 3 || syms[2] < MED16_TOK_LIMIT)) {
-            s.w0 = w0; s.w1 = w1;
+        } else if (n <= 4 && syms[0] < MED16_TOK_LIMIT && (n < 2 || syms[1] < MED16_TOK_LIMIT) && (n < 3 || syms[2] < MED16_TOK_LIMIT)) {
+            s->w0 = w0; s->w1 = w1;
             uint64_t t1 = (n >= 2) ? static_cast<uint64_t>(syms[1]) : 0ULL;
             uint64_t t2 = (n >= 3) ? static_cast<uint64_t>(syms[2]) : 0ULL;
-            s.packed = static_cast<uint64_t>(syms[0]) | (t1 << 21) | (t2 << 42);
-            s.t3 = (n == 4) ? syms[3] : 0u;
-            s.blen = static_cast<uint8_t>(len);
-            s.ntoks = static_cast<uint8_t>(n);
+            s->packed = static_cast<uint64_t>(syms[0]) | (t1 << 21) | (t2 << 42);
+            s->t3 = (n == 4) ? syms[3] : 0u;
+            s->blen = static_cast<uint8_t>(len);
+            s->ntoks = static_cast<uint8_t>(n);
         }
         for (int i = 0; i < n; ++i) *out++ = static_cast<int32_t>(syms[i]);
         return;
@@ -1636,10 +1668,10 @@ inline void bpe_encode_piece_direct(
         }
     }
     if (len <= 64) {
-        uint32_t syms[64], pr[64], pm[64];
+        uint32_t syms[64], pr[64];
         int n = eng.is_metaspace ? init_metaspace_syms(eng, ptr, len, syms) : static_cast<int>(len);
         if (!eng.is_metaspace) for (int i = 0; i < n; ++i) syms[i] = eng.byte_token_id[ptr[i]];
-        n = bpe_merge_inline(eng, syms, pr, pm, n);
+        n = bpe_merge_inline(eng, syms, pr, n);
         if (mslot && n >= 1 && n <= 4) {
             mslot->hash = h; mslot->blen = static_cast<uint8_t>(len); mslot->ntoks = static_cast<uint8_t>(n);
             for (int i = 0; i < n; ++i) mslot->toks[i] = syms[i];
@@ -1670,8 +1702,8 @@ inline void bpe_encode_piece_direct(
     heap.clear();
     auto cmp = std::greater<LongHeapItem>{};
     for (size_t i = 0; i + 1 < n; ++i) {
-        uint32_t r, m;
-        if (eng.lookup_pair(sym[i], sym[i + 1], r, m)) heap.push_back({r, static_cast<int32_t>(i), m});
+        uint32_t r;
+        if (eng.lookup_pair(sym[i], sym[i + 1], r)) heap.push_back({r, static_cast<int32_t>(i)});
     }
     std::make_heap(heap.begin(), heap.end(), cmp);
     while (!heap.empty()) {
@@ -1682,17 +1714,17 @@ inline void bpe_encode_piece_direct(
         if (sym[p] == UINT32_MAX) continue;
         int32_t q = next[p];
         if (q < 0 || sym[q] == UINT32_MAX) continue;
-        uint32_t r, m;
-        if (!eng.lookup_pair(sym[p], sym[q], r, m) || r != top.rank) continue;
-        sym[p] = m; sym[q] = UINT32_MAX;
+        uint32_t r;
+        if (!eng.lookup_pair(sym[p], sym[q], r) || r != top.rank) continue;
+        sym[p] = eng.merged_by_rank[r]; sym[q] = UINT32_MAX;
         int32_t nq = next[q]; next[p] = nq;
         if (nq >= 0) prev[nq] = p;
         int32_t pp = prev[p];
-        if (pp >= 0 && eng.lookup_pair(sym[pp], sym[p], r, m)) {
-            heap.push_back({r, pp, m}); std::push_heap(heap.begin(), heap.end(), cmp);
+        if (pp >= 0 && eng.lookup_pair(sym[pp], sym[p], r)) {
+            heap.push_back({r, pp}); std::push_heap(heap.begin(), heap.end(), cmp);
         }
-        if (nq >= 0 && eng.lookup_pair(sym[p], sym[nq], r, m)) {
-            heap.push_back({r, p, m}); std::push_heap(heap.begin(), heap.end(), cmp);
+        if (nq >= 0 && eng.lookup_pair(sym[p], sym[nq], r)) {
+            heap.push_back({r, p}); std::push_heap(heap.begin(), heap.end(), cmp);
         }
     }
     for (int32_t i = 0; i >= 0; i = next[i]) *out++ = static_cast<int32_t>(sym[i]);
@@ -1727,55 +1759,44 @@ inline void encode_segment(const BpeEngine& eng, const uint8_t* p, const uint8_t
     const int32_t mode = eng.regex_mode;
     encode_pieces(eng, p, end, tc, out, [&](const uint8_t* q) { return next_pretok_end(q, end, mode); });
 }
-inline bool has_nfc_unsafe(const uint8_t* p, const uint8_t* end) {
+inline const uint8_t* skip_ascii(const uint8_t* p, const uint8_t* end) {
 #ifdef __AVX2__
-    while (end - p >= 64) {
-        __m256i x0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        __m256i x1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + 32));
-        if (!_mm256_movemask_epi8(_mm256_or_si256(x0, x1))) { p += 64; continue; }
-        uint32_t m0 = static_cast<uint32_t>(_mm256_movemask_epi8(x0));
-        p += m0 ? __builtin_ctz(m0) : (32u + static_cast<uint32_t>(__builtin_ctz(static_cast<uint32_t>(_mm256_movemask_epi8(x1)))));
-        uint32_t cp = 0; int st = decode_utf8(p, end, cp);
-        if (uni_info(cp) & 8u) return true;
-        p += st;
-    }
     while (end - p >= 32) {
-        __m256i x = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        uint32_t m = static_cast<uint32_t>(_mm256_movemask_epi8(x));
-        if (!m) { p += 32; continue; }
-        p += __builtin_ctz(m);
-        uint32_t cp = 0; int st = decode_utf8(p, end, cp);
-        if (uni_info(cp) & 8u) return true;
-        p += st;
+        uint32_t m = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p))));
+        if (m) return p + __builtin_ctz(m);
+        p += 32;
     }
 #elif defined(__ARM_NEON)
-    const uint8x16_t v_hi = vdupq_n_u8(0x80u);
     while (end - p >= 16) {
-        uint8x16_t x = vld1q_u8(p);
-        uint64x2_t lanes = vreinterpretq_u64_u8(vandq_u8(x, v_hi));
-        uint64_t lo = vgetq_lane_u64(lanes, 0), hi = vgetq_lane_u64(lanes, 1);
-        if ((lo | hi) == 0) { p += 16; continue; }
-        p += lo ? (__builtin_ctzll(lo) >> 3) : (8 + (__builtin_ctzll(hi) >> 3));
-        uint32_t cp = 0; int st = decode_utf8(p, end, cp);
-        if (uni_info(cp) & 8u) return true;
-        p += st;
+        uint64x2_t l = vreinterpretq_u64_u8(vandq_u8(vld1q_u8(p), vdupq_n_u8(0x80u)));
+        uint64_t lo = vgetq_lane_u64(l, 0), hi = vgetq_lane_u64(l, 1);
+        if (lo | hi) return p + (lo ? (__builtin_ctzll(lo) >> 3) : (8 + (__builtin_ctzll(hi) >> 3)));
+        p += 16;
     }
 #endif
-    while (end - p >= 8) {
-        if ((rd_le64(p) & 0x8080808080808080ULL) == 0) { p += 8; continue; }
-        while (p < end && *p < 0x80u) ++p;
-        if (p >= end) return false;
-        uint32_t cp = 0; int st = decode_utf8(p, end, cp);
-        if (uni_info(cp) & 8u) return true;
+    while (p < end && *p < 0x80u) ++p;
+    return p;
+}
+// Appends (row, from, to) byte windows covering every NFC-unsafe character of a row plus one character each side, the
+// span in which NFC composition and reordering can act, so only those windows need the exact normalization check.
+inline void nfc_windows(const uint8_t* row, const uint8_t* end, int64_t row_id, std::vector<int64_t>& out) {
+    int64_t from = -1, to = 0;
+    for (const uint8_t* p = skip_ascii(row, end); p < end; p = skip_ascii(p, end)) {
+        uint32_t cp = 0; const int st = decode_utf8(p, end, cp);
+        if (uni_info(cp) & 8u) {
+            const uint8_t* a = p;
+            if (a > row) { --a; while (a > row && (*a & 0xC0u) == 0x80u) --a; }
+            const uint8_t* b = p + st; uint32_t c2 = 0;
+            if (b < end) b += decode_utf8(b, end, c2);
+            if (from >= 0 && a - row <= to) to = b - row;
+            else {
+                if (from >= 0) { out.push_back(row_id); out.push_back(from); out.push_back(to); }
+                from = a - row; to = b - row;
+            }
+        }
         p += st;
     }
-    while (p < end) {
-        if (*p < 0x80u) { ++p; continue; }
-        uint32_t cp = 0; int st = decode_utf8(p, end, cp);
-        if (uni_info(cp) & 8u) return true;
-        p += st;
-    }
-    return false;
+    if (from >= 0) { out.push_back(row_id); out.push_back(from); out.push_back(to); }
 }
 inline const uint8_t* find_trigger2(const uint8_t* p, const uint8_t* end, uint8_t b0, uint8_t b1) {
 #ifdef __AVX2__
@@ -1922,7 +1943,7 @@ void encode_chunked_worker(int tid, int, void* vctx) {
             if (o1 <= o0) continue;
             const uint8_t* ptr = ch.data_ptr + o0;
             size_t slen = static_cast<size_t>(o1 - o0);
-            if (eng.needs_nfc && has_nfc_unsafe(ptr, ptr + slen)) nfc_list.push_back(wb.global_row_base + (r - wb.row_start));
+            if (eng.needs_nfc) nfc_windows(ptr, ptr + slen, wb.global_row_base + (r - wb.row_start), nfc_list);
             int32_t* row_start = out;
             encode_document(eng, ptr, slen, tc, out);
             int64_t ntok = out - row_start;
@@ -2275,20 +2296,19 @@ void* halo_bpe_load_auto(const char* tokenizer_json_path, int32_t num_threads) {
     if (mctx.err.load() != 0) { delete eng; ::munmap(mapped, fsize); return nullptr; }
     uint32_t total_merges = 0;
     for (int i = 0; i < actual_nt; ++i) { mctx.slice_rank_bases[i] = total_merges; total_merges += mctx.slice_counts[i]; }
+    if (total_merges >= (1u << 20) || max_all_id >= (1u << 20)) { delete eng; ::munmap(mapped, fsize); return nullptr; }
     size_t pcap = 1024;
     while (pcap < static_cast<size_t>(total_merges) * 2 + 16) pcap <<= 1;
-    eng->pair_cap = pcap; eng->pair_mask = pcap - 1;
-    eng->pair_slots = new PairSlot[pcap];
-    struct PairInitCtx { PairSlot* slots; size_t cap; };
+    eng->pair_mask = pcap - 1;
+    eng->pair_slots = new std::atomic<uint64_t>[pcap];
+    eng->merged_by_rank.assign(total_merges, UINT32_MAX);
+    struct PairInitCtx { std::atomic<uint64_t>* slots; size_t cap; };
     PairInitCtx ictx{eng->pair_slots, pcap};
     run_parallel(actual_nt, [](int tid, int nth, void* vc) {
         auto* ic = static_cast<PairInitCtx*>(vc);
         size_t s = (ic->cap * static_cast<size_t>(tid)) / static_cast<size_t>(nth);
         size_t e = (ic->cap * static_cast<size_t>(tid + 1)) / static_cast<size_t>(nth);
-        for (size_t i = s; i < e; ++i) {
-            ic->slots[i].key.store(UINT64_MAX, std::memory_order_relaxed);
-            ic->slots[i].val = 0;
-        }
+        for (size_t i = s; i < e; ++i) ic->slots[i].store(UINT64_MAX, std::memory_order_relaxed);
     }, &ictx);
     run_parallel(actual_nt, merges_parse_worker, &mctx);
     ::munmap(mapped, fsize);
@@ -2304,6 +2324,8 @@ void* halo_bpe_load_auto(const char* tokenizer_json_path, int32_t num_threads) {
             }
         }
     }
+    eng->memo = static_cast<MemoSlot*>(alloc_huge(sizeof(MemoSlot) * MEMO_SLOTS, &eng->memo_mmap));
+    if (eng->memo && !eng->memo_mmap) std::memset(static_cast<void*>(eng->memo), 0, sizeof(MemoSlot) * MEMO_SLOTS);
     return eng;
 }
 struct BpeChunkedResult {
@@ -2362,7 +2384,7 @@ int halo_bpe_encode_arrow_chunked(
         tot_toks += out_chunks[i].num_tokens;
     }
     size_t tot_slabs = 0;
-    for (int t = 0; t < nt; ++t) { tot_slabs += arenas[t].slabs.size(); tot_nfc += static_cast<int64_t>(nfc_per_thread[t].size()); }
+    for (int t = 0; t < nt; ++t) { tot_slabs += arenas[t].slabs.size(); tot_nfc += static_cast<int64_t>(nfc_per_thread[t].size() / 3); }
     auto* slabs_out = static_cast<SlabDesc*>(std::malloc(std::max<size_t>(1, tot_slabs) * sizeof(SlabDesc)));
     size_t si = 0;
     for (int t = 0; t < nt; ++t) {
@@ -2372,7 +2394,7 @@ int halo_bpe_encode_arrow_chunked(
     }
     int64_t* nfc_ptr = nullptr;
     if (tot_nfc > 0) {
-        nfc_ptr = static_cast<int64_t*>(std::malloc(static_cast<size_t>(tot_nfc) * sizeof(int64_t)));
+        nfc_ptr = static_cast<int64_t*>(std::malloc(static_cast<size_t>(tot_nfc) * 3 * sizeof(int64_t)));
         int64_t k = 0;
         for (int t = 0; t < nt; ++t) for (int64_t r : nfc_per_thread[t]) nfc_ptr[k++] = r;
     }
