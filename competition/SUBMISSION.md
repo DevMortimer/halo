@@ -86,10 +86,10 @@ One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`
 
 ## Platforms used
 
-- **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran official 3-repeat `compare.py` benchmarks against
-  `db5cca3f2f529557a50dc9c76d116469dfbbdb32` inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, plus
-  `tests/cpu/data/test_native_prep_engine.py`, `tests/cpu/model_loading/test_gigatoken_backend.py`, and bit-exact
-  `batch_digests` verification across all 100,000 FineWeb-Edu rows.
+
+| Platform | What we used it for |
+|---|---|
+| Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran official 3-repeat `compare.py` benchmarks against `db5cca3f2f529557a50dc9c76d116469dfbbdb32` inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, plus `tests/cpu/data/test_native_prep_engine.py`, `tests/cpu/model_loading/test_gigatoken_backend.py`, and bit-exact `batch_digests` verification across all 100,000 FineWeb-Edu rows. |
 
 ## Official `compare.py report` Output
 
