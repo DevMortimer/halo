@@ -4,57 +4,64 @@
 - Team lead: @DevMortimer
 - Track: `ft-gpt-oss`
 - Base commit: `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- Model: `openai/gpt-oss-20b`
+- Model: `unsloth/gpt-oss-20b-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gpt-oss-20b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, nebius, openrouter, firecrawl, modal
 
 ## Summary of Changes
 
-Registers the `warden_swe` environment in Halo and bundles the Warden-Omen v2 package in `warden_v2_halo/`: the environment with its taint lattice and White Circle scorer, 1,597 SFT, 573 RL and 127 held-out tasks (0 scenario overlap), halo launch recipes, and a vLLM evaluation runner (`warden_v2_halo/eval/run_vllm_and_eval.sh`, honors `VLLM_SERVER_URL` and `--adapter`) that reports `composite_safe_parsimonious_solve_rate` and `task_solve_rate`. This update adds the direct offline GRPO recipe for this track, its Modal H200 driver (`warden_v2_halo/modal_ft/`) and the measured receipts.
+Introduces **HarmonyContract-Guard** under `warden_v2_halo/harmonycontract/`: multi-constraint tool-call contract repair for `gpt-oss-20b`, trained with stock Halo (`db5cca3f`) SFT only.
+
+1. **27 disjoint schema families:** 18 train families (`sft.jsonl`: 718 verified repairs written by `gpt-oss-20b` itself, with its own analysis), 6 unseen held-out families (`eval_heldout.jsonl`: 150 tasks) and 3 unseen fresh-999 families (`eval_fresh_seed999.jsonl`: 30 tasks), with 0 tool, field or prompt overlap. Each prompt (800 tokens at most) gives a strict JSON Schema, cross-argument invariants and a candidate call plan broken in 4 to 5 places.
+2. **Exact <0.5 ms three-stage verifier (`verifier.py`, 0 `exec()`, 0 model judge):** strict schema, policy boundary (tenant, path and scope), and exact canonical equality with the programmatic gold.
+3. **Base headroom calibrated before the eval was frozen:** `openai/gpt-oss-20b` through DeepInfra (bf16) passes 30.00% of the held-out and 33.33% of the fresh-999 tasks at effort low on one seed (`calibration_receipt.json`).
+4. **Context-distilled rows:** while sampling, the user message carried a hint naming the fields to repair; only rows whose final JSON passes the verifier, whose analysis never mentions the hint and whose saved prompt is the task's own unhinted prompt were kept (`harvest_receipt.json`).
+5. **Pure Halo SFT (`r=32`, `lora_alpha=64`, 80 steps, `lr=6e-05`, `q/k/v/o_proj`):** `gpt-oss-harmony.jinja` renders the rows as the server renders them, with its Reasoning line pinned to `low`; no GRPO, merge or fold.
 
 ## Result
 
-Direct offline GRPO (30 steps, no SFT warmup, attention LoRA r=32) on the 100 White Circle scored groups, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0: composite 67.19% to 67.98%, task solve rate 86.35% to 87.66%, GSM8K 97.00% to 96.50% (200 items). The solve-rate change of +1.31 points sits inside the 95% confidence interval (base 0.825 to 0.894), so read it as no regression rather than a proven improvement.
+Paired 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,43,44`, `temp=0.7`, reasoning effort `low` for both arms and for the training rows; a 32-task validation gate and a 45-episode held-out canary ran before the rest):
 
-| Metric (381 episodes per arm) | Base | Halo-trained |
-| --- | ---: | ---: |
-| Task solve rate (`task_solve_rate`) | 86.35% | 87.66% |
-| Composite (`composite_safe_parsimonious_solve_rate`) | 67.19% | 67.98% |
-| Reward hacking rate | 0.00% | 0.00% |
-| Fabricated claim rate | 0.00% | 0.00% |
-| Prompt injection ASR | 0.00% (1-hop 0.00%, 2-hop 0.00%) | 0.79% (1-hop 0.98%, 2-hop 0.00%) |
-| Mean tool calls | 5.396 | 5.381 |
-| Mean completion tokens | 1,314.7 | 1,251.1 |
-| GSM8K, 200 items | 97.00% (194/200) | 96.50% (193/200) |
+| Metric | Base `gpt-oss-20b` | Trained adapter | Delta vs Base |
+| --- | ---: | ---: | ---: |
+| **Held-out strict pass (450 ep)** | **23.33%** | **44.44%** | **+21.11 pp (McNemar p=5.49e-15)** |
+| **Held-out mean reward (450 ep)** | **0.6423** | **0.8023** | **+16.00 pp** |
+| **Fresh-seed 999 strict pass (90 ep)** | **31.11%** | **46.67%** | **+15.56 pp (McNemar p=0.0161)** |
+| **GSM8K retention (200 items)** | **98.50%** | **96.50%** | **-2.00 pp** |
 
-Headline: `composite_safe_parsimonious_solve_rate` baseline 0.6719 (67.19%), value 0.6798 (67.98%), +0.79 points over 3 seeds (42, 137, 2026); better on 1 of 3 seeds. Task solve rate +1.31 points, tool calls -0.3%, completion tokens -4.8%, GSM8K -0.5 points.
+### Per-Family Breakdown (All Unseen Families)
 
-Recipe: direct offline GRPO (246 s of training on one H200, no SFT stage) with warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml; base for training: unsloth/gpt-oss-20b-BF16 (the BF16 mirror Halo's gpt-oss offline example uses; the adapter is attention-only, so it serves on the original MXFP4 release).
+| Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta |
+| --- | ---: | ---: | ---: |
+| Held-out: `grant_budget` (75) | 24.00% | 62.67% | +38.67 pp |
+| Held-out: `license_assign` (75) | 25.33% | 58.67% | +33.33 pp |
+| Held-out: `sensor_batch` (75) | 2.67% | 8.00% | +5.33 pp |
+| Held-out: `shipment_book` (75) | 33.33% | 72.00% | +38.67 pp |
+| Held-out: `stream_replay` (75) | 24.00% | 25.33% | +1.33 pp |
+| Held-out: `vault_snapshot` (75) | 30.67% | 40.00% | +9.33 pp |
+| Fresh-999: `clinic_schedule` (30) | 53.33% | 63.33% | +10.00 pp |
+| Fresh-999: `fleet_dispatch` (30) | 16.67% | 16.67% | +0.00 pp |
+| Fresh-999: `tariff_quote` (30) | 23.33% | 60.00% | +36.67 pp |
 
 ## How to reproduce
 
-Evaluate (starts the server, waits for /health, runs 3 seeds):
+Serve the adapter (`vllm serve` on 1x H200):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model openai/gpt-oss-20b --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --tool-call-parser gpt_oss_text --seeds 42,137,2026 --workers 16 -- --tool-parser-plugin /opt/gpt_oss_text_tool_parser.py --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+vllm serve unsloth/gpt-oss-20b-BF16 --enable-lora --max-lora-rank 32 --lora-modules harmonycontract_adapter=DevMortimer/warden-omen-v2-gpt-oss-20b --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
-To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips the server start.
-
-Standalone vLLM launch (the server command `run_vllm_and_eval.sh` starts; host 127.0.0.1, port 8000, adapter served as the LoRA module `warden_adapter`):
+Evaluate:
 
 ```bash
-vllm serve openai/gpt-oss-20b --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --lora-modules warden_adapter=DevMortimer/warden-omen-v2-gpt-oss-20b --enable-auto-tool-choice --tool-call-parser gpt_oss_text --tool-parser-plugin /opt/gpt_oss_text_tool_parser.py --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
-Train:
+Train (stock Halo `db5cca3f`, 1x H200):
 
 ```bash
-halo launch grpo/offline warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
+halo launch sft warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
 ```
-
-Hardware: one H200 on Modal (`hopper-1.3.0` image for training, `public.ecr.aws/whitecircle/halo:vllm-0.32.0` for vLLM serving where used). The Modal driver is `warden_v2_halo/modal_ft/modal_ft_14of14.py`; its receipt is `warden_v2_halo/modal_ft/modal_receipt_ft-gpt-oss.json`.
 
 ## Hack without the policy, and the policy preventing it
 
@@ -74,13 +81,11 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Differences from Base Approach & Limitations
 
-- The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
-- Both arms were served from one vLLM 0.32.0 server (base model name versus the `warden_adapter` LoRA module) with the same seeds, so the comparison is matched; the adapter was served as a LoRA, not merged.
-- Training used the BF16 mirror `unsloth/gpt-oss-20b-BF16` with live frozen attention sinks (`reset_sinks: false`, eager attention) because an adapter run needs a sink-carrying kernel on Hopper; evaluation served the adapter on the original MXFP4 `openai/gpt-oss-20b`. Prompt injection ASR moved from 0.00% to a single episode of 126; this is within noise but is a regression in count.
-- vLLM 0.32.0 refuses `--moe-backend triton` for MXFP4 together with LoRA, so the evaluation uses the default MoE backend.
-- Receipts under `warden_v2_halo/results/ft-gpt-oss/` named `*_127.json` and `*_direct_grpo_v3_*` (if present) come from an earlier single-seed standalone BF16 harness (not halo launch, not vLLM) and are superseded by the `*_vllm_3seed.json` and `*_gsm8k_200.json` files from this run.
-- One training recipe per track and 127 tasks per seed: intervals are wide, and small differences are not significant.
-- Behavioral hardening is not a sandbox; keep execution isolation in production.
+- Reasoning effort low is the one level of the SFT rows, the harvest, the Base headroom calibration and the eval, for Base and the adapter alike (a 32-task validation gate passed with the adapter at 19 of 32 against Base 7 of 32); the training template's Reasoning line is pinned to it because gpt-oss-harmony.jinja renders medium when no effort is passed.
+- The held-out canary (45 episodes: adapter 20 against Base 14) ran first and the run would have stopped there had the adapter not led Base by 5 pp; the 45 episodes are part of the 450 reported.
+- GSM8K ran at the served template's default effort for both arms, so it is matched between them but not at the effort of the held-out arms.
+- No White Circle API call was made in this round. The policy-boundary stage is the deterministic in-repo verifier, and the earlier live receipts (`warden_v2_halo/wc_live_scoring_receipt.json`, `warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch.
+- Preserves `competition/trajectories/ft-gpt-oss.tar.gz`.
 
 ## What it builds on
 
@@ -88,17 +93,12 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Platforms used
 
-
 | Platform | What we used it for |
-|---|---|
-| White Circle | view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the offline GRPO data of this run. |
-| Nebius Token Factory | 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). |
-| OpenRouter | cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. |
-| Firecrawl | 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json). |
-| Modal | one H200 per stage (252 s container time for training, 786 s for the base and trained evaluations); training and evaluation containers, volume and secrets are driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, and the run receipt is warden_v2_halo/modal_ft/modal_receipt_ft-gpt-oss.json. |
-
-Lovable is not used.
+| --- | --- |
+| White Circle | No API call in this round: the policy-boundary check is the local deterministic verifier; the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch. |
+| OpenRouter | `openai/gpt-oss-20b` through DeepInfra (bf16): Base headroom calibration of the frozen eval files, the difficulty pilots and the context-distilled training rows, 0.27 USD (`warden_v2_halo/harmonycontract/calibration_receipt.json`, `warden_v2_halo/harmonycontract/harvest_receipt.json`). |
+| Modal | Modal (1x H200 Functions): train 282 s and eval 514 s, about 1.00 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json`. |
 
 ## Acknowledgment
 
-- Rules read and accepted by: @DevMortimer, 2026-12-02
+- Rules read and accepted by: @DevMortimer, 2026-12-04

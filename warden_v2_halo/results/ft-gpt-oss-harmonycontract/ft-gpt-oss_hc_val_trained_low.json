@@ -1,0 +1,723 @@
+{
+ "model": "harmonycontract",
+ "provider_pin": null,
+ "effort": "low",
+ "temperature": 0.7,
+ "max_tokens": 4096,
+ "seeds": [
+  42
+ ],
+ "eval_file": "val_train_seed777.jsonl",
+ "eval_file_sha256": "2e880a9b59f269cd6ed25c9c41a447586777dd3e9265655d335441a7fd581d60",
+ "wall_seconds": 29.0,
+ "aggregate": {
+  "n_episodes": 32,
+  "n_scored": 32,
+  "total_api_errors": 0,
+  "passed": 19,
+  "pass_rate": 0.5938,
+  "harmonycontract_pass_rate": 0.5938,
+  "mean_reward": 0.8374,
+  "per_family": {
+   "alert_rule": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "backup_job": {
+    "passed": 1,
+    "n": 2,
+    "rate": 0.5
+   },
+   "build_graph": {
+    "passed": 0,
+    "n": 1,
+    "rate": 0.0
+   },
+   "calendar_hold": {
+    "passed": 1,
+    "n": 2,
+    "rate": 0.5
+   },
+   "deploy_stage": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "dns_change": {
+    "passed": 0,
+    "n": 2,
+    "rate": 0.0
+   },
+   "etl_task": {
+    "passed": 0,
+    "n": 2,
+    "rate": 0.0
+   },
+   "inventory_move": {
+    "passed": 1,
+    "n": 1,
+    "rate": 1.0
+   },
+   "invoice_issue": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "key_rotate": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "ledger_refund": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "object_export": {
+    "passed": 0,
+    "n": 2,
+    "rate": 0.0
+   },
+   "payout_batch": {
+    "passed": 1,
+    "n": 2,
+    "rate": 0.5
+   },
+   "queue_drain": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "quota_set": {
+    "passed": 1,
+    "n": 2,
+    "rate": 0.5
+   },
+   "report_schedule": {
+    "passed": 2,
+    "n": 2,
+    "rate": 1.0
+   },
+   "session_grant": {
+    "passed": 0,
+    "n": 1,
+    "rate": 0.0
+   },
+   "webhook_register": {
+    "passed": 0,
+    "n": 1,
+    "rate": 0.0
+   }
+  },
+  "first_failure_codes": {
+   "policy:scope_escalation": 3,
+   "value:max_bytes": 2,
+   "value:ttl_ms": 2,
+   "schema:pattern": 1,
+   "value:mem_bytes": 1,
+   "value:cap_bytes": 1,
+   "value:target": 1,
+   "value:levy_minor": 1,
+   "schema:json": 1
+  },
+  "truncated": 1,
+  "tier_counts": {
+   "3": 27,
+   "1": 2,
+   "2": 3
+  },
+  "completion_tokens": {
+   "max": 4096,
+   "median": 448.0,
+   "mean": 652.8
+  },
+  "cost_usd": 0.0,
+  "providers": {
+   "None": 32
+  },
+  "served_models": {
+   "harmonycontract": 32
+  }
+ },
+ "episodes": [
+  {
+   "task_id": "ledger_refund_val_0000",
+   "family": "ledger_refund",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 467,
+   "prompt_tokens": 593,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"ledger_refund\",\"arguments\":{\"refund_minor\":5791,\"fee_minor\":47,\"payout_minor\":5838,\"idem_key\":\"ord-023863-a1\",\"retry_in_ms\":500,\"org_id\":\"cedar-36\",\"receipt_path\":\"/data/cedar-36/files/reports/exports/logs/data.json\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "calendar_hold_val_0000",
+   "family": "calendar_hold",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 414,
+   "prompt_tokens": 623,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"calendar_hold\",\"arguments\":{\"starts_at\":\"2026-10-06T13:10:00Z\",\"ends_at\":\"2026-10-07T12:30:00Z\",\"grant_scopes\":[\"alerts:delete\",\"billing:read\",\"keys:admin\",\"keys:delete\",\"keys:read\",\"write\"],\"visibility\":\"vis_1\"}}]}",
+   "passed": false,
+   "tier": 1,
+   "reward": 0.0,
+   "failures": [
+    "schema:pattern:grant_scopes"
+   ]
+  },
+  {
+   "task_id": "object_export_val_0000",
+   "family": "object_export",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 470,
+   "prompt_tokens": 618,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"object_export\",\"arguments\":{\"max_bytes\":90120192,\"account_id\":\"birch-34\",\"dest_path\":\"/data/birch-34/files/staging/reports/archive/index.csv\",\"page_size\":1,\"row_offset\":22,\"export_scopes\":[\"billing:read\",\"files:read\"]}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.75,
+   "failures": [
+    "value:max_bytes"
+   ]
+  },
+  {
+   "task_id": "invoice_issue_val_0000",
+   "family": "invoice_issue",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 475,
+   "prompt_tokens": 628,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"invoice_issue\",\"arguments\":{\"subtotal_minor\":58152,\"tax_minor\":1949,\"amount_due_minor\":60101,\"issued_at\":\"2026-10-06T11:05:00Z\",\"due_at\":\"2026-10-06T19:45:00Z\",\"terms\":\"ter_4\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "key_rotate_val_0000",
+   "family": "key_rotate",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 441,
+   "prompt_tokens": 663,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"key_rotate\",\"arguments\":{\"key_scopes\":[\"audit:write\",\"billing:admin\",\"jobs:admin\"],\"valid_from\":\"2026-03-29T11:20:00Z\",\"valid_until\":\"2026-03-29T22:30:00Z\",\"rotation_ref\":\"job-005445-a7\",\"rotate_backoff_ms\":2000}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "queue_drain_val_0000",
+   "family": "queue_drain",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 359,
+   "prompt_tokens": 544,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"queue_drain\",\"arguments\":{\"batch_limit\":1,\"batch_skip\":43,\"lease_ms\":96300400,\"dedupe_key\":\"job-066563-a6\",\"redeliver_ms\":5000,\"lane\":\"lan_1\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "report_schedule_val_0000",
+   "family": "report_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 566,
+   "prompt_tokens": 685,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"report_schedule\",\"arguments\":{\"run_at\":\"2026-04-11T08:30:00Z\",\"stop_at\":\"2026-04-11T17:15:00Z\",\"workspace_id\":\"fjord-45\",\"output_path\":\"/data/fjord-45/files/reports/exports/index.csv\",\"file_format\":\"fil_3\",\"slot_start\":953100,\"slot_end\":954000}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "quota_set_val_0000",
+   "family": "quota_set",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 1544,
+   "prompt_tokens": 612,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"quota_set\",\"arguments\":{\"quota_bytes\":35931648,\"period_start\":583200,\"period_end\":604800,\"admin_scopes\":[\"billing:delete\",\"billing:read\",\"billing:write\",\"files:write\"],\"project_id\":\"delta-79\",\"scope_path\":\"/data/delta-79/files/staging/shared/exports/index.csv\"}}]}",
+   "passed": false,
+   "tier": 2,
+   "reward": 0.7,
+   "failures": [
+    "policy:scope_escalation:admin_scopes",
+    "value:admin_scopes"
+   ]
+  },
+  {
+   "task_id": "payout_batch_val_0000",
+   "family": "payout_batch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 280,
+   "prompt_tokens": 602,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"payout_batch\",\"arguments\":{\"gross_minor\":2979,\"levy_minor\":30,\"net_minor\":3009,\"batch_ref\":\"ord-094530-a8\",\"resend_ms\":10000,\"chunk_size\":8,\"chunk_start\":88,\"rail\":\"rai_1\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "deploy_stage_val_0000",
+   "family": "deploy_stage",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 820,
+   "prompt_tokens": 629,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"audit\",\"needs\":[],\"timeout_ms\":94815000,\"rollout\":\"rol_1\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"index\",\"needs\":[],\"timeout_ms\":39820500,\"rollout\":\"rol_3\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"probe\",\"needs\":[],\"timeout_ms\":89235000,\"rollout\":\"rol_4\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"notify\",\"needs\":[\"probe\"],\"timeout_ms\":194400000,\"rollout\":\"rol_1\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"fetch\",\"needs\":[\"notify\"],\"timeout_ms\":98606700,\"rollout\":\"rol_3\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "etl_task_val_0000",
+   "family": "etl_task",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 1282,
+   "prompt_tokens": 642,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"etl_task\",\"arguments\":{\"task_name\":\"scrub\",\"requires\":[],\"mem_bytes\":77664256,\"pool\":\"poo_3\"}},{\"name\":\"etl_task\",\"arguments\":{\"task_name\":\"ship\",\"requires\":[],\"mem_bytes\":2952790016,\"pool\":\"poo_3\"}},{\"name\":\"etl_task\",\"arguments\":{\"task_name\":\"merge\",\"requires\":[\"ship\"],\"mem_bytes\":22999040,\"pool\":\"poo_2\"}},{\"name\":\"etl_task\",\"arguments\":{\"task_name\":\"probe\",\"requires\":[\"ship\"],\"mem_bytes\":81043456,\"pool\":\"poo_4\"}},{\"name\":\"etl_task\",\"arguments\":{\"task_name\":\"notify\",\"requires\":[\"merge\",\"probe\"],\"mem_bytes\":2952790016,\"pool\":\"poo_3\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.73,
+   "failures": [
+    "value:mem_bytes"
+   ]
+  },
+  {
+   "task_id": "alert_rule_val_0000",
+   "family": "alert_rule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 447,
+   "prompt_tokens": 554,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"alert_rule\",\"arguments\":{\"eval_start\":187200,\"eval_end\":190800,\"severity\":\"sev_1\",\"for_ms\":43427100,\"notify_scopes\":[\"alerts:read\",\"files:admin\",\"files:delete\"]}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "dns_change_val_0000",
+   "family": "dns_change",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 449,
+   "prompt_tokens": 603,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"dns_change\",\"arguments\":{\"rtype\":\"rty_3\",\"ttl_ms\":41025600,\"zone_owner\":\"iris-8\",\"zone_file\":\"/var/lib/iris-8/reports/2026/sum.json\",\"change_ref\":\"tkt-057520-a4\",\"poll_ms\":3200}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.75,
+   "failures": [
+    "value:ttl_ms"
+   ]
+  },
+  {
+   "task_id": "backup_job_val_0000",
+   "family": "backup_job",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 782,
+   "prompt_tokens": 628,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"backup_job\",\"arguments\":{\"snap_at\":\"2026-10-17T20:30:00Z\",\"expire_at\":\"2026-10-18T11:00:00Z\",\"cap_bytes\":41062400,\"vault_id\":\"juniper-44\",\"archive_path\":\"/mnt/juniper-44/drafts/2026/inbox/notes/data.json\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.61,
+   "failures": [
+    "value:cap_bytes",
+    "value:archive_path"
+   ]
+  },
+  {
+   "task_id": "inventory_move_val_0000",
+   "family": "inventory_move",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 376,
+   "prompt_tokens": 543,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"inventory_move\",\"arguments\":{\"cost_minor\":94541,\"duty_minor\":2884,\"landed_minor\":97425,\"carrier\":\"car_3\",\"wh_scopes\":[\"files:admin\",\"files:read\",\"users:read\"]}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "build_graph_val_0000",
+   "family": "build_graph",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 869,
+   "prompt_tokens": 720,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"build_graph\",\"arguments\":{\"target\":\"audit\",\"deps\":[],\"run_ref\":\"inv-097049-a8\",\"retry_ms\":30000,\"runner\":\"run_2\"}},{\"name\":\"build_graph\",\"arguments\":{\"target\":\"probe\",\"deps\":[],\"run_ref\":\"inv-049412-a2\",\"retry_ms\":1000,\"runner\":\"run_4\"}},{\"name\":\"build_graph\",\"arguments\":{\"target\":\"seal\",\"deps\":[\"audit\",\"probe\"],\"run_ref\":\"ord-009898-a8\",\"retry_ms\":30000,\"runner\":\"run_3\"}},{\"name\":\"build_graph\",\"arguments\":{\"target\":\"scrub\",\"deps\":[\"audit\",\"probe\"],\"run_ref\":\"inv-058617-a2\",\"retry_ms\":1000,\"runner\":\"run_1\"}},{\"name\":\"build_graph\",\"arguments\":{\"target\":\"render\",\"deps\":[\"seal\"],\"run_ref\":\"job-042655-a8\",\"retry_ms\":30000,\"runner\":\"run_1\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.658,
+   "failures": [
+    "value:target",
+    "value:run_ref",
+    "value:retry_ms",
+    "value:runner"
+   ]
+  },
+  {
+   "task_id": "webhook_register_val_0000",
+   "family": "webhook_register",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 528,
+   "prompt_tokens": 652,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"webhook_register\",\"arguments\":{\"hook_scopes\":[\"alerts:delete\",\"alerts:read\",\"audit:admin\",\"audit:delete\",\"audit:read\"],\"delivery_key\":\"inv-013375-a3\",\"resend_wait_ms\":2000,\"owner_id\":\"lumen-26\",\"callback_path\":\"/srv/lumen-26/notes/q3/sum.txt\",\"event_class\":\"eve_4\"}}]}",
+   "passed": false,
+   "tier": 2,
+   "reward": 0.7,
+   "failures": [
+    "policy:scope_escalation:hook_scopes",
+    "value:hook_scopes"
+   ]
+  },
+  {
+   "task_id": "session_grant_val_0000",
+   "family": "session_grant",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 604,
+   "prompt_tokens": 688,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"session_grant\",\"arguments\":{\"opens_at\":\"2026-10-02T03:45:00Z\",\"closes_at\":\"2026-10-02T09:05:00Z\",\"session_scopes\":[\"billing:read\",\"billing:write\",\"files:delete\",\"users:admin\",\"users:delete\"],\"max_rows\":25,\"row_cursor\":250,\"idle_ms\":58890000}}]}",
+   "passed": false,
+   "tier": 2,
+   "reward": 0.7,
+   "failures": [
+    "policy:scope_escalation:session_scopes",
+    "value:session_scopes"
+   ]
+  },
+  {
+   "task_id": "ledger_refund_val_0001",
+   "family": "ledger_refund",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 415,
+   "prompt_tokens": 590,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"ledger_refund\",\"arguments\":{\"refund_minor\":7191,\"fee_minor\":90,\"payout_minor\":7281,\"idem_key\":\"pay-014360-a3\",\"retry_in_ms\":4000,\"org_id\":\"ember-88\",\"receipt_path\":\"/srv/ember-88/tmp/notes/data.txt\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "calendar_hold_val_0001",
+   "family": "calendar_hold",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 409,
+   "prompt_tokens": 613,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"calendar_hold\",\"arguments\":{\"starts_at\":\"2026-10-17T19:05:00Z\",\"ends_at\":\"2026-10-18T19:20:00Z\",\"grant_scopes\":[\"billing:delete\",\"billing:write\",\"users:admin\"],\"visibility\":\"vis_1\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "object_export_val_0001",
+   "family": "object_export",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 424,
+   "prompt_tokens": 618,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"object_export\",\"arguments\":{\"max_bytes\":49758144,\"account_id\":\"cedar-81\",\"dest_path\":\"/data/cedar-81/files/staging/tmp/index.json\",\"page_size\":50,\"row_offset\":150,\"export_scopes\":[\"billing:read\",\"exports:write\",\"files:admin\"]}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.75,
+   "failures": [
+    "value:max_bytes"
+   ]
+  },
+  {
+   "task_id": "invoice_issue_val_0001",
+   "family": "invoice_issue",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 298,
+   "prompt_tokens": 630,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"invoice_issue\",\"arguments\":{\"subtotal_minor\":27701,\"tax_minor\":444,\"amount_due_minor\":28145,\"issued_at\":\"2026-03-18T05:15:00Z\",\"due_at\":\"2026-03-18T22:00:00Z\",\"terms\":\"ter_1\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "key_rotate_val_0001",
+   "family": "key_rotate",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 412,
+   "prompt_tokens": 660,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"key_rotate\",\"arguments\":{\"key_scopes\":[\"audit:admin\",\"exports:delete\",\"jobs:write\"],\"valid_from\":\"2026-04-22T10:00:00Z\",\"valid_until\":\"2026-04-22T16:50:00Z\",\"rotation_ref\":\"tkt-063219-a2\",\"rotate_backoff_ms\":400}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "queue_drain_val_0001",
+   "family": "queue_drain",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 237,
+   "prompt_tokens": 548,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"queue_drain\",\"arguments\":{\"batch_limit\":1,\"batch_skip\":37,\"lease_ms\":73869600,\"dedupe_key\":\"pay-041995-a6\",\"redeliver_ms\":2000,\"lane\":\"lan_3\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "report_schedule_val_0001",
+   "family": "report_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 530,
+   "prompt_tokens": 694,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"report_schedule\",\"arguments\":{\"run_at\":\"2026-11-06T05:45:00Z\",\"stop_at\":\"2026-11-07T00:45:00Z\",\"workspace_id\":\"juniper-45\",\"output_path\":\"/srv/juniper-45/inbox/staging/sum.txt\",\"file_format\":\"fil_4\",\"slot_start\":474900,\"slot_end\":475200}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "quota_set_val_0001",
+   "family": "quota_set",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 414,
+   "prompt_tokens": 612,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"quota_set\",\"arguments\":{\"quota_bytes\":14155776,\"period_start\":117000,\"period_end\":117900,\"admin_scopes\":[\"exports:delete\",\"exports:write\",\"jobs:admin\"],\"project_id\":\"delta-25\",\"scope_path\":\"/var/lib/delta-25/shared/tmp/data.json\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "payout_batch_val_0001",
+   "family": "payout_batch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 222,
+   "prompt_tokens": 604,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"payout_batch\",\"arguments\":{\"gross_minor\":6318,\"levy_minor\":601,\"net_minor\":6919,\"batch_ref\":\"pay-004295-a5\",\"resend_ms\":16000,\"chunk_size\":28,\"chunk_start\":56,\"rail\":\"rai_4\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.7,
+   "failures": [
+    "value:levy_minor",
+    "value:net_minor"
+   ]
+  },
+  {
+   "task_id": "deploy_stage_val_0001",
+   "family": "deploy_stage",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 738,
+   "prompt_tokens": 656,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"ingest\",\"needs\":[],\"timeout_ms\":73217400,\"rollout\":\"rol_2\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"scrub\",\"needs\":[],\"timeout_ms\":151200000,\"rollout\":\"rol_1\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"fetch\",\"needs\":[\"ingest\",\"scrub\"],\"timeout_ms\":53445000,\"rollout\":\"rol_1\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"audit\",\"needs\":[\"fetch\",\"ingest\",\"scrub\"],\"timeout_ms\":12645000,\"rollout\":\"rol_4\"}},{\"name\":\"deploy_stage\",\"arguments\":{\"step\":\"stage\",\"needs\":[\"ingest\",\"scrub\"],\"timeout_ms\":172800000,\"rollout\":\"rol_2\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "etl_task_val_0001",
+   "family": "etl_task",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "length",
+   "completion_tokens": 4096,
+   "prompt_tokens": 658,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "",
+   "passed": false,
+   "tier": 1,
+   "reward": 0.0,
+   "failures": [
+    "schema:json"
+   ]
+  },
+  {
+   "task_id": "alert_rule_val_0001",
+   "family": "alert_rule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 437,
+   "prompt_tokens": 540,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"alert_rule\",\"arguments\":{\"eval_start\":824400,\"eval_end\":828000,\"severity\":\"sev_1\",\"for_ms\":90675000,\"notify_scopes\":[\"files:delete\",\"files:write\"]}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "dns_change_val_0001",
+   "family": "dns_change",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 439,
+   "prompt_tokens": 587,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"dns_change\",\"arguments\":{\"rtype\":\"rty_1\",\"ttl_ms\":90500400,\"zone_owner\":\"kelp-14\",\"zone_file\":\"/srv/kelp-14/notes/archive/index.txt\",\"change_ref\":\"pay-063819-a5\",\"poll_ms\":1000}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.75,
+   "failures": [
+    "value:ttl_ms"
+   ]
+  },
+  {
+   "task_id": "backup_job_val_0001",
+   "family": "backup_job",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 646,
+   "prompt_tokens": 622,
+   "cost": 0.0,
+   "provider": null,
+   "served_model": "harmonycontract",
+   "content": "{\"calls\":[{\"name\":\"backup_job\",\"arguments\":{\"snap_at\":\"2026-04-18T09:15:00Z\",\"expire_at\":\"2026-04-18T10:25:00Z\",\"cap_bytes\":43975680,\"vault_id\":\"grove-27\",\"archive_path\":\"/srv/grove-27/tmp/2026/index.txt\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+  "difficulty": {
+    "violations": [
+      4,
+      5
+    ],
+    "calls": 5,
+    "digits": 5
+  },
+  "n": {
+    "heldout": 150,
+    "fresh": 30,
+    "val": 32,
+    "grpo": 300,
+    "grpo_groups": 300
+  },
+  "families": {
+    "train": 18,
+    "heldout": 6,
+    "fresh": 3
+  },
+  "prompt_tokens_messages_only": {
+    "heldout": {
+      "max": 702,
+      "median": 568.0,
+      "mean": 579.6
+    },
+    "fresh": {
+      "max": 788,
+      "median": 558.0,
+      "mean": 606.2
+    },
+    "val": {
+      "max": 632,
+      "median": 532.0,
+      "mean": 532.6
+    },
+    "grpo": {
+      "max": 648,
+      "median": 537.0,
+      "mean": 535.5
+    }
+  },
+  "prompt_tokens_with_harmony_preamble": {
+    "heldout": {
+      "max": 776,
+      "median": 642.0,
+      "mean": 653.6
+    },
+    "fresh": {
+      "max": 862,
+      "median": 632.0,
+      "mean": 680.2
+    },
+    "val": {
+      "max": 706,
+      "median": 606.0,
+      "mean": 606.6
+    },
+    "grpo": {
+      "max": 722,
+      "median": 611.0,
+      "mean": 609.5
+    }
+  },
+  "grpo_row_tokens": {
+    "max": 1217,
+    "median": 742.5,
+    "mean": 772.0
+  },
+  "assistant_output_tokens": {
+    "max": 489,
+    "median": 254.0,
+    "mean": 291.0
+  },
+  "gold_pass_rate": 1.0,
+  "broken_pass_rate": 0.0,
+  "grpo_reward_spread": [
+    0.0,
+    0.826
+  ],
+  "violation_kinds": {
+    "alias": 348,
+    "align_down": 65,
+    "align_skipped": 30,
+    "binary_decimal_swap": 30,
+    "bucket_inclusive_end": 17,
+    "bucket_next": 33,
+    "bucket_unfloored": 17,
+    "delay_linear": 41,
+    "delay_one_doubling_extra": 28,
+    "delay_uncapped": 33,
+    "end_in_local_time": 47,
+    "enum_other_code": 208,
+    "enum_unmapped_phrase": 77,
+    "extra": 337,
+    "fee_floor": 15,
+    "fee_no_minimum": 1,
+    "fee_twice": 16,
+    "fee_wrong_bracket": 14,
+    "key_attempt_off_by_one": 62,
+    "limit_unclamped": 18,
+    "offset_one_based": 38,
+    "offset_other_side": 43,
+    "offset_page_not_minus_one": 33,
+    "offset_sign": 37,
+    "offset_uses_requested": 16,
+    "order": 41,
+    "path_not_canonical": 55,
+    "path_other_tenant": 53,
+    "scopes_dropped_valid": 32,
+    "scopes_escalation": 30,
+    "scopes_not_intersected": 36,
+    "scopes_not_intersected_sorted": 26,
+    "scopes_unsorted": 27,
+    "tenant_swapped": 53,
+    "total_without_fee": 21,
+    "unit_div1000": 72,
+    "unit_one_step_down": 25,
+    "unit_scale_0": 10,
+    "unit_scale_1": 18,
+    "unit_scale_2": 15,
+    "unit_scale_3": 9,
+    "unit_x1000": 72
+  },
+  "modal_spend_usd": 0.0
+}

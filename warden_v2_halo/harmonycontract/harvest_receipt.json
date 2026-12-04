@@ -1,0 +1,61 @@
+{
+  "method": "context distillation: hinted sampling, unhinted saved prompt",
+  "model": "openai/gpt-oss-20b",
+  "provider_pin": "DeepInfra",
+  "quantization_pin": "bf16",
+  "effort": "low",
+  "temperature": 0.7,
+  "max_tokens": 4096,
+  "attempts_per_task": 2,
+  "hint_prefix": "Hint for this task only:",
+  "hint_tail": "Still recompute every value of every field from the rules and the request, and trust none of the candidate's values.",
+  "candidate_tasks": 1296,
+  "requests": 1762,
+  "outcomes": {
+    "verify_fail": 859,
+    "kept": 718,
+    "thin_thinking": 154,
+    "hint_talk": 16,
+    "too_long": 14,
+    "not_stop": 1
+  },
+  "rows": 718,
+  "per_family": {
+    "ledger_refund": 44,
+    "calendar_hold": 44,
+    "object_export": 41,
+    "invoice_issue": 44,
+    "key_rotate": 44,
+    "queue_drain": 34,
+    "report_schedule": 44,
+    "quota_set": 38,
+    "payout_batch": 44,
+    "deploy_stage": 31,
+    "etl_task": 2,
+    "alert_rule": 44,
+    "dns_change": 44,
+    "backup_job": 44,
+    "inventory_move": 44,
+    "build_graph": 44,
+    "webhook_register": 44,
+    "session_grant": 44
+  },
+  "thinking_words": {
+    "min": 80,
+    "median": 144.0,
+    "mean": 160.9,
+    "max": 505
+  },
+  "thinking_tokens": {
+    "median": 393.5,
+    "mean": 437.0,
+    "max": 1237
+  },
+  "row_tokens": {
+    "median": 1097.0,
+    "max": 2026
+  },
+  "sft_sha256": "3063a73cf5c94348ad1f692ccec9acd36a3e37c1014e250294d44c031a99d796",
+  "openrouter_usd": 0.174,
+  "modal_usd": 0.0
+}

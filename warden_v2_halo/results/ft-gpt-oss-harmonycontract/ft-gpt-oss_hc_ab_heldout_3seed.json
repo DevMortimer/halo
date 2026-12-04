@@ -1,0 +1,71 @@
+{
+ "effort": "low",
+ "seeds": [
+  42,
+  43,
+  44
+ ],
+ "eval_file_sha256": "87c08bfa9c6f6997f473a6ded4a2d9ae2d2092fdebf542ae7f663e166926935c",
+ "n_paired": 450,
+ "baseline": {
+  "harmonycontract_pass_rate": 0.2333,
+  "mean_reward": 0.6423,
+  "passed": 105,
+  "n_scored": 450,
+  "total_api_errors": 0,
+  "truncated": 2
+ },
+ "trained": {
+  "harmonycontract_pass_rate": 0.4444,
+  "mean_reward": 0.8023,
+  "passed": 200,
+  "n_scored": 450,
+  "total_api_errors": 0,
+  "truncated": 7
+ },
+ "delta": {
+  "harmonycontract_pass_rate": 0.2111,
+  "mean_reward": 0.16,
+  "base_only_passed": 30,
+  "trained_only_passed": 125,
+  "mcnemar_exact_p": 5.490738390168502e-15
+ },
+ "per_family": {
+  "grant_budget": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.24,
+   "trained_pass_rate": 0.6267,
+   "delta_pass_rate": 0.3867
+  },
+  "license_assign": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.2533,
+   "trained_pass_rate": 0.5867,
+   "delta_pass_rate": 0.3333
+  },
+  "sensor_batch": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.0267,
+   "trained_pass_rate": 0.08,
+   "delta_pass_rate": 0.0533
+  },
+  "shipment_book": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.3333,
+   "trained_pass_rate": 0.72,
+   "delta_pass_rate": 0.3867
+  },
+  "stream_replay": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.24,
+   "trained_pass_rate": 0.2533,
+   "delta_pass_rate": 0.0133
+  },
+  "vault_snapshot": {
+   "n_episodes": 75,
+   "base_pass_rate": 0.3067,
+   "trained_pass_rate": 0.4,
+   "delta_pass_rate": 0.0933
+  }
+ }
+}

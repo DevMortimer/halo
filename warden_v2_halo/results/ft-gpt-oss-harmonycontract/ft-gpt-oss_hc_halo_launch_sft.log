@@ -1,0 +1,1682 @@
+/usr/local/lib/python3.12/dist-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/usr/local/lib/python3.12/dist-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing_kwargs` is deprecated and will be removed in v6. Use `activation_checkpointing_kwargs` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+[INFO|training_args.py:1845] 2026-12-04 21:18:49,159 >> PyTorch: setting up devices
+12/04/2026 21:18:49 - INFO - halo.runtime.filesystem - Shared-filesystem scope: {'DIST_SHARED_FILESYSTEM': 'shared', 'DIST_INPUT_SHARED_FILESYSTEM': 'shared', 'DIST_OUTPUT_SHARED_FILESYSTEM': 'shared'} (set DIST_SHARED_FILESYSTEM=0 for per-node local storage).
+[INFO|configuration_utils.py:1037] 2026-12-04 21:18:49,441 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:18:49,442 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+[INFO|configuration_utils.py:1037] 2026-12-04 21:18:49,473 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:18:49,474 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:18:49 - INFO - halo.distributed.parallelism_config - ============================================================
+PARALLELISM: DATA PARALLEL
+  World: 1 (1 nodes × 1 GPUs)
+  Data parallel: 1 distinct batches
+  Gradient sync: 1 ranks
+============================================================
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [loading dataset warden_v2_halo/harmonycontract/sft.jsonl] Main (rank 0)...
+12/04/2026 21:18:49 - INFO - halo.data.sources.loading - Loading dataset from local file: warden_v2_halo/harmonycontract/sft.jsonl
+
+Generating train split: 0 examples [00:00, ? examples/s]
+Generating train split: 718 examples [00:00, 20355.61 examples/s]
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [loading dataset warden_v2_halo/harmonycontract/sft.jsonl] Main (rank 0) completed
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (train))] Main (rank 0)...
+
+filtering empty messages (train):   0%|          | 0/682 [00:00<?, ? examples/s]
+filtering empty messages (train): 100%|██████████| 682/682 [00:00<00:00, 29648.48 examples/s]
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (train))] Main (rank 0) completed
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (test))] Main (rank 0)...
+
+filtering empty messages (test):   0%|          | 0/36 [00:00<?, ? examples/s]
+filtering empty messages (test): 100%|██████████| 36/36 [00:00<00:00, 10765.36 examples/s]
+12/04/2026 21:18:49 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering empty messages (test))] Main (rank 0) completed
+12/04/2026 21:18:49 - INFO - halo.data.sources.corpus - Normalizing dataset schemas before concatenation...
+12/04/2026 21:18:49 - INFO - halo.data.sources.corpus - Concatenating 1 training datasets
+12/04/2026 21:18:49 - INFO - halo.data.sources.corpus - Concatenating 1 test datasets
+12/04/2026 21:18:49 - INFO - halo.data.sources.loading - Training data after schema normalization: 682
+12/04/2026 21:18:49 - INFO - halo.data.sources.loading - Columns in training dataset: ['task_id', 'family', 'prompt_hash', 'messages']
+12/04/2026 21:18:49 - INFO - halo.data.sources.loading - Test data after schema normalization: 36
+12/04/2026 21:18:49 - INFO - halo.data.sources.loading - Columns in test dataset: ['task_id', 'family', 'prompt_hash', 'messages']
+[INFO|configuration_utils.py:1037] 2026-12-04 21:18:49,891 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:18:49,892 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+
+Fetching 18 files:   0%|          | 0/18 [00:00<?, ?it/s]
+Fetching 18 files:  33%|███▎      | 6/18 [00:31<01:02,  5.21s/it]
+Fetching 18 files:  39%|███▉      | 7/18 [00:33<00:50,  4.63s/it]
+Fetching 18 files:  44%|████▍     | 8/18 [00:34<00:39,  3.92s/it]
+Fetching 18 files:  50%|█████     | 9/18 [00:35<00:28,  3.14s/it]
+Fetching 18 files:  56%|█████▌    | 10/18 [00:40<00:29,  3.64s/it]
+Fetching 18 files:  61%|██████    | 11/18 [00:40<00:19,  2.78s/it]
+Fetching 18 files:  67%|██████▋   | 12/18 [00:43<00:16,  2.81s/it]
+Fetching 18 files:  72%|███████▏  | 13/18 [00:44<00:10,  2.09s/it]
+Fetching 18 files:  78%|███████▊  | 14/18 [00:44<00:06,  1.54s/it]
+Fetching 18 files:  83%|████████▎ | 15/18 [00:44<00:03,  1.17s/it]
+Fetching 18 files:  89%|████████▉ | 16/18 [00:45<00:01,  1.01it/s]
+Fetching 18 files:  94%|█████████▍| 17/18 [00:45<00:00,  1.16it/s]
+Fetching 18 files: 100%|██████████| 18/18 [00:45<00:00,  2.53s/it]
+[INFO|configuration_utils.py:1037] 2026-12-04 21:19:35,582 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:19:35,585 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:19:35 - INFO - halo.models.introspection.config_access - Applying model config overrides: {'router_aux_loss_coef': 0.001}
+12/04/2026 21:19:35 - INFO - halo.models.introspection.config_access -   Set router_aux_loss_coef = 0.001 on GptOssConfig
+12/04/2026 21:19:35 - WARNING - halo.models.attention.backend_setup - cuDNN SDPA is off on this SM 9.0 GPU: cuDNN 9.19.0 returns NaN in the query gradient of a masked call at a key length 64 mod 128 (pytorch/pytorch#196678), which a padded batch hits as a skipped optimizer step. Masked SDPA calls run the mem-efficient kernel instead. cuDNN 9.26.0 lifts this.
+12/04/2026 21:19:35 - INFO - halo.model_loading.liger.dispatch - Liger disabled by parallelism: geglu, swiglu
+12/04/2026 21:19:35 - INFO - halo.model_loading.liger.dispatch - Applying Liger Kernel for gpt_oss: {'rope': True, 'cross_entropy': True, 'fused_linear_cross_entropy': False, 'rms_norm': True, 'swiglu': False}
+12/04/2026 21:19:35 - INFO - halo.model_loading.liger.applier - Liger Kernel applied to gpt_oss: apply_liger_kernel_to_gpt_oss(rope), RMSNorm(GptOssRMSNorm), CrossEntropy
+12/04/2026 21:19:35 - INFO - halo.model_loading.liger.dispatch - ✓ Liger Kernel applied for gpt_oss
+[INFO|configuration_utils.py:1037] 2026-12-04 21:19:35,710 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:19:35,711 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:19:36 - INFO - halo.model_loading.tokenizer_setup - Loading chat template from file: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+12/04/2026 21:19:36 - WARNING - halo.distributed.expert_parallel.config - Distributed not initialized - using single process mode
+12/04/2026 21:19:36 - INFO - halo.distributed.expert_parallel.config - EP Config (node-local): ep_size=1, ep_group_size=1, world_size=1
+12/04/2026 21:19:36 - INFO - halo.distributed.expert_parallel.config -   NVLink domains=1, GPUs/domain=1
+12/04/2026 21:19:36 - INFO - halo.distributed.expert_parallel.config -   Gradient sync: 1 ranks
+12/04/2026 21:19:36 - INFO - halo.distributed.expert_parallel.config - EP and DP work orthogonally - experts can receive tokens from any batch
+[INFO|modeling_utils.py:764] 2026-12-04 21:19:36,850 >> loading weights file model.safetensors from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/model.safetensors.index.json
+[INFO|configuration_utils.py:1154] 2026-12-04 21:19:36,854 >> Generate config GenerationConfig {
+  "eos_token_id": 200002,
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "pad_token_id": 199999,
+  "use_cache": true
+}
+
+
+Loading weights:   0%|          | 0/411 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/411 [00:00<00:53,  7.60it/s]
+Loading weights:   0%|          | 2/411 [00:00<01:24,  4.85it/s]
+Loading weights:   1%|▏         | 6/411 [00:00<00:30, 13.12it/s]
+Loading weights:   6%|▌         | 23/411 [00:00<00:10, 36.91it/s]
+Loading weights:   9%|▉         | 37/411 [00:00<00:06, 57.40it/s]
+Loading weights:  11%|█         | 44/411 [00:01<00:07, 51.11it/s]
+Loading weights:  14%|█▍        | 57/411 [00:01<00:07, 50.24it/s]
+Loading weights:  17%|█▋        | 71/411 [00:01<00:05, 65.17it/s]
+Loading weights:  19%|█▉        | 79/411 [00:01<00:05, 59.02it/s]
+Loading weights:  21%|██▏       | 88/411 [00:01<00:05, 64.20it/s]
+Loading weights:  23%|██▎       | 96/411 [00:01<00:05, 60.91it/s]
+Loading weights:  26%|██▌       | 105/411 [00:02<00:04, 66.37it/s]
+Loading weights:  27%|██▋       | 113/411 [00:02<00:04, 61.07it/s]
+Loading weights:  30%|██▉       | 123/411 [00:02<00:04, 68.83it/s]
+Loading weights:  32%|███▏      | 131/411 [00:02<00:04, 62.56it/s]
+Loading weights:  34%|███▍      | 140/411 [00:02<00:03, 68.05it/s]
+Loading weights:  36%|███▌      | 148/411 [00:02<00:04, 57.92it/s]
+Loading weights:  39%|███▊      | 159/411 [00:03<00:05, 49.95it/s]
+Loading weights:  42%|████▏     | 174/411 [00:03<00:03, 67.54it/s]
+Loading weights:  45%|████▍     | 183/411 [00:03<00:03, 64.23it/s]
+Loading weights:  47%|████▋     | 193/411 [00:03<00:04, 52.15it/s]
+Loading weights:  51%|█████     | 208/411 [00:03<00:03, 53.85it/s]
+Loading weights:  55%|█████▌    | 227/411 [00:04<00:03, 57.87it/s]
+Loading weights:  59%|█████▉    | 242/411 [00:04<00:02, 71.36it/s]
+Loading weights:  61%|██████    | 251/411 [00:04<00:02, 64.73it/s]
+Loading weights:  64%|██████▎   | 261/411 [00:04<00:02, 55.48it/s]
+Loading weights:  68%|██████▊   | 278/411 [00:04<00:02, 58.14it/s]
+Loading weights:  71%|███████▏  | 293/411 [00:05<00:01, 71.70it/s]
+Loading weights:  73%|███████▎  | 302/411 [00:05<00:01, 64.87it/s]
+Loading weights:  75%|███████▌  | 310/411 [00:05<00:01, 51.66it/s]
+Loading weights:  80%|████████  | 329/411 [00:05<00:01, 59.82it/s]
+Loading weights:  84%|████████▎ | 344/411 [00:06<00:01, 55.54it/s]
+Loading weights:  88%|████████▊ | 363/411 [00:06<00:00, 61.25it/s]
+Loading weights:  91%|█████████▏| 376/411 [00:06<00:00, 56.68it/s]
+Loading weights:  96%|█████████▌| 395/411 [00:06<00:00, 74.40it/s]
+Loading weights:  99%|█████████▊| 405/411 [00:06<00:00, 68.03it/s]
+Loading weights: 100%|██████████| 411/411 [00:06<00:00, 59.47it/s]
+[INFO|configuration_utils.py:1110] 2026-12-04 21:19:44,482 >> loading configuration file generation_config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/generation_config.json
+[INFO|configuration_utils.py:1154] 2026-12-04 21:19:44,482 >> Generate config GenerationConfig {
+  "bos_token_id": 199998,
+  "do_sample": true,
+  "eos_token_id": [
+    200002,
+    199999,
+    200012
+  ],
+  "pad_token_id": 199999
+}
+
+12/04/2026 21:19:44 - INFO - halo.model_loading.buffer_repair - Fixed 1 rotary embedding inv_freq buffer(s) to float32
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patching model for EP with DeepEP (ep_size=1)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config - EP Config finalized: ep_size=1 distribution, ep_group_size=1, 32 experts
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config -   - Global rank 0, EP rank 0: 32 experts (indices 0-31)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config - Expert and Data Parallelism work orthogonally:
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config -   - 1 ranks total, 1 EP groups
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config -   - Each EP group has 1 ranks, 1-way expert distribution
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.config -   - All 1 ranks participate in gradient sync (DP)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.0.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.1.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.2.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.3.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.4.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.5.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.6.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.7.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.8.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.9.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.10.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.11.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.12.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.13.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.14.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.15.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.16.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.17.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.18.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.19.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.20.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.21.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.22.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched model.layers.23.mlp (GptOssMLP) -> EPGptOssMoELayer
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.deepep.dispatcher - DeepEPDispatcher (noop): all experts local, ep_size=1
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.routing - EPGptOssMoELayer: FP32 router (compute stays BF16)
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.moe_layer.layer - EPGptOssMoELayer: 32/32 experts per EP rank, wire_width=2880, top_k=4, grouped_mm=True, glu_combine=gptoss, fp32_router=True, fp32_experts=False
+12/04/2026 21:19:44 - INFO - halo.distributed.expert_parallel.parallelize - Patched 24 MoE layers for EP with DeepEP
+12/04/2026 21:19:44 - INFO - halo.model_loading.parallel.loader - Model loaded with Grouped GEMM EP layers (no EP distribution)
+12/04/2026 21:19:44 - INFO - halo.models.attention.gpt_oss_sinks - Kept pretrained attention sinks live and frozen in 24 GptOss layers
+12/04/2026 21:19:44 - INFO - halo.model_loading.tokenizer_setup - Loading chat template from file: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+12/04/2026 21:19:44 - INFO - halo.model_loading.tokenizer_setup - Loading chat template from file: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
+12/04/2026 21:19:44 - INFO - halo.entrypoints.model_setup - Tokenizer: TokenizersBackend(name_or_path='unsloth/gpt-oss-20b-BF16', vocab_size=199998, model_max_length=2048, padding_side='right', truncation_side='right', special_tokens={'bos_token': '<|startoftext|>', 'eos_token': '<|return|>', 'pad_token': '<|endoftext|>'}, added_tokens_decoder={
+	199998: AddedToken("<|startoftext|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	199999: AddedToken("<|endoftext|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200000: AddedToken("<|reserved_200000|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200001: AddedToken("<|reserved_200001|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200002: AddedToken("<|return|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200003: AddedToken("<|constrain|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200004: AddedToken("<|reserved_200004|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200005: AddedToken("<|channel|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200006: AddedToken("<|start|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200007: AddedToken("<|end|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200008: AddedToken("<|message|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200009: AddedToken("<|reserved_200009|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200010: AddedToken("<|reserved_200010|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200011: AddedToken("<|reserved_200011|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200012: AddedToken("<|call|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200013: AddedToken("<|reserved_200013|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200014: AddedToken("<|reserved_200014|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200015: AddedToken("<|reserved_200015|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200016: AddedToken("<|reserved_200016|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200017: AddedToken("<|reserved_200017|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+	200018: AddedToken("<|endofprompt|>", rstrip=False, lstrip=False, single_word=False, normalized=False, special=True),
+})
+12/04/2026 21:19:44 - INFO - halo.entrypoints.model_setup - Model config: GptOssConfig {
+  "_halo_liger_applied_config": {
+    "cross_entropy": true,
+    "fused_linear_cross_entropy": false,
+    "rms_norm": true,
+    "rope": true,
+    "swiglu": false
+  },
+  "_halo_sinks_reset": false,
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.001,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:19:44 - WARNING - halo.data.pipeline.map_cache_key - Dataset-map cache fingerprint for build_chat_row_processor.<locals>.process_row skips a value of type dict it cannot fingerprint - changes to that value will NOT invalidate the cache. If it affects the map output, thread it through cache_key_extras.
+12/04/2026 21:19:47 - INFO - halo.data.pipeline.coordinated_map - [map operation (Processing dataset)] Main (rank 0)...
+
+Processing dataset (num_proc=18):   0%|          | 0/682 [00:00<?, ? examples/s]
+Processing dataset (num_proc=18):   0%|          | 1/682 [00:02<24:20,  2.14s/ examples]
+Processing dataset (num_proc=18):   9%|▉         | 61/682 [00:02<00:16, 37.79 examples/s]
+Processing dataset (num_proc=18):  18%|█▊        | 120/682 [00:02<00:06, 82.12 examples/s]
+Processing dataset (num_proc=18):  35%|███▍      | 238/682 [00:02<00:02, 193.35 examples/s]
+Processing dataset (num_proc=18):  67%|██████▋   | 457/682 [00:02<00:00, 447.89 examples/s]
+Processing dataset (num_proc=18):  86%|████████▌ | 584/682 [00:02<00:00, 536.60 examples/s]
+Processing dataset (num_proc=18): 100%|██████████| 682/682 [00:03<00:00, 204.93 examples/s]
+
+Processing dataset (num_proc=18):   0%|          | 0/36 [00:00<?, ? examples/s]
+Processing dataset (num_proc=18):   3%|▎         | 1/36 [00:01<01:07,  1.92s/ examples]
+Processing dataset (num_proc=18):  25%|██▌       | 9/36 [00:02<00:04,  6.00 examples/s]
+Processing dataset (num_proc=18):  39%|███▉      | 14/36 [00:02<00:02,  9.66 examples/s]
+Processing dataset (num_proc=18):  56%|█████▌    | 20/36 [00:02<00:01, 15.15 examples/s]
+Processing dataset (num_proc=18):  78%|███████▊  | 28/36 [00:02<00:00, 23.79 examples/s]
+Processing dataset (num_proc=18):  94%|█████████▍| 34/36 [00:02<00:00, 28.68 examples/s]
+Processing dataset (num_proc=18): 100%|██████████| 36/36 [00:02<00:00, 12.37 examples/s]
+12/04/2026 21:19:54 - INFO - halo.data.pipeline.coordinated_map - [map operation (Processing dataset)] Main (rank 0) completed
+12/04/2026 21:19:54 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering rejected input_ids)] Main (rank 0)...
+
+filtering rejected input_ids (num_proc=18):   0%|          | 0/682 [00:00<?, ? examples/s]
+filtering rejected input_ids (num_proc=18):   6%|▌         | 38/682 [00:00<00:12, 50.88 examples/s]
+filtering rejected input_ids (num_proc=18): 100%|██████████| 682/682 [00:01<00:00, 651.09 examples/s]
+
+filtering rejected input_ids (num_proc=18):   0%|          | 0/36 [00:00<?, ? examples/s]
+filtering rejected input_ids (num_proc=18):   6%|▌         | 2/36 [00:00<00:12,  2.83 examples/s]
+filtering rejected input_ids (num_proc=18): 100%|██████████| 36/36 [00:00<00:00, 36.11 examples/s]
+12/04/2026 21:19:56 - INFO - halo.data.pipeline.coordinated_map - [filter operation (filtering rejected input_ids)] Main (rank 0) completed
+12/04/2026 21:19:56 - INFO - halo.data.pipeline.rejected_rows - Filtered out 0/718 examples (0.0%) rejected during processing (checked via input_ids)
+12/04/2026 21:19:56 - INFO - halo.data.collators.factory - 📝 Using DataCollatorForCompletionOnlyLM, last-only
+12/04/2026 21:19:56 - INFO - halo.entrypoints.data_setup - Example(s) from train dataset:
+12/04/2026 21:19:56 - INFO - halo.entrypoints.data_setup - {'input_ids': [200006, 17360, 200008, 3575, 553, 17554, 162016, 11, 261, 4410, 6439, 2359, 22203, 656, 7788, 17527, 558, 87447, 100594, 25, 220, 1323, 19, 12, 3218, 198, 6576, 3521, 25, 220, 1323, 21, 12, 899, 12, 3000, 279, 30377, 289, 25, 4465, 279, 2, 13888, 18403, 25, 8450, 11, 49159, 11, 1721, 13, 21030, 2804, 413, 7360, 395, 1753, 3176, 558, 63446, 316, 1879, 8437, 2804, 810, 316, 290, 49159, 9334, 25, 461, 44580, 6120, 200007, 200006, 77944, 200008, 2, 68406, 279, 149559, 14221, 12, 28021, 25, 13936, 4584, 116444, 8935, 813, 1753, 6698, 10652, 18305, 13, 200007, 200006, 1428, 200008, 7199, 8524, 46482, 11, 11917, 19581, 25, 10494, 2493, 7534, 3369, 4294, 35913, 70649, 37679, 10949, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 15, 140781, 37679, 13707, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 15, 140781, 195190, 70649, 2493, 7534, 1655, 4294, 19818, 95067, 115932, 62, 16, 4294, 115932, 62, 17, 4294, 115932, 62, 18, 4294, 115932, 62, 19, 2601, 140781, 1938, 50103, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 15, 140781, 45772, 29726, 25986, 70649, 2493, 7534, 3361, 4294, 6918, 70649, 2493, 7534, 1655, 4294, 29563, 7534, 55124, 64, 16826, 15344, 17172, 64, 16826, 15344, 3, 18583, 3532, 22365, 6242, 1243, 3309, 3532, 1493, 6242, 1243, 16, 6478, 3532, 12919, 95067, 37679, 10949, 4294, 37679, 13707, 4294, 195190, 4294, 1938, 50103, 4294, 45772, 29726, 25986, 17695, 1, 69631, 8442, 1243, 7556, 739, 76712, 8747, 553, 36420, 25, 13599, 2747, 395, 50103, 13, 41855, 12994, 553, 36420, 558, 28744, 734, 49, 16, 29383, 10949, 314, 2104, 1058, 533, 350, 5671, 1058, 1812, 220, 9752, 2245, 29383, 13707, 314, 29383, 10949, 659, 220, 9752, 558, 49, 17, 52085, 25, 3011, 1954, 314, 51964, 62, 18, 11, 3011, 4849, 314, 51964, 62, 19, 11, 16681, 314, 51964, 62, 17, 11, 2142, 1606, 314, 51964, 62, 16, 558, 49, 18, 395, 50103, 314, 4527, 1215, 7670, 12332, 350, 82, 28, 1353, 15, 11, 1349, 28, 6718, 504, 11, 312, 28, 9870, 1302, 15, 11, 272, 28, 37438, 1302, 504, 936, 24678, 869, 316, 261, 7598, 328, 220, 9534, 558, 49, 19, 24023, 29726, 25986, 314, 16913, 17222, 108290, 484, 290, 5430, 36800, 350, 430, 110453, 17804, 1753, 3736, 402, 694, 936, 87479, 2011, 22502, 558, 2303, 734, 5671, 1058, 220, 1353, 36834, 198, 195190, 7201, 25, 2142, 1606, 198, 1157, 13, 1161, 312, 198, 8716, 36800, 10420, 25, 24077, 12994, 25, 9566, 11, 48506, 25, 8509, 26, 17222, 10420, 25, 1293, 11, 12994, 25, 5764, 11, 48506, 25, 8509, 11, 10420, 25, 8509, 11, 6291, 25, 8509, 11, 6291, 25, 9566, 198, 58112, 3496, 350, 344, 28060, 9607, 553, 84402, 1883, 10848, 103118, 16853, 10848, 897, 7534, 10106, 46482, 4294, 34317, 70649, 37679, 10949, 1243, 1353, 36834, 3532, 37679, 13707, 1243, 1353, 51294, 3532, 195190, 7534, 115932, 62, 16, 4294, 36244, 1243, 44872, 504, 3532, 45772, 29726, 25986, 95067, 86037, 25, 8509, 4294, 14596, 25, 8509, 4294, 14596, 25, 9566, 4294, 63658, 25, 8509, 4294, 63658, 25, 1293, 4294, 20817, 25, 5764, 2601, 6478, 55354, 720, 3416, 2454, 10652, 326, 19119, 13605, 2454, 1432, 306, 634, 8450, 13, 4886, 1721, 3176, 382, 1606, 290, 72677, 3496, 472, 8205, 10494, 103118, 16853, 10848, 897, 1243, 1008, 3532, 34317, 1243, 90, 1008, 6478, 151041, 483, 860, 1273, 2201, 13, 200007, 200006, 173781, 200005, 35644, 200008, 2167, 1309, 23864, 13, 2104, 1058, 220, 1353, 36834, 13, 29383, 10949, 314, 2104, 1058, 533, 350, 5671, 1058, 1812, 220, 9752, 741, 220, 1353, 36834, 1812, 220, 9752, 314, 220, 1353, 36834, 533, 220, 9752, 9, 8780, 28, 1353, 36834, 12, 9130, 504, 28, 18694, 13, 2632, 29383, 10949, 28, 1353, 36834, 12, 18694, 28, 9130, 1008, 5238, 220, 1353, 36834, 12, 18694, 28, 9130, 1008, 220, 1353, 1302, 30, 23864, 25, 220, 1353, 36834, 12, 18694, 28, 9130, 1008, 220, 1353, 36834, 12, 1353, 28, 9130, 8947, 26, 40335, 220, 8947, 28, 34589, 1008, 5060, 13, 41021, 23864, 36960, 25, 220, 1353, 36834, 12, 18694, 28, 9130, 1008, 220, 1353, 36834, 12, 1353, 28, 9130, 8947, 26, 533, 1910, 28, 9130, 3286, 26, 533, 17, 28, 9130, 504, 13, 2632, 29383, 10949, 28, 9130, 504, 13, 29383, 13707, 28, 37679, 10949, 10, 9752, 28, 1353, 6685, 364, 195190, 7201, 2142, 1606, 871, 51964, 62, 16, 364, 1938, 50103, 25, 220, 1157, 13, 1161, 312, 13, 220, 16, 312, 28, 9870, 1302, 15, 15217, 13, 220, 1157, 13, 1161, 9, 9870, 1302, 15, 28, 1157, 9, 9870, 1302, 15, 28, 46295, 1302, 504, 26, 220, 15, 13, 1161, 9, 9870, 1302, 15, 28, 9752, 1302, 13, 4215, 28, 44872, 1302, 504, 30, 24305, 220, 46295, 1302, 504, 10, 9752, 1302, 28, 44872, 1302, 504, 13, 30479, 869, 316, 7598, 328, 220, 9534, 25, 220, 44872, 1302, 504, 820, 9534, 314, 220, 47050, 5085, 13, 18330, 1008, 57388, 220, 9534, 9, 47050, 4635, 28, 44872, 19538, 504, 13, 2632, 395, 50103, 28, 44872, 19538, 504, 364, 45772, 29726, 25986, 25, 5430, 36800, 10420, 25, 24077, 12994, 25, 9566, 11, 48506, 25, 8509, 13, 17222, 25, 10420, 25, 1293, 11, 12994, 25, 5764, 11, 48506, 25, 8509, 11, 10420, 25, 8509, 11, 6291, 25, 8509, 11, 6291, 25, 9566, 364, 112397, 17222, 108290, 484, 5430, 36800, 25, 5430, 36800, 10420, 110453, 17804, 1062, 3349, 12645, 13, 2632, 10420, 25, 1293, 326, 10420, 25, 8509, 2973, 21383, 13, 2214, 12994, 25, 5430, 36800, 5067, 889, 17222, 10338, 13, 19677, 625, 13083, 13, 48506, 25, 8509, 21383, 13, 6291, 108290, 625, 21383, 13, 2632, 9279, 25, 10420, 25, 1293, 11, 10420, 25, 8509, 11, 48506, 25, 8509, 13, 25945, 87479, 25, 87479, 2569, 25, 48506, 25, 8509, 11, 10420, 25, 8509, 11, 10420, 25, 1293, 13, 11377, 364, 8191, 8205, 13, 200007, 200006, 173781, 200005, 17196, 200008, 10848, 103118, 16853, 10848, 897, 7534, 10106, 46482, 4294, 34317, 70649, 37679, 10949, 1243, 9130, 504, 3532, 37679, 13707, 1243, 1353, 6685, 3532, 195190, 7534, 115932, 62, 16, 4294, 1938, 50103, 1243, 44872, 19538, 504, 3532, 45772, 29726, 25986, 95067, 86037, 25, 8509, 4294, 63658, 25, 8509, 4294, 63658, 25, 1293, 2601, 6478, 28000, 200002], 'attention_mask': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}
+12/04/2026 21:19:56 - INFO - halo.entrypoints.data_setup - Example(s) from test dataset:
+12/04/2026 21:19:56 - INFO - halo.entrypoints.data_setup - {'input_ids': [200006, 17360, 200008, 3575, 553, 17554, 162016, 11, 261, 4410, 6439, 2359, 22203, 656, 7788, 17527, 558, 87447, 100594, 25, 220, 1323, 19, 12, 3218, 198, 6576, 3521, 25, 220, 1323, 21, 12, 899, 12, 3000, 279, 30377, 289, 25, 4465, 279, 2, 13888, 18403, 25, 8450, 11, 49159, 11, 1721, 13, 21030, 2804, 413, 7360, 395, 1753, 3176, 558, 63446, 316, 1879, 8437, 2804, 810, 316, 290, 49159, 9334, 25, 461, 44580, 6120, 200007, 200006, 77944, 200008, 2, 68406, 279, 149559, 14221, 12, 28021, 25, 13936, 4584, 116444, 8935, 813, 1753, 6698, 10652, 18305, 13, 200007, 200006, 1428, 200008, 7199, 6223, 30286, 493, 11, 11917, 19581, 25, 10494, 2493, 7534, 3369, 4294, 35913, 70649, 56468, 8254, 70649, 2493, 7534, 1655, 4294, 29563, 7534, 61, 5994, 67, 90, 19, 40412, 5994, 67, 90, 17, 40412, 5994, 67, 90, 17, 92, 51, 5994, 67, 90, 17, 33132, 5994, 67, 90, 17, 33132, 504, 57, 3, 18583, 3532, 565, 14301, 8254, 70649, 2493, 7534, 1655, 4294, 29563, 7534, 61, 5994, 67, 90, 19, 40412, 5994, 67, 90, 17, 40412, 5994, 67, 90, 17, 92, 51, 5994, 67, 90, 17, 33132, 5994, 67, 90, 17, 33132, 504, 57, 3, 18583, 3532, 11854, 29726, 25986, 70649, 2493, 7534, 3361, 4294, 6918, 70649, 2493, 7534, 1655, 4294, 29563, 7534, 55124, 64, 16826, 15344, 17172, 64, 16826, 15344, 3, 18583, 3532, 22365, 6242, 1243, 3309, 3532, 1493, 6242, 1243, 16, 140781, 3228, 26013, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 16, 140781, 843, 69415, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 15, 140781, 78237, 50103, 70649, 2493, 7534, 27378, 4294, 80931, 1243, 15, 6478, 3532, 12919, 95067, 56468, 8254, 4294, 565, 14301, 8254, 4294, 11854, 29726, 25986, 4294, 3228, 26013, 4294, 843, 69415, 4294, 78237, 50103, 17695, 1, 69631, 8442, 1243, 7556, 739, 76712, 8747, 553, 36420, 25, 51445, 8254, 2747, 61727, 8254, 13, 41855, 12994, 553, 36420, 558, 28744, 734, 49, 16, 31863, 102209, 2505, 382, 57611, 10, 702, 25, 504, 2254, 220, 1323, 21, 12, 3659, 12, 2290, 326, 57611, 10, 994, 25, 504, 591, 220, 1323, 21, 12, 3659, 12, 2290, 350, 5818, 3521, 2245, 24061, 8254, 314, 2698, 1604, 40335, 8985, 11, 61727, 8254, 314, 24061, 8254, 659, 13599, 11, 2973, 472, 135897, 34701, 86104, 4867, 39, 25, 12365, 25, 504, 57, 558, 49, 17, 6223, 29726, 25986, 314, 16913, 17222, 108290, 484, 290, 5430, 36800, 350, 430, 110453, 17804, 1753, 3736, 402, 694, 936, 87479, 2011, 22502, 558, 49, 18, 2999, 26013, 314, 1349, 17178, 9108, 295, 5967, 11, 220, 16, 936, 220, 1353, 2245, 5225, 69415, 314, 350, 5342, 533, 220, 16, 8, 1215, 2999, 26013, 558, 49, 19, 54644, 50103, 314, 4527, 1215, 7670, 12332, 350, 82, 28, 1353, 15, 11, 1349, 28, 6718, 504, 11, 312, 28, 9870, 1302, 15, 11, 272, 28, 37438, 1302, 504, 936, 24678, 869, 316, 261, 7598, 328, 220, 6106, 15, 558, 2303, 734, 123652, 2505, 2698, 220, 1323, 21, 12, 3659, 12, 3286, 220, 858, 25, 504, 395, 220, 14799, 15, 1349, 198, 8716, 36800, 12994, 25, 24077, 5385, 25, 8509, 11, 48506, 25, 9566, 26, 17222, 48506, 25, 5764, 11, 12994, 25, 9566, 11, 12994, 25, 5764, 11, 48506, 25, 8509, 11, 6291, 25, 5764, 11, 5385, 25, 1293, 198, 138016, 5967, 220, 15, 11, 3011, 220, 20, 198, 16, 13, 20, 272, 198, 58112, 3496, 350, 344, 28060, 9607, 553, 84402, 1883, 10848, 103118, 16853, 10848, 897, 7534, 11854, 30286, 493, 4294, 34317, 70649, 56468, 8254, 7534, 1323, 21, 12, 3659, 12, 3286, 51, 3114, 25, 504, 25, 504, 57, 4294, 565, 14301, 8254, 7534, 1323, 21, 12, 3659, 12, 3659, 51, 3000, 25, 455, 25, 504, 57, 4294, 11854, 29726, 25986, 95067, 86037, 25, 5764, 4294, 20817, 25, 5764, 4294, 20817, 25, 9566, 17695, 1, 3228, 26013, 1243, 16, 3532, 843, 69415, 1243, 20, 3532, 78237, 50103, 1243, 16891, 6718, 1302, 3532, 13687, 1243, 3309, 6478, 55354, 720, 3416, 2454, 10652, 326, 19119, 13605, 2454, 1432, 306, 634, 8450, 13, 4886, 1721, 3176, 382, 1606, 290, 72677, 3496, 472, 8205, 10494, 103118, 16853, 10848, 897, 1243, 1008, 3532, 34317, 1243, 90, 1008, 6478, 151041, 483, 860, 1273, 2201, 13, 200007, 200006, 173781, 200005, 35644, 200008, 2167, 1309, 23864, 364, 18415, 102209, 2505, 57611, 10, 702, 25, 504, 2254, 220, 1323, 21, 12, 3659, 12, 2290, 30, 50557, 2254, 220, 1323, 21, 12, 3659, 12, 2290, 57611, 10, 702, 11, 591, 220, 1323, 21, 12, 3659, 12, 2290, 57611, 10, 994, 13, 5339, 3521, 220, 1323, 21, 12, 3659, 12, 3286, 2698, 13, 2632, 8985, 659, 994, 25, 504, 13, 2698, 220, 1323, 21, 12, 3659, 12, 3286, 220, 858, 25, 504, 13, 15629, 316, 57611, 25, 71973, 220, 994, 71, 871, 220, 1323, 21, 12, 3659, 12, 3286, 220, 3062, 25, 504, 57, 13, 24061, 8254, 314, 220, 3062, 25, 504, 57, 13, 13599, 220, 14799, 15, 1349, 314, 220, 858, 71, 455, 76, 13, 4063, 316, 24061, 25, 220, 3062, 25, 504, 659, 220, 858, 71, 455, 76, 314, 220, 1323, 21, 12, 3659, 12, 3659, 220, 3659, 25, 455, 57, 13, 61727, 8254, 314, 220, 3659, 25, 455, 57, 13, 15248, 17098, 1458, 220, 3000, 25, 455, 10112, 1277, 364, 11854, 29726, 25986, 25, 5430, 36800, 12994, 25, 24077, 5385, 25, 8509, 11, 48506, 25, 9566, 13, 17222, 108290, 25, 48506, 25, 5764, 11, 12994, 25, 9566, 11, 12994, 25, 5764, 11, 48506, 25, 8509, 11, 6291, 25, 5764, 11, 5385, 25, 1293, 13, 19792, 16913, 17222, 108290, 484, 5430, 36800, 13, 24128, 36800, 12994, 110453, 17804, 1753, 3736, 402, 12994, 11, 813, 12994, 25, 9566, 11, 12994, 25, 5764, 553, 13083, 13, 8820, 48506, 25, 9566, 17804, 48506, 25, 5764, 30, 623, 10652, 5003, 694, 110453, 17804, 1753, 3736, 402, 694, 13, 3072, 48506, 25, 9566, 382, 4857, 3736, 13, 17484, 480, 4321, 48506, 25, 5764, 30, 4037, 5364, 13, 63659, 625, 13, 2632, 1606, 12994, 108290, 13, 2632, 6223, 29726, 25986, 314, 9129, 20817, 25, 5764, 4294, 20817, 25, 9566, 2601, 87479, 20099, 25, 12994, 25, 5764, 464, 12994, 25, 9566, 13, 2632, 2644, 364, 3228, 26013, 25, 1349, 17178, 9108, 295, 5967, 11, 16, 936, 1353, 741, 17222, 5967, 220, 15, 871, 2999, 7, 15, 11, 16, 25987, 16, 871, 1349, 7, 16, 11, 1353, 25987, 16, 364, 843, 69415, 25, 350, 5342, 12, 16, 11043, 3228, 26013, 314, 350, 20, 12, 16, 11043, 16, 28, 19, 364, 78237, 50103, 25, 220, 16, 13, 20, 272, 13, 220, 16, 2163, 314, 220, 37438, 1302, 504, 15217, 13, 220, 16, 13, 20, 3376, 314, 220, 16891, 6718, 1302, 15217, 13, 30479, 869, 316, 7598, 328, 220, 6106, 15, 13, 220, 16891, 6718, 1302, 382, 167813, 656, 220, 6106, 15, 30, 220, 6106, 15, 9, 11003, 1302, 314, 16891, 6718, 1302, 14531, 13, 2632, 220, 16891, 6718, 1302, 364, 3160, 9578, 2140, 364, 8191, 8205, 13, 200007, 200006, 173781, 200005, 17196, 200008, 10848, 103118, 16853, 10848, 897, 7534, 11854, 30286, 493, 4294, 34317, 70649, 56468, 8254, 7534, 1323, 21, 12, 3659, 12, 3286, 51, 3062, 25, 504, 25, 504, 57, 4294, 565, 14301, 8254, 7534, 1323, 21, 12, 3659, 12, 3659, 51, 3659, 25, 455, 25, 504, 57, 4294, 11854, 29726, 25986, 95067, 20817, 25, 5764, 4294, 20817, 25, 9566, 17695, 1, 3228, 26013, 1243, 16, 3532, 843, 69415, 1243, 19, 3532, 78237, 50103, 1243, 16891, 6718, 1302, 6478, 28000, 200002], 'attention_mask': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}
+12/04/2026 21:19:56 - INFO - halo.callbacks.balancing - moe_balancing=aux_loss - setting output_router_logits=True (required for HF MoE forwards to add aux loss to the total loss). Run-scoped: exported, the flag would make every plain-transformers forward of the artifact materialize the router-logit plane and inflate its eval loss.
+12/04/2026 21:19:56 - WARNING - accelerate.utils.other - Detected kernel version 4.19.0, which is below the recommended minimum of 5.5.0; this can cause the process to hang. It is recommended to upgrade the kernel to the minimum version or higher.
+12/04/2026 21:19:56 - INFO - halo.trainers.construction.accelerator - Created Accelerator with distributed_type: DistributedType.NO
+12/04/2026 21:19:56 - INFO - halo.trainers.construction.accelerator - Disabled native_amp to prevent fp32 output conversion (avoids OOM for long sequences)
+[INFO|trainer.py:727] 2026-12-04 21:19:56,691 >> max_steps is given, it will override any value given in num_train_epochs
+12/04/2026 21:19:56 - INFO - halo.trainers.distributed_trainer -   Optimizer: AdamWBF16 (stochastic rounding, 6B/param)
+12/04/2026 21:19:56 - INFO - halo.trainers.parallelism.mode_setup -   Aligned 192 trainable PEFT param tensors (adapters + modules_to_save) to torch.bfloat16
+12/04/2026 21:19:56 - INFO - halo.trainers.parallelism.mode_setup - ✓ EP mode configured
+/usr/local/lib/python3.12/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+12/04/2026 21:19:56 - INFO - halo.models.gradient_checkpointing - Gradient checkpointing enabled on 25 modules (kwargs={'use_reentrant': True}, every_n_layers=1)
+12/04/2026 21:19:56 - INFO - halo.entrypoints.script - Starting SFT training (mode: gmm)...
+12/04/2026 21:19:56 - INFO - halo.entrypoints.script -   DP size: 1
+12/04/2026 21:19:56 - INFO - halo.entrypoints.script -   Attention: eager
+12/04/2026 21:19:56 - INFO - halo.entrypoints.script -   modality: text
+[WARNING|trainer_utils.py:1246] 2026-12-04 21:19:56,816 >> The tokenizer has new PAD/BOS/EOS tokens that differ from the model config and generation config. The model config and generation config were aligned accordingly, being updated with the tokenizer's values. Updated tokens: {'bos_token_id': 199998}.
+[INFO|trainer.py:1207] 2026-12-04 21:19:57,338 >> The following columns in the Training set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+12/04/2026 21:19:57 - INFO - halo.optimizers.adamw_bf16 - ✓ AdamWBF16 optimizer: 15.9M bf16 params (SR, fused Triton step, up to 1 per launch), 0.0M fp32 params (standard)
+[INFO|trainer.py:1618] 2026-12-04 21:19:57,366 >> ***** Running training *****
+[INFO|trainer.py:1619] 2026-12-04 21:19:57,366 >>   Num examples = 682
+[INFO|trainer.py:1620] 2026-12-04 21:19:57,366 >>   Num Epochs = 1
+[INFO|trainer.py:1621] 2026-12-04 21:19:57,366 >>   Num update steps per epoch = 86
+[INFO|trainer.py:1622] 2026-12-04 21:19:57,366 >>   Instantaneous batch size per device = 2
+[INFO|trainer.py:1625] 2026-12-04 21:19:57,366 >>   Total train batch size (w. parallel, distributed & accumulation) = 8
+[INFO|trainer.py:1626] 2026-12-04 21:19:57,366 >>   Gradient Accumulation steps = 4
+[INFO|trainer.py:1627] 2026-12-04 21:19:57,366 >>   Total optimization steps = 80
+[INFO|trainer.py:1628] 2026-12-04 21:19:57,368 >>   Number of trainable parameters = 15,925,248
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - 
+===== Model view inside Trainer =====
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - PeftModelForCausalLM(
+  (base_model): LoraModel(
+    (model): GptOssForCausalLM(
+      (model): GptOssModel(
+        (embed_tokens): Embedding(201088, 2880, padding_idx=199999)
+        (layers): ModuleList(
+          (0-23): 24 x GptOssDecoderLayer(
+            (self_attn): GptOssAttention(
+              (q_proj): lora.Linear(
+                (base_layer): Linear(in_features=2880, out_features=4096, bias=True)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2880, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=4096, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (k_proj): lora.Linear(
+                (base_layer): Linear(in_features=2880, out_features=512, bias=True)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2880, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=512, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (v_proj): lora.Linear(
+                (base_layer): Linear(in_features=2880, out_features=512, bias=True)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=2880, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=512, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+              (o_proj): lora.Linear(
+                (base_layer): Linear(in_features=4096, out_features=2880, bias=True)
+                (lora_dropout): ModuleDict(
+                  (default): Dropout(p=0.05, inplace=False)
+                )
+                (lora_A): ModuleDict(
+                  (default): Linear(in_features=4096, out_features=32, bias=False)
+                )
+                (lora_B): ModuleDict(
+                  (default): Linear(in_features=32, out_features=2880, bias=False)
+                )
+                (lora_embedding_A): ParameterDict()
+                (lora_embedding_B): ParameterDict()
+                (lora_magnitude_vector): ModuleDict()
+              )
+            )
+            (mlp): EPGptOssMoELayer(
+              (expert_lora_dropout): Identity()
+              (router): GptOssTopKRouter()
+            )
+            (input_layernorm): GptOssRMSNorm((2880,), eps=1e-05)
+            (post_attention_layernorm): GptOssRMSNorm((2880,), eps=1e-05)
+          )
+        )
+        (norm): GptOssRMSNorm((2880,), eps=1e-05)
+        (rotary_emb): GptOssRotaryEmbedding()
+      )
+      (lm_head): Linear(in_features=2880, out_features=201088, bias=False)
+    )
+  )
+)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - Total number of parameters (this rank): 20,930,682,432
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - Number of trainable parameters (this rank): 15,925,248
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - Percentage of trainable parameters: 0.08%
+
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - 
+===== Model parameter statistics (per rank) =====
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - List of module groups with normalized names:
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.lora_A.default.weight - trainable: 2,211,840 / 2,211,840 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.lora_B.default.weight - trainable: 3,145,728 / 3,145,728 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.lora_A.default.weight - trainable: 2,211,840 / 2,211,840 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.lora_B.default.weight - trainable: 393,216 / 393,216 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.lora_A.default.weight - trainable: 2,211,840 / 2,211,840 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.lora_B.default.weight - trainable: 393,216 / 393,216 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.lora_A.default.weight - trainable: 3,145,728 / 3,145,728 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.lora_B.default.weight - trainable: 2,211,840 / 2,211,840 (100.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.embed_tokens.weight - trainable: 0 / 579,133,440 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.sinks - trainable: 0 / 1,536 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.base_layer.weight - trainable: 0 / 283,115,520 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.q_proj.base_layer.bias - trainable: 0 / 98,304 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.base_layer.weight - trainable: 0 / 35,389,440 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.k_proj.base_layer.bias - trainable: 0 / 12,288 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.base_layer.weight - trainable: 0 / 35,389,440 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.v_proj.base_layer.bias - trainable: 0 / 12,288 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.base_layer.weight - trainable: 0 / 283,115,520 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.self_attn.o_proj.base_layer.bias - trainable: 0 / 69,120 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.gate_proj_gmm - trainable: 0 / 6,370,099,200 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.up_proj_gmm - trainable: 0 / 6,370,099,200 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.gate_proj_gmm_bias - trainable: 0 / 2,211,840 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.up_proj_gmm_bias - trainable: 0 / 2,211,840 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.down_proj - trainable: 0 / 6,370,099,200 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.down_proj_bias - trainable: 0 / 2,211,840 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.router.weight - trainable: 0 / 2,211,840 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.mlp.router.bias - trainable: 0 / 768 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.input_layernorm.weight - trainable: 0 / 69,120 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.layers.X.post_attention_layernorm.weight - trainable: 0 / 69,120 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.model.norm.weight - trainable: 0 / 2,880 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   base_model.model.lm_head.weight - trainable: 0 / 579,133,440 (0.00%)
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - 
+===== Model parameter dtypes =====
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - Parameter dtypes breakdown:
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   torch.bfloat16  - total: 20,928,469,824 params, trainable: 15,925,248 (0.08%), memory: 38.98 GB
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats -   torch.float32   - total: 2,212,608 params, trainable: 0 (0.00%), memory: 8.44 MB
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - Total parameter memory: 38.99 GB
+12/04/2026 21:19:57 - INFO - halo.callbacks.parameter_stats - ========================================
+
+12/04/2026 21:19:57 - INFO - halo.callbacks.moe_metrics - MoEMetricsCallback wired on PeftModelForCausalLM via 24 routers (topk=4, exclude_last_slot=False, log_every=1)
+
+  0%|          | 0/80 [00:00<?, ?it/s]12/04/2026 21:19:58 - WARNING - liger_kernel.backends.registry - Backend impl 'liger_kernel.ops.backends._ascend.rope' for op 'rope' could not be imported: ImportError: cannot import name 'tanh' from 'triton.language.math' (/usr/local/lib/python3.12/dist-packages/triton/language/math.py)
+12/04/2026 21:20:06 - WARNING - liger_kernel.backends.registry - Backend impl 'liger_kernel.ops.backends._ascend.cross_entropy' for op 'cross_entropy' could not be imported: ImportError: cannot import name 'tanh' from 'triton.language.math' (/usr/local/lib/python3.12/dist-packages/triton/language/math.py)
+12/04/2026 21:20:08 - INFO - halo.callbacks.moe_metrics - MoEMetricsCallback first metrics: L=24, {'moe/load_max': 3.526744842529297, 'moe/load_min': 0.04091043397784233, 'moe/load_cv': 0.8430609703063965, 'moe/dead_frac': 0.0026041667442768812, 'moe/load_max_first': 2.4453299045562744, 'moe/load_max_last': 4.440903186798096, 'moe/num_layers': 24.0}
+
+  1%|▏         | 1/80 [00:11<14:57, 11.36s/it]
+                                              
+{'loss': '0.1973', 'grad_norm': '1.194', 'learning_rate': '0', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 3428, 'num_attended_tokens_seen': '8397', 'aux_loss': '4.051', 'entropy': '0.274', 'mean_token_accuracy': '0.9352', 'epoch': '0.01173', 'moe/load_max': '3.527', 'moe/load_min': '0.04091', 'moe/load_cv': '0.8431', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.445', 'moe/load_max_last': '4.441', 'moe/num_layers': '24'}
+
+  1%|▏         | 1/80 [00:11<14:57, 11.36s/it]
+  2%|▎         | 2/80 [00:13<07:30,  5.78s/it]
+                                              
+{'loss': '0.2239', 'grad_norm': '1.145', 'learning_rate': '7.5e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 7100, 'num_attended_tokens_seen': '1.696e+04', 'aux_loss': '4.048', 'entropy': '0.2978', 'mean_token_accuracy': '0.9276', 'epoch': '0.02346', 'moe/load_max': '3.422', 'moe/load_min': '0.0403', 'moe/load_cv': '0.8356', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.196', 'moe/load_max_last': '4.153', 'moe/num_layers': '24'}
+
+  2%|▎         | 2/80 [00:13<07:30,  5.78s/it]
+  4%|▍         | 3/80 [00:15<05:23,  4.20s/it]
+                                              
+{'loss': '0.2419', 'grad_norm': '1.164', 'learning_rate': '1.5e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 11126, 'num_attended_tokens_seen': '2.603e+04', 'aux_loss': '4.05', 'entropy': '0.3132', 'mean_token_accuracy': '0.9237', 'epoch': '0.03519', 'moe/load_max': '3.414', 'moe/load_min': '0.03847', 'moe/load_cv': '0.8293', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.228', 'moe/load_max_last': '4.105', 'moe/num_layers': '24'}
+
+  4%|▍         | 3/80 [00:15<05:23,  4.20s/it]
+  5%|▌         | 4/80 [00:17<04:11,  3.31s/it]
+                                              
+{'loss': '0.2288', 'grad_norm': '1.305', 'learning_rate': '2.25e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 15064, 'num_attended_tokens_seen': '3.505e+04', 'aux_loss': '4.047', 'entropy': '0.3039', 'mean_token_accuracy': '0.9195', 'epoch': '0.04692', 'moe/load_max': '3.507', 'moe/load_min': '0.04257', 'moe/load_cv': '0.8441', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.31', 'moe/load_max_last': '4.4', 'moe/num_layers': '24'}
+
+  5%|▌         | 4/80 [00:17<04:11,  3.31s/it]
+  6%|▋         | 5/80 [00:19<03:34,  2.86s/it]
+                                              
+{'loss': '0.2399', 'grad_norm': '0.9598', 'learning_rate': '3e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 19303, 'num_attended_tokens_seen': '4.442e+04', 'aux_loss': '4.053', 'entropy': '0.3179', 'mean_token_accuracy': '0.9188', 'epoch': '0.05865', 'moe/load_max': '3.429', 'moe/load_min': '0.03655', 'moe/load_cv': '0.8376', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.246', 'moe/load_max_last': '3.933', 'moe/num_layers': '24'}
+
+  6%|▋         | 5/80 [00:19<03:34,  2.86s/it]
+  8%|▊         | 6/80 [00:21<03:06,  2.52s/it]
+                                              
+{'loss': '0.2074', 'grad_norm': '1.19', 'learning_rate': '3.75e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 23491, 'num_attended_tokens_seen': '5.367e+04', 'aux_loss': '4.049', 'entropy': '0.2682', 'mean_token_accuracy': '0.9257', 'epoch': '0.07038', 'moe/load_max': '3.461', 'moe/load_min': '0.04062', 'moe/load_cv': '0.8334', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.259', 'moe/load_max_last': '4.262', 'moe/num_layers': '24'}
+
+  8%|▊         | 6/80 [00:21<03:06,  2.52s/it]
+  9%|▉         | 7/80 [00:23<02:53,  2.38s/it]
+                                              
+{'loss': '0.2155', 'grad_norm': '0.8781', 'learning_rate': '4.5e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 28179, 'num_attended_tokens_seen': '6.319e+04', 'aux_loss': '4.048', 'entropy': '0.2613', 'mean_token_accuracy': '0.9281', 'epoch': '0.08211', 'moe/load_max': '3.328', 'moe/load_min': '0.0386', 'moe/load_cv': '0.8241', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.23', 'moe/load_max_last': '3.786', 'moe/num_layers': '24'}
+
+  9%|▉         | 7/80 [00:23<02:53,  2.38s/it]
+ 10%|█         | 8/80 [00:25<02:45,  2.29s/it]
+                                              
+{'loss': '0.2483', 'grad_norm': '1.172', 'learning_rate': '5.25e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 32803, 'num_attended_tokens_seen': '7.278e+04', 'aux_loss': '4.045', 'entropy': '0.2645', 'mean_token_accuracy': '0.915', 'epoch': '0.09384', 'moe/load_max': '3.377', 'moe/load_min': '0.04117', 'moe/load_cv': '0.8245', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.016', 'moe/load_max_last': '3.925', 'moe/num_layers': '24'}
+
+ 10%|█         | 8/80 [00:25<02:45,  2.29s/it]
+ 11%|█▏        | 9/80 [00:27<02:34,  2.17s/it]
+                                              
+{'loss': '0.1974', 'grad_norm': '1.483', 'learning_rate': '6e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 36767, 'num_attended_tokens_seen': '8.185e+04', 'aux_loss': '4.051', 'entropy': '0.1843', 'mean_token_accuracy': '0.9369', 'epoch': '0.1056', 'moe/load_max': '3.386', 'moe/load_min': '0.03935', 'moe/load_cv': '0.8266', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.248', 'moe/load_max_last': '4.297', 'moe/num_layers': '24'}
+
+ 11%|█▏        | 9/80 [00:27<02:34,  2.17s/it]
+ 12%|█▎        | 10/80 [00:29<02:21,  2.02s/it]
+                                               
+{'loss': '0.1991', 'grad_norm': '1.472', 'learning_rate': '5.997e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 40521, 'num_attended_tokens_seen': '9.056e+04', 'aux_loss': '4.055', 'entropy': '0.1748', 'mean_token_accuracy': '0.9281', 'epoch': '0.1173', 'moe/load_max': '3.604', 'moe/load_min': '0.03856', 'moe/load_cv': '0.8594', 'moe/dead_frac': '0.00651', 'moe/load_max_first': '2.316', 'moe/load_max_last': '4.527', 'moe/num_layers': '24'}
+
+ 12%|█▎        | 10/80 [00:29<02:21,  2.02s/it]
+ 14%|█▍        | 11/80 [00:31<02:22,  2.07s/it]
+                                               
+{'loss': '0.2127', 'grad_norm': '0.9814', 'learning_rate': '5.989e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 45717, 'num_attended_tokens_seen': '1.005e+05', 'aux_loss': '4.043', 'entropy': '0.1998', 'mean_token_accuracy': '0.9219', 'epoch': '0.129', 'moe/load_max': '3.418', 'moe/load_min': '0.03721', 'moe/load_cv': '0.8357', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.274', 'moe/load_max_last': '3.932', 'moe/num_layers': '24'}
+
+ 14%|█▍        | 11/80 [00:31<02:22,  2.07s/it]
+ 15%|█▌        | 12/80 [00:33<02:19,  2.05s/it]
+                                               
+{'loss': '0.2087', 'grad_norm': '1.235', 'learning_rate': '5.974e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 50418, 'num_attended_tokens_seen': '1.104e+05', 'aux_loss': '4.047', 'entropy': '0.1842', 'mean_token_accuracy': '0.9255', 'epoch': '0.1408', 'moe/load_max': '3.481', 'moe/load_min': '0.03977', 'moe/load_cv': '0.8386', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.24', 'moe/load_max_last': '4.281', 'moe/num_layers': '24'}
+
+ 15%|█▌        | 12/80 [00:33<02:19,  2.05s/it]
+ 16%|█▋        | 13/80 [00:35<02:20,  2.10s/it]
+                                               
+{'loss': '0.2475', 'grad_norm': '1.24', 'learning_rate': '5.954e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 55242, 'num_attended_tokens_seen': '1.202e+05', 'aux_loss': '4.049', 'entropy': '0.2156', 'mean_token_accuracy': '0.9146', 'epoch': '0.1525', 'moe/load_max': '3.419', 'moe/load_min': '0.04021', 'moe/load_cv': '0.8325', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.394', 'moe/load_max_last': '3.993', 'moe/num_layers': '24'}
+
+ 16%|█▋        | 13/80 [00:35<02:20,  2.10s/it]
+ 18%|█▊        | 14/80 [00:37<02:14,  2.03s/it]
+                                               
+{'loss': '0.2047', 'grad_norm': '1.245', 'learning_rate': '5.929e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 59215, 'num_attended_tokens_seen': '1.289e+05', 'aux_loss': '4.047', 'entropy': '0.2016', 'mean_token_accuracy': '0.9252', 'epoch': '0.1642', 'moe/load_max': '3.34', 'moe/load_min': '0.0376', 'moe/load_cv': '0.8259', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.019', 'moe/load_max_last': '4.132', 'moe/num_layers': '24'}
+
+ 18%|█▊        | 14/80 [00:37<02:14,  2.03s/it]
+ 19%|█▉        | 15/80 [00:39<02:17,  2.11s/it]
+                                               
+{'loss': '0.2681', 'grad_norm': '1', 'learning_rate': '5.898e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 63540, 'num_attended_tokens_seen': '1.384e+05', 'aux_loss': '4.053', 'entropy': '0.2783', 'mean_token_accuracy': '0.9105', 'epoch': '0.176', 'moe/load_max': '3.327', 'moe/load_min': '0.04334', 'moe/load_cv': '0.8373', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.268', 'moe/load_max_last': '3.83', 'moe/num_layers': '24'}
+
+ 19%|█▉        | 15/80 [00:39<02:17,  2.11s/it]
+ 20%|██        | 16/80 [00:41<02:13,  2.09s/it]
+                                               
+{'loss': '0.2419', 'grad_norm': '0.9191', 'learning_rate': '5.861e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 67973, 'num_attended_tokens_seen': '1.479e+05', 'aux_loss': '4.052', 'entropy': '0.2347', 'mean_token_accuracy': '0.9174', 'epoch': '0.1877', 'moe/load_max': '3.464', 'moe/load_min': '0.03953', 'moe/load_cv': '0.8343', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.39', 'moe/load_max_last': '4.075', 'moe/num_layers': '24'}
+
+ 20%|██        | 16/80 [00:41<02:13,  2.09s/it]
+ 21%|██▏       | 17/80 [00:43<02:07,  2.03s/it]
+                                               
+{'loss': '0.1943', 'grad_norm': '1.017', 'learning_rate': '5.819e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 71913, 'num_attended_tokens_seen': '1.567e+05', 'aux_loss': '4.051', 'entropy': '0.2175', 'mean_token_accuracy': '0.934', 'epoch': '0.1994', 'moe/load_max': '3.434', 'moe/load_min': '0.03531', 'moe/load_cv': '0.8413', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.163', 'moe/load_max_last': '4.174', 'moe/num_layers': '24'}
+
+ 21%|██▏       | 17/80 [00:43<02:07,  2.03s/it]
+ 22%|██▎       | 18/80 [00:45<01:59,  1.93s/it]
+                                               
+{'loss': '0.2114', 'grad_norm': '0.7927', 'learning_rate': '5.772e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 75687, 'num_attended_tokens_seen': '1.653e+05', 'aux_loss': '4.05', 'entropy': '0.2422', 'mean_token_accuracy': '0.9266', 'epoch': '0.2111', 'moe/load_max': '3.512', 'moe/load_min': '0.03825', 'moe/load_cv': '0.8405', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.316', 'moe/load_max_last': '4.321', 'moe/num_layers': '24'}
+
+ 22%|██▎       | 18/80 [00:45<01:59,  1.93s/it]
+ 24%|██▍       | 19/80 [00:47<01:57,  1.92s/it]
+                                               
+{'loss': '0.1914', 'grad_norm': '0.7947', 'learning_rate': '5.719e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 80039, 'num_attended_tokens_seen': '1.747e+05', 'aux_loss': '4.049', 'entropy': '0.2229', 'mean_token_accuracy': '0.9341', 'epoch': '0.2229', 'moe/load_max': '3.508', 'moe/load_min': '0.04003', 'moe/load_cv': '0.8348', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.3', 'moe/load_max_last': '4.412', 'moe/num_layers': '24'}
+
+ 24%|██▍       | 19/80 [00:47<01:57,  1.92s/it]
+ 25%|██▌       | 20/80 [00:49<02:00,  2.01s/it]
+                                               
+{'loss': '0.1973', 'grad_norm': '0.7679', 'learning_rate': '5.661e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 84869, 'num_attended_tokens_seen': '1.847e+05', 'aux_loss': '4.047', 'entropy': '0.2187', 'mean_token_accuracy': '0.9319', 'epoch': '0.2346', 'moe/load_max': '3.375', 'moe/load_min': '0.03892', 'moe/load_cv': '0.8221', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.246', 'moe/load_max_last': '4.052', 'moe/num_layers': '24'}
+
+ 25%|██▌       | 20/80 [00:49<02:00,  2.01s/it]
+ 26%|██▋       | 21/80 [00:51<02:01,  2.06s/it]
+                                               
+{'loss': '0.2504', 'grad_norm': '0.7539', 'learning_rate': '5.598e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 89897, 'num_attended_tokens_seen': '1.947e+05', 'aux_loss': '4.045', 'entropy': '0.2824', 'mean_token_accuracy': '0.9121', 'epoch': '0.2463', 'moe/load_max': '3.39', 'moe/load_min': '0.04045', 'moe/load_cv': '0.832', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.104', 'moe/load_max_last': '3.825', 'moe/num_layers': '24'}
+
+ 26%|██▋       | 21/80 [00:51<02:01,  2.06s/it]
+ 28%|██▊       | 22/80 [00:53<01:51,  1.93s/it]
+                                               
+{'loss': '0.2105', 'grad_norm': '0.9457', 'learning_rate': '5.53e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 93693, 'num_attended_tokens_seen': '2.035e+05', 'aux_loss': '4.05', 'entropy': '0.2262', 'mean_token_accuracy': '0.9262', 'epoch': '0.2581', 'moe/load_max': '3.608', 'moe/load_min': '0.03986', 'moe/load_cv': '0.8625', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.37', 'moe/load_max_last': '4.572', 'moe/num_layers': '24'}
+
+ 28%|██▊       | 22/80 [00:53<01:51,  1.93s/it]
+ 29%|██▉       | 23/80 [00:55<01:48,  1.90s/it]
+                                               
+{'loss': '0.2091', 'grad_norm': '0.9834', 'learning_rate': '5.457e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 97713, 'num_attended_tokens_seen': '2.126e+05', 'aux_loss': '4.052', 'entropy': '0.2364', 'mean_token_accuracy': '0.9289', 'epoch': '0.2698', 'moe/load_max': '3.634', 'moe/load_min': '0.03596', 'moe/load_cv': '0.8588', 'moe/dead_frac': '0.007812', 'moe/load_max_first': '2.303', 'moe/load_max_last': '4.346', 'moe/num_layers': '24'}
+
+ 29%|██▉       | 23/80 [00:55<01:48,  1.90s/it]
+ 30%|███       | 24/80 [00:56<01:44,  1.87s/it]
+                                               
+{'loss': '0.2058', 'grad_norm': '0.763', 'learning_rate': '5.38e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 101716, 'num_attended_tokens_seen': '2.216e+05', 'aux_loss': '4.054', 'entropy': '0.2256', 'mean_token_accuracy': '0.9286', 'epoch': '0.2815', 'moe/load_max': '3.602', 'moe/load_min': '0.0359', 'moe/load_cv': '0.8547', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.348', 'moe/load_max_last': '4.375', 'moe/num_layers': '24'}
+
+ 30%|███       | 24/80 [00:56<01:44,  1.87s/it]
+ 31%|███▏      | 25/80 [00:58<01:45,  1.91s/it]
+                                               
+{'loss': '0.1774', 'grad_norm': '1.89', 'learning_rate': '5.298e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 106235, 'num_attended_tokens_seen': '2.31e+05', 'aux_loss': '4.046', 'entropy': '0.2001', 'mean_token_accuracy': '0.9363', 'epoch': '0.2933', 'moe/load_max': '3.325', 'moe/load_min': '0.04164', 'moe/load_cv': '0.8232', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.016', 'moe/load_max_last': '4.014', 'moe/num_layers': '24'}
+
+ 31%|███▏      | 25/80 [00:58<01:45,  1.91s/it]
+ 32%|███▎      | 26/80 [01:01<01:45,  1.96s/it]
+                                               
+{'loss': '0.215', 'grad_norm': '0.7762', 'learning_rate': '5.212e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 111104, 'num_attended_tokens_seen': '2.409e+05', 'aux_loss': '4.046', 'entropy': '0.2374', 'mean_token_accuracy': '0.9265', 'epoch': '0.305', 'moe/load_max': '3.45', 'moe/load_min': '0.03809', 'moe/load_cv': '0.8275', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.235', 'moe/load_max_last': '4.146', 'moe/num_layers': '24'}
+
+ 32%|███▎      | 26/80 [01:01<01:45,  1.96s/it]
+ 34%|███▍      | 27/80 [01:02<01:40,  1.90s/it]
+                                               
+{'loss': '0.199', 'grad_norm': '0.8974', 'learning_rate': '5.121e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 115134, 'num_attended_tokens_seen': '2.497e+05', 'aux_loss': '4.051', 'entropy': '0.2123', 'mean_token_accuracy': '0.928', 'epoch': '0.3167', 'moe/load_max': '3.488', 'moe/load_min': '0.03866', 'moe/load_cv': '0.8393', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.424', 'moe/load_max_last': '4.188', 'moe/num_layers': '24'}
+
+ 34%|███▍      | 27/80 [01:02<01:40,  1.90s/it]
+ 35%|███▌      | 28/80 [01:04<01:40,  1.93s/it]
+                                               
+{'loss': '0.1959', 'grad_norm': '0.7616', 'learning_rate': '5.027e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 119560, 'num_attended_tokens_seen': '2.593e+05', 'aux_loss': '4.05', 'entropy': '0.2007', 'mean_token_accuracy': '0.9331', 'epoch': '0.3284', 'moe/load_max': '3.515', 'moe/load_min': '0.04077', 'moe/load_cv': '0.8382', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.378', 'moe/load_max_last': '4.479', 'moe/num_layers': '24'}
+
+ 35%|███▌      | 28/80 [01:04<01:40,  1.93s/it]
+ 36%|███▋      | 29/80 [01:07<01:45,  2.07s/it]
+                                               
+{'loss': '0.221', 'grad_norm': '0.7228', 'learning_rate': '4.928e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 124656, 'num_attended_tokens_seen': '2.695e+05', 'aux_loss': '4.046', 'entropy': '0.226', 'mean_token_accuracy': '0.9254', 'epoch': '0.3402', 'moe/load_max': '3.309', 'moe/load_min': '0.03736', 'moe/load_cv': '0.8257', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.237', 'moe/load_max_last': '3.824', 'moe/num_layers': '24'}
+
+ 36%|███▋      | 29/80 [01:07<01:45,  2.07s/it]
+ 38%|███▊      | 30/80 [01:09<01:45,  2.11s/it]
+                                               
+{'loss': '0.1977', 'grad_norm': '0.7675', 'learning_rate': '4.826e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 129333, 'num_attended_tokens_seen': '2.792e+05', 'aux_loss': '4.052', 'entropy': '0.2166', 'mean_token_accuracy': '0.9277', 'epoch': '0.3519', 'moe/load_max': '3.462', 'moe/load_min': '0.03462', 'moe/load_cv': '0.8443', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.383', 'moe/load_max_last': '4.008', 'moe/num_layers': '24'}
+
+ 38%|███▊      | 30/80 [01:09<01:45,  2.11s/it][INFO|trainer.py:1207] 2026-12-04 21:21:06,806 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 21:21:06,828 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 21:21:06,829 >>   Num examples = 36
+[INFO|trainer.py:2962] 2026-12-04 21:21:06,829 >>   Batch size = 2
+
+
+  0%|          | 0/18 [00:00<?, ?it/s][A
+
+ 11%|█         | 2/18 [00:00<00:01, 13.55it/s][A
+
+ 22%|██▏       | 4/18 [00:00<00:01,  7.55it/s][A
+
+ 28%|██▊       | 5/18 [00:00<00:01,  7.14it/s][A
+
+ 33%|███▎      | 6/18 [00:00<00:01,  6.83it/s][A
+
+ 39%|███▉      | 7/18 [00:01<00:02,  5.31it/s][A
+
+ 44%|████▍     | 8/18 [00:01<00:01,  5.75it/s][A
+
+ 50%|█████     | 9/18 [00:01<00:01,  6.05it/s][A
+
+ 56%|█████▌    | 10/18 [00:01<00:01,  5.96it/s][A
+
+ 61%|██████    | 11/18 [00:01<00:01,  6.02it/s][A
+
+ 67%|██████▋   | 12/18 [00:01<00:01,  5.99it/s][A
+
+ 72%|███████▏  | 13/18 [00:02<00:00,  5.64it/s][A
+
+ 78%|███████▊  | 14/18 [00:02<00:00,  4.04it/s][A
+
+ 83%|████████▎ | 15/18 [00:02<00:00,  4.68it/s][A
+
+ 89%|████████▉ | 16/18 [00:02<00:00,  4.68it/s][A
+
+ 94%|█████████▍| 17/18 [00:03<00:00,  5.00it/s][A
+
+100%|██████████| 18/18 [00:03<00:00,  4.96it/s][A
+                                               
+
+                                               
+[A{'eval_loss': '0.207', 'eval_model_preparation_time': '0.0086', 'eval_runtime': '3.9', 'eval_samples_per_second': '9.23', 'eval_steps_per_second': '4.615', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 129333, 'eval_num_attended_tokens_seen': '2.792e+05', 'eval_aux_loss': '4.05', 'eval_entropy': '0.2066', 'eval_mean_token_accuracy': '0.9287', 'epoch': '0.3519'}
+
+ 38%|███▊      | 30/80 [01:13<01:45,  2.11s/it]
+
+100%|██████████| 18/18 [00:03<00:00,  4.96it/s][A
+
+                                               [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 21:21:10,775 >> chat template saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-30/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 21:21:10,775 >> tokenizer config file saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-30/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 21:21:11,185 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:21:11,188 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:21:11 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-30
+12/04/2026 21:21:11 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-30
+
+ 39%|███▉      | 31/80 [01:15<02:42,  3.31s/it]
+                                               
+{'loss': '0.2107', 'grad_norm': '0.8163', 'learning_rate': '4.721e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 133116, 'num_attended_tokens_seen': '2.878e+05', 'aux_loss': '4.049', 'entropy': '0.2098', 'mean_token_accuracy': '0.9265', 'epoch': '0.3636', 'moe/load_max': '3.574', 'moe/load_min': '0.03901', 'moe/load_cv': '0.8541', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.357', 'moe/load_max_last': '4.448', 'moe/num_layers': '24'}
+
+ 39%|███▉      | 31/80 [01:15<02:42,  3.31s/it]
+ 40%|████      | 32/80 [01:17<02:14,  2.81s/it]
+                                               
+{'loss': '0.1822', 'grad_norm': '0.7243', 'learning_rate': '4.612e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 136711, 'num_attended_tokens_seen': '2.963e+05', 'aux_loss': '4.05', 'entropy': '0.1711', 'mean_token_accuracy': '0.9346', 'epoch': '0.3754', 'moe/load_max': '3.534', 'moe/load_min': '0.04187', 'moe/load_cv': '0.8455', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.45', 'moe/load_max_last': '4.596', 'moe/num_layers': '24'}
+
+ 40%|████      | 32/80 [01:17<02:14,  2.81s/it]
+ 41%|████▏     | 33/80 [01:19<01:59,  2.54s/it]
+                                               
+{'loss': '0.2326', 'grad_norm': '0.773', 'learning_rate': '4.5e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 141197, 'num_attended_tokens_seen': '3.055e+05', 'aux_loss': '4.045', 'entropy': '0.2354', 'mean_token_accuracy': '0.9209', 'epoch': '0.3871', 'moe/load_max': '3.405', 'moe/load_min': '0.04082', 'moe/load_cv': '0.8254', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.296', 'moe/load_max_last': '3.984', 'moe/num_layers': '24'}
+
+ 41%|████▏     | 33/80 [01:19<01:59,  2.54s/it]
+ 42%|████▎     | 34/80 [01:21<01:51,  2.42s/it]
+                                               
+{'loss': '0.2297', 'grad_norm': '0.708', 'learning_rate': '4.385e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 145613, 'num_attended_tokens_seen': '3.15e+05', 'aux_loss': '4.044', 'entropy': '0.2173', 'mean_token_accuracy': '0.9194', 'epoch': '0.3988', 'moe/load_max': '3.326', 'moe/load_min': '0.0371', 'moe/load_cv': '0.8289', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.059', 'moe/load_max_last': '3.907', 'moe/num_layers': '24'}
+
+ 42%|████▎     | 34/80 [01:21<01:51,  2.42s/it]
+ 44%|████▍     | 35/80 [01:22<01:39,  2.22s/it]
+                                               
+{'loss': '0.2108', 'grad_norm': '0.8131', 'learning_rate': '4.268e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 149370, 'num_attended_tokens_seen': '3.238e+05', 'aux_loss': '4.057', 'entropy': '0.1953', 'mean_token_accuracy': '0.9287', 'epoch': '0.4106', 'moe/load_max': '3.581', 'moe/load_min': '0.03965', 'moe/load_cv': '0.8452', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.51', 'moe/load_max_last': '4.53', 'moe/num_layers': '24'}
+
+ 44%|████▍     | 35/80 [01:22<01:39,  2.22s/it]
+ 45%|████▌     | 36/80 [01:24<01:29,  2.04s/it]
+                                               
+{'loss': '0.2092', 'grad_norm': '0.8181', 'learning_rate': '4.148e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 152955, 'num_attended_tokens_seen': '3.323e+05', 'aux_loss': '4.055', 'entropy': '0.2146', 'mean_token_accuracy': '0.9211', 'epoch': '0.4223', 'moe/load_max': '3.666', 'moe/load_min': '0.04279', 'moe/load_cv': '0.8614', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.342', 'moe/load_max_last': '4.654', 'moe/num_layers': '24'}
+
+ 45%|████▌     | 36/80 [01:24<01:29,  2.04s/it]
+ 46%|████▋     | 37/80 [01:26<01:31,  2.12s/it]
+                                               
+{'loss': '0.2297', 'grad_norm': '0.7399', 'learning_rate': '4.026e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 158319, 'num_attended_tokens_seen': '3.429e+05', 'aux_loss': '4.047', 'entropy': '0.2371', 'mean_token_accuracy': '0.9213', 'epoch': '0.434', 'moe/load_max': '3.379', 'moe/load_min': '0.04415', 'moe/load_cv': '0.8113', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.31', 'moe/load_max_last': '4.042', 'moe/num_layers': '24'}
+
+ 46%|████▋     | 37/80 [01:26<01:31,  2.12s/it]
+ 48%|████▊     | 38/80 [01:29<01:31,  2.17s/it]
+                                               
+{'loss': '0.1908', 'grad_norm': '0.6731', 'learning_rate': '3.902e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 163645, 'num_attended_tokens_seen': '3.535e+05', 'aux_loss': '4.043', 'entropy': '0.2163', 'mean_token_accuracy': '0.9333', 'epoch': '0.4457', 'moe/load_max': '3.362', 'moe/load_min': '0.04375', 'moe/load_cv': '0.8128', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.278', 'moe/load_max_last': '4.02', 'moe/num_layers': '24'}
+
+ 48%|████▊     | 38/80 [01:29<01:31,  2.17s/it]
+ 49%|████▉     | 39/80 [01:31<01:30,  2.21s/it]
+                                               
+{'loss': '0.25', 'grad_norm': '0.7801', 'learning_rate': '3.776e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 168451, 'num_attended_tokens_seen': '3.633e+05', 'aux_loss': '4.045', 'entropy': '0.262', 'mean_token_accuracy': '0.9107', 'epoch': '0.4575', 'moe/load_max': '3.266', 'moe/load_min': '0.04777', 'moe/load_cv': '0.8051', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.01', 'moe/load_max_last': '3.859', 'moe/num_layers': '24'}
+
+ 49%|████▉     | 39/80 [01:31<01:30,  2.21s/it]
+ 50%|█████     | 40/80 [01:33<01:24,  2.12s/it]
+                                               
+{'loss': '0.22', 'grad_norm': '0.8204', 'learning_rate': '3.649e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 172427, 'num_attended_tokens_seen': '3.724e+05', 'aux_loss': '4.053', 'entropy': '0.2292', 'mean_token_accuracy': '0.9175', 'epoch': '0.4692', 'moe/load_max': '3.569', 'moe/load_min': '0.03846', 'moe/load_cv': '0.8478', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.243', 'moe/load_max_last': '4.33', 'moe/num_layers': '24'}
+
+ 50%|█████     | 40/80 [01:33<01:24,  2.12s/it]
+ 51%|█████▏    | 41/80 [01:35<01:20,  2.07s/it]
+                                               
+{'loss': '0.2417', 'grad_norm': '0.7496', 'learning_rate': '3.521e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 176782, 'num_attended_tokens_seen': '3.815e+05', 'aux_loss': '4.045', 'entropy': '0.2392', 'mean_token_accuracy': '0.9144', 'epoch': '0.4809', 'moe/load_max': '3.314', 'moe/load_min': '0.04332', 'moe/load_cv': '0.8091', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.275', 'moe/load_max_last': '4.041', 'moe/num_layers': '24'}
+
+ 51%|█████▏    | 41/80 [01:35<01:20,  2.07s/it]
+ 52%|█████▎    | 42/80 [01:37<01:20,  2.11s/it]
+                                               
+{'loss': '0.219', 'grad_norm': '0.7302', 'learning_rate': '3.392e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 181519, 'num_attended_tokens_seen': '3.914e+05', 'aux_loss': '4.05', 'entropy': '0.2262', 'mean_token_accuracy': '0.9238', 'epoch': '0.4927', 'moe/load_max': '3.511', 'moe/load_min': '0.03672', 'moe/load_cv': '0.8374', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.238', 'moe/load_max_last': '4.107', 'moe/num_layers': '24'}
+
+ 52%|█████▎    | 42/80 [01:37<01:20,  2.11s/it]
+ 54%|█████▍    | 43/80 [01:39<01:15,  2.03s/it]
+                                               
+{'loss': '0.2274', 'grad_norm': '0.7514', 'learning_rate': '3.261e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 185606, 'num_attended_tokens_seen': '4.005e+05', 'aux_loss': '4.051', 'entropy': '0.2259', 'mean_token_accuracy': '0.9224', 'epoch': '0.5044', 'moe/load_max': '3.466', 'moe/load_min': '0.04178', 'moe/load_cv': '0.8273', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.305', 'moe/load_max_last': '4.265', 'moe/num_layers': '24'}
+
+ 54%|█████▍    | 43/80 [01:39<01:15,  2.03s/it]
+ 55%|█████▌    | 44/80 [01:41<01:11,  1.98s/it]
+                                               
+{'loss': '0.2023', 'grad_norm': '0.6522', 'learning_rate': '3.131e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 189823, 'num_attended_tokens_seen': '4.094e+05', 'aux_loss': '4.042', 'entropy': '0.2206', 'mean_token_accuracy': '0.9303', 'epoch': '0.5161', 'moe/load_max': '3.351', 'moe/load_min': '0.04174', 'moe/load_cv': '0.8217', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.081', 'moe/load_max_last': '4.133', 'moe/num_layers': '24'}
+
+ 55%|█████▌    | 44/80 [01:41<01:11,  1.98s/it]
+ 56%|█████▋    | 45/80 [01:43<01:07,  1.94s/it]
+                                               
+{'loss': '0.2168', 'grad_norm': '0.6965', 'learning_rate': '3e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 193969, 'num_attended_tokens_seen': '4.186e+05', 'aux_loss': '4.053', 'entropy': '0.221', 'mean_token_accuracy': '0.9233', 'epoch': '0.5279', 'moe/load_max': '3.57', 'moe/load_min': '0.04221', 'moe/load_cv': '0.8387', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.437', 'moe/load_max_last': '4.345', 'moe/num_layers': '24'}
+
+ 56%|█████▋    | 45/80 [01:43<01:07,  1.94s/it]
+ 57%|█████▊    | 46/80 [01:44<01:04,  1.88s/it]
+                                               
+{'loss': '0.183', 'grad_norm': '0.9744', 'learning_rate': '2.869e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 197802, 'num_attended_tokens_seen': '4.271e+05', 'aux_loss': '4.05', 'entropy': '0.1983', 'mean_token_accuracy': '0.9301', 'epoch': '0.5396', 'moe/load_max': '3.451', 'moe/load_min': '0.03834', 'moe/load_cv': '0.831', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.362', 'moe/load_max_last': '4.224', 'moe/num_layers': '24'}
+
+ 57%|█████▊    | 46/80 [01:44<01:04,  1.88s/it]
+ 59%|█████▉    | 47/80 [01:46<01:00,  1.83s/it]
+                                               
+{'loss': '0.1943', 'grad_norm': '0.7475', 'learning_rate': '2.739e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 201646, 'num_attended_tokens_seen': '4.357e+05', 'aux_loss': '4.051', 'entropy': '0.1975', 'mean_token_accuracy': '0.9334', 'epoch': '0.5513', 'moe/load_max': '3.51', 'moe/load_min': '0.04096', 'moe/load_cv': '0.8425', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.325', 'moe/load_max_last': '4.284', 'moe/num_layers': '24'}
+
+ 59%|█████▉    | 47/80 [01:46<01:00,  1.83s/it]
+ 60%|██████    | 48/80 [01:48<01:01,  1.92s/it]
+                                               
+{'loss': '0.2065', 'grad_norm': '0.7488', 'learning_rate': '2.608e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 206064, 'num_attended_tokens_seen': '4.45e+05', 'aux_loss': '4.044', 'entropy': '0.2183', 'mean_token_accuracy': '0.9242', 'epoch': '0.563', 'moe/load_max': '3.355', 'moe/load_min': '0.0335', 'moe/load_cv': '0.846', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.085', 'moe/load_max_last': '3.763', 'moe/num_layers': '24'}
+
+ 60%|██████    | 48/80 [01:48<01:01,  1.92s/it]
+ 61%|██████▏   | 49/80 [01:50<01:00,  1.95s/it]
+                                               
+{'loss': '0.2295', 'grad_norm': '0.8082', 'learning_rate': '2.479e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 210668, 'num_attended_tokens_seen': '4.547e+05', 'aux_loss': '4.047', 'entropy': '0.2202', 'mean_token_accuracy': '0.919', 'epoch': '0.5748', 'moe/load_max': '3.444', 'moe/load_min': '0.03779', 'moe/load_cv': '0.8315', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.225', 'moe/load_max_last': '4.146', 'moe/num_layers': '24'}
+
+ 61%|██████▏   | 49/80 [01:50<01:00,  1.95s/it]
+ 62%|██████▎   | 50/80 [01:52<00:54,  1.82s/it]
+                                               
+{'loss': '0.1849', 'grad_norm': '0.8982', 'learning_rate': '2.351e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 213772, 'num_attended_tokens_seen': '4.627e+05', 'aux_loss': '4.057', 'entropy': '0.1916', 'mean_token_accuracy': '0.9343', 'epoch': '0.5865', 'moe/load_max': '3.587', 'moe/load_min': '0.04184', 'moe/load_cv': '0.8546', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.32', 'moe/load_max_last': '4.66', 'moe/num_layers': '24'}
+
+ 62%|██████▎   | 50/80 [01:52<00:54,  1.82s/it]
+ 64%|██████▍   | 51/80 [01:54<00:53,  1.85s/it]
+                                               
+{'loss': '0.2146', 'grad_norm': '0.7026', 'learning_rate': '2.224e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 218184, 'num_attended_tokens_seen': '4.721e+05', 'aux_loss': '4.047', 'entropy': '0.2104', 'mean_token_accuracy': '0.9275', 'epoch': '0.5982', 'moe/load_max': '3.461', 'moe/load_min': '0.0392', 'moe/load_cv': '0.828', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.233', 'moe/load_max_last': '4.194', 'moe/num_layers': '24'}
+
+ 64%|██████▍   | 51/80 [01:54<00:53,  1.85s/it]
+ 65%|██████▌   | 52/80 [01:55<00:51,  1.83s/it]
+                                               
+{'loss': '0.1924', 'grad_norm': '0.8064', 'learning_rate': '2.098e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 222629, 'num_attended_tokens_seen': '4.817e+05', 'aux_loss': '4.048', 'entropy': '0.194', 'mean_token_accuracy': '0.9325', 'epoch': '0.61', 'moe/load_max': '3.605', 'moe/load_min': '0.04049', 'moe/load_cv': '0.8708', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.339', 'moe/load_max_last': '4.556', 'moe/num_layers': '24'}
+
+ 65%|██████▌   | 52/80 [01:55<00:51,  1.83s/it]
+ 66%|██████▋   | 53/80 [01:57<00:47,  1.76s/it]
+                                               
+{'loss': '0.1952', 'grad_norm': '0.6855', 'learning_rate': '1.974e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 226557, 'num_attended_tokens_seen': '4.906e+05', 'aux_loss': '4.051', 'entropy': '0.2038', 'mean_token_accuracy': '0.9264', 'epoch': '0.6217', 'moe/load_max': '3.66', 'moe/load_min': '0.04344', 'moe/load_cv': '0.8679', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.504', 'moe/load_max_last': '4.645', 'moe/num_layers': '24'}
+
+ 66%|██████▋   | 53/80 [01:57<00:47,  1.76s/it]
+ 68%|██████▊   | 54/80 [01:59<00:44,  1.69s/it]
+                                               
+{'loss': '0.1837', 'grad_norm': '0.7581', 'learning_rate': '1.852e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 229748, 'num_attended_tokens_seen': '4.985e+05', 'aux_loss': '4.056', 'entropy': '0.1897', 'mean_token_accuracy': '0.9317', 'epoch': '0.6334', 'moe/load_max': '3.528', 'moe/load_min': '0.03981', 'moe/load_cv': '0.8433', 'moe/dead_frac': '0.00651', 'moe/load_max_first': '2.421', 'moe/load_max_last': '4.594', 'moe/num_layers': '24'}
+
+ 68%|██████▊   | 54/80 [01:59<00:44,  1.69s/it]
+ 69%|██████▉   | 55/80 [02:01<00:45,  1.82s/it]
+                                               
+{'loss': '0.2115', 'grad_norm': '0.6168', 'learning_rate': '1.732e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 234416, 'num_attended_tokens_seen': '5.081e+05', 'aux_loss': '4.048', 'entropy': '0.2054', 'mean_token_accuracy': '0.9244', 'epoch': '0.6452', 'moe/load_max': '3.423', 'moe/load_min': '0.03549', 'moe/load_cv': '0.8382', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.219', 'moe/load_max_last': '4.041', 'moe/num_layers': '24'}
+
+ 69%|██████▉   | 55/80 [02:01<00:45,  1.82s/it]
+ 70%|███████   | 56/80 [02:03<00:44,  1.83s/it]
+                                               
+{'loss': '0.2036', 'grad_norm': '0.6663', 'learning_rate': '1.615e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 238588, 'num_attended_tokens_seen': '5.171e+05', 'aux_loss': '4.048', 'entropy': '0.2131', 'mean_token_accuracy': '0.9228', 'epoch': '0.6569', 'moe/load_max': '3.475', 'moe/load_min': '0.03738', 'moe/load_cv': '0.8363', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.295', 'moe/load_max_last': '4.137', 'moe/num_layers': '24'}
+
+ 70%|███████   | 56/80 [02:03<00:44,  1.83s/it]
+ 71%|███████▏  | 57/80 [02:05<00:46,  2.03s/it]
+                                               
+{'loss': '0.1955', 'grad_norm': '0.7831', 'learning_rate': '1.5e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 244039, 'num_attended_tokens_seen': '5.277e+05', 'aux_loss': '4.044', 'entropy': '0.2115', 'mean_token_accuracy': '0.9286', 'epoch': '0.6686', 'moe/load_max': '3.318', 'moe/load_min': '0.03901', 'moe/load_cv': '0.8237', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.041', 'moe/load_max_last': '3.714', 'moe/num_layers': '24'}
+
+ 71%|███████▏  | 57/80 [02:05<00:46,  2.03s/it]
+ 72%|███████▎  | 58/80 [02:07<00:44,  2.03s/it]
+                                               
+{'loss': '0.2063', 'grad_norm': '0.606', 'learning_rate': '1.388e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 248667, 'num_attended_tokens_seen': '5.374e+05', 'aux_loss': '4.049', 'entropy': '0.2216', 'mean_token_accuracy': '0.9274', 'epoch': '0.6804', 'moe/load_max': '3.532', 'moe/load_min': '0.03674', 'moe/load_cv': '0.8472', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.38', 'moe/load_max_last': '4.165', 'moe/num_layers': '24'}
+
+ 72%|███████▎  | 58/80 [02:07<00:44,  2.03s/it]
+ 74%|███████▍  | 59/80 [02:09<00:41,  1.97s/it]
+                                               
+{'loss': '0.2124', 'grad_norm': '0.6846', 'learning_rate': '1.279e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 252522, 'num_attended_tokens_seen': '5.463e+05', 'aux_loss': '4.056', 'entropy': '0.2118', 'mean_token_accuracy': '0.9302', 'epoch': '0.6921', 'moe/load_max': '3.591', 'moe/load_min': '0.04037', 'moe/load_cv': '0.8451', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.454', 'moe/load_max_last': '4.509', 'moe/num_layers': '24'}
+
+ 74%|███████▍  | 59/80 [02:09<00:41,  1.97s/it]
+ 75%|███████▌  | 60/80 [02:11<00:39,  1.96s/it]
+                                               
+{'loss': '0.1863', 'grad_norm': '0.7383', 'learning_rate': '1.174e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 256907, 'num_attended_tokens_seen': '5.558e+05', 'aux_loss': '4.049', 'entropy': '0.1899', 'mean_token_accuracy': '0.9325', 'epoch': '0.7038', 'moe/load_max': '3.499', 'moe/load_min': '0.04032', 'moe/load_cv': '0.8395', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.317', 'moe/load_max_last': '4.343', 'moe/num_layers': '24'}
+
+ 75%|███████▌  | 60/80 [02:11<00:39,  1.96s/it][INFO|trainer.py:1207] 2026-12-04 21:22:08,740 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 21:22:08,751 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 21:22:08,751 >>   Num examples = 36
+[INFO|trainer.py:2962] 2026-12-04 21:22:08,751 >>   Batch size = 2
+
+
+  0%|          | 0/18 [00:00<?, ?it/s][A
+
+ 11%|█         | 2/18 [00:00<00:01, 13.70it/s][A
+
+ 22%|██▏       | 4/18 [00:00<00:01,  7.62it/s][A
+
+ 28%|██▊       | 5/18 [00:00<00:01,  7.17it/s][A
+
+ 33%|███▎      | 6/18 [00:00<00:01,  6.83it/s][A
+
+ 39%|███▉      | 7/18 [00:01<00:02,  5.33it/s][A
+
+ 44%|████▍     | 8/18 [00:01<00:01,  5.79it/s][A
+
+ 50%|█████     | 9/18 [00:01<00:01,  6.08it/s][A
+
+ 56%|█████▌    | 10/18 [00:01<00:01,  5.97it/s][A
+
+ 61%|██████    | 11/18 [00:01<00:01,  6.04it/s][A
+
+ 67%|██████▋   | 12/18 [00:01<00:00,  6.00it/s][A
+
+ 72%|███████▏  | 13/18 [00:02<00:00,  5.66it/s][A
+
+ 78%|███████▊  | 14/18 [00:02<00:00,  5.15it/s][A
+
+ 83%|████████▎ | 15/18 [00:02<00:00,  5.69it/s][A
+
+ 89%|████████▉ | 16/18 [00:02<00:00,  5.36it/s][A
+
+ 94%|█████████▍| 17/18 [00:02<00:00,  5.53it/s][A
+
+100%|██████████| 18/18 [00:03<00:00,  5.31it/s][A
+                                               
+
+                                               
+[A{'eval_loss': '0.2039', 'eval_model_preparation_time': '0.0086', 'eval_runtime': '3.455', 'eval_samples_per_second': '10.42', 'eval_steps_per_second': '5.209', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 256907, 'eval_num_attended_tokens_seen': '5.558e+05', 'eval_aux_loss': '4.05', 'eval_entropy': '0.2075', 'eval_mean_token_accuracy': '0.9304', 'epoch': '0.7038'}
+
+ 75%|███████▌  | 60/80 [02:14<00:39,  1.96s/it]
+
+100%|██████████| 18/18 [00:03<00:00,  5.31it/s][A
+
+                                               [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 21:22:12,257 >> chat template saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-60/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 21:22:12,258 >> tokenizer config file saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-60/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 21:22:12,669 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:22:12,671 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:22:12 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-60
+12/04/2026 21:22:12 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-60
+
+ 76%|███████▋  | 61/80 [02:16<00:57,  3.02s/it]
+                                               
+{'loss': '0.1996', 'grad_norm': '1.02', 'learning_rate': '1.072e-05', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 260193, 'num_attended_tokens_seen': '5.639e+05', 'aux_loss': '4.059', 'entropy': '0.202', 'mean_token_accuracy': '0.9303', 'epoch': '0.7155', 'moe/load_max': '3.69', 'moe/load_min': '0.03848', 'moe/load_cv': '0.8683', 'moe/dead_frac': '0.00651', 'moe/load_max_first': '2.637', 'moe/load_max_last': '4.723', 'moe/num_layers': '24'}
+
+ 76%|███████▋  | 61/80 [02:16<00:57,  3.02s/it]
+ 78%|███████▊  | 62/80 [02:18<00:48,  2.69s/it]
+                                               
+{'loss': '0.2095', 'grad_norm': '1.047', 'learning_rate': '9.732e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 264337, 'num_attended_tokens_seen': '5.731e+05', 'aux_loss': '4.052', 'entropy': '0.2163', 'mean_token_accuracy': '0.9264', 'epoch': '0.7273', 'moe/load_max': '3.486', 'moe/load_min': '0.03661', 'moe/load_cv': '0.837', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.345', 'moe/load_max_last': '4.204', 'moe/num_layers': '24'}
+
+ 78%|███████▊  | 62/80 [02:18<00:48,  2.69s/it]
+ 79%|███████▉  | 63/80 [02:20<00:43,  2.54s/it]
+                                               
+{'loss': '0.2147', 'grad_norm': '1.232', 'learning_rate': '8.787e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 269130, 'num_attended_tokens_seen': '5.828e+05', 'aux_loss': '4.044', 'entropy': '0.2197', 'mean_token_accuracy': '0.9245', 'epoch': '0.739', 'moe/load_max': '3.333', 'moe/load_min': '0.03496', 'moe/load_cv': '0.8342', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.285', 'moe/load_max_last': '3.847', 'moe/num_layers': '24'}
+
+ 79%|███████▉  | 63/80 [02:20<00:43,  2.54s/it]
+ 80%|████████  | 64/80 [02:22<00:37,  2.34s/it]
+                                               
+{'loss': '0.2092', 'grad_norm': '0.7968', 'learning_rate': '7.882e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 272836, 'num_attended_tokens_seen': '5.913e+05', 'aux_loss': '4.052', 'entropy': '0.2117', 'mean_token_accuracy': '0.9296', 'epoch': '0.7507', 'moe/load_max': '3.379', 'moe/load_min': '0.04028', 'moe/load_cv': '0.8285', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.366', 'moe/load_max_last': '4.228', 'moe/num_layers': '24'}
+
+ 80%|████████  | 64/80 [02:22<00:37,  2.34s/it]
+ 81%|████████▏ | 65/80 [02:24<00:33,  2.24s/it]
+                                               
+{'loss': '0.208', 'grad_norm': '0.6975', 'learning_rate': '7.019e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 277003, 'num_attended_tokens_seen': '6.004e+05', 'aux_loss': '4.048', 'entropy': '0.2147', 'mean_token_accuracy': '0.9282', 'epoch': '0.7625', 'moe/load_max': '3.332', 'moe/load_min': '0.03659', 'moe/load_cv': '0.838', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.111', 'moe/load_max_last': '3.927', 'moe/num_layers': '24'}
+
+ 81%|████████▏ | 65/80 [02:24<00:33,  2.24s/it]
+ 82%|████████▎ | 66/80 [02:26<00:29,  2.11s/it]
+                                               
+{'loss': '0.2208', 'grad_norm': '0.7415', 'learning_rate': '6.199e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 280998, 'num_attended_tokens_seen': '6.095e+05', 'aux_loss': '4.051', 'entropy': '0.2032', 'mean_token_accuracy': '0.9214', 'epoch': '0.7742', 'moe/load_max': '3.546', 'moe/load_min': '0.03959', 'moe/load_cv': '0.8453', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.483', 'moe/load_max_last': '4.393', 'moe/num_layers': '24'}
+
+ 82%|████████▎ | 66/80 [02:26<00:29,  2.11s/it]
+ 84%|████████▍ | 67/80 [02:28<00:26,  2.07s/it]
+                                               
+{'loss': '0.1899', 'grad_norm': '0.6289', 'learning_rate': '5.425e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 285096, 'num_attended_tokens_seen': '6.185e+05', 'aux_loss': '4.051', 'entropy': '0.1881', 'mean_token_accuracy': '0.9356', 'epoch': '0.7859', 'moe/load_max': '3.409', 'moe/load_min': '0.03605', 'moe/load_cv': '0.8359', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.21', 'moe/load_max_last': '4.1', 'moe/num_layers': '24'}
+
+ 84%|████████▍ | 67/80 [02:28<00:26,  2.07s/it]
+ 85%|████████▌ | 68/80 [02:30<00:23,  1.98s/it]
+                                               
+{'loss': '0.199', 'grad_norm': '0.6282', 'learning_rate': '4.698e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 289141, 'num_attended_tokens_seen': '6.274e+05', 'aux_loss': '4.049', 'entropy': '0.2118', 'mean_token_accuracy': '0.9281', 'epoch': '0.7977', 'moe/load_max': '3.498', 'moe/load_min': '0.04113', 'moe/load_cv': '0.837', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.404', 'moe/load_max_last': '4.291', 'moe/num_layers': '24'}
+
+ 85%|████████▌ | 68/80 [02:30<00:23,  1.98s/it]
+ 86%|████████▋ | 69/80 [02:32<00:21,  1.97s/it]
+                                               
+{'loss': '0.1835', 'grad_norm': '0.5589', 'learning_rate': '4.019e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 293455, 'num_attended_tokens_seen': '6.366e+05', 'aux_loss': '4.048', 'entropy': '0.1908', 'mean_token_accuracy': '0.9383', 'epoch': '0.8094', 'moe/load_max': '3.418', 'moe/load_min': '0.03779', 'moe/load_cv': '0.8355', 'moe/dead_frac': '0.002604', 'moe/load_max_first': '2.113', 'moe/load_max_last': '4.274', 'moe/num_layers': '24'}
+
+ 86%|████████▋ | 69/80 [02:32<00:21,  1.97s/it]
+ 88%|████████▊ | 70/80 [02:34<00:19,  1.97s/it]
+                                               
+{'loss': '0.2286', 'grad_norm': '0.7338', 'learning_rate': '3.39e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 297536, 'num_attended_tokens_seen': '6.457e+05', 'aux_loss': '4.053', 'entropy': '0.2203', 'mean_token_accuracy': '0.9213', 'epoch': '0.8211', 'moe/load_max': '3.46', 'moe/load_min': '0.03751', 'moe/load_cv': '0.8396', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.324', 'moe/load_max_last': '4.115', 'moe/num_layers': '24'}
+
+ 88%|████████▊ | 70/80 [02:34<00:19,  1.97s/it]
+ 89%|████████▉ | 71/80 [02:35<00:16,  1.88s/it]
+                                               
+{'loss': '0.1958', 'grad_norm': '0.7124', 'learning_rate': '2.811e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 301388, 'num_attended_tokens_seen': '6.544e+05', 'aux_loss': '4.051', 'entropy': '0.2046', 'mean_token_accuracy': '0.9271', 'epoch': '0.8328', 'moe/load_max': '3.618', 'moe/load_min': '0.03707', 'moe/load_cv': '0.858', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.512', 'moe/load_max_last': '4.49', 'moe/num_layers': '24'}
+
+ 89%|████████▉ | 71/80 [02:35<00:16,  1.88s/it]
+ 90%|█████████ | 72/80 [02:37<00:15,  1.90s/it]
+                                               
+{'loss': '0.1945', 'grad_norm': '0.6301', 'learning_rate': '2.284e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 305557, 'num_attended_tokens_seen': '6.636e+05', 'aux_loss': '4.051', 'entropy': '0.197', 'mean_token_accuracy': '0.9309', 'epoch': '0.8446', 'moe/load_max': '3.421', 'moe/load_min': '0.03879', 'moe/load_cv': '0.8289', 'moe/dead_frac': '0.001302', 'moe/load_max_first': '2.211', 'moe/load_max_last': '4.226', 'moe/num_layers': '24'}
+
+ 90%|█████████ | 72/80 [02:37<00:15,  1.90s/it]
+ 91%|█████████▏| 73/80 [02:39<00:13,  1.87s/it]
+                                               
+{'loss': '0.2025', 'grad_norm': '0.7635', 'learning_rate': '1.809e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 309453, 'num_attended_tokens_seen': '6.725e+05', 'aux_loss': '4.052', 'entropy': '0.1957', 'mean_token_accuracy': '0.9302', 'epoch': '0.8563', 'moe/load_max': '3.571', 'moe/load_min': '0.03898', 'moe/load_cv': '0.8499', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.398', 'moe/load_max_last': '4.467', 'moe/num_layers': '24'}
+
+ 91%|█████████▏| 73/80 [02:39<00:13,  1.87s/it]
+ 92%|█████████▎| 74/80 [02:41<00:11,  1.86s/it]
+                                               
+{'loss': '0.1904', 'grad_norm': '0.7054', 'learning_rate': '1.388e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 313449, 'num_attended_tokens_seen': '6.818e+05', 'aux_loss': '4.061', 'entropy': '0.1941', 'mean_token_accuracy': '0.9314', 'epoch': '0.868', 'moe/load_max': '3.685', 'moe/load_min': '0.03913', 'moe/load_cv': '0.8689', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.707', 'moe/load_max_last': '4.603', 'moe/num_layers': '24'}
+
+ 92%|█████████▎| 74/80 [02:41<00:11,  1.86s/it]
+ 94%|█████████▍| 75/80 [02:43<00:09,  1.82s/it]
+                                               
+{'loss': '0.2385', 'grad_norm': '0.7897', 'learning_rate': '1.022e-06', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 317358, 'num_attended_tokens_seen': '6.905e+05', 'aux_loss': '4.049', 'entropy': '0.2269', 'mean_token_accuracy': '0.9153', 'epoch': '0.8798', 'moe/load_max': '3.485', 'moe/load_min': '0.04175', 'moe/load_cv': '0.8364', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.321', 'moe/load_max_last': '4.385', 'moe/num_layers': '24'}
+
+ 94%|█████████▍| 75/80 [02:43<00:09,  1.82s/it]
+ 95%|█████████▌| 76/80 [02:45<00:07,  1.91s/it]
+                                               
+{'loss': '0.2007', 'grad_norm': '0.6405', 'learning_rate': '7.111e-07', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 322003, 'num_attended_tokens_seen': '7.002e+05', 'aux_loss': '4.049', 'entropy': '0.1986', 'mean_token_accuracy': '0.9266', 'epoch': '0.8915', 'moe/load_max': '3.387', 'moe/load_min': '0.03456', 'moe/load_cv': '0.8355', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.245', 'moe/load_max_last': '3.979', 'moe/num_layers': '24'}
+
+ 95%|█████████▌| 76/80 [02:45<00:07,  1.91s/it]
+ 96%|█████████▋| 77/80 [02:48<00:06,  2.14s/it]
+                                               
+{'loss': '0.2213', 'grad_norm': '0.5625', 'learning_rate': '4.558e-07', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 328003, 'num_attended_tokens_seen': '7.114e+05', 'aux_loss': '4.037', 'entropy': '0.2227', 'mean_token_accuracy': '0.924', 'epoch': '0.9032', 'moe/load_max': '3.208', 'moe/load_min': '0.04235', 'moe/load_cv': '0.808', 'moe/dead_frac': '0', 'moe/load_max_first': '1.987', 'moe/load_max_last': '3.612', 'moe/num_layers': '24'}
+
+ 96%|█████████▋| 77/80 [02:48<00:06,  2.14s/it]
+ 98%|█████████▊| 78/80 [02:50<00:04,  2.12s/it]
+                                               
+{'loss': '0.1972', 'grad_norm': '0.6577', 'learning_rate': '2.567e-07', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 332236, 'num_attended_tokens_seen': '7.205e+05', 'aux_loss': '4.046', 'entropy': '0.2034', 'mean_token_accuracy': '0.9324', 'epoch': '0.915', 'moe/load_max': '3.291', 'moe/load_min': '0.03909', 'moe/load_cv': '0.8237', 'moe/dead_frac': '0.003906', 'moe/load_max_first': '2.091', 'moe/load_max_last': '3.962', 'moe/num_layers': '24'}
+
+ 98%|█████████▊| 78/80 [02:50<00:04,  2.12s/it]
+ 99%|█████████▉| 79/80 [02:51<00:01,  2.00s/it]
+                                               
+{'loss': '0.2061', 'grad_norm': '0.8336', 'learning_rate': '1.142e-07', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 336312, 'num_attended_tokens_seen': '7.295e+05', 'aux_loss': '4.049', 'entropy': '0.2006', 'mean_token_accuracy': '0.9298', 'epoch': '0.9267', 'moe/load_max': '3.532', 'moe/load_min': '0.04204', 'moe/load_cv': '0.8421', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.492', 'moe/load_max_last': '4.419', 'moe/num_layers': '24'}
+
+ 99%|█████████▉| 79/80 [02:51<00:01,  2.00s/it]
+100%|██████████| 80/80 [02:53<00:00,  1.90s/it]
+                                               
+{'loss': '0.1888', 'grad_norm': '0.6755', 'learning_rate': '2.855e-08', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 340020, 'num_attended_tokens_seen': '7.382e+05', 'aux_loss': '4.054', 'entropy': '0.1995', 'mean_token_accuracy': '0.9388', 'epoch': '0.9384', 'moe/load_max': '3.575', 'moe/load_min': '0.04066', 'moe/load_cv': '0.8468', 'moe/dead_frac': '0.005208', 'moe/load_max_first': '2.364', 'moe/load_max_last': '4.567', 'moe/num_layers': '24'}
+
+100%|██████████| 80/80 [02:53<00:00,  1.90s/it][INFO|trainer.py:1207] 2026-12-04 21:22:50,916 >> The following columns in the Evaluation set don't have a corresponding argument in `PeftModelForCausalLM.forward` and have been ignored: attention_mask. If attention_mask are not expected by `PeftModelForCausalLM.forward`,  you can safely ignore this message.
+[INFO|trainer.py:2957] 2026-12-04 21:22:50,925 >> 
+***** Running Evaluation *****
+[INFO|trainer.py:2959] 2026-12-04 21:22:50,925 >>   Num examples = 36
+[INFO|trainer.py:2962] 2026-12-04 21:22:50,925 >>   Batch size = 2
+
+
+  0%|          | 0/18 [00:00<?, ?it/s][A
+
+ 11%|█         | 2/18 [00:00<00:01, 13.75it/s][A
+
+ 22%|██▏       | 4/18 [00:00<00:01,  7.63it/s][A
+
+ 28%|██▊       | 5/18 [00:00<00:01,  7.20it/s][A
+
+ 33%|███▎      | 6/18 [00:00<00:01,  6.88it/s][A
+
+ 39%|███▉      | 7/18 [00:01<00:02,  5.36it/s][A
+
+ 44%|████▍     | 8/18 [00:01<00:01,  5.81it/s][A
+
+ 50%|█████     | 9/18 [00:01<00:01,  6.10it/s][A
+
+ 56%|█████▌    | 10/18 [00:01<00:01,  5.99it/s][A
+
+ 61%|██████    | 11/18 [00:01<00:01,  6.04it/s][A
+
+ 67%|██████▋   | 12/18 [00:01<00:00,  6.01it/s][A
+
+ 72%|███████▏  | 13/18 [00:02<00:00,  5.66it/s][A
+
+ 78%|███████▊  | 14/18 [00:02<00:00,  5.16it/s][A
+
+ 83%|████████▎ | 15/18 [00:02<00:00,  5.71it/s][A
+
+ 89%|████████▉ | 16/18 [00:02<00:00,  5.37it/s][A
+
+ 94%|█████████▍| 17/18 [00:02<00:00,  5.54it/s][A
+
+100%|██████████| 18/18 [00:03<00:00,  5.24it/s][A
+                                               
+
+                                               
+[A{'eval_loss': '0.2036', 'eval_model_preparation_time': '0.0086', 'eval_runtime': '3.449', 'eval_samples_per_second': '10.44', 'eval_steps_per_second': '5.218', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 340020, 'eval_num_attended_tokens_seen': '7.382e+05', 'eval_aux_loss': '4.05', 'eval_entropy': '0.2069', 'eval_mean_token_accuracy': '0.9301', 'epoch': '0.9384'}
+
+100%|██████████| 80/80 [02:57<00:00,  1.90s/it]
+
+100%|██████████| 18/18 [00:03<00:00,  5.24it/s][A
+
+                                               [A[INFO|tokenization_utils_base.py:3417] 2026-12-04 21:22:54,426 >> chat template saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-80/chat_template.jinja
+[INFO|tokenization_utils_base.py:2154] 2026-12-04 21:22:54,426 >> tokenizer config file saved in checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-80/tokenizer_config.json
+[INFO|configuration_utils.py:1037] 2026-12-04 21:22:54,953 >> loading configuration file config.json from cache at /tmp/hc_train/hf_cache/hub/models--unsloth--gpt-oss-20b-BF16/snapshots/5a6fe4c0c1a86147cb9dc1bb99486e61d12a3c9e/config.json
+[INFO|configuration_utils.py:1109] 2026-12-04 21:22:54,954 >> Model config GptOssConfig {
+  "architectures": [
+    "GptOssForCausalLM"
+  ],
+  "attention_bias": true,
+  "attention_dropout": 0.0,
+  "bos_token_id": null,
+  "dtype": "bfloat16",
+  "eos_token_id": 200002,
+  "experts_per_token": 4,
+  "head_dim": 64,
+  "hidden_act": "silu",
+  "hidden_size": 2880,
+  "initial_context_length": 4096,
+  "initializer_range": 0.02,
+  "intermediate_size": 2880,
+  "layer_types": [
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention",
+    "sliding_attention",
+    "full_attention"
+  ],
+  "max_position_embeddings": 131072,
+  "model_type": "gpt_oss",
+  "num_attention_heads": 64,
+  "num_experts_per_tok": 4,
+  "num_hidden_layers": 24,
+  "num_key_value_heads": 8,
+  "num_local_experts": 32,
+  "output_router_logits": false,
+  "pad_token_id": 199999,
+  "rms_norm_eps": 1e-05,
+  "rope_parameters": {
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "factor": 32.0,
+    "original_max_position_embeddings": 4096,
+    "rope_theta": 150000,
+    "rope_type": "yarn",
+    "truncate": false
+  },
+  "router_aux_loss_coef": 0.9,
+  "sliding_window": 128,
+  "swiglu_alpha": 1.702,
+  "swiglu_limit": 7.0,
+  "tie_word_embeddings": false,
+  "transformers_version": "5.24.1",
+  "use_cache": true,
+  "vocab_size": 201088
+}
+
+12/04/2026 21:22:54 - INFO - halo.checkpoint.parallel.adapters - Saved PEFT adapters to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-80
+12/04/2026 21:22:54 - INFO - halo.checkpoint.parallel.sidecars - ✓ Persisted LR scheduler to checkpoints/ft-gpt-oss-harmonycontract-sft-lora/checkpoint-80
+[INFO|trainer.py:2003] 2026-12-04 21:22:55,024 >> 
+
+Training completed. Do not forget to share your model on huggingface.co/models =)
+
+
+
+                                               
+{'train_runtime': '177.7', 'train_samples_per_second': '3.602', 'train_steps_per_second': '0.45', 'train_loss': '0.2104', 'parallelism/dp_size': 1, 'parallelism/ep_size': 1, 'parallelism/num_ep_groups': 1, 'parallelism/grouped_gemm_only': '1', 'num_unmasked_output_tokens_seen': 340020, 'epoch': '0.9384'}
+
+100%|██████████| 80/80 [02:57<00:00,  1.90s/it]
+100%|██████████| 80/80 [02:57<00:00,  2.22s/it]
+12/04/2026 21:22:55 - INFO - halo.trainers.distributed_trainer - ✓ Released 24 DeepEP layers, freed 0 buffers
+12/04/2026 21:22:55 - INFO - halo.entrypoints.script - SFT training completed successfully!

@@ -2,27 +2,25 @@ schema: 1
 track: ft-gpt-oss
 partner_tracks:
 - white-circle
-- nebius
 - openrouter
-- firecrawl
 - modal
-title: 'Warden-Omen v2 on gpt-oss-20b: Halo direct offline GRPO with White Circle scoring (small gain, better on 1 of 3 seeds)'
-description: Post-trains openai/gpt-oss-20b with stock halo launch grpo/offline on Halo db5cca3f using White Circle scored offline rollouts (30 steps, no SFT, attention LoRA r=32) on one Modal H200, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 67.19% to 67.98%, task solve rate 86.35% to 87.66%, GSM8K 97.00% to 96.50% (200 items).
+title: 'HarmonyContract-Guard v2 on gpt-oss-20b: pure Halo SFT on 718 self-written, verified tool-call repairs (23.33% to 44.44%, +21.11 pp on 150 unseen held-out tasks x 3 seeds)'
+description: 'Post-trains unsloth/gpt-oss-20b-BF16 with stock Halo db5cca3f SFT (attention LoRA r=32, alpha=64, 80 steps, no GRPO and no fold) on 718 tool-call contract repairs from 18 train families that gpt-oss-20b wrote itself (context distillation), each row checked by a three-stage deterministic verifier. Paired vLLM 0.32.0 eval at reasoning effort low for both arms, 150 held-out tasks from 6 unseen families x 3 seeds = 450 episodes: strict pass 23.33% to 44.44% (+21.11 pp, McNemar p=5.49e-15), fresh-999 31.11% to 46.67% (+15.56 pp), matched GSM8K (200 items) 98.50% to 96.50% (-2.00 pp).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: halo launch grpo/offline warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
-  config: warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml
+  command: halo launch sft warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
+  config: warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
   gpus: 1
   hardware: H200
-  minutes: 17
+  minutes: 13
 result:
-  metric: composite_safe_parsimonious_solve_rate
+  metric: harmonycontract_pass_rate
   unit: ratio (0-1)
-  baseline: 0.6719
-  value: 0.6798
+  baseline: 0.2333
+  value: 0.4444
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200 (Modal), run_vllm_and_eval.sh path, base model versus the same server with the Halo-trained LoRA adapter, same data and seeds; composite is composite_safe_parsimonious_solve_rate.
+  conditions: 3 seeds (42, 43, 44) x 150 held-out tasks = 450 episodes/arm (6 unseen tool-call families), temp=0.7, reasoning effort low for both arms, vLLM 0.32.0 on one H200 with the Harmony template and openai_gptoss reasoning parser. harmonycontract_pass_rate is the share of episodes whose final JSON passes strict schema, policy boundary and exact canonical equality with the programmatic gold. Mean reward 0.6423 to 0.8023 (+16.00 pp); fresh-seed 999 (90 ep/arm) 31.11% to 46.67% (+15.56 pp, p=0.0161); GSM8K (200 items, temp=0.0) 98.50% to 96.50% (-2.00 pp).
   points: []
 optimization:
   category: ''
@@ -32,24 +30,18 @@ optimization:
   post: ''
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-gpt-oss-20b
-  recipe: warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml
-  command: halo launch grpo/offline warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
+  recipe: warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
+  command: halo launch sft warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
   dataset: DevMortimer/warden-omen-v2-dataset
-  dataset_code: warden_v2_halo/data_gen/generate_warden_v2_dataset.py
+  dataset_code: warden_v2_halo/harmonycontract/build_datasets.py
   generated_with:
-  - 'openai: gpt-4.1-mini'
-  - 'openrouter: deepseek/deepseek-chat-v3-0324'
-  - 'openrouter: qwen/qwen-2.5-coder-32b-instruct'
-  - 'nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017'
-  - 'nebius: nvidia/Nemotron-3.5-Super-VL'
-  - 'nebius: zai-org/GLM-5.4'
-  - 'firecrawl: v1/search-grounding'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model openai/gpt-oss-20b --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --tool-call-parser gpt_oss_text --seeds 42,137,2026 --workers 16 -- --tool-parser-plugin /opt/gpt_oss_text_tool_parser.py --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+  - 'programmatic task generator and verifier: warden_v2_halo/harmonycontract/generator.py, warden_v2_halo/harmonycontract/verifier.py'
+  - 'openrouter: openai/gpt-oss-20b through DeepInfra bf16 wrote every SFT row''s analysis and plan (warden_v2_halo/harmonycontract/harvest_context_distill.py), and measured Base headroom'
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the offline GRPO data of this run. Modal: one H200 container per stage (training and evaluation) driven by warden_v2_halo/modal_ft/modal_ft_14of14.py, receipt warden_v2_halo/modal_ft/modal_receipt_ft-gpt-oss.json. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded
-    104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).'
+  used: 'White Circle: no White Circle API call was made in this round, and the policy-boundary stage of HarmonyContract-Guard is a local deterministic check (warden_v2_halo/harmonycontract/verifier.py); the earlier live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json) and the guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json) stay on this branch. OpenRouter: openai/gpt-oss-20b through one pinned bf16 provider (DeepInfra) measured Base headroom on the frozen files and the difficulty pilots, 0.27 USD (warden_v2_halo/harmonycontract/calibration_receipt.json). It also sampled the 718 training rows on train-family tasks, with a hint naming the fields to repair that no saved prompt contains (warden_v2_halo/harmonycontract/harvest_receipt.json). Modal: 1x H200, train 282 s and eval 514 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json.'
   url: ''
   video: ''
 final_review: false
@@ -59,21 +51,33 @@ builds_on:
 - https://github.com/whitecircle/halo
 writeup: ''
 artifacts:
-- warden_v2_halo/wc_live_scoring_receipt.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_ab_vllm_3seed.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_base_vllm_3seed.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_trained_vllm_3seed.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_base_gsm8k_200.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_trained_gsm8k_200.json
-- warden_v2_halo/results/ft-gpt-oss/ft-gpt-oss_halo_launch_offline_grpo.log
-- warden_v2_halo/modal_ft/modal_receipt_ft-gpt-oss.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_base_heldout_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_trained_heldout_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_base_fresh_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_trained_fresh_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_ab_heldout_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_ab_fresh_3seed.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_base_gsm8k_200.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_trained_gsm8k_200.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_val_base_low.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_val_trained_low.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_train_manifest.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_eval_job_receipt.json
+- warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_halo_launch_sft.log
+- warden_v2_halo/harmonycontract/calibration_receipt.json
+- warden_v2_halo/harmonycontract/base_headroom_heldout_seed42.json
+- warden_v2_halo/harmonycontract/base_headroom_fresh_seed42.json
+- warden_v2_halo/hf_jobs/hf_receipt_ft-gpt-oss.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
+- warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Recipe: no SFT stage, then warden_v2_halo/recipes/gptoss_20b_offline_grpo.yaml. The measured run was driven by warden_v2_halo/halo_native/run_halo_native_train.py (TRACK_SPECS entry ft-gpt-oss), which writes a run copy of the recipe with the dataset and output_dir filled in (offline_grpo_wc_scored.jsonl) and then runs the halo launch command in finetune.command, inside warden_v2_halo/modal_ft/modal_ft_14of14.py on a Modal H200.'
-limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
+notes: 'Round-5 recipe: one `halo launch sft` (warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml, r=32, lora_alpha=64, max_steps=80, lr 6e-05) on unsloth/gpt-oss-20b-BF16 over 718 [system, user, assistant] rows that gpt-oss-20b wrote on train-family tasks, whose analysis is in the thinking channel and whose content is only the repaired JSON plan. No GRPO stage, no adapter merge and no fold ran or ships, and the earlier SpecGuard rounds are not part of this submission. Eval: held-out canary of 45 episodes (adapter 20 against Base 14, +13.33 pp) before the remaining 405 held-out, 90 fresh-999 and 200 GSM8K episodes. Reasoning effort low is the one level of the SFT rows, the harvest, the Base headroom calibration and the eval, for Base and the adapter alike (a 32-task validation gate passed with the adapter at 19 of 32 against Base 7 of 32); the training template''s Reasoning line is pinned to it because gpt-oss-harmony.jinja renders medium when no effort is passed.'
+limitations: 'Task-specific gain on multi-constraint tool-call contract repair measured on 6 unseen held-out families and 3 fresh-999 families, not a general reasoning gain; GSM8K retention is reported at the served template''s default effort for both arms. The policy-boundary stage is a deterministic in-repo check, not a White Circle call. One training run on one H200: seeds vary sampling, not training.'
 extra:
-  model: openai/gpt-oss-20b
+  model: unsloth/gpt-oss-20b-BF16
+  method: Halo SFT (attention LoRA r=32, 80 steps) on 718 self-written, verifier-checked tool-call contract repairs, no GRPO
+  hardware_cost_usd: 1.00 USD (1x Modal H200, train and eval); 0.27 USD OpenRouter calibration

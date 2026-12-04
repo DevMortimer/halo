@@ -1,0 +1,37 @@
+{
+  "track": "ft-gpt-oss-r5",
+  "suite": "harmonycontract",
+  "pipeline": "halo_sft_only",
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "reasoning_effort": "low",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "sft_steps": 80,
+  "sft_learning_rate": 6e-05,
+  "datasets": {
+    "sft_rows": 718,
+    "sft_sha256": "3063a73cf5c94348ad1f692ccec9acd36a3e37c1014e250294d44c031a99d796",
+    "overlap_with_eval_and_val": 0
+  },
+  "commands_executed": [
+    "halo launch sft warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml"
+  ],
+  "timings_seconds": {
+    "sft_seconds": 277.3
+  },
+  "total_wall_seconds": 281.5,
+  "estimated_cost_usd": 0.355,
+  "adapter": {
+    "name": "sft_lora",
+    "r": 32,
+    "lora_alpha": 64,
+    "target_modules": [
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "v_proj"
+    ]
+  },
+  "saved_adapters": [
+    "sft_lora"
+  ]
+}

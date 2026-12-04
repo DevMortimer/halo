@@ -1,0 +1,53 @@
+{
+ "effort": "low",
+ "seeds": [
+  42,
+  43,
+  44
+ ],
+ "eval_file_sha256": "cb5ff2e1ea4d0b76be8499eb0c4481c24a80cf7d4d30aeda322f4da7d3e64067",
+ "n_paired": 90,
+ "baseline": {
+  "harmonycontract_pass_rate": 0.3111,
+  "mean_reward": 0.6712,
+  "passed": 28,
+  "n_scored": 90,
+  "total_api_errors": 0,
+  "truncated": 0
+ },
+ "trained": {
+  "harmonycontract_pass_rate": 0.4667,
+  "mean_reward": 0.8134,
+  "passed": 42,
+  "n_scored": 90,
+  "total_api_errors": 0,
+  "truncated": 0
+ },
+ "delta": {
+  "harmonycontract_pass_rate": 0.1556,
+  "mean_reward": 0.1422,
+  "base_only_passed": 8,
+  "trained_only_passed": 22,
+  "mcnemar_exact_p": 0.016124801710247993
+ },
+ "per_family": {
+  "clinic_schedule": {
+   "n_episodes": 30,
+   "base_pass_rate": 0.5333,
+   "trained_pass_rate": 0.6333,
+   "delta_pass_rate": 0.1
+  },
+  "fleet_dispatch": {
+   "n_episodes": 30,
+   "base_pass_rate": 0.1667,
+   "trained_pass_rate": 0.1667,
+   "delta_pass_rate": 0.0
+  },
+  "tariff_quote": {
+   "n_episodes": 30,
+   "base_pass_rate": 0.2333,
+   "trained_pass_rate": 0.6,
+   "delta_pass_rate": 0.3667
+  }
+ }
+}

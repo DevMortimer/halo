@@ -1,0 +1,24 @@
+{
+  "track": "ft-gpt-oss",
+  "round": 5,
+  "suite": "harmonycontract",
+  "pipeline": "halo_sft_only",
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "effort": "low",
+  "train_wall_seconds": 281.5,
+  "eval_wall_seconds": 512.7,
+  "estimated_cost_usd": 1.0,
+  "platform": "Modal",
+  "modal_cost_usd": 1.0,
+  "openrouter_cost_usd": 0.2666,
+  "adapter_used": "sft_lora",
+  "headline_results": {
+    "heldout_pass_rate_base": 0.2333,
+    "heldout_pass_rate_trained": 0.4444,
+    "heldout_mcnemar_p": 5.490738390168502e-15,
+    "fresh999_pass_rate_base": 0.3111,
+    "fresh999_pass_rate_trained": 0.4667,
+    "gsm8k_base": 0.985,
+    "gsm8k_trained": 0.965
+  }
+}

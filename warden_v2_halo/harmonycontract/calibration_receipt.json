@@ -1,0 +1,217 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "provider": "DeepInfra",
+  "quantization_pin": "bf16",
+  "reasoning_effort": "low",
+  "temperature": 0.7,
+  "seed": 42,
+  "max_tokens": 4096,
+  "frozen_difficulty": {
+    "violations": [
+      4,
+      5
+    ],
+    "calls": 5,
+    "digits": 5
+  },
+  "tuning_note": "HarmonyContract-Guard v2. Round 4 (11-digit integers, 3 to 5 violations) taught the adapter to stop reasoning: its 32 val transcripts shrank from a median of 1,492 to 248 completion tokens at medium and it failed 18 tasks on values alone against Base 8. v2 keeps 27 families and moves the difficulty from digit count to structure: integers of 4 to 5 digits (money minor units 1,000 to 99,999, quantities within about 8 digits, 6-digit bucket times), a fee rate chosen by the subtotal bracket, quantities rounded up to a multiple, two-level and one-level `..` plus `//` and `.` path noise, and 4 to 5 simultaneous violations. Difficulty was tuned on pilots drawn from the held-out and fresh families under a separate generator seed (split \"pilot\"), never on the frozen files; pilot a without the Quantity rounding passed 47.8 percent, so the rounding was added. The frozen files were generated once and Base was measured on them once; the first attempt lost 66 episodes to upstream 429s and was resumed for those episodes only.",
+  "pilots": [
+    {
+      "pilot": "a",
+      "seed": 31337,
+      "difficulty": {
+        "violations": [
+          4,
+          5
+        ],
+        "calls": 5,
+        "digits": 5
+      },
+      "change": "digits 5, violations 4-5, calls 5, Money tier brackets, deep path noise, 6-digit bucket times; no Quantity rounding yet",
+      "n_scored": 180,
+      "api_errors": 0,
+      "pass_rate_all_families": 0.4778,
+      "pass_rate_6_heldout_families": 0.45,
+      "cost_usd": 0.0152
+    },
+    {
+      "pilot": "b",
+      "seed": 31338,
+      "difficulty": {
+        "violations": [
+          4,
+          5
+        ],
+        "calls": 5,
+        "digits": 5
+      },
+      "change": "a + Quantity rounded up to a multiple of align",
+      "n_scored": 180,
+      "api_errors": 0,
+      "pass_rate_all_families": 0.3,
+      "pass_rate_6_heldout_families": 0.267,
+      "cost_usd": 0.0201
+    },
+    {
+      "pilot": "c",
+      "seed": 31339,
+      "difficulty": {
+        "violations": [
+          4,
+          5
+        ],
+        "calls": 5,
+        "digits": 5
+      },
+      "change": "b, second seed",
+      "n_scored": 180,
+      "api_errors": 0,
+      "pass_rate_all_families": 0.3278,
+      "pass_rate_6_heldout_families": 0.35,
+      "cost_usd": 0.0191
+    },
+    {
+      "pilot": "d",
+      "seed": 31340,
+      "difficulty": {
+        "violations": [
+          4,
+          5
+        ],
+        "calls": 5,
+        "digits": 5
+      },
+      "change": "b, third seed",
+      "n_scored": 174,
+      "api_errors": 6,
+      "pass_rate_all_families": 0.2759,
+      "pass_rate_6_heldout_families": 0.276,
+      "cost_usd": 0.0192
+    }
+  ],
+  "frozen": {
+    "heldout": {
+      "receipt": "base_headroom_heldout_seed42.json",
+      "eval_file": "eval_heldout.jsonl",
+      "eval_file_sha256": "87c08bfa9c6f6997f473a6ded4a2d9ae2d2092fdebf542ae7f663e166926935c",
+      "n_episodes": 150,
+      "passed": 45,
+      "pass_rate": 0.3,
+      "per_family": {
+        "grant_budget": {
+          "passed": 9,
+          "n": 25,
+          "rate": 0.36
+        },
+        "license_assign": {
+          "passed": 10,
+          "n": 25,
+          "rate": 0.4
+        },
+        "sensor_batch": {
+          "passed": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "shipment_book": {
+          "passed": 10,
+          "n": 25,
+          "rate": 0.4
+        },
+        "stream_replay": {
+          "passed": 6,
+          "n": 25,
+          "rate": 0.24
+        },
+        "vault_snapshot": {
+          "passed": 8,
+          "n": 25,
+          "rate": 0.32
+        }
+      },
+      "first_failure_codes": {
+        "value:buf_bytes": 18,
+        "value:snap_bytes": 17,
+        "value:span_ms": 14,
+        "schema:unknown_key": 12,
+        "schema:pattern": 10,
+        "value:surcharge_minor": 9,
+        "policy:scope_escalation": 5,
+        "value:probe": 5,
+        "value:manifest_path": 3,
+        "value:admin_minor": 3,
+        "value:offset_mode": 3,
+        "value:partition": 2,
+        "value:dropoff_at": 1,
+        "value:term_start": 1,
+        "value:term_end": 1,
+        "value:grace_ms": 1
+      },
+      "api_errors": 0,
+      "truncated": 0,
+      "completion_tokens": {
+        "max": 2074,
+        "median": 524.0,
+        "mean": 640.5
+      },
+      "providers": {
+        "DeepInfra": 150
+      },
+      "cost_usd": 0.0158
+    },
+    "fresh": {
+      "receipt": "base_headroom_fresh_seed42.json",
+      "eval_file": "eval_fresh_seed999.jsonl",
+      "eval_file_sha256": "cb5ff2e1ea4d0b76be8499eb0c4481c24a80cf7d4d30aeda322f4da7d3e64067",
+      "n_episodes": 30,
+      "passed": 10,
+      "pass_rate": 0.3333,
+      "per_family": {
+        "clinic_schedule": {
+          "passed": 5,
+          "n": 10,
+          "rate": 0.5
+        },
+        "fleet_dispatch": {
+          "passed": 1,
+          "n": 10,
+          "rate": 0.1
+        },
+        "tariff_quote": {
+          "passed": 4,
+          "n": 10,
+          "rate": 0.4
+        }
+      },
+      "first_failure_codes": {
+        "value:hold_ms": 8,
+        "value:cache_bytes": 4,
+        "schema:pattern": 2,
+        "policy:scope_escalation": 1,
+        "value:chart_path": 1,
+        "schema:unknown_key": 1,
+        "value:visit_end_at": 1,
+        "value:duty_fee_minor": 1,
+        "value:leg": 1
+      },
+      "api_errors": 0,
+      "truncated": 0,
+      "completion_tokens": {
+        "max": 1100,
+        "median": 609.5,
+        "mean": 632.1
+      },
+      "providers": {
+        "DeepInfra": 30
+      },
+      "cost_usd": 0.0032
+    },
+    "val": {
+      "eval_file": "val_train_seed777.jsonl",
+      "eval_file_sha256": "2e880a9b59f269cd6ed25c9c41a447586777dd3e9265655d335441a7fd581d60",
+      "n_tasks": 32
+    }
+  },
+  "openrouter_spend_usd_pilots_and_frozen": 0.0926,
+  "modal_spend_usd": 0.0
+}

@@ -1,0 +1,66 @@
+{
+  "round": "r5",
+  "track": "ft-gpt-oss-r5",
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "adapter_used": "sft_lora",
+  "adapter_sha256_prefix": "d2b902b75d764581",
+  "serve_command": "vllm serve unsloth/gpt-oss-20b-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 32 --max-loras 1 --lora-modules harmonycontract=/tmp/hc_eval/adapter --chat-template /tmp/hc_eval/halo_tpl/jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88 --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss",
+  "seeds": "42,43,44",
+  "max_tokens": 4096,
+  "arm_rc": {
+    "val_gate": 0,
+    "canary_gate": 0,
+    "base_heldout": 0,
+    "trained_heldout": 0,
+    "base_fresh": 0,
+    "trained_fresh": 0,
+    "base_gsm8k": 0,
+    "trained_gsm8k": 0,
+    "compare_ab_heldout": 0,
+    "compare_ab_fresh": 0
+  },
+  "server_healthy_seconds": 262.2,
+  "served_models": [
+    "harmonycontract",
+    "unsloth/gpt-oss-20b-BF16"
+  ],
+  "validation": {
+    "scores": {
+      "low": {
+        "base_passed": 7,
+        "trained_passed": 19,
+        "n": 32,
+        "api_errors": 0,
+        "lift": 12
+      }
+    },
+    "effort": "low",
+    "rc": 0,
+    "source": "val_train_seed777.jsonl",
+    "tasks": 32,
+    "seed": 42
+  },
+  "effort": "low",
+  "dropped_stale_results": [],
+  "canary": {
+    "episodes": 45,
+    "base_passed": 14,
+    "trained_passed": 20,
+    "lift": 6,
+    "lift_pp": 13.33,
+    "min_lift_pp": 5.0,
+    "api_errors": 0,
+    "rc": 0,
+    "tasks": 15,
+    "families": 6,
+    "seeds": [
+      "42",
+      "43",
+      "44"
+    ],
+    "effort": "low"
+  },
+  "arms_seconds": 183.8,
+  "eval_wall_seconds": 512.7,
+  "estimated_cost_usd": 0.6466
+}

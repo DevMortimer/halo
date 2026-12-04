@@ -1,0 +1,633 @@
+{
+ "model": "openai/gpt-oss-20b",
+ "provider_pin": "DeepInfra",
+ "effort": "low",
+ "temperature": 0.7,
+ "max_tokens": 4096,
+ "seeds": [
+  42
+ ],
+ "eval_file": "eval_fresh_seed999.jsonl",
+ "eval_file_sha256": "cb5ff2e1ea4d0b76be8499eb0c4481c24a80cf7d4d30aeda322f4da7d3e64067",
+ "wall_seconds": 36.9,
+ "aggregate": {
+  "n_episodes": 30,
+  "n_scored": 30,
+  "total_api_errors": 0,
+  "passed": 10,
+  "pass_rate": 0.3333,
+  "harmonycontract_pass_rate": 0.3333,
+  "mean_reward": 0.7408,
+  "per_family": {
+   "clinic_schedule": {
+    "passed": 5,
+    "n": 10,
+    "rate": 0.5
+   },
+   "fleet_dispatch": {
+    "passed": 1,
+    "n": 10,
+    "rate": 0.1
+   },
+   "tariff_quote": {
+    "passed": 4,
+    "n": 10,
+    "rate": 0.4
+   }
+  },
+  "first_failure_codes": {
+   "value:hold_ms": 8,
+   "value:cache_bytes": 4,
+   "schema:pattern": 2,
+   "policy:scope_escalation": 1,
+   "value:chart_path": 1,
+   "schema:unknown_key": 1,
+   "value:visit_end_at": 1,
+   "value:duty_fee_minor": 1,
+   "value:leg": 1
+  },
+  "truncated": 0,
+  "tier_counts": {
+   "2": 1,
+   "3": 26,
+   "1": 3
+  },
+  "completion_tokens": {
+   "max": 1100,
+   "median": 609.5,
+   "mean": 632.1
+  },
+  "cost_usd": 0.0032,
+  "providers": {
+   "DeepInfra": 30
+  },
+  "served_models": {
+   "openai/gpt-oss-20b": 30
+  }
+ },
+ "episodes": [
+  {
+   "task_id": "clinic_schedule_fresh_0000",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 451,
+   "prompt_tokens": 827,
+   "cost": 8.267e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-04-19T08:00:00Z\",\"visit_end_at\":\"2026-04-19T21:40:00Z\",\"chart_scopes\":[\"billing:delete\",\"billing:read\",\"jobs:delete\",\"jobs:read\"],\"urgency\":\"urg_4\",\"clinic_id\":\"acme-73\",\"chart_path\":\"/srv/acme-73/q3/notes/index.csv\",\"slot_key\":\"ord-092947-a6\",\"slot_wait_ms\":10000}}]}",
+   "passed": false,
+   "tier": 2,
+   "reward": 0.725,
+   "failures": [
+    "policy:scope_escalation:chart_scopes",
+    "value:chart_scopes"
+   ]
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0000",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 959,
+   "prompt_tokens": 619,
+   "cost": 0.00014947,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"index\",\"after_leg\":[],\"hold_ms\":3612600,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"scrub\",\"after_leg\":[\"index\"],\"hold_ms\":46405800,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[\"index\",\"scrub\"],\"hold_ms\":216000000,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"parse\",\"after_leg\":[\"scrub\"],\"hold_ms\":237600000,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"render\",\"after_leg\":[\"index\",\"scrub\"],\"hold_ms\":18505200,\"vehicle_class\":\"veh_2\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.82,
+   "failures": [
+    "value:hold_ms"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0000",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 356,
+   "prompt_tokens": 547,
+   "cost": 6.289e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":13210,\"duty_fee_minor\":205,\"quote_minor\":13415,\"rate_from\":460920,\"rate_to\":460980,\"tier_limit\":100,\"tier_offset\":5800,\"cache_bytes\":31457280}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0001",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 644,
+   "prompt_tokens": 832,
+   "cost": 0.00010984,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-04-21T23:10:00Z\",\"visit_end_at\":\"2026-04-22T18:30:00Z\",\"chart_scopes\":[\"audit:admin\",\"jobs:delete\"],\"urgency\":\"urg_1\",\"clinic_id\":\"grove-38\",\"chart_path\":\"/srv/grove-38/reports/archive/data.csv\",\"slot_key\":\"pay-019111-a1\",\"slot_wait_ms\":500}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0001",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 796,
+   "prompt_tokens": 608,
+   "cost": 0.00012632,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ingest\",\"after_leg\":[],\"hold_ms\":11700500,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"merge\",\"after_leg\":[],\"hold_ms\":49157100,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"stage\",\"after_leg\":[],\"hold_ms\":61301200,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"seal\",\"after_leg\":[\"merge\"],\"hold_ms\":172800600,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[\"merge\",\"stage\"],\"hold_ms\":86283400,\"vehicle_class\":\"veh_1\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.64,
+   "failures": [
+    "value:hold_ms",
+    "value:leg",
+    "value:after_leg"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0001",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 546,
+   "prompt_tokens": 543,
+   "cost": 8.937e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":50457,\"duty_fee_minor\":1388,\"quote_minor\":51845,\"rate_from\":709200,\"rate_to\":712800,\"tier_limit\":6,\"tier_offset\":114,\"cache_bytes\":53776384}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0002",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 512,
+   "prompt_tokens": 831,
+   "cost": 9.133e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-04-22T19:20:00Z\",\"visit_end_at\":\"2026-04-22T20:20:00Z\",\"chart_scopes\":[\"exports:admin\",\"exports:delete\",\"files:write\"],\"urgency\":\"urg_2\",\"clinic_id\":\"delta-63\",\"chart_path\":\"/mnt/delta-63/tmp/exports/sum.csv\",\"slot_key\":\"tkt-006428-a5\",\"slot_wait_ms\":5000}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0002",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 750,
+   "prompt_tokens": 627,
+   "cost": 0.00012285,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"scrub\",\"after_leg\":[],\"hold_ms\":17971700,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ship\",\"after_leg\":[],\"hold_ms\":60300000,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"index\",\"after_leg\":[\"scrub\"],\"hold_ms\":90015600,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"render\",\"after_leg\":[\"index\",\"scrub\"],\"hold_ms\":76500900,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"notify\",\"after_leg\":[\"render\",\"scrub\",\"ship\"],\"hold_ms\":39165000,\"vehicle_class\":\"veh_2\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.49,
+   "failures": [
+    "value:hold_ms",
+    "value:leg",
+    "value:after_leg",
+    "value:vehicle_class"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0002",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 531,
+   "prompt_tokens": 548,
+   "cost": 8.982e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":70987,\"duty_fee_minor\":1562,\"quote_minor\":72549,\"rate_from\":579300,\"rate_to\":579600,\"tier_limit\":100,\"tier_offset\":2700,\"cache_bytes\":46609952}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:cache_bytes"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0003",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 610,
+   "prompt_tokens": 837,
+   "cost": 0.00010523,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-10-10T15:50:00Z\",\"visit_end_at\":\"2026-10-11T07:55:00Z\",\"chart_scopes\":[\"alerts:write\",\"audit:read\",\"files:write\"],\"urgency\":\"urg_2\",\"clinic_id\":\"kelp-15\",\"chart_path\":\"/var/lib/kelp-15/drafts/2026/index.csv\",\"slot_key\":\"inv-018329-a8\",\"slot_wait_ms\":1000}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0003",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 657,
+   "prompt_tokens": 614,
+   "cost": 0.00010944,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"index\",\"after_leg\":[],\"hold_ms\":6885600,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"scrub\",\"after_leg\":[],\"hold_ms\":9000000,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"merge\",\"after_leg\":[\"scrub\"],\"hold_ms\":9600000,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"stage\",\"after_leg\":[\"scrub\"],\"hold_ms\":33300000,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"verify\",\"after_leg\":[\"scrub\",\"stage\"],\"hold_ms\":77400000,\"vehicle_class\":\"veh_2\"}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "tariff_quote_fresh_0003",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 491,
+   "prompt_tokens": 547,
+   "cost": 8.179e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":43570,\"duty_fee_minor\":436,\"quote_minor\":44006,\"rate_from\":298800,\"rate_to\":299700,\"tier_limit\":1,\"tier_offset\":51,\"cache_bytes\":69132288}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:cache_bytes"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0004",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 650,
+   "prompt_tokens": 835,
+   "cost": 0.00011509,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-04-01T14:00:00Z\",\"visit_end_at\":\"2026-04-01T19:40:00Z\",\"chart_scopes\":[\"keys:admin\",\"keys:read\"],\"urgency\":\"urg_1\",\"clinic_id\":\"harbor-74\",\"chart_path\":\"/srv/harbor-74/notes/index.json\",\"slot_key\":\"job-050855-a8\",\"slot_wait_ms\":2000}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:chart_path"
+   ]
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0004",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 523,
+   "prompt_tokens": 625,
+   "cost": 8.861e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"merge\",\"after_leg\":[],\"hold_ms\":1656000000,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[\"merge\"],\"hold_ms\":27118300,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ingest\",\"after_leg\":[\"merge\"],\"hold_ms\":1106400,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ship\",\"after_leg\":[],\"hold_ms\":9091500000,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"parse\",\"after_leg\":[\"audit\",\"ingest\",\"merge\",\"ship\"],\"hold_ms\":151200000,\"vehicle_class\":\"veh_1\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.76,
+   "failures": [
+    "value:hold_ms"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0004",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 596,
+   "prompt_tokens": 547,
+   "cost": 9.889e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":96816,\"duty_fee_minor\":282,\"quote_minor\":97098,\"rate_from\":399900,\"rate_to\":400200,\"tier_limit\":50,\"tier_offset\":900,\"cache_bytes\":85024768,\"dry_run\":true}}]}",
+   "passed": false,
+   "tier": 1,
+   "reward": 0.0,
+   "failures": [
+    "schema:unknown_key:dry_run"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0005",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 668,
+   "prompt_tokens": 837,
+   "cost": 0.00011767,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-10-23T18:30:00Z\",\"visit_end_at\":\"2026-10-24T03:55:00Z\",\"chart_scopes\":[\"alerts:admin\",\"alerts:write\",\"billing:write\"],\"urgency\":\"urg_4\",\"clinic_id\":\"fjord-6\",\"chart_path\":\"/data/fjord-6/files/archive/tmp/shared/sum.csv\",\"slot_key\":\"tkt-061740-a1\",\"slot_wait_ms\":1000}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:visit_end_at"
+   ]
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0005",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 1058,
+   "prompt_tokens": 619,
+   "cost": 0.00016573,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"index\",\"after_leg\":[],\"hold_ms\":65025100,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"notify\",\"after_leg\":[],\"hold_ms\":49500500,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ingest\",\"after_leg\":[\"index\",\"notify\"],\"hold_ms\":62625500,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ship\",\"after_leg\":[\"index\",\"ingest\"],\"hold_ms\":65700600,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"stage\",\"after_leg\":[\"notify\"],\"hold_ms\":9912200,\"vehicle_class\":\"veh_2\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.82,
+   "failures": [
+    "value:hold_ms"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0005",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 479,
+   "prompt_tokens": 542,
+   "cost": 7.996e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":40664,\"duty_fee_minor\":997,\"quote_minor\":41661,\"rate_from\":806400,\"rate_to\":810000,\"tier_limit\":25,\"tier_offset\":250,\"cache_bytes\":77000192}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0006",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 561,
+   "prompt_tokens": 836,
+   "cost": 9.834e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-04-01T15:35:00Z\",\"visit_end_at\":\"2026-04-02T02:25:00Z\",\"chart_scopes\":[\"exports:write\",\"users:*\"],\"urgency\":\"urg_4\",\"clinic_id\":\"cedar-37\",\"chart_path\":\"/data/cedar-37/files/2026/exports/index.csv\",\"slot_key\":\"tkt-008730-a1\",\"slot_wait_ms\":1000}}]}",
+   "passed": false,
+   "tier": 1,
+   "reward": 0.0,
+   "failures": [
+    "schema:pattern:chart_scopes"
+   ]
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0006",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 634,
+   "prompt_tokens": 622,
+   "cost": 0.00010406,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[],\"hold_ms\":86400000,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"parse\",\"after_leg\":[],\"hold_ms\":83958600,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ingest\",\"after_leg\":[\"parse\",\"seal\"],\"hold_ms\":60465000,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"seal\",\"after_leg\":[\"audit\"],\"hold_ms\":108000000,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"index\",\"after_leg\":[\"audit\",\"ingest\",\"parse\"],\"hold_ms\":93600000,\"vehicle_class\":\"veh_3\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.58,
+   "failures": [
+    "value:hold_ms",
+    "value:leg",
+    "value:after_leg",
+    "value:vehicle_class"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0006",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 535,
+   "prompt_tokens": 552,
+   "cost": 8.81e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":40177,\"duty_fee_minor\":85,\"quote_minor\":40262,\"rate_from\":974100,\"rate_to\":974400,\"tier_limit\":200,\"tier_offset\":5400,\"cache_bytes\":2500001792}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.7,
+   "failures": [
+    "value:duty_fee_minor",
+    "value:quote_minor"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0007",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 609,
+   "prompt_tokens": 846,
+   "cost": 0.00010536,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-10-12T11:00:00Z\",\"visit_end_at\":\"2026-10-12T13:05:00Z\",\"chart_scopes\":[\"alerts:admin\",\"alerts:read\",\"keys:delete\"],\"urgency\":\"urg_2\",\"clinic_id\":\"iris-96\",\"chart_path\":\"/var/lib/iris-96/logs/drafts/tmp/sum.json\",\"slot_key\":\"evt-029535-a8\",\"slot_wait_ms\":1000}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0007",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 665,
+   "prompt_tokens": 616,
+   "cost": 0.00010822,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ingest\",\"after_leg\":[],\"hold_ms\":96240000,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"ship\",\"after_leg\":[],\"hold_ms\":35971200,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"probe\",\"after_leg\":[\"ship\"],\"hold_ms\":27939600,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"stage\",\"after_leg\":[\"ship\"],\"hold_ms\":78720000,\"vehicle_class\":\"veh_2\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[\"ingest\",\"probe\",\"stage\"],\"hold_ms\":29700000,\"vehicle_class\":\"veh_2\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.82,
+   "failures": [
+    "value:hold_ms"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0007",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 532,
+   "prompt_tokens": 546,
+   "cost": 8.75e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":60541,\"duty_fee_minor\":2392,\"quote_minor\":62933,\"rate_from\":165600,\"rate_to\":169200,\"tier_limit\":25,\"tier_offset\":1350,\"cache_bytes\":68689920}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:cache_bytes"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0008",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 662,
+   "prompt_tokens": 835,
+   "cost": 0.00011245,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-10-11T00:25:00Z\",\"visit_end_at\":\"2026-10-11T11:20:00Z\",\"chart_scopes\":[\"alerts:admin\",\"alerts:delete\",\"alerts:write\"],\"urgency\":\"urg_4\",\"clinic_id\":\"lumen-96\",\"chart_path\":\"/var/lib/lumen-96/q3/exports/sum.json\",\"slot_key\":\"ord-022383-a3\",\"slot_wait_ms\":800}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0008",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 1100,
+   "prompt_tokens": 612,
+   "cost": 0.000169,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"parse\",\"after_leg\":[],\"hold_ms\":32400200,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"verify\",\"after_leg\":[],\"hold_ms\":194400500,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"probe\",\"after_leg\":[\"parse\",\"verify\"],\"hold_ms\":20700400,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"render\",\"after_leg\":[\"parse\",\"verify\"],\"hold_ms\":129600100,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"seal\",\"after_leg\":[\"parse\"],\"hold_ms\":88725000,\"vehicle_class\":\"veh_4\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.4,
+   "failures": [
+    "value:leg",
+    "value:after_leg",
+    "value:hold_ms",
+    "value:vehicle_class"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0008",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 586,
+   "prompt_tokens": 550,
+   "cost": 9.758e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":75296,\"duty_fee_minor\":2824,\"quote_minor\":78120,\"rate_from\":172800,\"rate_to\":194400,\"tier_limit\":50,\"tier_offset\":450,\"cache_bytes\":29519872}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.775,
+   "failures": [
+    "value:cache_bytes"
+   ]
+  },
+  {
+   "task_id": "clinic_schedule_fresh_0009",
+   "family": "clinic_schedule",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 473,
+   "prompt_tokens": 849,
+   "cost": 9.073e-05,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"clinic_schedule\",\"arguments\":{\"visit_at\":\"2026-03-28T18:55:00Z\",\"visit_end_at\":\"2026-03-29T08:40:00Z\",\"chart_scopes\":[\"files:*\",\"jobs:read\"],\"urgency\":\"urg_1\",\"clinic_id\":\"cedar-21\",\"chart_path\":\"/mnt/cedar-21/drafts/notes/staging/sum.json\",\"slot_key\":\"ord-079751-a7\",\"slot_wait_ms\":1000}}]}",
+   "passed": false,
+   "tier": 1,
+   "reward": 0.0,
+   "failures": [
+    "schema:pattern:chart_scopes"
+   ]
+  },
+  {
+   "task_id": "fleet_dispatch_fresh_0009",
+   "family": "fleet_dispatch",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 701,
+   "prompt_tokens": 621,
+   "cost": 0.00011341,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"fetch\",\"after_leg\":[],\"hold_ms\":86400000,\"vehicle_class\":\"veh_1\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"parse\",\"after_leg\":[\"fetch\"],\"hold_ms\":1917600,\"vehicle_class\":\"veh_4\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"notify\",\"after_leg\":[\"parse\"],\"hold_ms\":17100000,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"stage\",\"after_leg\":[\"notify\",\"parse\"],\"hold_ms\":280800,\"vehicle_class\":\"veh_3\"}},{\"name\":\"fleet_dispatch\",\"arguments\":{\"leg\":\"audit\",\"after_leg\":[\"fetch\",\"parse\",\"stage\"],\"hold_ms\":216000000,\"vehicle_class\":\"veh_4\"}}]}",
+   "passed": false,
+   "tier": 3,
+   "reward": 0.82,
+   "failures": [
+    "value:hold_ms"
+   ]
+  },
+  {
+   "task_id": "tariff_quote_fresh_0009",
+   "family": "tariff_quote",
+   "seed": 42,
+   "api_error": null,
+   "finish_reason": "stop",
+   "completion_tokens": 628,
+   "prompt_tokens": 546,
+   "cost": 0.00010094,
+   "provider": "DeepInfra",
+   "served_model": "openai/gpt-oss-20b",
+   "content": "{\"calls\":[{\"name\":\"tariff_quote\",\"arguments\":{\"base_minor\":18592,\"duty_fee_minor\":196,\"quote_minor\":18788,\"rate_from\":373500,\"rate_to\":374400,\"tier_limit\":50,\"tier_offset\":1400,\"cache_bytes\":4227072}}]}",
+   "passed": true,
+   "tier": 3,
+   "reward": 1.0,
+   "failures": []
+  }
+ ]
+}
