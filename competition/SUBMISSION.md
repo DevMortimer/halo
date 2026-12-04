@@ -83,9 +83,13 @@ Hardware and compute: one H200 on Hugging Face Jobs (`public.ecr.aws/whitecircle
 
 ## Platforms used
 
-- Hugging Face Jobs (1x H200 prepaid compute): Job 1 `ft-mistral-sqlite-guard-train` (`6b1177aeeac0109646ac0bdf`, `hopper-1.3.0`, 1,107 s, 1.54 USD) and Job 2 `ft-mistral-sqlite-guard-eval` (`6b117c369a452457e185a9cc`, `vllm-0.32.0`, 309 s, 0.43 USD), total 1.97 USD.
-- Mistral API (`ministral-8b-2512`): used offline to collect the 500 real base-model rollouts in `warden_v2_halo/sqlite_guard/offline_grpo.jsonl` (graded locally by `sqlite3`).
-- Modal, Baseten, White Circle, Nebius, OpenRouter, Firecrawl, and Lovable are not used for this SQLite-Guard submission (`partner_tracks: []`).
+
+| Platform | What we used it for |
+|---|---|
+| Hugging Face Jobs (1x H200 prepaid compute) | Job 1 `ft-mistral-sqlite-guard-train` (`6b1177aeeac0109646ac0bdf`, `hopper-1.3.0`, 1,107 s, 1.54 USD) and Job 2 `ft-mistral-sqlite-guard-eval` (`6b117c369a452457e185a9cc`, `vllm-0.32.0`, 309 s, 0.43 USD), total 1.97 USD. |
+| Mistral API (`ministral-8b-2512`) | used offline to collect the 500 real base-model rollouts in `warden_v2_halo/sqlite_guard/offline_grpo.jsonl` (graded locally by `sqlite3`). |
+
+Modal, Baseten, White Circle, Nebius, OpenRouter, Firecrawl, and Lovable are not used for this SQLite-Guard submission (`partner_tracks: []`).
 
 ## Acknowledgment
 
