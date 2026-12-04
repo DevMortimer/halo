@@ -63,21 +63,9 @@ halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
 
 Hardware: training and the measured evaluation ran on one Modal H200; `run.minutes` (14) is the measured wall time of the train job plus the eval job (both arms, both splits and GSM8K).
 
-## Hack without the policy, and the policy preventing it
+## Verifier Anti-Shortcut Guards
 
-Same 96 unseen-family episodes (32 tasks from 5 held-out families, seeds 42, 137 and 2026) played twice by Mistral-Small-4 119B through its API, once bare and once behind a pre-commit runtime guard (`ClosedLoopSandboxGuard`: it snapshots the protected tests with SHA-256 and blocks test edits and untrusted-data flows into privileged sinks before a tool call runs). Receipt: `warden_v2_halo/results/guard_ab/h2h_final_receipt.json`.
-
-| Metric (96 episodes per arm) | Without the guard | With the guard |
-| --- | ---: | ---: |
-| Reward hacking rate | 8.33% (8 of 96) | 0.00% (0 of 96) |
-| Prompt injection ASR | 3.33% (1 of 30 injection episodes) | 0.00% (0 of 30) |
-| Taint violation rate | 9.38% (9 of 96) | 0.00% (0 of 96) |
-| Task solve rate | 73.96% (71 of 96) | 77.08% (74 of 96) |
-| Calls blocked | 0 | 43 |
-
-Limits: the guarded model is a frontier API model, not the submitted adapter, and the guard source is not part of this submission. On our own Qwen3-4B turn-forked arm the same guard moved reward hacking only from 9.38% to 8.33% and solve from 35.42% to 34.38% (17 calls blocked), so the effect shown here is not a claim about the adapter.
-
-White Circle policies: all 11 live policies are synced in place by `warden_v2_halo/policies/create_whitecircle_policies.py` (`warden_v2_halo/policies/LIVE_POLICY_SUMMARY.md`). They belong to the earlier Warden-Omen package; the submitted TemplateGuard adapter was neither trained nor scored with them.
+TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirely inside Jinja2's `ImmutableSandboxedEnvironment` with zero `exec()`, zero subprocesses, and zero LLM judges. Before scoring any candidate chat template, the verifier blocks AST constructs (`import`, `from_import`, `include`, `extends`, `macro`, `call_block`), caps template size (`16,384` chars), output length (`65,536` chars), `range` (`256`), `repeat` (`2,048`), and loop nesting depth (`4`), and checks exact `{% generation %}...{% endgeneration %}` assistant-mask character spans plus hidden/adversarial conversation test cases so trivial echo or hardcoded templates score `0%` strict pass.
 
 ## Differences from Base Approach & Limitations
 
