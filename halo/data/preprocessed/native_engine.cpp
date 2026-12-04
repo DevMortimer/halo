@@ -902,7 +902,8 @@ inline int parse_byte_fallback_tok(const uint8_t* s, size_t len) {
     int hi = hex(s[3]), lo = hex(s[4]);
     return (hi >= 0 && lo >= 0) ? ((hi << 4) | lo) : -1;
 }
-struct VocabSlot { uint64_t hash; uint32_t off; uint16_t len; uint32_t id; };
+// vstate: 0 unchecked, 1 the merge walk of this token's own bytes yields this token alone, 2 it does not.
+struct VocabSlot { uint64_t hash; uint32_t off; uint16_t len; uint32_t id; uint8_t vstate = 0; };
 struct PairSlot { std::atomic<uint64_t> key; uint64_t val; };
 struct AddedTok { std::string content; uint32_t id; };
 struct BpeEngine {
@@ -930,17 +931,21 @@ struct BpeEngine {
     uint8_t distinct_first_bytes[4] = {0};
     int num_distinct_first = 0;
     ~BpeEngine() { delete[] pair_slots; }
-    inline uint32_t lookup_vocab(const uint8_t* ptr, size_t len) const {
-        if (len > 65535) return UINT32_MAX;
+    inline VocabSlot* find_vocab_slot(const uint8_t* ptr, size_t len) const {
+        if (len > 65535) return nullptr;
         uint64_t h = hash_bytes(ptr, len);
         uint64_t idx = h & vocab_mask;
         const uint8_t* arena = vocab_arena.data();
         while (true) {
             const VocabSlot& s = vocab_slots[idx];
-            if (s.id == UINT32_MAX) return UINT32_MAX;
-            if (s.hash == h && s.len == len && std::memcmp(arena + s.off, ptr, len) == 0) return s.id;
+            if (s.id == UINT32_MAX) return nullptr;
+            if (s.hash == h && s.len == len && std::memcmp(arena + s.off, ptr, len) == 0) return const_cast<VocabSlot*>(&s);
             idx = (idx + 1) & vocab_mask;
         }
+    }
+    inline uint32_t lookup_vocab(const uint8_t* ptr, size_t len) const {
+        const VocabSlot* s = find_vocab_slot(ptr, len);
+        return s ? s->id : UINT32_MAX;
     }
     inline void prefetch_pair(uint32_t a, uint32_t b) const {
         uint64_t key = (static_cast<uint64_t>(a) << 32) | static_cast<uint64_t>(b);
@@ -1308,16 +1313,16 @@ inline const uint8_t* next_pretok_end(const uint8_t* pos, const uint8_t* end, in
     }
     return pos + len0;
 }
-// Three-tier thread-local word cache (704 KiB total):
-//   - SmallSlot (len 2..8, 1..3 tokens, 16 B x 32768 = 512 KiB): branchless 3-token emit
-//   - Med16Slot (len 9..16, 1..4 tokens, 32 B x 4096 = 128 KiB): zero-memcmp overlapping 2x64b key
+// Three-tier thread-local word cache (2.6 MiB total, hot words stay in L2/L3; capacity misses dominated at 704 KiB):
+//   - SmallSlot (len 2..8, 1..3 tokens, 16 B x 131072 = 2 MiB): branchless 3-token emit
+//   - Med16Slot (len 9..16, 1..4 tokens, 32 B x 16384 = 512 KiB): zero-memcmp overlapping 2x64b key
 //   - MedSlot   (len 17..38, 1..4 tokens, 64 B x 1024 = 64 KiB)
 struct SmallSlot {
     uint64_t w;      // raw 2..8 bytes (zero-padded)
     uint64_t packed; // bits 0..18: t0, 19..37: t1, 38..56: t2, 57..58: ntoks (1..3), 59..62: blen (2..8)
 };
 static_assert(sizeof(SmallSlot) == 16, "SmallSlot must be 16 bytes");
-static constexpr size_t SMALL_CACHE_BITS = 15; // 32768 slots = 512 KiB
+static constexpr size_t SMALL_CACHE_BITS = 17; // 131072 slots = 2 MiB
 static constexpr size_t SMALL_CACHE_SIZE = 1u << SMALL_CACHE_BITS;
 static constexpr uint32_t SMALL_TOK_LIMIT = 1u << 19; // 524,288
 struct alignas(32) Med16Slot {
@@ -1326,7 +1331,7 @@ struct alignas(32) Med16Slot {
     uint32_t t3; uint8_t blen; uint8_t ntoks; uint16_t pad;
 };
 static_assert(sizeof(Med16Slot) == 32, "Med16Slot must be 32 bytes");
-static constexpr size_t MED16_CACHE_BITS = 12; // 4096 slots = 128 KiB
+static constexpr size_t MED16_CACHE_BITS = 14; // 16384 slots = 512 KiB
 static constexpr size_t MED16_CACHE_SIZE = 1u << MED16_CACHE_BITS;
 static constexpr uint32_t MED16_TOK_LIMIT = 1u << 21; // 2,097,152
 struct alignas(64) MedSlot {
@@ -1350,11 +1355,7 @@ struct ThreadCaches {
     std::vector<uint32_t> long_sym;
     std::vector<int32_t> long_prev, long_next;
     std::vector<LongHeapItem> long_heap;
-    ThreadCaches() : small(SMALL_CACHE_SIZE), med16(MED16_CACHE_SIZE), med(MED_CACHE_SIZE) {
-        std::memset(small.data(), 0, SMALL_CACHE_SIZE * sizeof(SmallSlot));
-        std::memset(med16.data(), 0, MED16_CACHE_SIZE * sizeof(Med16Slot));
-        std::memset(med.data(), 0, MED_CACHE_SIZE * sizeof(MedSlot));
-    }
+    ThreadCaches() : small(SMALL_CACHE_SIZE), med16(MED16_CACHE_SIZE), med(MED_CACHE_SIZE) {}
 };
 inline uint64_t load_le_small(const uint8_t* p, size_t len) {
     uint64_t w = 0;
@@ -1364,6 +1365,10 @@ inline uint64_t load_le_small(const uint8_t* p, size_t len) {
 inline uint64_t load_le_small_fast(const uint8_t* p, size_t len, bool safe8) {
     if (safe8) return rd_le64(p) & (~0ULL >> (64u - (len << 3)));
     return load_le_small(p, len);
+}
+inline uint64_t small_index(uint64_t w, size_t len) { return ((w ^ (len << 56)) * 0x9E3779B97F4A7C15ULL) >> (64 - SMALL_CACHE_BITS); }
+inline uint64_t med16_index(uint64_t w0, uint64_t w1, size_t len) {
+    return ((w0 ^ (w1 * 0x9E3779B97F4A7C15ULL) ^ (len << 56)) * 0xBF58476D1CE4E5B9ULL) >> (64 - MED16_CACHE_BITS);
 }
 struct SlabArena {
     struct Slab { int32_t* ptr; size_t cap; size_t used; int is_mmap; };
@@ -1462,8 +1467,8 @@ inline int init_metaspace_syms(const BpeEngine& eng, const uint8_t* ptr, size_t 
 }
 inline int bpe_merge_inline(const BpeEngine& eng, uint32_t* syms, uint32_t* pr, uint32_t* pm, int n) {
     if (n <= 1) return n;
+    for (int i = 0; i + 1 < n; ++i) eng.prefetch_pair(syms[i], syms[i + 1]);
     for (int i = 0; i + 1 < n; ++i) {
-        if (i + 2 < n) eng.prefetch_pair(syms[i + 1], syms[i + 2]);
         uint32_t r, m;
         if (eng.lookup_pair(syms[i], syms[i + 1], r, m)) { pr[i] = r; pm[i] = m; } else pr[i] = UINT32_MAX;
     }
@@ -1490,6 +1495,24 @@ inline int bpe_merge_inline(const BpeEngine& eng, uint32_t* syms, uint32_t* pr, 
     }
     return n;
 }
+// The vocabulary id when `ptr[0..len)` merges down to that one token, else UINT32_MAX. Without ignore_merges the
+// walk of a vocabulary token is run once, recorded in its slot, and never again. Metaspace vocabularies skip it:
+// measured 14% slower there, where merging a short piece beats probing the vocabulary.
+inline uint32_t single_token(const BpeEngine& eng, const uint8_t* ptr, size_t len) {
+    if (eng.ignore_merges) return eng.lookup_vocab(ptr, len);
+    if (eng.is_metaspace) return UINT32_MAX;
+    VocabSlot* slot = eng.find_vocab_slot(ptr, len);
+    if (!slot || len > 64) return UINT32_MAX;
+    uint8_t st = __atomic_load_n(&slot->vstate, __ATOMIC_RELAXED);
+    if (st == 0) {
+        uint32_t syms[64], pr[64], pm[64];
+        for (size_t i = 0; i < len; ++i) syms[i] = eng.byte_token_id[ptr[i]];
+        int n = bpe_merge_inline(eng, syms, pr, pm, static_cast<int>(len));
+        st = (n == 1 && syms[0] == slot->id) ? 1 : 2;
+        __atomic_store_n(&slot->vstate, st, __ATOMIC_RELAXED);
+    }
+    return st == 1 ? slot->id : UINT32_MAX;
+}
 // Direct pointer-writing BPE encoder (zero std::vector::push_back overhead!).
 // Caller guarantees out has at least len + 16 tokens of slack (SlabArena::ensure_space).
 inline void bpe_encode_piece_direct(
@@ -1511,8 +1534,7 @@ inline void bpe_encode_piece_direct(
     }
     if (len <= 8) {
         uint64_t w = load_le_small_fast(ptr, len, safe8);
-        uint64_t idx = ((w ^ (len << 56)) * 0x9E3779B97F4A7C15ULL) >> (64 - SMALL_CACHE_BITS);
-        SmallSlot& sl = tc.small[idx];
+        SmallSlot& sl = tc.small[small_index(w, len)];
         uint64_t pk = sl.packed;
         if (sl.w == w && ((pk >> 59) & 0xFu) == len) {
             out[0] = static_cast<int32_t>(pk & 0x7FFFFu);
@@ -1521,8 +1543,8 @@ inline void bpe_encode_piece_direct(
             out += (pk >> 57) & 3u;
             return;
         }
-        if (eng.ignore_merges) {
-            uint32_t vid = eng.lookup_vocab(ptr, len);
+        {
+            uint32_t vid = single_token(eng, ptr, len);
             if (vid != UINT32_MAX) {
                 if (vid < SMALL_TOK_LIMIT) {
                     sl.w = w;
@@ -1550,8 +1572,7 @@ inline void bpe_encode_piece_direct(
     if (len <= 16) {
         uint64_t w0 = rd_le64(ptr);
         uint64_t w1 = rd_le64(ptr + len - 8);
-        uint64_t idx = ((w0 ^ (w1 * 0x9E3779B97F4A7C15ULL) ^ (len << 56)) * 0xBF58476D1CE4E5B9ULL) >> (64 - MED16_CACHE_BITS);
-        Med16Slot& s = tc.med16[idx];
+        Med16Slot& s = tc.med16[med16_index(w0, w1, len)];
         if (s.w0 == w0 && s.w1 == w1 && s.blen == static_cast<uint8_t>(len)) {
             uint64_t pk = s.packed;
             out[0] = static_cast<int32_t>(pk & 0x1FFFFFu);
@@ -1561,8 +1582,8 @@ inline void bpe_encode_piece_direct(
             out += s.ntoks;
             return;
         }
-        if (eng.ignore_merges) {
-            uint32_t vid = eng.lookup_vocab(ptr, len);
+        {
+            uint32_t vid = single_token(eng, ptr, len);
             if (vid != UINT32_MAX) {
                 if (vid < MED16_TOK_LIMIT) {
                     s.w0 = w0; s.w1 = w1; s.packed = static_cast<uint64_t>(vid);
@@ -1603,8 +1624,8 @@ inline void bpe_encode_piece_direct(
             return;
         }
     }
-    if (eng.ignore_merges) {
-        uint32_t vid = eng.lookup_vocab(ptr, len);
+    {
+        uint32_t vid = single_token(eng, ptr, len);
         if (vid != UINT32_MAX) {
             if (mslot) {
                 mslot->hash = h; mslot->blen = static_cast<uint8_t>(len); mslot->ntoks = 1;
@@ -1676,21 +1697,35 @@ inline void bpe_encode_piece_direct(
     }
     for (int32_t i = 0; i >= 0; i = next[i]) *out++ = static_cast<int32_t>(sym[i]);
 }
+// Pretoken boundaries do not depend on the word cache, so a batch is split first and its cache slots prefetched,
+// hiding the L2/L3 latency of the slot probe that otherwise stalls every pretoken.
+template <class NextEnd>
+inline void encode_pieces(const BpeEngine& eng, const uint8_t* p, const uint8_t* end, ThreadCaches& tc, int32_t*& out, NextEnd next_end) {
+    constexpr int kBatch = 16;
+    const uint8_t* starts[kBatch + 1];
+    while (p < end) {
+        int n = 0;
+        const uint8_t* q = p;
+        while (q < end && n < kBatch) {
+            const uint8_t* pe = next_end(q);
+            size_t len = static_cast<size_t>(pe - q);
+            if (len >= 2 && len <= 8) __builtin_prefetch(&tc.small[small_index(load_le_small_fast(q, len, (end - q) >= 8), len)]);
+            else if (len > 8 && len <= 16) __builtin_prefetch(&tc.med16[med16_index(rd_le64(q), rd_le64(q + len - 8), len)]);
+            starts[n++] = q;
+            q = pe;
+        }
+        starts[n] = q;
+        for (int i = 0; i < n; ++i) bpe_encode_piece_direct(eng, starts[i], static_cast<size_t>(starts[i + 1] - starts[i]), (end - starts[i]) >= 8, tc, out);
+        p = q;
+    }
+}
 inline void encode_segment(const BpeEngine& eng, const uint8_t* p, const uint8_t* end, ThreadCaches& tc, int32_t*& out) {
     if (eng.is_metaspace) {
-        while (p < end) {
-            const uint8_t* pe = next_metaspace_end(eng, p, end);
-            bpe_encode_piece_direct(eng, p, static_cast<size_t>(pe - p), (end - p) >= 8, tc, out);
-            p = pe;
-        }
+        encode_pieces(eng, p, end, tc, out, [&](const uint8_t* q) { return next_metaspace_end(eng, q, end); });
         return;
     }
     const int32_t mode = eng.regex_mode;
-    while (p < end) {
-        const uint8_t* pe = next_pretok_end(p, end, mode);
-        bpe_encode_piece_direct(eng, p, static_cast<size_t>(pe - p), (end - p) >= 8, tc, out);
-        p = pe;
-    }
+    encode_pieces(eng, p, end, tc, out, [&](const uint8_t* q) { return next_pretok_end(q, end, mode); });
 }
 inline bool has_nfc_unsafe(const uint8_t* p, const uint8_t* end) {
 #ifdef __AVX2__
