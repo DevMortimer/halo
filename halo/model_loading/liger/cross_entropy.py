@@ -248,19 +248,23 @@ def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool =
                     logits=logits, labels=labels, shift_labels=shift_labels, vocab_size=logits.shape[-1], **kwargs
                 )
 
-        # Liger's own output class: TRL reads token_accuracy off it whenever use_liger_kernel is on.
-        return LigerMoeCausalLMOutputWithPast(
-            loss=loss,
-            aux_loss=None,
-            token_accuracy=token_accuracy,
-            logits=logits,
-            cache=getattr(outputs, cache_name),
-            hidden_states=outputs.hidden_states,
-            attentions=outputs.attentions,
-            router_logits=getattr(outputs, "router_logits", None),
-        )
+        return fused_causal_lm_output(loss, token_accuracy, logits, outputs, getattr(outputs, cache_name))
 
     return lce_forward
+
+
+def fused_causal_lm_output(loss, token_accuracy, logits, outputs, cache) -> LigerMoeCausalLMOutputWithPast:
+    """Liger's own output class, built here alone: TRL reads token_accuracy off it whenever use_liger_kernel is on."""
+    return LigerMoeCausalLMOutputWithPast(
+        loss=loss,
+        aux_loss=None,
+        token_accuracy=token_accuracy,
+        logits=logits,
+        cache=cache,
+        hidden_states=outputs.hidden_states,
+        attentions=outputs.attentions,
+        router_logits=getattr(outputs, "router_logits", None),
+    )
 
 
 class FusedHeadLossUnavailable(ValueError):

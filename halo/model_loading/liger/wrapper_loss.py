@@ -10,10 +10,13 @@ from types import MethodType
 
 import torch
 import torch.nn as nn
-from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.modeling_utils import slice_logits_to_keep
 
-from halo.model_loading.liger.cross_entropy import _fused_causal_lm_loss, _resolve_fused_scoring
+from halo.model_loading.liger.cross_entropy import (
+    _fused_causal_lm_loss,
+    _resolve_fused_scoring,
+    fused_causal_lm_output,
+)
 from halo.models.introspection.model_classes import transformers_model_class
 
 WRAPPER_FUSED_LOSS_ATTR = "_halo_wrapper_fused_loss"
@@ -80,16 +83,8 @@ def install_fused_wrapper_loss(model: nn.Module) -> bool:
             shift_labels,
             {**kwargs, "return_token_accuracy": return_token_accuracy},
         )
-        return LigerMoeCausalLMOutputWithPast(
-            loss=loss,
-            aux_loss=None,
-            token_accuracy=token_accuracy,
-            logits=None,
-            cache=getattr(outputs, "cache", getattr(outputs, "past_key_values", None)),
-            hidden_states=outputs.hidden_states,
-            attentions=outputs.attentions,
-            router_logits=getattr(outputs, "router_logits", None),
-        )
+        cache = getattr(outputs, "cache", getattr(outputs, "past_key_values", None))
+        return fused_causal_lm_output(loss, token_accuracy, None, outputs, cache)
 
     model.forward = MethodType(fused_loss_forward, model)
     setattr(model, WRAPPER_FUSED_LOSS_ATTR, True)

@@ -74,11 +74,22 @@ def test_fused_loss_trains_the_configured_logit_scale(family, monkeypatch):
     torch.testing.assert_close(unfused.loss, native.loss)
 
 
-def test_fused_loss_refuses_a_softcapped_head(monkeypatch):
+def test_fused_loss_refuses_a_softcapped_head_without_the_softcap_kernel(monkeypatch):
+    monkeypatch.setenv("HALO_SOFTCAP_FLCE", "0")
     model = _tiny_fused_model("glm4_moe_lite", monkeypatch, final_logit_softcapping=30.0)
     input_ids, labels = _batch(model)
     with pytest.raises(ValueError, match="fused_linear_cross_entropy: false"):
         model(input_ids=input_ids, labels=labels)
+
+
+def test_fused_loss_scores_a_softcapped_head_through_the_softcap_kernel(monkeypatch):
+    monkeypatch.delenv("HALO_SOFTCAP_FLCE", raising=False)
+    model = _tiny_fused_model("glm4_moe_lite", monkeypatch, final_logit_softcapping=30.0)
+    input_ids, labels = _batch(model)
+    fused = model(input_ids=input_ids, labels=labels)
+    unfused = model(input_ids=input_ids, labels=labels, skip_logits=False)
+    assert fused.logits is None, "the forward did not take the fused path"
+    torch.testing.assert_close(fused.loss, unfused.loss, rtol=1e-5, atol=1e-6)
 
 
 def test_fused_loss_refuses_a_vocabulary_cut(monkeypatch):
