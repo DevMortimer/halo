@@ -20,6 +20,9 @@ class EPNemotronHMoELayer(EPGroupLimitedMoELayerBase):
     HF_MODULE_NAMES = ("NemotronHMoE",)
     FAMILY = NEMOTRON_H
 
+    # Its shared expert reads the layer input alone, so it fills the dispatch all-to-all's wait.
+    SHARED_OVERLAP_DEFAULT = True
+
     # The router's module never runs here, and the modeling has no aux loss to lose: the bias is the one balancing.
     SEVERS_AUX_LOSS = True
 

@@ -12,7 +12,7 @@ from transformers.modeling_layers import GradientCheckpointingLayer
 from halo.models.introspection.module_tree import backbone_with_layers, decoder_layers
 from halo.models.introspection.unwrapping import base_transformers_model
 
-RUN_PLAN_VERSION = 1
+RUN_PLAN_VERSION = 2
 CHECKPOINTING_OFF = 0
 # Device share a prediction may fill. Dropless EP routing moves the hot rank's receive count from step to
 # step, so an EP group plans with more headroom than its measured step showed.
@@ -117,11 +117,18 @@ def reject_unplannable_run(ctx: PlanContext) -> None:
         )
 
 
-def checkpointed_layer_count(num_layers: int, every_n_layers: int) -> int:
-    """Under transformers' ``index % k == 0`` rule; 0 for off."""
+def layer_is_checkpointed(index: int, every_n_layers: int) -> bool:
+    """``k > 0`` is transformers' ``index % k == 0`` rule, ``k < 0`` its complement (every ``|k|``-th layer left
+    unchecked), which reaches the near-full policies ``k > 0`` skips (26 checkpointed layers at k=2, then all 52)."""
     if every_n_layers == CHECKPOINTING_OFF:
-        return 0
-    return -(-num_layers // every_n_layers)
+        return False
+    if every_n_layers > 0:
+        return index % every_n_layers == 0
+    return index % -every_n_layers != 0
+
+
+def checkpointed_layer_count(num_layers: int, every_n_layers: int) -> int:
+    return sum(layer_is_checkpointed(index, every_n_layers) for index in range(num_layers))
 
 
 def predict_peak(step: StepMemory, num_layers: int, every_n_layers: int) -> int:
@@ -139,9 +146,9 @@ def candidate_policies(num_layers: int) -> list[int]:
     """From least to most recompute. Every step checkpoints more layers than the last, so a restart whose floor rises
     one step (:func:`recompute_floor_index`) always moves activations into recompute."""
     policies, checkpointed = [CHECKPOINTING_OFF], 0
-    for k in (8, 4, 3, 2):
+    for k in (8, 4, 3, 2, -3, -4, -5, -6, -8, -12, -16):
         count = checkpointed_layer_count(num_layers, k)
-        if k <= num_layers and count > checkpointed:
+        if abs(k) <= num_layers and count > checkpointed:
             policies.append(k)
             checkpointed = count
     return [*policies, 1]
@@ -205,5 +212,5 @@ def apply_checkpointing_policy(model: torch.nn.Module, every_n_layers: int) -> i
             f"{type(model).__name__} has no text decoder GradientCheckpointingLayer to set a policy on."
         )
     for index, layer in enumerate(layers):
-        layer.gradient_checkpointing = every_n_layers != CHECKPOINTING_OFF and index % every_n_layers == 0
+        layer.gradient_checkpointing = layer_is_checkpointed(index, every_n_layers)
     return sum(layer.gradient_checkpointing for layer in layers)

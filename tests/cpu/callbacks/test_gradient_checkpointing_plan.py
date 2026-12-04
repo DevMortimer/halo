@@ -323,7 +323,7 @@ def test_the_plan_counts_and_sets_the_text_decoder_layers_on_every_family(name):
     for k in candidate_policies(text_layers):
         assert apply_checkpointing_policy(model, k) == checkpointed_layer_count(text_layers, k), k
         assert [layer.gradient_checkpointing for layer in layers] == [
-            k != CHECKPOINTING_OFF and i % k == 0 for i in range(text_layers)
+            (k > 0 and i % k == 0) or (k < 0 and i % -k != 0) for i in range(text_layers)
         ], k
         assert all(m.gradient_checkpointing for m in others)
 
@@ -343,13 +343,15 @@ def _memory(**fields) -> StepMemory:
 
 def test_resolve_policy_takes_the_least_recompute_that_fits_a_reserved_and_non_torch_net_budget():
     step = _memory()
-    assert candidate_policies(LAYERS) == [CHECKPOINTING_OFF, 8, 4, 3, 2, 1]
-    # Past off every policy checkpoints at least an eighth of the layers.
-    assert candidate_policies(40) == [CHECKPOINTING_OFF, 8, 4, 3, 2, 1]
+    assert candidate_policies(LAYERS) == [CHECKPOINTING_OFF, 8, 4, 3, 2, -3, -4, -8, 1]
+    # Past off every policy checkpoints at least an eighth of the layers; a negative k leaves every |k|-th unchecked.
+    full_menu = [CHECKPOINTING_OFF, 8, 4, 3, 2, -3, -4, -5, -6, -8, -12, -16, 1]
+    assert candidate_policies(40) == candidate_policies(52) == full_menu
+    assert [checkpointed_layer_count(52, k) for k in full_menu] == [0, 7, 13, 18, 26, 34, 39, 41, 43, 45, 47, 48, 52]
     assert candidate_policies(3) == [CHECKPOINTING_OFF, 3, 2, 1]
     assert candidate_policies(1) == [CHECKPOINTING_OFF, 1]
-    # Every step checkpoints more layers than the last; at 4, 5 and 9 layers two policies would checkpoint as many.
-    for layers, policies in {4: [4, 3], 5: [4, 2], 6: [4, 2], 9: [8, 4, 2]}.items():
+    # Every step checkpoints more layers than the last; at 4, 5, 6 and 9 layers two policies would checkpoint as many.
+    for layers, policies in {4: [4, 3, -4], 5: [4, 2, -5], 6: [4, 2, -3, -6], 9: [8, 4, 2, -3, -5]}.items():
         assert candidate_policies(layers) == [CHECKPOINTING_OFF, *policies, 1], layers
     for layers in range(1, 65):
         counts = [checkpointed_layer_count(layers, k) for k in candidate_policies(layers)]
@@ -361,7 +363,7 @@ def test_resolve_policy_takes_the_least_recompute_that_fits_a_reserved_and_non_t
     # A floor bounds the choice from below and never relaxes what the budget needs.
     assert resolve_policy(step, LAYERS, 10**9, floor_index=1)[0] == 8
     assert resolve_policy(step, LAYERS, 160, floor_index=1)[0] == 4
-    assert resolve_policy(step, LAYERS, 10**9, floor_index=5)[0] == 1
+    assert resolve_policy(step, LAYERS, 10**9, floor_index=len(candidate_policies(LAYERS)) - 1)[0] == 1
     # The optimizer phase is the same under every policy, so it floors the prediction.
     assert predict_peak(_memory(peak=300), LAYERS, CHECKPOINTING_OFF) == 300
     assert plan_budget_bytes(step, 1000, ep_group_size=1) == 850
@@ -533,15 +535,16 @@ def _launch(tracker, output_dir: str, *, finish: bool, total_device_bytes: int =
     )
     _, flags = _drive(callback, "dense", tracker, output_dir, steps, finish=finish)
     every_n = callback.plan.every_n_layers
-    assert flags == [every_n != CHECKPOINTING_OFF and i % every_n == 0 for i in range(LAYERS)]  # it reached the layers
+    # It reached the layers.
+    assert flags == [(every_n > 0 and i % every_n == 0) or (every_n < 0 and i % -every_n != 0) for i in range(LAYERS)]
     return every_n
 
 
 def test_restarts_after_unfinished_runs_tighten_to_full_and_a_finished_run_lifts_the_floor(tmp_path):
     """The OOM-loop guard: each launch after an unfinished plan checkpoints at least one step more, down to full."""
     tracker, out = _LiveBytes(), str(tmp_path)
-    plans = [_launch(tracker, out, finish=False) for _ in range(7)]  # roomy: each measures off, then it crashes
-    assert plans == [CHECKPOINTING_OFF, 8, 4, 3, 2, 1, 1]
+    plans = [_launch(tracker, out, finish=False) for _ in range(10)]  # roomy: each measures off, then it crashes
+    assert plans == [CHECKPOINTING_OFF, 8, 4, 3, 2, -3, -4, -8, 1, 1]
     assert _launch(tracker, out, finish=True) == 1
     assert json.loads((tmp_path / RUN_PLAN_FILE).read_text())["finished"]
     assert _launch(tracker, out, finish=False) == CHECKPOINTING_OFF
@@ -787,6 +790,7 @@ def _builder_worker(rank: int, out_dir: str, case: str):
         model,
         ParallelismConfig(),
         _PlainTrainer,
+        plan="auto",
         packed_rows=case != "unpacked",
         multimodal_rows=False,
     )
@@ -845,6 +849,7 @@ def test_the_builder_needs_a_gpu(tmp_path):
             _enabled("dense"),
             ParallelismConfig(),
             _PlainTrainer,
+            plan="auto",
             packed_rows=True,
             multimodal_rows=False,
         )
@@ -867,13 +872,46 @@ def test_the_script_hands_the_plan_the_rows_its_caller_names():
         assert configure_balancing_and_build_callbacks(
             args, "config", "model", context, packed_rows=True, multimodal_rows=True
         ) == ["plan"]
-        assert build.call_args.kwargs == {"packed_rows": True, "multimodal_rows": True}
+        assert build.call_args.kwargs == {"plan": "auto", "packed_rows": True, "multimodal_rows": True}
         # A script that names no rows (every trainer but SFT) hands the plan unpacked text rows, which it refuses.
         configure_balancing_and_build_callbacks(args, "config", "model", context)
-        assert build.call_args.kwargs == {"packed_rows": False, "multimodal_rows": False}
-        args.gradient_checkpointing_plan = "off"
+        assert build.call_args.kwargs == {"plan": "auto", "packed_rows": False, "multimodal_rows": False}
+        # Unset and off reach the builder too, which owns the verdict.
+        args.gradient_checkpointing_plan = None
+        configure_balancing_and_build_callbacks(args, "config", "model", context)
+        assert build.call_args.kwargs["plan"] is None
+        build.return_value = None
         assert configure_balancing_and_build_callbacks(args, "config", "model", context) == []
-        assert build.call_count == 2
+        assert build.call_count == 4
+
+
+def _build_plan(inputs, plan, *, packed_rows):
+    config, model, parallelism_config = inputs
+    return build_gradient_checkpointing_plan_callback(
+        config,
+        model,
+        parallelism_config,
+        _PlainTrainer,
+        plan=plan,
+        packed_rows=packed_rows,
+        multimodal_rows=False,
+    )
+
+
+def test_an_unset_plan_skips_what_auto_refuses_and_off_or_the_env_never_reach_the_device(tmp_path, monkeypatch):
+    config = SFTConfig(output_dir=str(tmp_path), bf16=False, use_cpu=True, gradient_checkpointing=True)
+    inputs = (config, _enabled("dense"), ParallelismConfig())
+    with mock.patch.object(torch.cuda, "is_available", return_value=True):
+        assert _build_plan(inputs, None, packed_rows=False) is None  # unpacked rows: full checkpointing stays
+        with pytest.raises(ValueError, match="refused for this run"):
+            _build_plan(inputs, "auto", packed_rows=False)
+    with mock.patch.object(torch.cuda, "is_available", return_value=False):
+        assert _build_plan(inputs, None, packed_rows=True) is None  # no GPU: nothing to measure, and no error
+    reached_device = mock.Mock(side_effect=AssertionError("the device was read"))
+    with mock.patch.object(torch.cuda, "is_available", reached_device):
+        assert _build_plan(inputs, "off", packed_rows=True) is None
+        monkeypatch.setenv("HALO_GC_PLAN", "0")
+        assert _build_plan(inputs, None, packed_rows=True) is None
 
 
 class _Stop(Exception):
@@ -883,7 +921,14 @@ class _Stop(Exception):
 _TURNS = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
 
 
-def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None = None, vlm: bool = False) -> dict:
+def _sft_main_rows(
+    tmp_path,
+    yaml_body: str,
+    *,
+    preprocessed_packed: bool | None = None,
+    vlm: bool = False,
+    rows: dict | None = None,
+) -> dict:
     """The rows ``sft.py:main()`` hands the callback builder; ``preprocessed_packed=None`` keeps the dataset raw."""
     module = load_script_module("scripts/training/sft.py", "halo_test_sft_checkpointing_plan")
     config_file = tmp_path / "config.yaml"
@@ -891,7 +936,7 @@ def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None
         f"model_name_or_path: stub/model\ndataset:\n- dummy/dataset\noutput_dir: {tmp_path / 'out'}\n"
         f"bf16: false\nuse_cpu: true\nmax_length: {SEQ}\ngradient_checkpointing_plan: auto\n{yaml_body}"
     )
-    rows = {"prompt": [_TURNS]}
+    rows = rows if rows is not None else {"prompt": [_TURNS]}
     dataset = DatasetDict({"train": Dataset.from_dict(rows), "test": Dataset.from_dict(rows)})
     runtime = SimpleNamespace(
         parallelism_config=ParallelismConfig(),
@@ -963,6 +1008,13 @@ def _sft_main_rows(tmp_path, yaml_body: str, *, preprocessed_packed: bool | None
 def test_sft_hands_the_plan_the_rows_its_collator_builds(tmp_path, yaml_body, preprocessed_packed, vlm, packed_rows):
     captured = _sft_main_rows(tmp_path, yaml_body, preprocessed_packed=preprocessed_packed, vlm=vlm)
     assert captured == {"packed_rows": packed_rows, "multimodal_rows": vlm}
+
+
+def test_sft_treats_uniform_max_length_preprocessed_rows_as_constant_length_for_plan(tmp_path):
+    uniform = {"input_ids": [[1] * SEQ, [2] * SEQ]}
+    variable = {"input_ids": [[1] * SEQ, [2] * (SEQ - 1)]}
+    assert _sft_main_rows(tmp_path, "", preprocessed_packed=False, rows=uniform)["packed_rows"] is True
+    assert _sft_main_rows(tmp_path, "", preprocessed_packed=False, rows=variable)["packed_rows"] is False
 
 
 if __name__ == "__main__":

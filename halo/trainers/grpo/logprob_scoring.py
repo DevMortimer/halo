@@ -15,12 +15,14 @@ import torch.nn.functional as F
 from torch import nn
 from trl import GRPOTrainer
 from trl.extras.profiling import profiling_decorator
+from trl.trainer.utils import selective_log_softmax
 
 from halo.distributed.context_parallel.sequence_chunks import cp_shift_against_full_labels
 from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.kernels.logprobs import checkpointed_chunks, logit_chunk_rows
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation
 from halo.models.forward_capture import capturing_forward_outputs
@@ -130,6 +132,16 @@ def _completion_window(parts: Sequence[torch.Tensor], width: int) -> torch.Tenso
     return torch.stack([F.pad(part, (0, 0) * (part.dim() - 1) + (0, width - part.size(0))) for part in parts])
 
 
+def completion_widths(attention_mask: torch.Tensor, completion_width: int) -> list[int]:
+    """Each row's real completion tokens, at least 1 so a row keeps its autograd link, when the mask holds them as one
+    leading run of the window (right-padded completions); the whole window for every row otherwise. One host read."""
+    window = attention_mask[:, -completion_width:].bool()
+    counts = window.sum(dim=1)
+    leading = torch.arange(completion_width, device=window.device) < counts.unsqueeze(1)
+    counts, holes = torch.stack([counts, (window != leading).sum(dim=1)]).cpu().tolist()
+    return [completion_width] * len(counts) if any(holes) else [max(count, 1) for count in counts]
+
+
 def rows_forward_densely(model, batch_size: int) -> bool:
     """Mandatory under FA4 (exact RoPE positions and rank-uniform collective counts) and where attention reads row
     indices (:func:`attention_reads_row_positions`); at ``batch_size == 1`` a padded row otherwise costs its rank's
@@ -182,6 +194,8 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
     # Set by a trainer whose train-mode rows reach the backbone as flattened micro-batches (a packed varlen call per
     # call of the scorer) instead of one call per row.
     _packs_microbatches = False
+    # Set once a model's head turns out to be one :meth:`_head_logps` cannot reproduce, so no later call retries it.
+    _head_scoring_unsupported = False
     _full_logits_bytes_per_logit = FULL_LOGITS_BYTES_PER_LOGIT
     # Armed by :meth:`_scoring_with_completion_term` around one loss forward.
     _armed_completion_term: CompletionTerm | None = None
@@ -365,6 +379,19 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
             targets = self._scored_targets(completion_ids, rows)
             if not dense:
                 hidden = self._backbone_hidden_state(unwrapped_model, ids, mask, logits_to_keep)  # (b, ltk, H)
+                if term is None and targets.dim() == 2 and not head.adapters:
+                    # The head pays the rows' real tokens, not the padded window; the zero tail is masked downstream.
+                    widths = completion_widths(mask, logits_to_keep)
+                    hidden = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
+                    row_targets = torch.cat([row[:width] for row, width in zip(targets, widths, strict=True)])
+                    logps, entropies = head.logprobs(
+                        head.head_inputs(hidden), row_targets, self.temperature, compute_entropy
+                    )
+                    all_logps.append(_completion_window(logps.split(widths), logits_to_keep))
+                    all_entropies.append(
+                        _completion_window(entropies.split(widths), logits_to_keep) if compute_entropy else None
+                    )
+                    continue
                 inputs = head.head_inputs(hidden)
                 logps, entropies = head.logprobs(inputs, targets, self.temperature, compute_entropy)
                 all_logps.append(logps)
@@ -390,6 +417,36 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         logps = torch.cat(all_logps, dim=0)
         entropies = torch.cat(all_entropies, dim=0) if compute_entropy else None
         return logps, entropies, torch.cat(term_values) if term is not None else None
+
+    def _head_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
+        """``[B, logits_to_keep]`` log-probs of the completion tokens as the model's own forward and
+        ``selective_log_softmax`` give them, from the backbone's hidden state and the head, over the rows' real tokens in
+        chunks of ``logit_chunk_rows`` under checkpoint, so the ``[B, K, V]`` logits never exist. A chunk's logits round
+        as the forward rounds them (the family's head transform included), so a real token's value is the full-logits
+        path's; the padded tail is zero, which the loss masks. ``None`` for a head this projection does not reproduce."""
+        try:
+            head = self._resolve_output_embedding(unwrapped_model).projector()
+        except ValueError as error:
+            self._head_scoring_unsupported = True
+            logger.warning(
+                f"Scoring through the model's own forward, its head is not one the projection reproduces: {error}"
+            )
+            return None
+        if head.adapters:
+            self._head_scoring_unsupported = True
+            return None
+        widths = completion_widths(attention_mask, logits_to_keep)
+        hidden = self._backbone_hidden_state(unwrapped_model, input_ids, attention_mask, logits_to_keep)
+        completion_ids = input_ids[:, -logits_to_keep:]
+        rows = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
+        targets = torch.cat([row[:width] for row, width in zip(completion_ids, widths, strict=True)])
+
+        def score(chunk: torch.Tensor, chunk_targets: torch.Tensor) -> torch.Tensor:
+            logits = head.project(head.transform.scale_hidden(chunk))
+            return selective_log_softmax(logits.unsqueeze(0), chunk_targets.unsqueeze(0)).squeeze(0)
+
+        scored = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
+        return _completion_window(torch.cat(list(scored)).split(widths), logits_to_keep)
 
     def _packed_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head):
         """All rows handed in as one flattened varlen backbone call (their ``batch_size`` chunking ignored: the caller

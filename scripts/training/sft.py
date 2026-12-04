@@ -3,6 +3,7 @@
 
 import logging
 
+import pyarrow.compute as pc
 from trl import SFTConfig
 
 from halo.callbacks.generate_examples import GenerateExamplesCallback
@@ -175,6 +176,24 @@ def _packs_rows(sft_config, metadata) -> bool:
     """A pre-processed corpus as it was baked, since offline-packed rows still need the packing collator's per-document
     position_ids; a raw one as ``packing`` says."""
     return metadata.packed if metadata is not None else sft_config.packing
+
+
+def _has_uniform_max_length_rows(dataset, max_length: int | None) -> bool:
+    """Whether every row in ``dataset`` carries ``input_ids`` of exact length ``max_length``.
+
+    Fixed-length pre-tokenized corpora (such as canonical benchmark rows) hold constant tokens per micro-batch even
+    with ``packing: false``, so step 2 measures the steady-state peak just like packed rows.
+    """
+    if not max_length or max_length <= 0 or dataset is None:
+        return False
+    columns = getattr(dataset, "column_names", None)
+    if not columns or "input_ids" not in columns or len(dataset) == 0:
+        return False
+    table = getattr(dataset, "data", None)
+    if table is not None and "input_ids" in getattr(table, "column_names", ()):
+        bounds = pc.min_max(pc.list_value_length(table.column("input_ids"))).as_py()
+        return bounds is not None and bounds["min"] == max_length and bounds["max"] == max_length
+    return all(len(row["input_ids"]) == max_length for row in dataset)
 
 
 def _flat_text_collator(
@@ -509,7 +528,8 @@ def main():
         model,
         context,
         generate_callback=generate_callback,
-        packed_rows=_packs_rows(sft_config, metadata),
+        packed_rows=_packs_rows(sft_config, metadata)
+        or (not args.tree_packing and _has_uniform_max_length_rows(train_dataset, sft_config.max_length)),
         multimodal_rows=is_vlm,
     )
     if token_run:

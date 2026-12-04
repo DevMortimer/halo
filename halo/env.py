@@ -193,3 +193,14 @@ def nemotron_gated_norm_triton_enabled() -> bool:
 
 def nemotron_relu2_triton_enabled() -> bool:
     return env_flag("HALO_NEMOTRON_RELU2_TRITON", default=True)
+
+
+def fast_offline_grpo_enabled() -> bool:
+    """Whether offline GRPO scores completions from the backbone's hidden state and the head in chunks over real tokens,
+    with the logits plane of a full forward never built; ``HALO_FAST_OFFLINE_GRPO=0`` takes the model's own forward."""
+    return env_flag("HALO_FAST_OFFLINE_GRPO", True)
+
+
+def gradient_checkpointing_plan_default_auto() -> bool:
+    """Whether an unset ``gradient_checkpointing_plan`` plans (``auto``) when the run can take a plan, else it stays off."""
+    return env_flag("HALO_GC_PLAN", True)

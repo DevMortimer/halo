@@ -113,9 +113,7 @@ def test_nemotron_mamba2_ssd_cuda_parity():
         return t.clone().detach().requires_grad_(True)
 
     xr, dtr, ar, br, cr, dr, dbr = map(clone_req, (x0, dt0, a0, b0, c0, d0, dt_bias0))
-    y_ref, _ = _grouped_chunk_scan(
-        xr, dtr, ar, br, cr, chunk_size, dr, dbr, None, True, (0.0, float("inf"))
-    )
+    y_ref, _ = _grouped_chunk_scan(xr, dtr, ar, br, cr, chunk_size, dr, dbr, None, True, (0.0, float("inf")))
     y_ref.float().backward(dy)
 
     xt, dtt, at, bt, ct, dt_, dbt = map(clone_req, (x0, dt0, a0, b0, c0, d0, dt_bias0))
