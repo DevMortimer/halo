@@ -23,7 +23,7 @@ from halo.distributed.expert_parallel.parallelize import ep_claimed_blocks  # no
 from halo.kernels.gemma4_softcap_flce import _FLCE_TARGET_LOGIT_BYTES  # noqa: E402
 from halo.models.attention.sdpa_flex_sliding import SDPA_FLEX_SLIDING  # noqa: E402
 from halo.models.introspection.config_access import text_config  # noqa: E402
-from halo.models.vram_gc_guard import (  # noqa: E402
+from halo.trainers.vram_gc_guard import (  # noqa: E402
     DYNAMIC_GC_VRAM_THRESHOLD,
     UNFUSED_HEAD_BYTES,
     dynamic_gc_checkpointed_count,

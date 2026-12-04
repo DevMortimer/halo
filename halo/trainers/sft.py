@@ -16,19 +16,19 @@ from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, 
 from halo.env import dynamic_gc_guard_enabled, fused_wrapper_loss_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.model_loading.liger.dispatch import fused_loss_applied
-from halo.model_loading.liger.wrapper_loss import WRAPPER_FUSED_LOSS_ATTR, install_fused_wrapper_loss
+from halo.model_loading.liger.multimodal_loss import WRAPPER_FUSED_LOSS_ATTR, install_fused_wrapper_loss
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.moe.balancing import expert_load_token_weights
 from halo.models.moe.config_fields import require_router_aux_loss_coef
-from halo.models.vram_gc_guard import DynamicVRAMGCGuard
 from halo.models.mtp.acceptance import MTP_ACCEPTANCE_GREEDY, MTP_ACCEPTANCE_TV, MTP_SCORED_POSITIONS, MTP_TOP1
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.ctor_slots import get_ctor_arg, get_ctor_config, resolve_ctor_positions
 from halo.trainers.construction.trainer_rules import reject_cp_packed_collator, reject_multi_document_collator
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.vram_gc_guard import DynamicVRAMGCGuard
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +172,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
 
     def _maybe_install_fused_wrapper_loss(self) -> bool:
         """Score a multimodal wrapper's training forward through the fused head loss, so its ``[B, S, vocab]`` logits and
-        softcap planes never exist (:mod:`halo.model_loading.liger.wrapper_loss`)."""
+        softcap planes never exist (:mod:`halo.model_loading.liger.multimodal_loss`)."""
         config = self.parallelism_config
         if (
             self.LOSS_READS_LOGITS

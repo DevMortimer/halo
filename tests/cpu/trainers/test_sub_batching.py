@@ -1,7 +1,8 @@
 #!/usr/bin/env python
-"""A micro-batch retried as row slices after an out-of-memory error trains exactly like the whole micro-batch: the same
-loss and gradients at ``k`` of 1, 2 and 4, the window's earlier gradients never discarded, and every rank on one ``k``
-when only one of them ran out of memory (two gloo ranks)."""
+"""A micro-batch trained as row slices trains exactly like the whole micro-batch: the same loss and gradients at ``k`` of
+1, 2 and 4. One process also retries an out-of-memory error at a doubled ``k``, never discarding the window's earlier
+gradients; with two gloo ranks, only one short of memory, both take the same ``k`` and run the same collectives before
+and through the forward."""
 
 import datetime
 import json
@@ -9,28 +10,45 @@ import types
 
 import pytest
 import torch
+import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
+from halo.trainers.loop import sub_batching
 from halo.trainers.loop.sub_batching import GROW_WINDOW_STEPS, SubBatchRescueMixin, split_rows
 from tests.common.gloo import run_gloo_ranks
 
 ROWS, WIDTH, VOCAB = 8, 6, 16
 IGNORE = -100
-PG_TIMEOUT = datetime.timedelta(seconds=30)
+PG_TIMEOUT = datetime.timedelta(seconds=10)
+GIB = 1024**3
+# A slice of ``rows`` rows is predicted to peak at ``live + head (0.125 GiB) + rows * ROW_BYTES`` on a 1 GiB device whose
+# budget is 0.92 GiB: the whole batch of 8 fits an empty device, and a device holding 0.6 GiB fits only 2 rows.
+ROW_BYTES = int(0.09 * GIB)
+BUSY_BYTES = int(0.6 * GIB)
+
+
+def _estimate_row_bytes(model, rows, seq, *, ep_size=1):
+    return [rows * ROW_BYTES] * 2, 0
 
 
 class _Trainer(SubBatchRescueMixin):
     SUPPORTS_SUB_BATCHING = True
 
-    def __init__(self, model, *, oom_calls=(), global_step=0, sync_gradients=True):
+    def __init__(self, model, *, oom_calls=(), global_step=0, sync_gradients=True, live_used=None):
         self.model = model
+        self.live_used = live_used
+        self.args = types.SimpleNamespace(gradient_checkpointing=True)
+        self.collectives_before_forward = None
         self.oom_calls = set(oom_calls)
         self.calls = 0
         self.shares = []
         self.state = types.SimpleNamespace(global_step=global_step)
         self.accelerator = types.SimpleNamespace(sync_gradients=sync_gradients)
-        self.parallelism_config = types.SimpleNamespace(is_cp_mode=False)
+        self.parallelism_config = types.SimpleNamespace(is_cp_mode=False, ep_size=1)
+
+    def _device_memory(self, inputs):
+        return None if self.live_used is None else (self.live_used, GIB)
 
     def _extract_output_token_count(self, inputs):
         return (inputs["labels"] != IGNORE).sum()
@@ -38,6 +56,10 @@ class _Trainer(SubBatchRescueMixin):
     def _train_rows(self, model, inputs, num_items_in_batch, window_end):
         self.calls += 1
         self.shares.append(self._sub_batch_share)
+        if dist.is_initialized():
+            if self.collectives_before_forward is None:
+                self.collectives_before_forward = dist.all_reduce.count
+            dist.all_reduce(torch.ones(1))  # the forward's own collective, which an FSDP2 layer issues per slice
         if self.calls in self.oom_calls:
             raise torch.OutOfMemoryError("simulated")
         logits = model(inputs["x"])
@@ -51,7 +73,11 @@ def _batch(dtype=torch.float32, rows=ROWS):
     generator = torch.Generator().manual_seed(0)
     labels = torch.randint(0, VOCAB, (rows, WIDTH), generator=generator)
     labels[torch.rand(rows, WIDTH, generator=generator) < 0.3] = IGNORE
-    return {"x": torch.randn(rows, WIDTH, 4, generator=generator).to(dtype), "labels": labels}
+    return {
+        "x": torch.randn(rows, WIDTH, 4, generator=generator).to(dtype),
+        "labels": labels,
+        "input_ids": torch.zeros(rows, WIDTH, dtype=torch.long),
+    }
 
 
 def _model(dtype=torch.float32):
@@ -68,8 +94,8 @@ def _grad_gap(a, b):
 
 
 @pytest.fixture(autouse=True)
-def _rescue_on(monkeypatch):
-    monkeypatch.setenv("HALO_SUB_BATCH_RESCUE", "1")
+def _row_bytes_estimate(monkeypatch):
+    monkeypatch.setattr(sub_batching, "estimate_layer_activation_bytes", _estimate_row_bytes)
 
 
 # bf16 gradients round each slice's partial sum before the slices add, so elementwise they differ by an ulp or two;
@@ -99,6 +125,14 @@ def test_split_rows_keeps_whole_rows_in_order():
     assert torch.equal(torch.cat([c["labels"] for c in chunks]), batch["labels"])
     assert torch.equal(torch.cat([c["x"] for c in chunks]), batch["x"])
     assert {c["step"] for c in chunks} == {3}
+
+
+def test_split_rows_cuts_min_of_parts_and_rows_slices_within_one_row_of_each_other():
+    batch = _batch(rows=7)
+    chunks = split_rows(batch, 4)
+    assert [len(c["labels"]) for c in chunks] == [1, 2, 2, 2]
+    assert torch.equal(torch.cat([c["labels"] for c in chunks]), batch["labels"])
+    assert len(split_rows(batch, 16)) == 7
 
 
 def test_an_oom_mid_slices_discards_the_partial_gradients_and_doubles_k():
@@ -137,25 +171,51 @@ def test_active_dropout_refuses_the_split():
         _step(_Trainer(model, oom_calls={1}), _batch())
 
 
-def test_an_unsupported_trainer_refuses_the_flag():
-    trainer = _Trainer(_model())
-    trainer.SUPPORTS_SUB_BATCHING = False
-    with pytest.raises(RuntimeError, match="cannot split"):
+@pytest.mark.parametrize("supported", [False, True])
+def test_a_trainer_that_cannot_split_or_has_it_off_trains_whole_and_lets_an_oom_through(monkeypatch, supported):
+    trainer = _Trainer(_model(), oom_calls={1})
+    trainer.SUPPORTS_SUB_BATCHING = supported
+    if supported:
+        monkeypatch.setenv("HALO_SUB_BATCH_RESCUE", "0")
+    with pytest.raises(torch.OutOfMemoryError):
         _step(trainer, _batch())
+    assert trainer.calls == 1
+
+
+def test_free_memory_picks_k_before_the_forward_and_the_slices_match_the_whole():
+    batch = _batch()
+    whole = _Trainer(_model())
+    loss = _step(whole, batch)
+    busy = _Trainer(_model(), live_used=BUSY_BYTES)
+    sliced_loss = _step(busy, batch)
+    assert (busy._sub_batch_parts, busy.calls) == (4, 4)
+    assert sliced_loss.item() == pytest.approx(loss.item(), rel=1e-5)
+    assert _grad_gap(busy.model.weight, whole.model.weight) < 1e-5
 
 
 def _lockstep_worker(rank, result_dir, rows):
-    """Rank 1 alone runs out of memory in its first slice; rank 0 would have fit."""
+    """Rank 1 alone reports a busy device; rank 0 would fit the whole batch. Every all-reduce is counted."""
+    sub_batching.estimate_layer_activation_bytes = _estimate_row_bytes
+    reduce = dist.all_reduce
+
+    def counting_all_reduce(*args, **kwargs):
+        counting_all_reduce.count += 1
+        return reduce(*args, **kwargs)
+
+    counting_all_reduce.count = 0
+    dist.all_reduce = counting_all_reduce
     reference = _Trainer(_model())
     _step(reference, _batch())
-    trainer = _Trainer(_model(), oom_calls={1} if rank == 1 else ())
-    outcome = {"error": None}
-    try:
-        _step(trainer, _batch(rows=rows))
-        outcome["grad_gap"] = _grad_gap(trainer.model.weight, reference.model.weight) if rows == ROWS else None
-    except (torch.OutOfMemoryError, RuntimeError) as error:
-        outcome["error"] = type(error).__name__
-    outcome |= {"parts": trainer._sub_batch_parts, "calls": trainer.calls}
+    counting_all_reduce.count = 0
+    trainer = _Trainer(_model(), live_used=BUSY_BYTES if rank == 1 else 0)
+    _step(trainer, _batch(rows=rows))
+    outcome = {
+        "parts": trainer._sub_batch_parts,
+        "calls": trainer.calls,
+        "before_forward": trainer.collectives_before_forward,
+        "collectives": counting_all_reduce.count,
+        "grad_gap": _grad_gap(trainer.model.weight, reference.model.weight) if rows == ROWS else None,
+    }
     with open(f"{result_dir}/{rank}.json", "w") as out:
         json.dump(outcome, out)
 
@@ -165,16 +225,21 @@ def _run_two_ranks(tmp_path, rows):
     return [json.loads((tmp_path / f"{rank}.json").read_text()) for rank in range(2)]
 
 
-def test_a_rank_that_ran_out_of_memory_takes_its_peer_to_the_same_k(tmp_path):
+def test_a_rank_short_of_memory_takes_its_peer_to_the_same_k_before_the_first_forward(tmp_path):
     rank0, rank1 = _run_two_ranks(tmp_path, ROWS)
-    assert (rank0["error"], rank1["error"]) == (None, None)
-    assert rank0["parts"] == rank1["parts"] == 2
-    # Rank 0 trained the whole batch once, then its two slices; rank 1 lost its first attempt.
-    assert (rank0["calls"], rank1["calls"]) == (3, 3)
+    assert rank0["parts"] == rank1["parts"] == 4
+    # One vote precedes any slice, then one collective per slice: no rank is ever a collective ahead.
+    assert rank0["before_forward"] == rank1["before_forward"] == 1
+    assert rank0["collectives"] == rank1["collectives"] == 1 + 4
+    assert rank0["calls"] == rank1["calls"] == 4
     assert max(rank0["grad_gap"], rank1["grad_gap"]) < 1e-5
 
 
-def test_an_unsplittable_oom_on_one_rank_stops_every_rank(tmp_path):
+def test_a_rank_that_cannot_split_keeps_every_rank_whole(tmp_path):
     rank0, rank1 = _run_two_ranks(tmp_path, 1)
-    assert rank1["error"] == "OutOfMemoryError"
-    assert rank0["error"] == "RuntimeError"
+    assert rank0["parts"] == rank1["parts"] == 1
+    assert rank0["collectives"] == rank1["collectives"] == 1 + 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

@@ -214,3 +214,7 @@ def test_cuda_fused_softcap_head_logps_parity_and_prepared_widths():
         torch.cat(flat_ref).unsqueeze(0), torch.cat(flat_got).unsqueeze(0)
     ).item()
     assert cos > 0.9999
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

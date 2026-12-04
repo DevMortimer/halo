@@ -160,3 +160,7 @@ def test_gemma_softcap_flce_cuda_all_ignored():
     assert (preds == -1).all()
     assert (h.grad == 0).all()
     assert (w.grad == 0).all()
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

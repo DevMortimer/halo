@@ -127,7 +127,7 @@ and scores the loss itself, so the fused path never runs there either.
 A fused loss there would report as applied while the logits plane materializes anyway, and trade away the
 CE kernel that does reach the decoder. The dispatch therefore forces `fused_linear_cross_entropy` off
 whenever it resolved through the text config, warning if the config requested it, and keeps `cross_entropy`
-on. For `Gemma4ForConditionalGeneration` the SFT trainer then installs `halo/model_loading/liger/wrapper_loss.py`: a
+on. For `Gemma4ForConditionalGeneration` the SFT trainer then installs `halo/model_loading/liger/multimodal_loss.py`: a
 training forward with labels runs the wrapper's backbone and scores the labels through the fused softcapped head loss,
 returning no logits (`HALO_FUSED_WRAPPER_LOSS=0` keeps the wrapper's own head); every other forward is the wrapper's.
 

@@ -5,7 +5,7 @@ import pytest
 import torch
 from transformers import Gemma4Config, Gemma4ForConditionalGeneration
 
-from halo.model_loading.liger.wrapper_loss import install_fused_wrapper_loss
+from halo.model_loading.liger.multimodal_loss import install_fused_wrapper_loss
 from tests.common.models import TINY_GEMMA4_MOE_CONFIG
 
 VISION = {
@@ -111,3 +111,7 @@ def test_install_fused_wrapper_loss_handles_fsdp2_class_swap():
     fused = model(**batch, skip_logits=True, return_token_accuracy=True)
     assert fused.logits is None
     torch.testing.assert_close(fused.loss, own.loss, atol=1e-5, rtol=1e-5)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

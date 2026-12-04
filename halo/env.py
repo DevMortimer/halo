@@ -214,6 +214,12 @@ def fused_wrapper_loss_enabled() -> bool:
     return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
 
 
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
+
+
 def dynamic_gc_guard_enabled() -> bool:
     """Whether SFT runs a dynamic ``mem_get_info`` selective gradient-checkpointing guard when ``gradient_checkpointing``
     is off; ``HALO_DYNAMIC_GC_GUARD=0`` disables it."""

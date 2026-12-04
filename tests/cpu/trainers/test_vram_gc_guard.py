@@ -11,7 +11,7 @@ from transformers.modeling_layers import GradientCheckpointingLayer
 
 from halo.env import dynamic_gc_guard_enabled
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
-from halo.models.vram_gc_guard import (
+from halo.trainers.vram_gc_guard import (
     DynamicVRAMGCGuard,
     dynamic_gc_checkpointed_count,
     dynamic_gc_policies,
@@ -178,7 +178,7 @@ def test_guard_keeps_gc_uninstalled_until_vram_exceeds_threshold(monkeypatch):
     monkeypatch.setattr(torch.cuda, "memory_reserved", lambda _dev: 0)
     monkeypatch.setattr(torch.cuda, "memory_allocated", lambda _dev: 0)
     monkeypatch.setattr(
-        "halo.models.vram_gc_guard.enable_scoped_gradient_checkpointing",
+        "halo.trainers.vram_gc_guard.enable_scoped_gradient_checkpointing",
         lambda m, gradient_checkpointing_kwargs=None: m.gradient_checkpointing_enable(gradient_checkpointing_kwargs),
     )
 
@@ -200,3 +200,7 @@ def test_guard_keeps_gc_uninstalled_until_vram_exceeds_threshold(monkeypatch):
     assert guard.gc_installed
     assert model.gc_enabled_calls == 1
     assert any(layer.gradient_checkpointing for layer in model.model.layers)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

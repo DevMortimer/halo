@@ -116,3 +116,7 @@ def test_batch_with_a_hole_in_a_mask_stays_padded():
     widths, spans = host_scoring_tables(prompt_mask, completion_mask)
     assert spans is None
     assert widths == ((2, 3), [3, 3])
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
