@@ -317,6 +317,7 @@ def install_gpt_oss_fast_flce(patch_forward=None) -> bool:
     """Replace upstream Liger's ``gpt_oss.lce_forward`` with the byte-budget chunked path. Idempotent."""
     try:
         liger_gpt = importlib.import_module("liger_kernel.transformers.model.gpt_oss")
+        monkey_patch = importlib.import_module("liger_kernel.transformers.monkey_patch")
         loss_utils = importlib.import_module("liger_kernel.transformers.model.loss_utils")
         output_classes = importlib.import_module("liger_kernel.transformers.model.output_classes")
         gpt_modeling = importlib.import_module("transformers.models.gpt_oss.modeling_gpt_oss")
@@ -325,6 +326,8 @@ def install_gpt_oss_fast_flce(patch_forward=None) -> bool:
 
     orig_lce_forward = liger_gpt.lce_forward
     if getattr(orig_lce_forward, _PATCHED_ATTR, False):
+        if hasattr(monkey_patch, "gpt_oss_lce_forward"):
+            monkey_patch.gpt_oss_lce_forward = orig_lce_forward
         return True
 
     LigerForCausalLMLoss = loss_utils.LigerForCausalLMLoss
@@ -454,6 +457,9 @@ def install_gpt_oss_fast_flce(patch_forward=None) -> bool:
 
     setattr(fast_gpt_oss_lce_forward, _PATCHED_ATTR, True)
     liger_gpt.lce_forward = fast_gpt_oss_lce_forward
+    # monkey_patch imports gpt_oss_lce_forward by value at module load time, so rebind it too.
+    if hasattr(monkey_patch, "gpt_oss_lce_forward"):
+        monkey_patch.gpt_oss_lce_forward = fast_gpt_oss_lce_forward
     if patch_forward is not None and getattr(gpt_modeling.GptOssForCausalLM, "forward", None) is orig_lce_forward:
         patch_forward(gpt_modeling.GptOssForCausalLM, fast_gpt_oss_lce_forward)
     return True

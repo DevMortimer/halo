@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import pytest
 import torch
 import torch.nn as nn
@@ -109,3 +112,24 @@ def test_gpt_oss_chunked_flce_cuda_parity(dtype):
     assert acc is not None and 0.0 <= float(acc.item()) <= 1.0
     assert torch.allclose(h_tr.grad, h_ref.grad, atol=tol, rtol=tol)
     assert torch.allclose(head_tr.weight.grad, head_ref.weight.grad, atol=tol * 2, rtol=tol * 2)
+
+
+def test_liger_applier_wires_fast_gpt_oss_lce_forward():
+    script = """
+import liger_kernel.transformers.monkey_patch as mp
+from transformers.models.gpt_oss import modeling_gpt_oss
+from halo.model_loading.liger.dispatch import _TOOLKIT_LIGER_APPLIERS
+
+applier = _TOOLKIT_LIGER_APPLIERS["gpt_oss"]
+applier(cross_entropy=False, fused_linear_cross_entropy=True, rms_norm=True)
+fwd = modeling_gpt_oss.GptOssForCausalLM.forward
+assert fwd.__name__ == "fast_gpt_oss_lce_forward", f"expected fast_gpt_oss_lce_forward, got {fwd!r}"
+assert getattr(fwd, "_halo_gptoss_fast_flce", False) is True
+assert mp.gpt_oss_lce_forward is fwd
+
+applier(cross_entropy=False, fused_linear_cross_entropy=True, rms_norm=True)
+assert modeling_gpt_oss.GptOssForCausalLM.forward is fwd
+assert mp.gpt_oss_lce_forward is fwd
+"""
+    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
