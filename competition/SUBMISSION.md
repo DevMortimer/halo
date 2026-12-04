@@ -1,10 +1,10 @@
-# Submission: `opt-hf-qwen3-stacked` (`opt-hf`)
+# Submission: `opt-hf-qwen3-full100-pilot` (`opt-hf`)
 
-- Branch of the public fork that holds the final code: `opt-hf-qwen3-stacked`
+- Branch of the public fork that holds the final code: `opt-hf-qwen3-full100-pilot`
 - Team lead: @DevMortimer
 - **Track:** `opt-hf`
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row:** `qwen3-4b-offline-grpo-1gpu`
+- **Reference row:** `qwen3-4b-tokenization-cpu16`
 - **Model:** `Qwen/Qwen3-4B-Instruct-2507`
 
 ## Summary of Changes
@@ -51,7 +51,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   replaces full-logits scoring only for CUDA tensors, and returns to the stock path under tensor parallelism, for heads
   with adapters, a logit scale, a softcap or a vocabulary transform, when a completion term or candidate ids are armed, and
   for models whose packing isolation is not measured. The row's own `compare.py` checks judge the result against the base.
-  No GPU speedup figure is stated here beyond the official sweep of the Reference row above.
+  The official Modal H200 3-repeat sweep of `qwen3-4b-offline-grpo-1gpu` (head `c2e6e44f3b0e`, `2/2` points, 0 failed checks) is preserved in `benchmarks/gpu_grpo_result.json` and `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`: `6144x1` measured `4.12 -> 4.46` samples/s/GPU (`+8.2%` raw, within noise so judged `1.000x`, `31.5 / 31.5 GiB`) and `6144x8` measured `11.2 -> 11.3` samples/s/GPU (`1.011x`, `31.6 / 31.6 GiB`), geometric mean `1.0055x`.
 - **CPU receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of
   the CPU layer (row `qwen3-4b-tokenization-cpu16`, gain 99.2929, 1,505,305.2 to 149,466,049.3 text-tokens/s). It stays
   in the tree when `benchmarks/result.json` records a different row.
@@ -101,50 +101,15 @@ Disclosures vs Stock `db5cca3f2f52`:
   verification, with process-tree and cgroup CPU utilization matching identically and head cutting total CPU-seconds
   by more than 20x.
 
-## Result
-
-Official complete `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu`: 2/2 points (2/2 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.005 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `c2e6e44f3b0e1129aec0c1ba92aec35a3f7a3ce1`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
-
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `qwen3-4b-tokenization-cpu16`, gain 99.2929).
-
-```yaml
-result:
-  metric: samples per second per GPU, geometric mean over the reference row's points
-  unit: samples/s/GPU
-  repeats: 3
-  seed: 42
-  baseline: 6.8
-  value: 6.84
-  conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded
-    warm-up launch per side per point, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain
-    1.0055 (+0.55%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as 1.0
-    (seq 6k, batch 1). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean.
-    Peak allocated GiB, base/head: seq 6k, batch 1 31.5/31.5; seq 6k, batch 8 31.6/31.6. Median seconds from launch to the
-    end of step 1, base/head: seq 6k, batch 1 56.2/56.2; seq 6k, batch 8 57.5/56.7. Median seconds from launch to the start
-    of the measured window, base/head: seq 6k, batch 1 57.2/57.1; seq 6k, batch 8 60.2/59.4. Step-1 gradient norm, the base''s
-    median and range and the head''s median, printed and not judged: seq 6k, batch 1 3.3 (3.3 to 3.3)/3.3; seq 6k, batch 8
-    1.4 (1.4 to 1.4)/1.4. The update record, printed and not judged: the fewest parameters an optimizer step ran over while
-    they held a gradient, base/head, and whether every repeat''s optimizer steps matched the first base repeat''s: seq 6k,
-    batch 1 398/398, as the first base repeat; seq 6k, batch 8 398/398, as the first base repeat.'
-  points:
-  - label: seq 6k, batch 1
-    baseline: 4.12
-    value: 4.46
-  - label: seq 6k, batch 8
-    baseline: 11.2
-    value: 11.3
-```
-
 ## How to reproduce
 
 ```bash
-python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1
+python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16
 ```
 
-One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+The GPU layer's full sweep is `python scripts/benchmarks/reference/compare.py run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32` on one GPU.
 
-The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
-
+One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`run.gpus: 1` is the row's convention for a data-processing or tokenization row). Takes about 8 minutes.
 
 ## What it builds on
 
@@ -157,4 +122,40 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
   `db5cca3f2f529557a50dc9c76d116469dfbbdb32` inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, plus `ruff 0.9.10`, `tests/cpu/conventions/`,
   `tests/cpu/benchmarks/`, `tests/cpu/model_loading/test_gigatoken_backend.py`, and downstream SFT `int32` collator
   verification.
-- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `c2e6e44f3b0e`).
+- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` GPU sweep of `qwen3-4b-offline-grpo-1gpu` (`2/2` points, head `c2e6e44f3b0e`, `benchmarks/gpu_grpo_result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`).
+
+## Official `compare.py report` Output
+
+```yaml
+result:
+  metric: text-tokens per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: text-tokens/s
+  repeats: 3
+  baseline: 1505305.2
+  value: 149466049.3
+  conditions: 'reference row qwen3-4b-tokenization-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers
+    on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats
+    per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 99.2929 (+9829.29%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 87.1/18.6, 26.0. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 68.4/68.5. The head''s warm-up launch in the clock over its measured median: whole sample 1.14. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.47/0.81 by process tree, 0.47/0.81
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 1505305.2
+    value: 149466049.3
+  seed: null
+```
+
+## Secondary GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, Modal H200)
+
+Official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` on Modal (`NVIDIA H200`, head `c2e6e44f3b0e`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`, `2/2` points, 0 failed checks across `finite_loss`, `batch_digests`, `step1_loss`, `loss_mean`):
+
+| Point | Base (samples/s/GPU) | Head (samples/s/GPU) | Raw Change | Judged Speedup | Peak GiB (Base / Head) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `seq 6k, batch 1` (`6144x1`) | 4.12 | 4.46 | +8.2% | 1.000x (within noise) | 31.5 / 31.5 |
+| `seq 6k, batch 8` (`6144x8`) | 11.2 | 11.3 | +1.1% | 1.011x | 31.6 / 31.6 |
+
+Geometric mean speedup: `1.0055x` (`6.80 -> 6.84` samples/s/GPU). Full artifacts: `benchmarks/gpu_grpo_result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json`.
