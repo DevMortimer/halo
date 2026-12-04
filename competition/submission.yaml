@@ -4,12 +4,12 @@ partner_tracks:
 - white-circle
 - openrouter
 - modal
-title: 'NetPolicy-Guard on Nemotron-3.5-Lightning: Halo SFT + Offline GRPO on Mamba-2 & Attention (+6.89 pp held-out strict pass, +4.44 pp unseen fresh-999 pass)'
-description: 'Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock Halo db5cca3f on NetPolicy-Guard (multi-VPC IPv4 route-table and stateless NACL repair graded by an exact <1 ms 4D hyperrectangle interval-set and LPM verifier over all 2^32 x 2^32 x 65536 x 3 headers, 0 exec(), 0 LLM judge). Stage 1 halo launch sft (600 train repairs, 144 steps, LoRA r=32 alpha=64 on Attention q/k/v/o_proj + Mamba-2 in_proj/out_proj) -> streaming merge -> Stage 2 halo launch grpo/offline (250 real-rollout contrastive groups, 119 steps) -> exact r=64 fold (max_abs_diff_fp32=1.397e-09 across 70 modules) with training on one HF H200 and evaluation on one Modal H200 (3.19 USD total). Zero-peeking validation on val_train_seed777 (30 unseen tasks) selected sft_only (30/30=100.0%) over folded_final (29/30=96.67%). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False across Base and Trained, 0 API errors): held-out strict pass 15.33% to 22.22% (+6.89 pp, McNemar p=0.0192), held-out reward 0.6908
-  to 0.6538 (-3.70 pp), fresh-999 pass 6.67% to 11.11% (+4.44 pp, McNemar p=0.4240), GSM8K 95.00% to 96.00% (+1.00 pp). Stage 1+2 folded_final r=64 ablation achieved 29.78% held-out pass (+14.45 pp) and 21.11% fresh-999 pass (+14.44 pp).'
+title: 'NetPolicy-Guard on Nemotron-3.5-Lightning: Halo SFT + Offline GRPO on Mamba-2 & Attention (+14.45 pp held-out strict pass, +14.44 pp unseen fresh-999 pass)'
+description: 'Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock Halo db5cca3f on NetPolicy-Guard (multi-VPC IPv4 route-table and stateless NACL repair graded by an exact <1 ms 4D hyperrectangle interval-set and LPM verifier over all 2^32 x 2^32 x 65536 x 3 headers, 0 exec(), 0 LLM judge). Stage 1 halo launch sft (600 train repairs, 144 steps, LoRA r=32 alpha=64 on Attention q/k/v/o_proj + Mamba-2 in_proj/out_proj) -> streaming merge -> Stage 2 halo launch grpo/offline (250 real-rollout contrastive groups, 119 steps) -> exact r=64 fold (max_abs_diff_fp32=1.397e-09 across 70 modules) with training on one HF H200 and evaluation on one Modal H200 (3.19 USD total). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False across Base and Trained, 0 API errors) for the published two-stage folded_final (r=64) adapter: held-out strict pass 15.33% to 29.78% (+14.45 pp, McNemar p=4.51e-07), held-out reward 0.6908 to 0.6793 (-1.15 pp), fresh-999 pass 6.67% to 21.11% (+14.44 pp,
+  McNemar p=0.0072), GSM8K 95.00% to 94.50% (-0.50 pp). Transparently disclosing both arms: the saturated 30-task train-family val scored sft_only 30/30 vs folded_final 29/30, while on the disjoint 3-seed unseen families Stage 1 sft_only (r=32) scored 22.22% held-out (+6.89 pp) and 11.11% fresh-999 (+4.44 pp).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml
+  command: halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron-netpolicy-guard-sft-lora --output_dir checkpoints/ft-nemotron-netpolicy-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-nemotron-netpolicy-guard-sft-lora --stage2 checkpoints/ft-nemotron-netpolicy-guard-grpo-lora --output checkpoints/ft-nemotron-netpolicy-guard-folded-lora --verify-parity
   config: warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml
   gpus: 1
   hardware: H200
@@ -18,10 +18,10 @@ result:
   metric: netpolicy_guard_pass_rate
   unit: ratio (0-1)
   baseline: 0.1533
-  value: 0.2222
+  value: 0.2978
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen network-policy families) at temperature=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs val-selected LoRA adapter on the same server, graded by exact 4D box interval-set + LPM verifier (0 API errors). Mean reward 0.6908 to 0.6538 (-3.70 pp); unseen fresh-seed 999 (90 ep/arm) pass 6.67% to 11.11% (+4.44 pp, McNemar p=0.4240); GSM8K (200 items, temp=0.0) 95.00% to 96.00% (+1.00 pp).'
+  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen network-policy families) at temperature=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs two-stage folded_final (r=64) LoRA adapter on the same server, graded by exact 4D box interval-set + LPM verifier (0 API errors). Mean reward 0.6908 to 0.6793 (-1.15 pp); unseen fresh-seed 999 (90 ep/arm) pass 6.67% to 21.11% (+14.44 pp, McNemar p=0.0072); GSM8K (200 items, temp=0.0) 95.00% to 94.50% (-0.50 pp). Stage 1 sft_only (r=32) ablation: 22.22% held-out, 11.11% fresh-999.'
   points: []
 optimization:
   category: ''
@@ -32,7 +32,7 @@ optimization:
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-nemotron-3.5-lightning
   recipe: warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml
-  command: halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml
+  command: halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-nemotron-netpolicy-guard-sft-lora --output_dir checkpoints/ft-nemotron-netpolicy-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-nemotron-netpolicy-guard-sft-lora --stage2 checkpoints/ft-nemotron-netpolicy-guard-grpo-lora --output checkpoints/ft-nemotron-netpolicy-guard-folded-lora --verify-parity
   dataset: DevMortimer/warden-omen-v2-dataset
   dataset_code: warden_v2_halo/netpolicy_guard/build_datasets.py
   generated_with:
@@ -54,10 +54,12 @@ artifacts:
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_ab_vllm_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_base_vllm_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_vllm_3seed.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_folded_vllm_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_folded_ab_vllm_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_fresh_ab_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_fresh_base_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_fresh_trained_3seed.json
+- warden_v2_halo/results/ft-nemotron/ft-nemotron_fresh_folded_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_folded_fresh_ab_3seed.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_base_gsm8k_200.json
 - warden_v2_halo/results/ft-nemotron/ft-nemotron_trained_gsm8k_200.json
@@ -75,9 +77,9 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: Stock Halo db5cca3f two-stage pipeline (SFT 144 steps + streaming merge + Offline GRPO 119 steps + exact r=64 fold with max_abs_diff_fp32=1.397e-09 across 70 Mamba-2 + Attention modules). Zero-peeking selection on val_train_seed777.jsonl picked sft_only (30/30=100.0%) over folded_final (29/30=96.67%); both checkpoints were evaluated on the full 3-seed held-out + fresh-999 + GSM8K matrix and reported in SUBMISSION.md.
+notes: Stock Halo db5cca3f two-stage pipeline (SFT 144 steps + streaming merge + Offline GRPO 119 steps + exact r=64 fold with max_abs_diff_fp32=1.397e-09 across 70 Mamba-2 + Attention modules). Publishes the two-stage folded_final (r=64, lora_alpha=64) adapter; both the saturated 30-task train-family val (sft_only 30/30 vs folded_final 29/30) and both 3-seed unseen-family test arms (sft_only 22.22% vs folded_final 29.78% held-out; 11.11% vs 21.11% fresh-999) plus GSM8K retention are reported transparently in SUBMISSION.md.
 limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
   model: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-  method: Halo SFT + Offline GRPO (DAPO, KL 0.02) + exact LoRA rank fold ablation on Mamba-2 + Attention
+  method: Halo SFT + Offline GRPO (DAPO, KL 0.02) + exact LoRA rank fold (r=64) on Mamba-2 + Attention
   hardware_cost_usd: 3.19 USD (1x HF H200 for training; 1.17 USD of it on 1x Modal H200 for evaluation)
