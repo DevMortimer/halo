@@ -24,6 +24,17 @@ class LogitsWidth:
     set_by: str
 
 
+def logits_fit_easily(tokens: int, vocab: int, device: torch.device, *, bytes_per_logit: int) -> bool:
+    """Whether a ``[tokens, vocab]`` logits plane takes at most :data:`_FULL_LOGITS_WARN_FRACTION` of the memory
+    ``device`` has free right now, the allocator's cached blocks counted as free. False off CUDA, where nothing reports
+    it. One driver call."""
+    if device.type != "cuda":
+        return False
+    free_bytes, _ = torch.cuda.mem_get_info(device)
+    free_bytes += torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
+    return tokens * vocab * bytes_per_logit <= _FULL_LOGITS_WARN_FRACTION * free_bytes
+
+
 def full_logits_verdict(
     rows: int,
     rows_set_by: str,

@@ -12,6 +12,7 @@ from transformers import (
 from trl.trainer.utils import selective_log_softmax
 
 import halo.trainers.grpo.logprob_scoring as logprob_scoring
+from halo.trainers.full_logits_memory import logits_fit_easily
 from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, completion_widths
 from tests.common.chunked_logprobs import EmbeddingBackboneHarness
 from tests.common.models import TINY_GEMMA4_MOE_CONFIG, TINY_GPTOSS_CONFIG
@@ -69,10 +70,12 @@ def _rows(vocab: int) -> tuple[torch.Tensor, torch.Tensor]:
 
 
 @pytest.mark.cpu
+@pytest.mark.parametrize("one_pass", [False, True], ids=["checkpointed_chunks", "one_pass"])
 @pytest.mark.parametrize("build", [_gemma4, _gpt_oss], ids=["gemma4_softcap_composite", "gpt_oss"])
-def test_head_logps_match_the_full_logits_path_and_its_gradients(build, monkeypatch):
+def test_head_logps_match_the_full_logits_path_and_its_gradients(build, one_pass, monkeypatch):
     # Several chunks over 10 real tokens, so the chunk seams are exercised.
     monkeypatch.setattr(logprob_scoring, "logit_chunk_rows", lambda vocab: 4)
+    monkeypatch.setattr(logprob_scoring, "logits_fit_easily", lambda *args, **kwargs: one_pass)
     torch.manual_seed(0)
     model = build().train()
     ids, mask = _rows(model.config.get_text_config().vocab_size)
@@ -113,6 +116,38 @@ def test_head_logps_scores_only_real_tokens(monkeypatch):
     monkeypatch.setattr(logprob_scoring, "checkpointed_chunks", spy)
     _Host()._head_logps(model, ids, mask, WINDOW)
     assert rows == [sum(COMPLETION_LENGTHS)]
+
+
+@pytest.mark.cpu
+def test_head_logps_take_one_uncheckpointed_pass_where_the_logits_fit(monkeypatch):
+    model = _gpt_oss().train()
+    ids, mask = _rows(model.config.vocab_size)
+    asked = []
+
+    def fit(tokens, vocab, device, *, bytes_per_logit):
+        asked.append((tokens, vocab, bytes_per_logit))
+        return True
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a pass that fits takes no checkpoint")
+
+    monkeypatch.setattr(logprob_scoring, "logits_fit_easily", fit)
+    monkeypatch.setattr(logprob_scoring, "checkpointed_chunks", refuse)
+    _Host()._head_logps(model, ids, mask, WINDOW)
+    assert asked == [
+        (sum(COMPLETION_LENGTHS), model.config.vocab_size, 2 * logprob_scoring.FULL_LOGITS_BYTES_PER_LOGIT)
+    ]
+
+
+@pytest.mark.cpu
+def test_logits_fit_easily_takes_half_of_the_free_and_cached_memory(monkeypatch):
+    assert not logits_fit_easily(1, 1, torch.device("cpu"), bytes_per_logit=4)
+    # 60 bytes free on the device and 40 cached by the allocator: a plane of up to 50 fits easily.
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda device: (60, 200))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda device: 140)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda device: 100)
+    assert logits_fit_easily(5, 5, torch.device("cuda", 0), bytes_per_logit=2)
+    assert not logits_fit_easily(5, 5, torch.device("cuda", 0), bytes_per_logit=4)
 
 
 @pytest.mark.cpu

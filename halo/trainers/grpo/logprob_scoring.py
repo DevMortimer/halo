@@ -35,7 +35,7 @@ from halo.models.segment_markers import segment_markers_for
 from halo.runtime.collectives import barrier
 from halo.runtime.consensus import rank_consensus
 from halo.runtime.ranks import is_global_main_process
-from halo.trainers.full_logits_memory import LogitsWidth, verify_full_logits_fit
+from halo.trainers.full_logits_memory import LogitsWidth, logits_fit_easily, verify_full_logits_fit
 from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.head_projection import HeadProjector, OutputEmbedding, resolve_output_embedding
 from halo.trainers.hidden_state_forward import HiddenStateForwardMixin
@@ -420,10 +420,12 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
 
     def _head_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
         """``[B, logits_to_keep]`` log-probs of the completion tokens as the model's own forward and
-        ``selective_log_softmax`` give them, from the backbone's hidden state and the head, over the rows' real tokens in
-        chunks of ``logit_chunk_rows`` under checkpoint, so the ``[B, K, V]`` logits never exist. A chunk's logits round
-        as the forward rounds them (the family's head transform included), so a real token's value is the full-logits
-        path's; the padded tail is zero, which the loss masks. ``None`` for a head this projection does not reproduce."""
+        ``selective_log_softmax`` give them, from the backbone's hidden state and the head, over the rows' real tokens,
+        so the ``[B, K, V]`` logits never exist. One head product where the real tokens' logits fit easily in the free
+        device memory (:func:`logits_fit_easily`), as a checkpoint's backward computes each chunk's product again;
+        else chunks of ``logit_chunk_rows`` under checkpoint. The logits round as the forward rounds them (the family's
+        head transform included), so a real token's value is the full-logits path's; the padded tail is zero, which
+        the loss masks. ``None`` for a head this projection does not reproduce."""
         try:
             head = self._resolve_output_embedding(unwrapped_model).projector()
         except ValueError as error:
@@ -445,8 +447,13 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
             logits = head.project(head.transform.scale_hidden(chunk))
             return selective_log_softmax(logits.unsqueeze(0), chunk_targets.unsqueeze(0)).squeeze(0)
 
-        scored = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
-        return _completion_window(torch.cat(list(scored)).split(widths), logits_to_keep)
+        # Twice the held planes: the backward's gradients of the log-softmax and the softcap stand beside them.
+        if logits_fit_easily(rows.size(0), head.width, rows.device, bytes_per_logit=2 * FULL_LOGITS_BYTES_PER_LOGIT):
+            scored = score(rows, targets)
+        else:
+            chunks = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
+            scored = torch.cat(list(chunks))
+        return _completion_window(scored.split(widths), logits_to_keep)
 
     def _packed_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head):
         """All rows handed in as one flattened varlen backbone call (their ``batch_size`` chunking ignored: the caller
