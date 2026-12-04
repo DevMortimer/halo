@@ -61,8 +61,12 @@ from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
 from halo.trainers.grpo.logprob_scoring import (
     LogprobScoringMixin,
+    RowSpan,
     _completion_window,
     _tp_gathered_output_head,
+    completion_widths,
+    host_row_spans,
+    row_spans_on_device,
 )
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
@@ -346,12 +350,48 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _prepare_inputs(self, inputs):
+        # Compute real row spans and completion widths on CPU before H2D transfer so scoring avoids a CUDA stream sync.
+        self._prepared_row_spans = None
+        self._prepared_completion_widths = None
+        if isinstance(inputs, dict):
+            comp_mask = inputs.get("completion_attention_mask")
+            if (
+                torch.is_tensor(comp_mask)
+                and comp_mask.device.type == "cpu"
+                and comp_mask.dim() == 2
+                and comp_mask.size(1) > 0
+            ):
+                self._prepared_completion_widths = (
+                    (comp_mask.size(0), comp_mask.size(1)),
+                    completion_widths(comp_mask, comp_mask.size(1)),
+                )
+                prompt_mask = inputs.get("prompt_attention_mask")
+                if (
+                    torch.is_tensor(prompt_mask)
+                    and prompt_mask.device.type == "cpu"
+                    and prompt_mask.dim() == 2
+                    and prompt_mask.size(0) == comp_mask.size(0)
+                ):
+                    full_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+                    table = row_spans_on_device(full_mask, comp_mask.size(1))
+                    if not table[:, RowSpan.MALFORMED].any():
+                        self._prepared_row_spans = (
+                            (full_mask.size(0), full_mask.size(1), comp_mask.size(1)),
+                            host_row_spans(table),
+                        )
+        return super()._prepare_inputs(inputs)
+
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         if return_outputs:
             raise ValueError("OfflineGRPOTrainer does not support returning outputs")
 
-        with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
-            return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        try:
+            with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
+                return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        finally:
+            self._prepared_row_spans = None
+            self._prepared_completion_widths = None
 
     def _compute_loss_inner(self, model, inputs, normalizer=None):
         """``normalizer`` is the train loop's share of the step's denominator; evaluation batches normalize alone."""
@@ -452,7 +492,8 @@ class OfflineGRPOTrainer(
         return selected_logps
 
     def _fast_packed_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
-        """Pack non-pad tokens through the backbone and score only real completion tokens with fused Liger CE."""
+        """Pack non-pad tokens through the backbone (when document-isolating) and score only real completion tokens
+        with fused Liger CE."""
         if (
             not input_ids.is_cuda
             or logits_to_keep <= 0
@@ -463,34 +504,44 @@ class OfflineGRPOTrainer(
         ):
             return None
         unwrapped = self.accelerator.unwrap_model(model)
-        cfg = getattr(unwrapped, "config", None)
-        if not packing_isolation_is_measured(cfg) or _tp_gathered_output_head(unwrapped) is not None:
-            return None
-        batch_size = input_ids.size(0)
-        if batch_size > 1 and not is_document_isolating_attn_implementation(effective_attn_implementation(cfg)):
+        if _tp_gathered_output_head(unwrapped) is not None:
             return None
         return self._chunked_forward_redirection(
             model, unwrapped, self._fast_packed_logps_impl, unwrapped, input_ids, attention_mask, logits_to_keep
         )
 
     def _fast_packed_logps_impl(self, unwrapped, input_ids, attention_mask, logits_to_keep):
-        head = self._head_projector(unwrapped)
+        try:
+            head = self._head_projector(unwrapped)
+        except ValueError:
+            return None
         t = head.transform
         if head.adapters or t.logit_scale is not None or t.softcap is not None or t.vocab_size is not None:
             return None
-        spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
-        widths = [max(n_comp, 1) for n_comp in n_comps]
         batch_size = input_ids.size(0)
-        if batch_size > 1:
-            rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped.config))
-            hidden = self._packed_hidden_state(unwrapped, rows)
-            completion_ids = input_ids[:, -logits_to_keep:]
-            targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
+        cfg = getattr(unwrapped, "config", None)
+        can_pack = packing_isolation_is_measured(cfg) and (
+            batch_size == 1 or is_document_isolating_attn_implementation(effective_attn_implementation(cfg))
+        )
+        if can_pack:
+            spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
+            widths = [max(n_comp, 1) for n_comp in n_comps]
+            if batch_size > 1:
+                rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped.config))
+                hidden = self._packed_hidden_state(unwrapped, rows)
+                completion_ids = input_ids[:, -logits_to_keep:]
+                targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
+            else:
+                (lo, hi), width = spans[0], widths[0]
+                row_ids = input_ids if (lo == 0 and hi == input_ids.size(1)) else input_ids[:, lo:hi]
+                hidden = self._backbone_hidden_state(unwrapped, row_ids, None, width)[0]
+                targets = input_ids[0, -logits_to_keep:][:width]
         else:
-            (lo, hi), width = spans[0], widths[0]
-            row_ids = input_ids if (lo == 0 and hi == input_ids.size(1)) else input_ids[:, lo:hi]
-            hidden = self._backbone_hidden_state(unwrapped, row_ids, None, width)[0]
-            targets = input_ids[0, -logits_to_keep:][:width]
+            widths = self._completion_widths_for(attention_mask, logits_to_keep)
+            hidden_all = self._backbone_hidden_state(unwrapped, input_ids, attention_mask, logits_to_keep)
+            completion_ids = input_ids[:, -logits_to_keep:]
+            hidden = torch.cat([row[:w] for row, w in zip(hidden_all, widths, strict=True)])
+            targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
         h_in = t.scale_hidden(hidden)
 
         def _score_chunk(

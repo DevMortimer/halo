@@ -130,6 +130,16 @@ def _completion_window(parts: Sequence[torch.Tensor], width: int) -> torch.Tenso
     return torch.stack([F.pad(part, (0, 0) * (part.dim() - 1) + (0, width - part.size(0))) for part in parts])
 
 
+def completion_widths(attention_mask: torch.Tensor, completion_width: int) -> list[int]:
+    """Each row's real completion tokens, at least 1 so a row keeps its autograd link, when the mask holds them as one
+    leading run of the window (right-padded completions); the whole window for every row otherwise. One host read."""
+    window = attention_mask[:, -completion_width:].bool()
+    counts = window.sum(dim=1)
+    leading = torch.arange(completion_width, device=window.device) < counts.unsqueeze(1)
+    counts, holes = torch.stack([counts, (window != leading).sum(dim=1)]).cpu().tolist()
+    return [completion_width] * len(counts) if any(holes) else [max(count, 1) for count in counts]
+
+
 def rows_forward_densely(model, batch_size: int) -> bool:
     """Mandatory under FA4 (exact RoPE positions and rank-uniform collective counts) and where attention reads row
     indices (:func:`attention_reads_row_positions`); at ``batch_size == 1`` a padded row otherwise costs its rank's
@@ -421,6 +431,20 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         ).last_hidden_state
         return hidden[0, rows.hidden_index]
 
+    def _completion_widths_for(
+        self,
+        attention_mask: torch.Tensor,
+        logits_to_keep: int,
+        *,
+        rows: slice | None = None,
+        batch_size: int | None = None,
+    ) -> list[int]:
+        prepared = getattr(self, "_prepared_completion_widths", None)
+        expected_batch = attention_mask.size(0) if batch_size is None else batch_size
+        if prepared is not None and prepared[0] == (expected_batch, logits_to_keep):
+            return prepared[1][rows] if rows is not None else prepared[1]
+        return completion_widths(attention_mask, logits_to_keep)
+
     def _row_spans_for(self, attention_mask, logits_to_keep) -> tuple[list[tuple[int, int]], list[int]]:
         """:func:`dense_row_spans` of the whole batch, the spans a caller gave (:meth:`_scoring_with_row_spans`), or the
         armed table of a loss forward, whose agreement with the mask read here is tallied on the device and refused at
@@ -435,6 +459,9 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
             return given
         armed = self._armed_row_spans
         if armed is None:
+            prepared = getattr(self, "_prepared_row_spans", None)
+            if prepared is not None and prepared[0] == (attention_mask.size(0), attention_mask.size(1), logits_to_keep):
+                return prepared[1]
             return dense_row_spans(attention_mask, logits_to_keep)
         rows, width = attention_mask.shape
         if armed.device.type != "cpu":
