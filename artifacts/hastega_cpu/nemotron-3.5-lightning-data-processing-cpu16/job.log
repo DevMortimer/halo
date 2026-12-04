@@ -1,0 +1,77 @@
+=== BRANCH=opt-nemotron-stacked HEAD=27d9ac619450f10b1a62d43143cc61021e6fa6b9 BASE=db5cca3f2f529557a50dc9c76d116469dfbbdb32 ROW=nemotron-3.5-lightning-data-processing-cpu16 ===
+g++: /usr/bin/g++
+cpu: AMD EPYC 7R13 Processor nproc=16
+[compare] scratch root /tmp/halo-ref (from --root)
+[compare] nemotron-3.5-lightning-data-processing-cpu16: 6 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+{
+ "repo": "HuggingFaceFW/fineweb-edu",
+ "revision": "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9",
+ "file": "sample/10BT/000_00000.parquet",
+ "rows": 100000,
+ "columns": [
+  "id",
+  "text"
+ ],
+ "file_sha256": "6c28be092469c33d983d50786511908b4a77261e8dda3c677e8c2d04f1889bcf",
+ "text_sha256": "387c4828c71b4461d730216b73216f3bd748445a3dada02bd49e5a1d554933c5"
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/warm-up-head
+
+
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/warm-up-base
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/base-1
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/head-1
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/head-2
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/base-2
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/base-3
+[compare] nemotron-3.5-lightning-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/sample/head-3
+nemotron-3.5-lightning-data-processing-cpu16: base db5cca3f2f52, head 27d9ac619450
+CPU only: 16 map workers on CPUs 0-15
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,031.9           129,199.0   42.614  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 42.614 (+4161.4%, 1 points outside noise)
+[compare] wrote /tmp/halo-ref/out/nemotron-3.5-lightning-data-processing-cpu16/result.json
+nemotron-3.5-lightning-data-processing-cpu16: base db5cca3f2f52, head 27d9ac619450
+CPU only: 16 map workers on CPUs 0-15
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       3,031.9           129,199.0   42.614  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 42.614 (+4161.4%, 1 points outside noise)
+
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 3
+  baseline: 3031.9
+  value: 129199.0
+  conditions: 'reference row nemotron-3.5-lightning-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only,
+    16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 42.6137 (+4161.37%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 49.5/17.9, 21.9. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 32.2/31.6. The head''s warm-up launch in the clock over its measured median: whole sample 0.84. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.75/0.66 by process tree, 0.75/0.66
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3031.9
+    value: 129199.0
+
+=== SYNCED ROW=nemotron-3.5-lightning-data-processing-cpu16 elapsed=328s compare_rc=0 report_rc=0 ===
+Hint: If the job is still running, use `hf jobs logs -f 6b1136c72568543f63df1e1b` to stream new logs until it completes.
