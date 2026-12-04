@@ -13,7 +13,9 @@ from trl import SFTTrainer
 from trl.trainer.utils import entropy_from_logits
 
 from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, cp_shift_against_full_labels
+from halo.env import fused_wrapper_loss_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
+from halo.model_loading.liger.wrapper_loss import install_fused_wrapper_loss
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
 from halo.models.introspection.unwrapping import base_transformers_model
@@ -146,8 +148,31 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             # The CP loss is its own mean: HF's num_items_in_batch scaling would inflate it cp_size x.
             self.model_accepts_loss_kwargs = False
         self._configure_distributed_modes()
+        self._fused_wrapper_loss = self._maybe_install_fused_wrapper_loss()
 
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
+
+    def _maybe_install_fused_wrapper_loss(self) -> bool:
+        """Score a multimodal wrapper's training forward through the fused head loss, so its ``[B, S, vocab]`` logits and
+        softcap planes never exist (:mod:`halo.model_loading.liger.wrapper_loss`)."""
+        config = self.parallelism_config
+        if (
+            self.LOSS_READS_LOGITS
+            or not fused_wrapper_loss_enabled()
+            or config.tp_size > 1
+            or config.cp_size > 1
+            or config.pp_size > 1
+            or self._pp_runner is not None
+            or self.label_smoother is not None
+            or self.compute_loss_func is not None
+            or getattr(self.args, "loss_type", None) == "dft"
+        ):
+            return False
+        base = base_transformers_model(self.model)
+        installed = install_fused_wrapper_loss(base)
+        if installed and is_global_main_process():
+            logger.info(f"Installed the fused head loss on {type(base).__name__}.")
+        return installed
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where

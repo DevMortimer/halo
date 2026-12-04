@@ -44,6 +44,7 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import fast_offline_grpo_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
@@ -425,6 +426,9 @@ class OfflineGRPOTrainer(
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
         if self._scores_full_logits:
+            fast = self._fast_head_logps(model, input_ids, attention_mask, logits_to_keep)
+            if fast is not None:
+                return fast
             # +1 because the last logit (next-token pred) is excluded below.
             logits = model(
                 input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1
@@ -437,6 +441,22 @@ class OfflineGRPOTrainer(
         else:
             selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
+
+    def _fast_head_logps(self, model, input_ids, attention_mask, logits_to_keep):
+        """The full-logits scorer's values without its ``[B, K, V]`` logits, which weigh ~2 GB per 1k completion tokens
+        at a 262k vocabulary, from the backbone's hidden state: see :meth:`_head_logps`."""
+        if (
+            not input_ids.is_cuda
+            or logits_to_keep <= 0
+            or not fast_offline_grpo_enabled()
+            or self._head_scoring_unsupported
+            or self.parallelism_config.is_tp_mode
+        ):
+            return None
+        unwrapped = self.accelerator.unwrap_model(model)
+        return self._chunked_forward_redirection(
+            model, unwrapped, self._head_logps, unwrapped, input_ids, attention_mask, logits_to_keep
+        )
 
     @property
     def _scores_full_logits(self) -> bool:

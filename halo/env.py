@@ -185,3 +185,14 @@ def is_accelerate_launch() -> bool:
 
 def softcap_flce_enabled() -> bool:
     return env_flag("HALO_SOFTCAP_FLCE", default=True)
+
+
+def fast_offline_grpo_enabled() -> bool:
+    """Whether offline GRPO scores completions from the backbone's hidden state and the head in chunks over real tokens,
+    with the logits plane of a full forward never built; ``HALO_FAST_OFFLINE_GRPO=0`` takes the model's own forward."""
+    return env_flag("HALO_FAST_OFFLINE_GRPO", True)
+
+
+def fused_wrapper_loss_enabled() -> bool:
+    """Whether a Gemma 4 multimodal wrapper's SFT forward scores its labels through the fused head loss."""
+    return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
