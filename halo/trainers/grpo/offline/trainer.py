@@ -22,7 +22,6 @@ import torch
 import torch.nn.functional as F
 from peft import PeftConfig
 from torch import nn
-from torch.utils.checkpoint import checkpoint
 from torch.utils.data import Dataset, IterableDataset
 from transformers import (
     BaseImageProcessor,
@@ -46,8 +45,7 @@ from halo.data.collators.offline_grpo import (
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
 from halo.env import env_flag
-from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
-from halo.model_loading.liger.cross_entropy import liger_cross_entropy
+from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit_chunk_rows, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
@@ -63,7 +61,6 @@ from halo.trainers.grpo.logprob_scoring import (
     LogprobScoringMixin,
     RowSpan,
     _completion_window,
-    _tp_gathered_output_head,
     completion_widths,
     host_row_spans,
     row_spans_on_device,
@@ -493,7 +490,7 @@ class OfflineGRPOTrainer(
 
     def _fast_packed_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
         """Pack non-pad tokens through the backbone (when document-isolating) and score only real completion tokens
-        with fused Liger CE."""
+        with zero-sync selective_log_softmax."""
         if (
             not input_ids.is_cuda
             or logits_to_keep <= 0
@@ -504,8 +501,6 @@ class OfflineGRPOTrainer(
         ):
             return None
         unwrapped = self.accelerator.unwrap_model(model)
-        if _tp_gathered_output_head(unwrapped) is not None:
-            return None
         return self._chunked_forward_redirection(
             model, unwrapped, self._fast_packed_logps_impl, unwrapped, input_ids, attention_mask, logits_to_keep
         )
@@ -544,19 +539,17 @@ class OfflineGRPOTrainer(
             targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
         h_in = t.scale_hidden(hidden)
 
-        def _score_chunk(
-            h_chunk: torch.Tensor, t_chunk: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None
-        ) -> torch.Tensor:
-            return -liger_cross_entropy(F.linear(h_chunk, weight, bias), t_chunk, reduction="none")
+        def _score_chunk(h_chunk: torch.Tensor, t_chunk: torch.Tensor) -> torch.Tensor:
+            logits = F.linear(h_chunk, head.weight, head.bias)
+            return selective_log_softmax(logits.unsqueeze(0), t_chunk.unsqueeze(0)).squeeze(0)
 
-        if targets.numel() <= 4096:
-            flat_logps = _score_chunk(h_in, targets, head.weight, head.bias)
+        chunk_rows = logit_chunk_rows(head.width)
+        free_bytes, _ = torch.cuda.mem_get_info(h_in.device)
+        # Keep >= 2x headroom over the ~8 bytes/logit plane + backward before skipping checkpointed chunking.
+        if targets.numel() <= chunk_rows or free_bytes > targets.numel() * head.width * 16:
+            flat_logps = _score_chunk(h_in, targets)
         else:
-            chunks = [
-                checkpoint(_score_chunk, hc, tc, head.weight, head.bias, use_reentrant=False)
-                for hc, tc in zip(h_in.split(2048), targets.split(2048), strict=True)
-            ]
-            flat_logps = torch.cat(chunks)
+            flat_logps = torch.cat(list(checkpointed_chunks(_score_chunk, h_in, targets, chunk_rows=chunk_rows)))
         if batch_size == 1 and widths[0] == logits_to_keep:
             return flat_logps.unsqueeze(0)
         return _completion_window(flat_logps.split(widths), logits_to_keep)

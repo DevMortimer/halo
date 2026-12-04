@@ -50,3 +50,46 @@ def test_prepared_row_spans_and_widths_skip_host_sync(monkeypatch):
     assert host._row_spans_for(full_mask, 4) == expected_spans
     assert host._completion_widths_for(full_mask, 4) == expected_widths
     assert host._completion_widths_for(full_mask[1:2], 4, rows=slice(1, 2), batch_size=2) == [1]
+
+
+@pytest.mark.cpu
+def test_fast_packed_per_token_logps_is_not_blocked_by_qwen3_class_tp_plan(monkeypatch):
+    from types import SimpleNamespace
+    from transformers import Qwen3Config, Qwen3ForCausalLM
+
+    cfg = Qwen3Config(
+        vocab_size=64,
+        hidden_size=16,
+        intermediate_size=32,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        num_key_value_heads=2,
+        head_dim=8,
+        tie_word_embeddings=True,
+    )
+    model = Qwen3ForCausalLM(cfg)
+    assert getattr(model, "_tp_plan", None), "Qwen3ForCausalLM declares a class-level _tp_plan"
+
+    trainer = object.__new__(OfflineGRPOTrainer)
+    trainer._armed_completion_term = None
+    trainer._armed_candidate_ids = None
+    trainer.parallelism_config = SimpleNamespace(is_tp_mode=False)
+    trainer.accelerator = SimpleNamespace(unwrap_model=lambda m: m)
+
+    called = []
+    monkeypatch.setattr(
+        trainer,
+        "_fast_packed_logps_impl",
+        lambda unwrapped, ids, mask, k: (called.append(k), torch.zeros(ids.size(0), k))[1],
+    )
+
+    class _FakeCudaTensor(torch.Tensor):
+        @property
+        def is_cuda(self) -> bool:
+            return True
+
+    ids = torch.ones((2, 6), dtype=torch.long).as_subclass(_FakeCudaTensor)
+    mask = torch.ones((2, 6), dtype=torch.long)
+    out = trainer._fast_packed_per_token_logps(model, ids, mask, 4)
+    assert out is not None and called == [4]
+
