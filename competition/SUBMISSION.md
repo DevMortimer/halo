@@ -1,6 +1,6 @@
-# Submission: `opt-meta-stacked` (`opt-meta`)
+# Submission: `opt-meta-v3-pilot` (`opt-meta`)
 
-- Branch of the public fork that holds the final code: `opt-meta-stacked`
+- Branch of the public fork that holds the final code: `opt-meta-v3-pilot`
 - Team lead: @DevMortimer
 - **Track:** `opt-meta` (`optimization.category: sft-step-time`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
