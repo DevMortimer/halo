@@ -321,3 +321,159 @@ def register_fused_softcap_flce(
         reduction,
         return_predicted_tokens,
     )
+
+
+@functools.lru_cache(maxsize=1)
+def _get_softcap_logp_kernels():
+    triton = importlib.import_module("triton")
+    tl = importlib.import_module("triton.language")
+    libdevice = importlib.import_module("triton.language.extra.libdevice")
+
+    @triton.jit
+    def _softcap_logp_fwd_kernel(
+        logits_ptr,
+        targets_ptr,
+        logp_ptr,
+        lse_ptr,
+        stride_row,
+        n_cols,
+        softcap,
+        inv_softcap,
+        BLOCK_V: tl.constexpr,
+    ):
+        row = tl.program_id(0).to(tl.int64)
+        target = tl.load(targets_ptr + row).to(tl.int64)
+        row_ptr = logits_ptr + row * stride_row
+        out_dtype = logits_ptr.dtype.element_ty
+
+        m = tl.full((), float("-inf"), dtype=tl.float32)
+        d = tl.zeros((), dtype=tl.float32)
+        target_logit = tl.zeros((), dtype=tl.float32)
+
+        for col_start in range(0, n_cols, BLOCK_V):
+            cols = col_start + tl.arange(0, BLOCK_V)
+            mask = cols < n_cols
+            z = tl.load(row_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+            # Match Gemma4ForConditionalGeneration's three bf16 softcap steps in registers (zero extra HBM passes).
+            q = (z / softcap).to(out_dtype).to(tl.float32)
+            t = libdevice.tanh(q).to(out_dtype).to(tl.float32)
+            s = (t * softcap).to(out_dtype).to(tl.float32)
+            s_masked = tl.where(mask, s, float("-inf"))
+            block_max = tl.max(s_masked, axis=0)
+            m_new = tl.maximum(m, block_max)
+            d = d * tl.exp(m - m_new) + tl.sum(tl.where(mask, tl.exp(s_masked - m_new), 0.0), axis=0)
+            m = m_new
+            is_target = mask & (cols.to(tl.int64) == target)
+            target_logit += tl.sum(tl.where(is_target, s, 0.0), axis=0)
+
+        lse = m + tl.log(d)
+        tl.store(lse_ptr + row, lse)
+        tl.store(logp_ptr + row, target_logit - lse)
+
+    @triton.jit
+    def _softcap_logp_bwd_kernel(
+        logits_ptr,
+        targets_ptr,
+        lse_ptr,
+        grad_logp_ptr,
+        grad_logits_ptr,
+        stride_in,
+        stride_out,
+        n_cols,
+        softcap,
+        inv_softcap,
+        BLOCK_V: tl.constexpr,
+    ):
+        row = tl.program_id(0).to(tl.int64)
+        target = tl.load(targets_ptr + row).to(tl.int64)
+        lse = tl.load(lse_ptr + row).to(tl.float32)
+        g = tl.load(grad_logp_ptr + row).to(tl.float32)
+        in_ptr = logits_ptr + row * stride_in
+        out_ptr = grad_logits_ptr + row * stride_out
+        out_dtype = grad_logits_ptr.dtype.element_ty
+
+        for col_start in range(0, n_cols, BLOCK_V):
+            cols = col_start + tl.arange(0, BLOCK_V)
+            mask = cols < n_cols
+            z = tl.load(in_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+            q = (z / softcap).to(out_dtype).to(tl.float32)
+            t_f32 = libdevice.tanh(q)
+            s = (t_f32.to(out_dtype).to(tl.float32) * softcap).to(out_dtype).to(tl.float32)
+            p = tl.exp(s - lse)
+            is_target = cols.to(tl.int64) == target
+            ds = tl.where(is_target, g * (1.0 - p), -g * p)
+            dz = ds * (1.0 - t_f32 * t_f32)
+            tl.store(out_ptr + cols, dz.to(out_dtype), mask=mask)
+
+    return _softcap_logp_fwd_kernel, _softcap_logp_bwd_kernel
+
+
+class _FusedSoftcapSelectiveLogSoftmax(torch.autograd.Function):
+    @staticmethod
+    def forward(
+        ctx,
+        raw_logits: torch.Tensor,
+        targets: torch.Tensor,
+        softcap: float,
+        inplace_bwd: bool,
+    ) -> torch.Tensor:
+        fwd_kernel, _ = _get_softcap_logp_kernels()
+        logits = raw_logits if raw_logits.stride(-1) == 1 else raw_logits.contiguous()
+        t = targets.contiguous()
+        n_rows, n_cols = logits.shape
+        logp = torch.empty((n_rows,), device=logits.device, dtype=torch.float32)
+        lse = torch.empty((n_rows,), device=logits.device, dtype=torch.float32)
+        block_v = 4096 if n_cols >= 4096 else max(256, 1 << (n_cols - 1).bit_length())
+        if n_rows > 0:
+            fwd_kernel[(n_rows,)](
+                logits,
+                t,
+                logp,
+                lse,
+                logits.stride(0),
+                n_cols,
+                float(softcap),
+                1.0 / float(softcap),
+                BLOCK_V=block_v,
+                num_warps=8,
+            )
+        ctx.save_for_backward(logits, t, lse)
+        ctx.softcap = float(softcap)
+        ctx.block_v = block_v
+        ctx.inplace_bwd = bool(inplace_bwd) and (logits is raw_logits)
+        return logp
+
+    @staticmethod
+    def backward(ctx, grad_logp: torch.Tensor):
+        _, bwd_kernel = _get_softcap_logp_kernels()
+        logits, t, lse = ctx.saved_tensors
+        n_rows, n_cols = logits.shape
+        grad_out = logits if ctx.inplace_bwd else torch.empty_like(logits)
+        if n_rows > 0:
+            bwd_kernel[(n_rows,)](
+                logits,
+                t,
+                lse,
+                grad_logp.contiguous(),
+                grad_out,
+                logits.stride(0),
+                grad_out.stride(0),
+                n_cols,
+                ctx.softcap,
+                1.0 / ctx.softcap,
+                BLOCK_V=ctx.block_v,
+                num_warps=8,
+            )
+        return grad_out, None, None, None
+
+
+def fused_softcap_selective_log_softmax(
+    raw_logits: torch.Tensor,
+    targets: torch.Tensor,
+    *,
+    softcap: float,
+    inplace_bwd: bool = False,
+) -> torch.Tensor:
+    """Single-pass Triton ``selective_log_softmax(softcap * tanh(z / softcap), targets)`` with zero intermediate
+    ``[N, V]`` softcap planes and optional in-place backward over ``raw_logits``."""
+    return _FusedSoftcapSelectiveLogSoftmax.apply(raw_logits, targets, float(softcap), inplace_bwd)

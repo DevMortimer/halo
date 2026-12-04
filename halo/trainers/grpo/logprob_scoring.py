@@ -22,6 +22,7 @@ from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.kernels.gemma4_softcap_flce import fused_softcap_selective_log_softmax, gemma_softcap_flce_enabled
 from halo.kernels.logprobs import checkpointed_chunks, logit_chunk_rows
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation
@@ -437,18 +438,35 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         if head.adapters:
             self._head_scoring_unsupported = True
             return None
-        widths = completion_widths(attention_mask, logits_to_keep)
+        prepared = getattr(self, "_prepared_completion_widths", None)
+        if prepared is not None and prepared[0] == (attention_mask.size(0), logits_to_keep):
+            widths = prepared[1]
+        else:
+            widths = completion_widths(attention_mask, logits_to_keep)
         hidden = self._backbone_hidden_state(unwrapped_model, input_ids, attention_mask, logits_to_keep)
         completion_ids = input_ids[:, -logits_to_keep:]
         rows = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
         targets = torch.cat([row[:width] for row, width in zip(completion_ids, widths, strict=True)])
 
+        use_fused_softcap = (
+            rows.is_cuda
+            and head.transform.softcap is not None
+            and head.transform.logit_scale is None
+            and gemma_softcap_flce_enabled()
+        )
+
         def score(chunk: torch.Tensor, chunk_targets: torch.Tensor) -> torch.Tensor:
+            if use_fused_softcap:
+                raw_logits = F.linear(head.transform.scale_hidden(chunk), head.weight, head.bias)
+                return fused_softcap_selective_log_softmax(
+                    raw_logits, chunk_targets, softcap=head.transform.softcap, inplace_bwd=True
+                )
             logits = head.project(head.transform.scale_hidden(chunk))
             return selective_log_softmax(logits.unsqueeze(0), chunk_targets.unsqueeze(0)).squeeze(0)
 
-        # Twice the held planes: the backward's gradients of the log-softmax and the softcap stand beside them.
-        if logits_fit_easily(rows.size(0), head.width, rows.device, bytes_per_logit=2 * FULL_LOGITS_BYTES_PER_LOGIT):
+        # Fused softcap overwrites raw_logits in-place in backward (1 bf16 plane vs 4+ unfused planes).
+        bytes_per_logit = FULL_LOGITS_BYTES_PER_LOGIT if use_fused_softcap else 2 * FULL_LOGITS_BYTES_PER_LOGIT
+        if logits_fit_easily(rows.size(0), head.width, rows.device, bytes_per_logit=bytes_per_logit):
             scored = score(rows, targets)
         else:
             chunks = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))

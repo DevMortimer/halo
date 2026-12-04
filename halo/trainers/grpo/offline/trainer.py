@@ -55,7 +55,7 @@ from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
-from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin
+from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, completion_widths
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -337,12 +337,32 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _prepare_inputs(self, inputs):
+        # Compute real completion widths on CPU before H2D transfer so _head_logps avoids a CUDA stream sync.
+        self._prepared_completion_widths = None
+        if isinstance(inputs, dict):
+            comp_mask = inputs.get("completion_attention_mask")
+            if (
+                torch.is_tensor(comp_mask)
+                and comp_mask.device.type == "cpu"
+                and comp_mask.dim() == 2
+                and comp_mask.size(1) > 0
+            ):
+                self._prepared_completion_widths = (
+                    (comp_mask.size(0), comp_mask.size(1)),
+                    completion_widths(comp_mask, comp_mask.size(1)),
+                )
+        return super()._prepare_inputs(inputs)
+
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         if return_outputs:
             raise ValueError("OfflineGRPOTrainer does not support returning outputs")
 
-        with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
-            return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        try:
+            with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
+                return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        finally:
+            self._prepared_completion_widths = None
 
     def _compute_loss_inner(self, model, inputs, normalizer=None):
         """``normalizer`` is the train loop's share of the step's denominator; evaluation batches normalize alone."""
