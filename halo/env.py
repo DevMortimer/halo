@@ -203,6 +203,12 @@ def fast_offline_grpo_enabled() -> bool:
     return env_flag("HALO_FAST_OFFLINE_GRPO", True)
 
 
+def packed_offline_grpo_enabled() -> bool:
+    """Whether offline GRPO runs a batch's real tokens as one packed ``[1, N]`` row where the model's attention keeps the
+    documents apart; ``HALO_PACKED_OFFLINE_GRPO=0`` runs the padded rows."""
+    return env_flag("HALO_PACKED_OFFLINE_GRPO", True)
+
+
 def fused_wrapper_loss_enabled() -> bool:
     """Whether a Gemma 4 multimodal wrapper's SFT forward scores its labels through the fused head loss."""
     return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
