@@ -93,10 +93,13 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## Platforms used
 
-- Hugging Face Jobs (1x H200 prepaid compute, training): Job 1 `6b1186f89a452457e185cd42` (1106 s, 1.54 USD), Job 2a `6b118b739a452457e185d73f` (canceled `NO_CREDITS`, ~352 s, ~0.49 USD); the evaluation moved to Modal.
-- OpenRouter (`nvidia/nemotron-3.5-lightning`): used offline to collect the 677 live base-model rollouts in `warden_v2_halo/netpolicy_guard/offline_grpo.jsonl` (~0.09 USD).
-- White Circle: the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the NetPolicy-Guard rewards come from the exact in-repo verifier.
-- Modal (1x H200 Functions): eval 926 s, about 1.17 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron.json`.
+
+| Platform | What we used it for |
+|---|---|
+| Hugging Face Jobs (1x H200 prepaid compute, training) | Job 1 `6b1186f89a452457e185cd42` (1106 s, 1.54 USD), Job 2a `6b118b739a452457e185d73f` (canceled `NO_CREDITS`, ~352 s, ~0.49 USD); the evaluation moved to Modal. |
+| OpenRouter (`nvidia/nemotron-3.5-lightning`) | used offline to collect the 677 live base-model rollouts in `warden_v2_halo/netpolicy_guard/offline_grpo.jsonl` (~0.09 USD). |
+| White Circle | the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the NetPolicy-Guard rewards come from the exact in-repo verifier. |
+| Modal (1x H200 Functions) | eval 926 s, about 1.17 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron.json`. |
 
 ## Acknowledgment
 
