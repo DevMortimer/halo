@@ -191,3 +191,9 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)

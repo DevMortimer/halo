@@ -113,6 +113,7 @@ class OfflineGRPOTrainer(
     # is scored by the shared reference sweep before training.
     PP_REFUSAL = None
     SUPPORTS_CP = True
+    SUPPORTS_SUB_BATCHING = True
     POLICY_GRADIENT_LOSS = True
     # Each micro-batch divides by its share of the step's denominator, so the parent's grad-accum division stands.
     LOSS_IS_OWN_MEAN = True
