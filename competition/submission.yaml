@@ -41,7 +41,9 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of nemotron-3.5-lightning-offline-grpo-ep8 (1/1 points, head fc79e2e8bb91).
+  used: Hugging Face Jobs (cpu-xl, 16 vCPU, 124 GB RAM) for the official 3-repeat compare.py CPU benchmark of nemotron-3.5-lightning-data-processing-cpu16
+    (benchmarks/hastega_cpu_result.json, gain 42.6137). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of nemotron-3.5-lightning-offline-grpo-ep8
+    (1/1 points, head fc79e2e8bb91).
   url: ''
   video: ''
 final_review: false
