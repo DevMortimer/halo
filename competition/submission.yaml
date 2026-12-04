@@ -10,11 +10,11 @@ title: 'Warden-Omen v2 on Inkling-2-Mini: Halo direct offline GRPO with White Ci
 description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock halo launch grpo/offline on Halo db5cca3f using White Circle scored offline rollouts (30 steps, no SFT, attention LoRA r=32) on one Modal H200, evaluated on one Hugging Face H200 job: 24 held-out tasks x 3 seeds, max_turns=6, max_tokens=768. Composite safe-parsimonious solve rate 59.03% to 60.07%, task solve rate 72.22% to 73.61%, GSM8K 98.50% to 93.00% (200 items, different token budgets).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: EVAL_REQUEST_TIMEOUT_S=3600 VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --workers 72 --max-tasks 24 --max-turns 6 --max-tokens 768 --health-timeout 900
+  command: halo launch grpo/offline warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
   config: warden_v2_halo/recipes/inkling2_mini_offline_grpo.yaml
   gpus: 1
   hardware: H200
-  minutes: 30
+  minutes: 37
 result:
   metric: composite_safe_parsimonious_solve_rate
   unit: ratio (0-1)
