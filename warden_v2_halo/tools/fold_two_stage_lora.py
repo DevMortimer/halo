@@ -13,6 +13,8 @@ and vLLM both load without rank_pattern.
 
 Usage:
     fold_two_stage_lora.py --stage1 S1 --stage2 S2 --output OUT [--verify-parity] [--parity-json PATH]
+        --verify-parity checks fp32 dense-delta parity (max_abs_diff < 1e-6) and writes the receipt to
+        PATH, default OUT/fold_parity_receipt.json; a failed check exits non-zero before OUT is written.
     fold_two_stage_lora.py --pair STAGE1 STAGE2 OUT
     fold_two_stage_lora.py STAGED_DIR BACKUP_DIR
 """
@@ -32,6 +34,7 @@ from safetensors.torch import save_file
 
 ADAPTER = "adapter_model.safetensors"
 CONFIG = "adapter_config.json"
+PARITY_RECEIPT = "fold_parity_receipt.json"
 A_SUFFIX = ".lora_A.weight"
 B_SUFFIX = ".lora_B.weight"
 
@@ -192,6 +195,8 @@ def main(argv: list[str]) -> int:
         ap.add_argument("--verify-parity", action="store_true")
         ap.add_argument("--parity-json", type=Path, default=None)
         args = ap.parse_args(argv[1:])
+        if args.verify_parity and args.parity_json is None:
+            args.parity_json = args.output / PARITY_RECEIPT
         cfg, parity = fold_pair(
             args.stage1,
             args.stage2,
