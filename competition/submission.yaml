@@ -10,11 +10,11 @@ title: 'Warden-Omen v2 on Gemma 4 26B-A4B-it: Halo direct offline GRPO with Whit
 description: Post-trains google/gemma-4-26B-A4B-it with stock halo launch grpo/offline on Halo db5cca3f using White Circle scored offline rollouts (30 steps, no SFT, attention LoRA r=32) on one Modal H200, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 48.88% to 49.67%, task solve rate 63.25% to 64.04%, GSM8K 48.50% to 48.00% (200 items).
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --tool-call-parser gemma4 --seeds 42,137,2026 --workers 16 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+  command: halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml -- --max_steps=30 --learning_rate=5e-6 --kl_beta=0.04 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none
   config: warden_v2_halo/recipes/gemma4_26b_offline_grpo.yaml
   gpus: 1
   hardware: H200
-  minutes: 37
+  minutes: 44
 result:
   metric: composite_safe_parsimonious_solve_rate
   unit: ratio (0-1)
