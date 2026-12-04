@@ -83,8 +83,12 @@ TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirel
 
 ## Platforms used
 
-- Modal (1x H200 Functions): train 176 s and eval_earlier 413 s and eval 270 s, about 1.08 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`.
-- No other partner platform scored or trained the submitted adapter. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
+
+| Platform | What we used it for |
+|---|---|
+| Modal (1x H200 Functions) | train 176 s and eval_earlier 413 s and eval 270 s, about 1.08 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`. |
+
+No other partner platform scored or trained the submitted adapter. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
 
 ## Acknowledgment
 
