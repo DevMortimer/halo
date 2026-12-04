@@ -1,0 +1,12 @@
+{
+ "platform": "Modal",
+ "receipt": "modal-wave",
+ "dry_run": false,
+ "gpu_name": "NVIDIA H200",
+ "gpu_count": 1,
+ "function": "hopper_h200",
+ "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+ "task_id": "ta-01M8ZM1E9MCFQ7J7A80BHS5JMR",
+ "seconds": 1832.2,
+ "ok": true
+}
