@@ -198,6 +198,13 @@ def is_accelerate_launch() -> bool:
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
 
 
+def dynamic_grpo_gc_enabled() -> bool:
+    """Whether a dense offline GRPO run with ``gradient_checkpointing`` on relaxes it to the lightest policy its memory
+    reading fits (:class:`~halo.trainers.vram_gc_guard.DynamicVRAMGCGuard`); ``HALO_DYNAMIC_GRPO_GC=0`` keeps every
+    layer checkpointed."""
+    return env_flag("HALO_DYNAMIC_GRPO_GC", True)
+
+
 def sub_batch_rescue_enabled() -> bool:
     """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
     ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""

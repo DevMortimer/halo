@@ -14,16 +14,16 @@ cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
 
 
 @needs_chunk_knob
-def test_two_k_token_batch_lifts_the_chunk_from_16_to_64_rows():
+def test_two_k_token_batch_lifts_the_chunk_from_16_rows_to_the_cap():
     kwargs = ce.flce_chunk_kwargs(2046, H, V)
     assert ce._flce_chunk_rows(2046, H, V, 1) == 16
-    assert ce._flce_chunk_rows(2046, H, V, kwargs["chunk_mem_const"]) == ce.FLCE_CHUNK_ROWS
+    assert ce._flce_chunk_rows(2046, H, V, kwargs["chunk_mem_const"]) == ce.flce_chunk_rows_cap()
 
 
 @needs_chunk_knob
 @pytest.mark.parametrize("tokens,hidden", [(16384, 4096), (65536, 1024), (8192, 2048)])
 def test_batches_whose_stock_chunk_is_already_large_keep_it(tokens, hidden):
-    assert ce._flce_chunk_rows(tokens, hidden, V, 1) >= ce.FLCE_CHUNK_ROWS
+    assert ce._flce_chunk_rows(tokens, hidden, V, 1) >= ce.flce_chunk_rows_cap()
     assert ce.flce_chunk_kwargs(tokens, hidden, V) == {}
 
 
@@ -33,7 +33,7 @@ def test_chunk_never_shrinks_and_never_exceeds_the_cap_unless_stock_does(tokens)
     stock = ce._flce_chunk_rows(tokens, H, V, 1)
     k = ce.flce_chunk_kwargs(tokens, H, V).get("chunk_mem_const", 1)
     rows = ce._flce_chunk_rows(tokens, H, V, k)
-    assert rows >= stock and rows <= max(stock, ce.FLCE_CHUNK_ROWS)
+    assert rows >= stock and rows <= max(stock, ce.flce_chunk_rows_cap())
 
 
 def test_env_zero_restores_the_stock_chunk(monkeypatch):

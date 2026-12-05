@@ -1,11 +1,14 @@
 """Predicted peak VRAM of a training step and the lightest selective gradient-checkpointing policy that fits under 92%
-of device total memory; the sub-batch rescue sizes its row slices from it."""
+of device total memory; the sub-batch rescue sizes its row slices from it, and :class:`DynamicVRAMGCGuard` moves a
+dense run's checkpointing to it."""
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 
 import torch
+import torch.distributed as dist
 import torch.nn as nn
 
 from halo.models.attention.sdpa_flex_sliding import (
@@ -17,7 +20,11 @@ from halo.models.attention.selection import FLASH_MAX_HEAD_DIM, effective_attn_i
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF, plan_layers
 from halo.models.introspection.config_access import get_config_field, text_config
 from halo.models.introspection.unwrapping import base_transformers_model
+from halo.env import dynamic_grpo_gc_enabled
 from halo.runtime.dtensor import local_numel
+from halo.runtime.ranks import is_global_main_process
+
+logger = logging.getLogger(__name__)
 
 # Rows of the chunked head loss kept live at once, in bytes: the logits plane never exists whole.
 FUSED_HEAD_LOGIT_BYTES = 128 * 1024 * 1024
@@ -25,6 +32,9 @@ FUSED_HEAD_LOGIT_BYTES = 128 * 1024 * 1024
 # is the largest the base tree fits, and checkpointing a point the base fits costs speed and rescues nothing. With the
 # fused head loss the fullest such point of Gemma 4 26B-A4B EP2 on a 141 GB H200 (2,048 x 3) is predicted at 87%.
 DYNAMIC_GC_VRAM_THRESHOLD = 0.92
+# A dense offline-GRPO step recomputes a whole forward under full checkpointing, so the guard keeps it only where the
+# prediction leaves 18% of the device free: the estimate's per-layer bytes come from a Gemma calibration.
+DENSE_GRPO_GC_THRESHOLD = 0.82
 # Per token and vocabulary entry without the fused head loss: the bf16 logits and their softcap plane, the fp32 copy
 # the loss reads and the first gradient of the backward. Gemma 4 26B-A4B EP2 peaks at 225.0 GiB at 16,384 tokens.
 UNFUSED_HEAD_BYTES = 12
@@ -160,3 +170,114 @@ def select_dynamic_gc_policy(
         if predicted <= budget:
             return k, predicted
     return 1, predicted
+
+
+def is_dense_and_dropout_free(model: nn.Module) -> bool:
+    """Whether a recompute replays the forward exactly and no expert routing skews the activation estimate: no experts
+    in the config and no active dropout in the modules or the attention."""
+    cfg = text_config(base_transformers_model(model).config)
+    fields = ("num_experts", "num_local_experts", "n_routed_experts", "attention_dropout", "hidden_dropout", "dropout")
+    return not (
+        any(get_config_field(cfg, name, 0) for name in fields)
+        or any(isinstance(module, nn.Dropout) and module.p > 0 for module in model.modules())
+    )
+
+
+def dense_grpo_guard(model: nn.Module, args, parallelism_config, *, pipelined: bool) -> "DynamicVRAMGCGuard | None":
+    """The guard for an offline GRPO run that checkpoints every layer of a dense, dropout-free decoder; none where
+    another owner sets the policy (an explicit ``every_n_layers``, offload, the plan callback, PP, torch_compile), the
+    estimate does not price the layout (EP, CP, TP) or recompute would not replay the forward."""
+    config = parallelism_config
+    if (
+        not args.gradient_checkpointing
+        or not dynamic_grpo_gc_enabled()
+        or {"every_n_layers", "offload"} & (args.gradient_checkpointing_kwargs or {}).keys()
+        or getattr(args, "gradient_checkpointing_plan", "off") != "off"
+        or pipelined
+        or config.pp_size > 1
+        or config.ep_size > 1
+        or config.is_cp_mode
+        or config.is_tp_mode
+        or args.torch_compile
+        or not plan_layers(model)
+        or not is_dense_and_dropout_free(model)
+    ):
+        return None
+    return DynamicVRAMGCGuard(threshold=DENSE_GRPO_GC_THRESHOLD)
+
+
+class DynamicVRAMGCGuard:
+    """Moves the gradient checkpointing a trainer enabled on every decoder layer to the lightest
+    ``dynamic_gc_policies`` policy predicted to fit under ``threshold`` of device memory, read with
+    ``torch.cuda.mem_get_info`` before the forward of optimizer step 0 (state still to come) and step 1 (live), then
+    again only for a larger batch. A prediction past the budget moves it back toward full checkpointing, so it runs
+    both ways. Ranks apply the heaviest policy any asks for, as FSDP2 ranks must recompute the same layers; a
+    variable-length run pays one all-reduce a forward."""
+
+    def __init__(self, *, ep_size: int = 1, threshold: float = DYNAMIC_GC_VRAM_THRESHOLD):
+        self._ep_size = ep_size
+        self._threshold = threshold
+        self.active_policy = 1  # every layer checkpointed, as the trainer enabled it
+        self._step0_tokens: int | None = None
+        self._max_checked_tokens = 0
+        self._variable_length = False
+        self._warned_no_fit = False
+
+    def before_forward(self, model: nn.Module, input_ids: torch.Tensor, step: int) -> int:
+        """COLLECTIVE on a world past one rank, while any rank may still check. Sets each layer's flag and returns the
+        policy in force."""
+        layers = plan_layers(model)
+        if not layers or input_ids.device.type != "cuda":
+            return self.active_policy
+        rows, seq = input_ids.shape[:2]
+        tokens = rows * seq
+        distributed = dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1
+        if step >= 2 and (not self._variable_length if distributed else tokens <= self._max_checked_tokens):
+            return self.active_policy
+
+        device = input_ids.device
+        free_bytes, total_bytes = torch.cuda.mem_get_info(device)
+        cached_free = max(0, torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device))
+        layer_bytes, layer_input = estimate_layer_activation_bytes(model, rows, seq, ep_size=self._ep_size)
+        policy, predicted = select_dynamic_gc_policy(
+            layer_bytes=layer_bytes,
+            live_used_bytes=max(0, total_bytes - free_bytes - cached_free),
+            pending_opt_bytes=estimate_pending_optimizer_bytes(model) if step == 0 else 0,
+            pending_grad_bytes=estimate_pending_gradient_bytes(model),
+            unsharded_bytes=estimate_unsharded_bytes(model),
+            layer_input_bytes=layer_input,
+            head_bytes=FUSED_HEAD_LOGIT_BYTES,
+            total_bytes=total_bytes,
+            threshold=self._threshold,
+        )
+        if predicted > total_bytes and not self._warned_no_fit:
+            self._warned_no_fit = True
+            logger.warning(
+                f"Dynamic VRAM GC guard: {tokens} tokens need {predicted / 1024**3:.1f} GiB with every layer "
+                f"checkpointed, past the device's {total_bytes / 1024**3:.1f} GiB; weights, gradients and optimizer "
+                f"state are not activations, so no checkpointing policy frees them."
+            )
+        policies = dynamic_gc_policies(len(layers))
+        index = policies.index(policy)
+        shape_changed = int(step == 1 and self._step0_tokens not in (None, tokens))
+        if distributed:
+            agreed = torch.tensor([index, shape_changed], device=device, dtype=torch.int64)
+            dist.all_reduce(agreed, op=dist.ReduceOp.MAX)
+            index, shape_changed = (int(v) for v in agreed.tolist())
+        self._variable_length |= bool(shape_changed)
+        if step == 0:
+            self._step0_tokens = tokens
+        self._max_checked_tokens = max(self._max_checked_tokens, tokens)
+
+        # Step 0 writes the flags even for the policy in force: a resumed run's trainer has just re-enabled them.
+        if policies[index] != self.active_policy or step == 0:
+            for layer_index, layer in enumerate(layers):
+                layer.gradient_checkpointing = dynamic_gc_layer_checkpointed(layer_index, policies[index])
+            self.active_policy = policies[index]
+            if is_global_main_process():
+                logger.info(
+                    f"Dynamic VRAM GC guard set every_n_layers={self.active_policy} "
+                    f"({dynamic_gc_checkpointed_count(len(layers), self.active_policy)}/{len(layers)} layers) for "
+                    f"{tokens} tokens (predicted {predicted / 1024**3:.1f} GiB / {total_bytes / 1024**3:.1f} GiB)."
+                )
+        return self.active_policy

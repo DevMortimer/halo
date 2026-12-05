@@ -92,6 +92,7 @@ from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
 from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.vram_gc_guard import DynamicVRAMGCGuard, dense_grpo_guard
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,9 @@ class OfflineGRPOTrainer(
     adapters disabled; native expert LoRA uses an explicit frozen base model."""
 
     _tag_names = ["trl", "offline-grpo"]
+
+    # Read by the sub-batch memory estimate and the forward, also on a host built without ``__init__``.
+    _vram_gc_guard: DynamicVRAMGCGuard | None = None
 
     # Single-forward objective whose denominators come from batch metadata alone; the KL reference
     # is scored by the shared reference sweep before training.
@@ -239,6 +243,9 @@ class OfflineGRPOTrainer(
             **dist_kwargs,
         )
         self._finish_offline_init(train_dataset, eval_dataset)
+        self._vram_gc_guard = dense_grpo_guard(
+            self.model, self.args, self.parallelism_config, pipelined=self._pp_runner is not None
+        )
 
     def _configure_objective(self, args: OfflineGRPOConfig, tokenizer) -> None:
         """The loss-type and PG dispatches branch on these strings, so they are refused here rather than at the first
@@ -399,6 +406,8 @@ class OfflineGRPOTrainer(
         if self.parallelism_config.is_cp_mode:
             return self._compute_cp_loss_inner(model, inputs, normalizer)
         input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        if self._vram_gc_guard is not None and model.training:
+            self._vram_gc_guard.before_forward(model, input_ids, self.state.global_step)
         completion_mask = inputs["completion_attention_mask"]
         advantages = inputs["advantage"]  # [B], pre-computed at tokenization (no gather needed)
         logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
