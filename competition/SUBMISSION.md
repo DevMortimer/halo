@@ -10,7 +10,7 @@
 ## Summary of Changes
 
 This branch stacks two independent layers on one Halo tree. The GPU layer speeds up the offline GRPO training loop.
-The CPU layer, Hastega v5 (a zero-`g++` C++17 SIMD preparation engine), speeds up text tokenization and Best-Fit
+The CPU layer, Hastega v8 (a zero-`g++` C++17 SIMD preparation engine), speeds up text tokenization and Best-Fit
 Decreasing (BFD) packing. Each layer has its own off switch and neither changes what the other computes.
 
 **GPU layer, offline GRPO training loop:**
@@ -25,7 +25,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
    instead of materializing full logits for `selective_log_softmax`. Toggle `HALO_FAST_OFFLINE_GRPO` (documented in
    `agent-docs/reference/configuration-reference.md`).
 
-**CPU layer, data preparation (Hastega v5):**
+**CPU layer, data preparation (Hastega v8):**
 
 3. **`halo/model_loading/tokenizer_backend.py` & `halo/env.py`:** Adds a parity-verified `gigatoken` fast path
    (`https://github.com/marcelroed/gigatoken`) and the `HALO_FAST_TEXT_GIGATOKEN` toggle (documented in
@@ -37,7 +37,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
 5. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Packs BFD bins directly on
    PyArrow list columns through the native packer (`pack_bfd_native`, TRL's stock packer as the fallback) and skips
    redundant map overhead when already materialized in Arrow.
-6. **Hastega v5: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
+6. **Hastega v8: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
    `ctypes` loader, switched by `HALO_FAST_TEXT_NATIVE` (documented in `agent-docs/reference/configuration-reference.md`),
    wired in through `halo/data/preprocessed/tokenization.py`, `prepare_dataset_tool.py`, `preparation.py` and
    `halo/data/pipeline/coordinated_map.py`, with `tests/cpu/data/test_native_prep_engine.py`.
@@ -52,6 +52,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
 
 ## Differences from Base Approach & Limitations
 
+- **Hastega v8 output and parallel checkpoint reads:** the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors (default 4, `1` reads one by one) on worker threads and installs them in plan order (`halo/model_loading/lazy_safetensors/materialization.py`).
 Disclosures vs Stock `db5cca3f2f52`:
 
 - **GPU layer (`HALO_FAST_OFFLINE_GRPO`, default on, and the multi-tensor `AdamWBF16` launch):** Packed completion scoring
@@ -70,7 +71,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   with `len(tokenizer)`. Any mismatch, unsupported tokenizer type, or in-memory `add_tokens` extension falls back
   automatically to the stock Hugging Face `tokenizers` Rust backend. Setting `HALO_FAST_TEXT_GIGATOKEN=0` disables
   the fast path and background loader entirely.
-- **Hastega v5 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
+- **Hastega v8 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
   In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the
   committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (352,600 bytes,
   under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying
@@ -84,7 +85,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   - Engine revision: merged words of 2..16 bytes are resolved once per process through a shared lock-free memo instead of once per thread, merge rules
     are one 8-byte word each, the NFC check covers only the windows around NFC-unsafe characters, and the library is built with `-O2`. The `gigatoken` bulk
     encoder and the numpy BFD packer are gone: without the native engine the Hugging Face fast path and TRL's packer run. The committed Hugging Face Jobs
-    `result.json` receipt of the CPU layer was measured on Hastega v3 and was not re-measured on v5.
+    `result.json` receipt of the CPU layer was measured on Hastega v3 and was not re-measured on v8.
   - Reproducible build command: `g++ -O2 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
   It decodes a single-row-group Snappy or uncompressed Parquet string column in parallel, tokenizes supported BPE
   tokenizers (byte-level Qwen/Tekken/o200k with no normalizer or NFC only, plus Gemma 4 `Replace(" ", "▁")` metaspace
