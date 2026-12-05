@@ -3,6 +3,7 @@ deterministic cache file and the others load it back. Set ``HF_DATASETS_CACHE`` 
 
 import contextlib
 import functools
+import hashlib
 import inspect
 import logging
 import os
@@ -10,6 +11,7 @@ import shutil
 import types
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import datasets
@@ -28,13 +30,14 @@ from halo.data.pipeline.map_cache_key import (
     transform_cache_name,
 )
 from halo.data.pipeline.rejected_rows import dataset_total_size, is_valid_example, report_rejected_rows
+from halo.data.preprocessed.native_engine import pack_bfd_native
 from halo.data.sources.dataset_cache import publish_cached_download
 from halo.env import env_int
 from halo.hardware import available_cpu_count
 from halo.runtime.collectives import broadcast_from_rank0
 from halo.runtime.consensus import store_join_recorded_failure
 from halo.runtime.filesystem import fs_aware_makedirs, is_fs_load_rank
-from halo.runtime.ranks import get_global_rank, get_local_world_size, is_local_main_process
+from halo.runtime.ranks import get_global_rank, get_global_world_size, get_local_world_size, is_local_main_process
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,36 @@ _TRL_PACKERS = {
     "bfd_split": functools.partial(_pack_bfd, on_seq_length_overflow="split"),
     "wrapped": _pack_wrapped_with_document_lengths,
 }
+
+
+def _fast_pack_table(
+    documents: Dataset, strategy: str, seq_length: int, num_proc: int, cache_file_name: str
+) -> Dataset:
+    table = documents.data.table
+    if documents._indices is not None:
+        table = table.take(documents._indices.column(0).combine_chunks())
+    if strategy in ("bfd", "bfd_split"):
+        native_packed = pack_bfd_native(
+            table,
+            seq_length,
+            split_overflow=(strategy == "bfd_split"),
+            batch_rows=_PACK_BATCH_ROWS,
+            workers=num_proc,
+        )
+        if native_packed is not None:
+            fp = hashlib.md5(f"{cache_file_name}:{native_packed.num_rows}".encode()).hexdigest()[:16]
+            return Dataset(native_packed, fingerprint=fp)
+    packer = _TRL_PACKERS[strategy]
+    starts = list(range(0, table.num_rows, _PACK_BATCH_ROWS))
+    workers = max(1, min(num_proc, len(starts)))
+    if workers > 1 and len(starts) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            packed_tables = list(pool.map(lambda s: packer(table.slice(s, _PACK_BATCH_ROWS), seq_length), starts))
+    else:
+        packed_tables = [packer(table.slice(s, _PACK_BATCH_ROWS), seq_length) for s in starts]
+    combined = pa.concat_tables(packed_tables)
+    fp = hashlib.md5(f"{cache_file_name}:{combined.num_rows}".encode()).hexdigest()[:16]
+    return Dataset(combined, fingerprint=fp)
 
 
 def dataset_num_proc_override() -> int | None:
@@ -447,6 +480,42 @@ def coordinated_pack(
     # Wrapped rows once packed without ``seq_lengths``: a distinct name never serves those.
     cache_strategy = "wrapped_documents" if strategy == "wrapped" else strategy
     cache_file_name = packed_cache_file_name(documents, cache_strategy, seq_length, split)
+    if get_global_world_size() <= 1:
+        if not len(dataset):
+            raise ValueError(f"Cannot pack the {split} split: it has no rows.")
+        logger.info(f"[{operation_name}] Main (rank 0)...")
+        if datasets.is_caching_enabled():
+            cache_dir = ensure_cache_dir()
+            cache_path = os.path.join(cache_dir, cache_file_name)
+            if os.path.isfile(cache_path):
+                packed = Dataset.from_file(cache_path)
+            else:
+                packed = _fast_pack_table(documents, strategy, seq_length, num_proc, cache_file_name)
+                tmp_path = f"{cache_path}.tmp-{uuid.uuid4().hex}"
+                try:
+                    with (
+                        pa.OSFile(tmp_path, "wb") as sink,
+                        pa.ipc.new_stream(sink, packed.data.table.schema) as writer,
+                    ):
+                        writer.write_table(packed.data.table)
+                    os.replace(tmp_path, cache_path)
+                except BaseException:
+                    with contextlib.suppress(OSError):
+                        os.remove(tmp_path)
+                    raise
+                packed = Dataset.from_file(cache_path)
+        else:
+            packed = _fast_pack_table(documents, strategy, seq_length, num_proc, cache_file_name)
+        stamp_cache_key(packed, cache_file_name)
+        logger.info(f"[{operation_name}] Main (rank 0) completed")
+        source_format = documents.format
+        added = [name for name in packed.column_names if name not in documents.column_names]
+        return packed.with_format(
+            source_format["type"],
+            columns=source_format["columns"] + added,
+            output_all_columns=source_format["output_all_columns"],
+            **source_format["format_kwargs"],
+        )
     # Workers split the map's input contiguously at any boundary, so its rows are the batches, never the documents.
     batch_starts = Dataset.from_dict({"batch_start": list(range(0, len(dataset), _PACK_BATCH_ROWS))})
     num_proc = max(1, min(num_proc, len(batch_starts)))  # no idle worker, and no datasets warning about one
