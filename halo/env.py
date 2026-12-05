@@ -201,3 +201,9 @@ def gradient_checkpointing_plan_default_auto() -> bool:
 def muse_kernels_enabled() -> bool:
     """Whether fused Triton norm, gate, and SwiGLU kernels for Meta Muse Glimmer are enabled."""
     return env_flag("HALO_MUSE_KERNELS", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
