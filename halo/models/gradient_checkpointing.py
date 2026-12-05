@@ -114,7 +114,7 @@ def _loop_budget_allows_skip() -> bool:
         return False
     device = torch.cuda.current_device()
     total_gib = torch.cuda.get_device_properties(device).total_memory / 2**30
-    return torch.cuda.memory_allocated(device) / 2**30 < min(total_gib - 32.0, loop_budget_sac_max_alloc_gib())
+    return torch.cuda.memory_allocated(device) / 2**30 < min(total_gib - 32.0, loop_budget_sac_max_alloc_gib(total_gib))
 
 
 def scoped_checkpoint_func(inner: Callable) -> Callable:

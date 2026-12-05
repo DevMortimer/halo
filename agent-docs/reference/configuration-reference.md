@@ -176,7 +176,7 @@ Read from the environment (not the YAML); set in the launch command / `.env`. To
 | `HALO_INKLING2_FUSED_HEAD` | on | `0` disables chunked fused linear cross-entropy for Inkling-2 and materializes full logits. |
 | `HALO_INKLING2_FUSED_MESSAGE_GATE` | on | `0` disables the fused Triton message gate kernel for Inkling-2. |
 | `HALO_INKLING2_LOOP_BUDGET_SAC` | on | `0` always checkpoints. On, a single-rank run skips a checkpointed layer's recompute while live GPU memory is under `min(device GiB - 32, HALO_LOOP_SAC_MAX_ALLOC_GIB)`. Multi-rank runs always checkpoint, as ranks deciding differently would issue mismatched collectives in backward. |
-| `HALO_LOOP_SAC_MAX_ALLOC_GIB` | `96` | Live-allocation ceiling in GiB for `HALO_INKLING2_LOOP_BUDGET_SAC`. |
+| `HALO_LOOP_SAC_MAX_ALLOC_GIB` | `min(96, 0.78 x device GiB)` | Live-allocation ceiling in GiB for `HALO_INKLING2_LOOP_BUDGET_SAC`. |
 | `HALO_INKLING2_ROUTER_REPLAY` | on | `0` lets a checkpoint recompute re-run the Inkling-2 top-k router. On, the recompute reuses the first pass's expert indices, so a near-tie cannot route differently the second time. |
 | `HALO_INKLING2_FUSED_SHORT_CONV` | on | `0` disables the fused Triton depthwise short-convolution kernel for Inkling-2. |
 | `HF_HOME` / `HF_DATASETS_CACHE` | `~/.cache/huggingface` / `$HF_HOME/datasets` | Hugging Face caches; point both at the scratch volume. `HF_HOME` also anchors the two JIT kernel caches below, and one elected reader per filesystem creates the datasets cache before the dataset load. |

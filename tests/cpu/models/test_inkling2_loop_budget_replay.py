@@ -11,7 +11,7 @@ from transformers.models.inkling2.configuration_inkling2 import Inkling2TextConf
 from transformers.models.inkling2.modeling_inkling2 import Inkling2TopKRouter
 
 import halo.models.gradient_checkpointing as gc
-from halo.env import inkling2_fused_head_enabled
+from halo.env import inkling2_fused_head_enabled, loop_budget_sac_max_alloc_gib
 from halo.models.families.inkling2 import _router_forward
 
 GIB = 2**30
@@ -95,6 +95,14 @@ def test_budget_leaves_headroom_on_a_small_device(gpu, monkeypatch):
 def test_budget_ceiling_is_configurable(gpu, monkeypatch):
     monkeypatch.setenv("HALO_LOOP_SAC_MAX_ALLOC_GIB", "5")
     assert _checkpointed([])
+
+
+def test_default_ceiling_scales_with_device_memory(monkeypatch):
+    monkeypatch.delenv("HALO_LOOP_SAC_MAX_ALLOC_GIB", raising=False)
+    assert loop_budget_sac_max_alloc_gib(80.0) == 62.4
+    assert loop_budget_sac_max_alloc_gib(141.0) == 96.0
+    monkeypatch.setenv("HALO_LOOP_SAC_MAX_ALLOC_GIB", "5")
+    assert loop_budget_sac_max_alloc_gib(141.0) == 5.0
 
 
 def test_always_checkpoints_when_disabled_multi_rank_or_in_backward(gpu, monkeypatch):
