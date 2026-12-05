@@ -15,8 +15,6 @@ step's denominator."""
 
 import logging
 from collections.abc import Callable
-from dataclasses import replace
-from itertools import accumulate
 from typing import Any, Union
 
 import datasets
@@ -51,7 +49,7 @@ from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
-from halo.models.attention.packed_sdpa import attach_document_bounds, ensure_per_document_sdpa
+from halo.models.attention.packed_sdpa import ensure_per_document_sdpa
 from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
 from halo.models.introspection.context_window import is_bounded_length
 from halo.models.segment_markers import packing_isolation_is_measured, segment_markers_for
@@ -90,7 +88,7 @@ from halo.trainers.grpo.offline.offline_rules import (
 )
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
-from halo.trainers.grpo.packed_forward import build_packed_rows
+from halo.trainers.grpo.packed_forward import build_packed_rows, build_shared_prompt_rows, shared_prompt_groups
 from halo.trainers.metrics.world_metrics import WorldMetrics
 
 logger = logging.getLogger(__name__)
@@ -352,8 +350,14 @@ class OfflineGRPOTrainer(
         return super().training_step(model, inputs, num_items_in_batch)
 
     def _prepare_inputs(self, inputs):
-        # Compute real row spans and completion widths on CPU before H2D transfer so scoring avoids a CUDA stream sync.
+        self._prepare_row_tables(inputs)
+        return super()._prepare_inputs(inputs)
+
+    def _prepare_row_tables(self, inputs):
+        """Real row spans, completion widths and shared-prompt groups, computed on the CPU batch before its H2D
+        transfer so scoring avoids a CUDA stream sync."""
         self._prepared_row_spans = None
+        self._prepared_prompt_groups = None
         self._prepared_completion_widths = None
         if isinstance(inputs, dict):
             comp_mask = inputs.get("completion_attention_mask")
@@ -377,11 +381,14 @@ class OfflineGRPOTrainer(
                     full_mask = torch.cat([prompt_mask, comp_mask], dim=1)
                     table = row_spans_on_device(full_mask, comp_mask.size(1))
                     if not table[:, RowSpan.MALFORMED].any():
-                        self._prepared_row_spans = (
-                            (full_mask.size(0), full_mask.size(1), comp_mask.size(1)),
-                            host_row_spans(table),
+                        key = (full_mask.size(0), full_mask.size(1), comp_mask.size(1))
+                        spans, n_comps = host_row_spans(table)
+                        self._prepared_row_spans = (key, (spans, n_comps))
+                        prompt_ids = inputs.get("prompt_input_ids")
+                        groups = (
+                            shared_prompt_groups(prompt_ids, spans, n_comps) if torch.is_tensor(prompt_ids) else []
                         )
-        return super()._prepare_inputs(inputs)
+                        self._prepared_prompt_groups = (key, groups)
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         if return_outputs:
@@ -392,6 +399,7 @@ class OfflineGRPOTrainer(
                 return self._compute_loss_inner(model, inputs, num_items_in_batch)
         finally:
             self._prepared_row_spans = None
+            self._prepared_prompt_groups = None
             self._prepared_completion_widths = None
 
     def _compute_loss_inner(self, model, inputs, normalizer=None):
@@ -527,12 +535,13 @@ class OfflineGRPOTrainer(
             spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
             widths = [max(n_comp, 1) for n_comp in n_comps]
             if batch_size > 1:
-                markers = segment_markers_for(unwrapped.config)
-                rows = build_packed_rows(
-                    input_ids, spans, widths, replace(markers, cu_seq_lens=True) if per_document else markers
-                )
                 if per_document:
-                    attach_document_bounds(rows.kwargs["cu_seq_lens_q"], (0, *accumulate(hi - lo for lo, hi in spans)))
+                    groups = self._shared_prompt_groups_for(input_ids, spans, n_comps, logits_to_keep)
+                    rows = build_shared_prompt_rows(
+                        input_ids, spans, widths, groups, input_ids.size(1) - logits_to_keep
+                    )
+                else:
+                    rows = build_packed_rows(input_ids, spans, widths, segment_markers_for(unwrapped.config))
                 hidden = self._packed_hidden_state(unwrapped, rows)
                 completion_ids = input_ids[:, -logits_to_keep:]
                 targets = torch.cat([row_ids[:w] for row_ids, w in zip(completion_ids, widths, strict=True)])
@@ -563,6 +572,16 @@ class OfflineGRPOTrainer(
         if batch_size == 1 and widths[0] == logits_to_keep:
             return flat_logps.unsqueeze(0)
         return _completion_window(flat_logps.split(widths), logits_to_keep)
+
+    def _shared_prompt_groups_for(self, input_ids, spans, n_comps, logits_to_keep) -> list[list[int]]:
+        """The groups :meth:`_prepare_inputs` found on the host batch. A device batch it did not see (the reference
+        sweep) shares nothing rather than read its prompts back."""
+        prepared = getattr(self, "_prepared_prompt_groups", None)
+        if prepared is not None and prepared[0] == (input_ids.size(0), input_ids.size(1), logits_to_keep):
+            return prepared[1]
+        if input_ids.is_cuda:
+            return []
+        return shared_prompt_groups(input_ids[:, :-logits_to_keep], spans, n_comps)
 
     @property
     def _scores_full_logits(self) -> bool:

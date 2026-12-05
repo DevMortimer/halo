@@ -86,6 +86,14 @@ class OfflineGRPOConfig(
             "are kept, since the rank-based advantage methods train them at full scale."
         },
     )
+    keep_groups_together: bool = field(
+        default=False,
+        metadata={
+            "help": "Shuffle whole groups rather than rows, so a micro-batch holds a group's completions side by side "
+            "and the packed forward scores their shared prompt once (HALO_GRPO_SHARED_PREFIX_KV). Changes which rows "
+            "share a step; the epoch's rows are the same."
+        },
+    )
     loss_type: Literal["grpo", "dapo", "dr_grpo"] = field(
         default="dapo",
         metadata={
