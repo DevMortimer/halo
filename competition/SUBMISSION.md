@@ -16,7 +16,11 @@ family code:
 1. `halo/kernels/muse_flce.py`, `halo/model_loading/liger/cross_entropy.py`, & `halo/trainers/sft.py`: Chunked scaled softcapped FLCE avoiding `[N, 202048]` logit materialization during SFT.
 2. `halo/kernels/muse_kernels.py` & `halo/models/families/muse_glimmer.py`: Only the 4 active Muse Glimmer Triton kernels (`fused_sigmoid_mul`, `fused_silu_mul`, `fused_weightless_rms_norm`, `fused_muse_centered_rms_norm`) with zero dead Muse Spark code.
 3. `halo/kernels/fused_lora.py`, `halo/model_loading/parallel/peft_setup.py`, `halo/model_loading/model_preparation.py`, & `halo/trainers/distributed_trainer.py`: SAC-safe fused `addmm_` PEFT LoRA wired via `patch_layer_forward`.
-4. `halo/env.py` & `agent-docs/reference/configuration-reference.md`: Registers only the 3 Muse/LoRA toggle flags.
+4. `halo/env.py` & `agent-docs/reference/configuration-reference.md`: Registers the 3 Muse/LoRA toggle flags and `HALO_SUB_BATCH_RESCUE`.
+5. **Sub-batch OOM rescue (`halo/trainers/loop/sub_batching.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/sft.py`):** In optimizer steps 0 to 2 a micro-batch that is predicted not to fit trains as `k` row slices
+   whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` before the forward; a single process also catches an out-of-memory error and doubles `k`.
+   On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
+6. **Optional FP8 linears (`halo/kernels/lowp/fp8_linear.py`):** `HALO_FP8_LINEAR=1` runs `nn.Linear` layers with both dimensions >= 2048 (not embeddings, `lm_head`, routers or gates) on `torch._scaled_mm` in the training forward. Off by default.
 
 ## Differences from Base Approach & Limitations
 
@@ -30,6 +34,9 @@ Numerical and precision disclosures vs stock `db5cca3f2f52`:
 - **Toggles and exact fallbacks:** Every optimization is guarded by an explicit `HALO_*` environment flag registered
   in `halo/env.py` and documented in `agent-docs/reference/configuration-reference.md`, allowing instant fallback to
   stock PyTorch/Liger behavior.
+- **Sub-batch rescue and FP8 linears:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps; `HALO_FP8_LINEAR` is off by default.
+  The result block below is unrebased: it was measured before these layers and is replaced when a sweep of this branch is packaged.
+- **Checkpointing:** `gradient_checkpointing_plan: auto` already picks the lightest checkpointing policy (every layer, every 2nd, off) that a measured step predicts to fit; every policy replays the same forward, so losses and gradients are bitwise those of full checkpointing.
 
 ## Result
 
