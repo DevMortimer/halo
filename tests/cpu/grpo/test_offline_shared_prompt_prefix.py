@@ -8,7 +8,6 @@ from transformers import Qwen3Config, Qwen3ForCausalLM, Qwen3MoeConfig, Qwen3Moe
 from transformers.models.qwen3.modeling_qwen3 import Qwen3RMSNorm
 from transformers.models.qwen3_moe.modeling_qwen3_moe import Qwen3MoeRMSNorm
 
-from halo.models.attention import packed_sdpa
 from halo.trainers.grpo.logprob_scoring import dense_row_spans
 from halo.trainers.grpo.offline.trainer import OfflineGRPOTrainer
 from halo.trainers.grpo.packed_forward import build_shared_prompt_rows, shared_prompt_groups
@@ -61,10 +60,7 @@ def fp64_norms(monkeypatch):
 
 
 @pytest.fixture(params=["dense", "moe", "lora"])
-def model(request, monkeypatch):
-    monkeypatch.setattr(
-        packed_sdpa, "_PER_DOCUMENT_SDPA_MODEL_TYPES", packed_sdpa._PER_DOCUMENT_SDPA_MODEL_TYPES | {"qwen3_moe"}
-    )
+def model(request):
     model = _build_model("moe" if request.param == "moe" else "dense")
     if request.param == "lora":
         # Random B so the adapter's gradient reaches every layer, as it does once training has moved it.
@@ -166,9 +162,6 @@ def test_prepared_groups_are_found_on_the_host_batch_and_follow_the_flag(trainer
 
 @pytest.mark.cpu
 def test_shared_prompt_rows_route_every_token_to_the_same_experts(trainer, monkeypatch):
-    monkeypatch.setattr(
-        packed_sdpa, "_PER_DOCUMENT_SDPA_MODEL_TYPES", packed_sdpa._PER_DOCUMENT_SDPA_MODEL_TYPES | {"qwen3_moe"}
-    )
     model = _build_model("moe").train()
     model.gradient_checkpointing_enable({"use_reentrant": False})
     input_ids, attention_mask = _batch()

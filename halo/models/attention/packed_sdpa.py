@@ -13,7 +13,7 @@ from halo.models.introspection.config_access import config_model_types
 
 # Families measured on it. A sliding window, position bias or sink reaches SDPA through the mask this dispatch drops,
 # so a family with one is not listed.
-_PER_DOCUMENT_SDPA_MODEL_TYPES = frozenset({"qwen3"})
+_PER_DOCUMENT_SDPA_MODEL_TYPES = frozenset({"qwen3", "qwen3_moe"})
 _BOUNDS_ATTR = "_halo_document_bounds"
 _DISPATCH_ATTR = "_halo_per_document_sdpa"
 

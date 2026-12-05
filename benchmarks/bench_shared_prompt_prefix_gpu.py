@@ -416,7 +416,6 @@ def moe_run(precision: str, dtype: torch.dtype, args) -> dict:
         model.double()
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     sdpa = HALO.packed_sdpa
-    sdpa._PER_DOCUMENT_SDPA_MODEL_TYPES = sdpa._PER_DOCUMENT_SDPA_MODEL_TYPES | {"qwen3_moe"}
     if not sdpa.ensure_per_document_sdpa(config, "sdpa"):
         raise SystemExit("the MoE config does not run the per-document sdpa dispatch")
     layers = model.model.layers
