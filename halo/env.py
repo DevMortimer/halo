@@ -221,3 +221,9 @@ def loop_budget_sac_max_alloc_gib() -> float:
 def inkling2_fused_short_conv_enabled() -> bool:
     """Whether the fused Triton short-convolution kernel for Inkling-2 is enabled."""
     return env_flag("HALO_INKLING2_FUSED_SHORT_CONV", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
