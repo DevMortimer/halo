@@ -49,6 +49,25 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
 8. **Sub-batch OOM rescue (`halo/trainers/loop/sub_batching.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/distributed_trainer.py`):**
    In optimizer steps 0 to 2 a micro-batch that is predicted not to fit trains as `k` row slices whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` in one all-reduce before the forward; only a single process also catches an out-of-memory error and doubles `k`. On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
 
+9. **Chunked fused linear cross-entropy (`halo/model_loading/liger/cross_entropy.py`):**
+   Liger sizes the fused head loss chunk to 16 rows for a 2k-token micro-batch of a 151,936-vocabulary model, so every
+   chunk re-reads the head weight from HBM. The chunk is lifted to at most 64 rows (128 on a device above 16 GiB, never
+   below Liger's own) through `chunk_mem_const`, or, on a Liger without that knob, through a chunked autograd function over
+   Liger's own cross-entropy kernel with an fp32 loss. Per-row maths is unchanged: on an RTX 3060 Ti (8 GiB) the step-1
+   loss is bit-identical, the 50-step curve differs by at most 7.7e-5 and the peak by at most 1.0023x, while an SFT step
+   runs 1.95x faster. `HALO_EXACT_STEP=0` restores Liger's sizing. It applies to families whose causal LM runs Halo's own
+   fused head loss; a family that runs upstream Liger's forward, dense Qwen3 included, keeps Liger's sizing.
+
+10. **Dense offline GRPO checkpointing guard (`halo/trainers/vram_gc_guard.py`, `halo/trainers/grpo/offline/trainer.py`):**
+    For a dense, dropout-free decoder that the trainer already checkpoints on every layer, `OfflineGRPOTrainer` reads
+    `torch.cuda.mem_get_info` before the forward of optimizer steps 0 and 1 (and for a larger batch) and keeps the fewest
+    checkpointed layers whose predicted peak fits under 75% of device memory. A recompute replays the forward exactly, so
+    losses are bit-identical; a roomy device drops full checkpointing (a LoRA step 1.25x faster on the 8 GiB card) and a
+    tight one keeps it. The estimate reads up to 1 GiB under the measured peak, which at 75% leaves the measured peak at
+    or below 83.2% of the device at every tight tier tried (0 out-of-memory errors in 7 tiers). `HALO_DYNAMIC_GRPO_GC=0`
+    keeps every layer checkpointed. It is not applied under an explicit `every_n_layers`, offload, a checkpointing plan,
+    PP, EP, CP, TP or `torch_compile`.
+
 ## Differences from Base Approach & Limitations
 
 - **Hastega v8 output and parallel checkpoint reads:** the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors (default 4, `1` reads one by one) on worker threads and installs them in plan order (`halo/model_loading/lazy_safetensors/materialization.py`).

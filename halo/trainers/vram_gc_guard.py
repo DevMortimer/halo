@@ -33,8 +33,10 @@ FUSED_HEAD_LOGIT_BYTES = 128 * 1024 * 1024
 # fused head loss the fullest such point of Gemma 4 26B-A4B EP2 on a 141 GB H200 (2,048 x 3) is predicted at 87%.
 DYNAMIC_GC_VRAM_THRESHOLD = 0.92
 # A dense offline-GRPO step recomputes a whole forward under full checkpointing, so the guard keeps it only where the
-# prediction leaves 18% of the device free: the estimate's per-layer bytes come from a Gemma calibration.
-DENSE_GRPO_GC_THRESHOLD = 0.82
+# prediction leaves 25% of the device free: the estimate's per-layer bytes come from a Gemma calibration and read up to
+# 1 GiB under a Qwen3 LoRA step's actual peak, which at 0.75 stays near 83% on every tight tier; Qwen3-4B at 48 to 56
+# GiB on 80 GiB and 141 GiB cards still clears it.
+DENSE_GRPO_GC_THRESHOLD = 0.75
 # Per token and vocabulary entry without the fused head loss: the bf16 logits and their softcap plane, the fp32 copy
 # the loss reads and the first gradient of the backward. Gemma 4 26B-A4B EP2 peaks at 225.0 GiB at 16,384 tokens.
 UNFUSED_HEAD_BYTES = 12

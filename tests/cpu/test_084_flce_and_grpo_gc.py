@@ -250,7 +250,20 @@ def _run_args(**overrides):
 
 def test_a_dense_checkpointed_run_gets_the_guard_at_the_dense_budget():
     guard = vg.dense_grpo_guard(_tiny_qwen(), *_run_args(), pipelined=False)
-    assert guard is not None and guard._threshold == vg.DENSE_GRPO_GC_THRESHOLD == 0.82
+    assert guard is not None and guard._threshold == vg.DENSE_GRPO_GC_THRESHOLD == 0.75
+
+
+@pytest.mark.parametrize(
+    "total_gib,predicted_gib,policy_off",
+    [(80, 48, True), (80, 56, True), (141, 56, True), (80, 61, False), (8, 5.9, True), (8, 6.1, False)],
+)
+def test_dense_budget_drops_full_checkpointing_only_under_three_quarters(total_gib, predicted_gib, policy_off):
+    gib = 2**30
+    policy, _ = vg.select_dynamic_gc_policy(
+        layer_bytes=[gib // 4] * 36, live_used_bytes=int((predicted_gib - 9) * gib), pending_opt_bytes=0,
+        layer_input_bytes=0, head_bytes=0, total_bytes=int(total_gib * gib), threshold=vg.DENSE_GRPO_GC_THRESHOLD,
+    )
+    assert (policy == CHECKPOINTING_OFF) is policy_off
 
 
 @pytest.mark.parametrize(
