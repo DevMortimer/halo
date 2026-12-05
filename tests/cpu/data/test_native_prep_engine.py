@@ -272,6 +272,8 @@ def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
         "<div> </div> > </foo> hello▁ world",
         "emoji \U0001f525 \U0001f680 CJK 日本語 ctrl \x00\r\n",
         "a <eos> b " + " " * 70 + "end",
+        "alpha,beta;gamma.(delta)[x]{y} a1b22c333 caf\u00e9,na\u00efve;\u03b1,\u03b2.\u65e5\u672c,\u8a9e",
+        "a,b;" * 4000,
     ]
     tok = HFTokenizer(models.BPE(unk_token="<unk>", byte_fallback=True, fuse_unk=True))
     tok.normalizer = normalizers.Replace(" ", "▁")
