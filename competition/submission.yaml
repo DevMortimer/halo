@@ -17,7 +17,7 @@ result:
   value: null
   repeats: 3
   seed: 42
-  conditions: Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32. Verified on CPU PyTorch and ruff 0.9.10; CUDA kernel execution and the 8-GPU sweep of gemma4-26b-a4b-offline-grpo-ep8 are queued.
+  conditions: Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32. Verified on one RTX 3060 Ti with real 25-step OfflineGRPOTrainer and DistributedSFTTrainer A/Bs on a scaled Gemma 4 MoE composite (offline GRPO 1.156x, SFT 1.065x, peak memory 0.983x and 0.638x, 25-step loss band 8.6e-5 and 2.3e-3) and on ruff 0.9.10; the 8-GPU sweep of gemma4-26b-a4b-offline-grpo-ep8 is pending.
   points: []
 optimization:
   category: other
