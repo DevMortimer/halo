@@ -18,25 +18,25 @@ Matched 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,
 
 | Metric | Base `Gemma-4-26B-A4B-it` | Round-1 Folded (`r=128`) | Round-2 On-Policy Folded (`r=128`) | Delta vs Base | Delta vs Round-1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Held-out strict pass (450 ep)** | **40.67%** | 78.67% | **79.78%** | **+39.11 pp (p=1.72e-39)** | **+1.11 pp (p=0.5424)** |
-| **Held-out 5-tier reward (450 ep)** | **0.6692** | 0.9126 | **0.9189** | **+24.97 pp** | +0.0063 |
-| **Fresh-seed 999 strict pass (90 ep)** | **10.00%** | 24.44% | **30.00%** | **+20.00 pp (p=2.77e-04)** | +5.56 pp (p=0.0625) |
-| **GSM8K retention (200 items)** | **97.00%** | 97.00% | **97.00%** | **+0.00 pp** | +0.00 pp |
+| **Held-out strict pass (450 ep)** | **40.67%** | 78.67% | **79.78%** | **+39.11 points (p=1.72e-39)** | **+1.11 points (p=0.5424)** |
+| **Held-out 5-tier reward (450 ep)** | **0.6692** | 0.9126 | **0.9189** | **+24.97 points** | +0.0063 |
+| **Fresh-seed 999 strict pass (90 ep)** | **10.00%** | 24.44% | **30.00%** | **+20.00 points (p=2.77e-04)** | +5.56 points (p=0.0625) |
+| **GSM8K retention (200 items)** | **97.00%** | 97.00% | **97.00%** | **+0.00 points** | +0.00 points |
 
-Round-2 replaces Round-1 as a Pareto improvement, not as a statistically significant win over it: held-out 78.67% to 79.78% (+1.11 pp, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 pp, p=0.0625), GSM8K unchanged at 97.00%. Neither paired difference against Round-1 reaches p < 0.05; the significant results are the ones against Base (held-out p=1.72e-39, fresh-999 p=2.77e-04).
+Round-2 replaces Round-1 as a Pareto improvement, not as a statistically significant win over it: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K unchanged at 97.00%. Neither paired difference against Round-1 reaches p < 0.05; the significant results are the ones against Base (held-out p=1.72e-39, fresh-999 p=2.77e-04).
 
 ### Per-Family Breakdown (All Unseen Families)
 
 | Split & Unseen Family (Episodes/Arm) | Base Pass | Round-2 Pass | Pass Delta | Base Score | Round-2 Score | Score Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Held-out: `heldout_diamond_lag_bottleneck` (90) | 10.00% | 73.33% | +63.33 pp | 0.4160 | 0.8754 | +0.4594 |
-| Held-out: `heldout_mutex_cooldown_cascade` (90) | 61.11% | 94.44% | +33.33 pp | 0.8341 | 0.9911 | +0.1571 |
-| Held-out: `heldout_pinned_maintenance_window` (90) | 56.67% | 92.22% | +35.56 pp | 0.7739 | 0.9892 | +0.2152 |
-| Held-out: `heldout_thermal_throttle_dip` (90) | 33.33% | 54.44% | +21.11 pp | 0.6055 | 0.7927 | +0.1872 |
-| Held-out: `heldout_tight_makespan_repack` (90) | 42.22% | 84.44% | +42.22 pp | 0.7165 | 0.9461 | +0.2296 |
-| Fresh-999: `fresh_cascading_sla_squeeze` (30) | 0.00% | 26.67% | +26.67 pp | 0.5546 | 0.6998 | +0.1452 |
-| Fresh-999: `fresh_cryo_ramp_blackout` (30) | 0.00% | 16.67% | +16.67 pp | 0.3608 | 0.5955 | +0.2347 |
-| Fresh-999: `fresh_dual_pin_interleave` (30) | 30.00% | 46.67% | +16.67 pp | 0.7018 | 0.7530 | +0.0512 |
+| Held-out: `heldout_diamond_lag_bottleneck` (90) | 10.00% | 73.33% | +63.33 points | 0.4160 | 0.8754 | +0.4594 |
+| Held-out: `heldout_mutex_cooldown_cascade` (90) | 61.11% | 94.44% | +33.33 points | 0.8341 | 0.9911 | +0.1571 |
+| Held-out: `heldout_pinned_maintenance_window` (90) | 56.67% | 92.22% | +35.56 points | 0.7739 | 0.9892 | +0.2152 |
+| Held-out: `heldout_thermal_throttle_dip` (90) | 33.33% | 54.44% | +21.11 points | 0.6055 | 0.7927 | +0.1872 |
+| Held-out: `heldout_tight_makespan_repack` (90) | 42.22% | 84.44% | +42.22 points | 0.7165 | 0.9461 | +0.2296 |
+| Fresh-999: `fresh_cascading_sla_squeeze` (30) | 0.00% | 26.67% | +26.67 points | 0.5546 | 0.6998 | +0.1452 |
+| Fresh-999: `fresh_cryo_ramp_blackout` (30) | 0.00% | 16.67% | +16.67 points | 0.3608 | 0.5955 | +0.2347 |
+| Fresh-999: `fresh_dual_pin_interleave` (30) | 30.00% | 46.67% | +16.67 points | 0.7018 | 0.7530 | +0.0512 |
 
 ## How to reproduce
 

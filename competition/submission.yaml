@@ -5,8 +5,8 @@ partner_tracks:
 - nebius
 - openrouter
 - modal
-title: 'ChronoPlan-Guard on Gemma 4 26B-A4B-it: On-Policy SFT-Rollout Offline GRPO (40.67% to 79.78%, +39.11 pp held-out, +20.00 pp fresh-999)'
-description: 'Post-trains google/gemma-4-26B-A4B-it with stock Halo db5cca3f Stage-1 SFT + Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05, exact r=128 fold parity max_abs_diff_fp32=9.313e-10 across 115 attention modules). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False, 0 API errors): held-out strict pass 40.67% to 79.78% (+39.11 pp vs Base, p=1.72e-39; +1.11 pp vs Round-1 78.67%, p=0.5424), fresh-999 pass 10.00% to 30.00% (+20.00 pp, p=2.77e-04), GSM8K 97.00% to 97.00% (+0.00 pp).'
+title: 'ChronoPlan-Guard on Gemma 4 26B-A4B-it: On-Policy SFT-Rollout Offline GRPO (40.67% to 79.78%, +39.11 points held-out, +20.00 points fresh-999)'
+description: 'Post-trains google/gemma-4-26B-A4B-it with stock Halo db5cca3f Stage-1 SFT + Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05, exact r=128 fold parity max_abs_diff_fp32=9.313e-10 across 115 attention modules). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False, 0 API errors): held-out strict pass 40.67% to 79.78% (+39.11 points vs Base, p=1.72e-39; +1.11 points vs Round-1 78.67%, p=0.5424), fresh-999 pass 10.00% to 30.00% (+20.00 points, p=2.77e-04), GSM8K 97.00% to 97.00% (+0.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
@@ -21,7 +21,7 @@ result:
   value: 0.7978
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen schedule-repair families) at temp=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs Round-2 folded_r128_r2_lora, graded by exact RCPSP + mutex/thermal verifier (0 exec()). Mean reward 0.6692 to 0.9189 (+24.97 pp); Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 pp, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 pp, p=0.0625), GSM8K 97.00%; fresh-999 (90 ep/arm) 10.00% to 30.00% (+20.00 pp, p=2.77e-04); GSM8K (200 items, temp=0.0, enable_thinking=False) 97.00% to 97.00% (+0.00 pp).'
+  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen schedule-repair families) at temp=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs Round-2 folded_r128_r2_lora, graded by exact RCPSP + mutex/thermal verifier (0 exec()). Mean reward 0.6692 to 0.9189 (+24.97 points); Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K 97.00%; fresh-999 (90 ep/arm) 10.00% to 30.00% (+20.00 points, p=2.77e-04); GSM8K (200 items, temp=0.0, enable_thinking=False) 97.00% to 97.00% (+0.00 points).'
   points: []
 optimization:
   category: ''
@@ -75,7 +75,7 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05) + exact r=128 fold (max_abs_diff_fp32=9.313e-10 across 115 attention modules). Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 pp, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 pp, p=0.0625), GSM8K 97.00%.'
+notes: 'Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05) + exact r=128 fold (max_abs_diff_fp32=9.313e-10 across 115 attention modules). Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K 97.00%.'
 limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
   model: google/gemma-4-26B-A4B-it
