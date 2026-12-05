@@ -8,7 +8,7 @@ run:
   command: python scripts/benchmarks/reference/compare.py run gemma4-26b-a4b-offline-grpo-ep8 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3
   config: scripts/benchmarks/reference/configs/gemma4-26b-a4b-offline-grpo-ep8.yaml
   gpus: 8
-  hardware: RTX 6000 PRO
+  hardware: H200
   minutes: 20
 result:
   metric: trained completions per second per GPU
