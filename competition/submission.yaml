@@ -4,8 +4,8 @@ partner_tracks:
 - white-circle
 - openrouter
 - modal
-title: 'ShardSpec-Guard on Inkling-2-Mini: Halo SFT (0.00% to 27.11%, +27.11 pp on 150 unseen distributed sharding tasks x 3 seeds)'
-description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock Halo db5cca3f Halo SFT (text-tower attention LoRA) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity & HBM cap repair). Evaluated via direct left-padded batched decode (3 seeds x 150 held-out = 450 ep/arm): strict pass 0.00% to 27.11% (+27.11 pp, McNemar p=3.76e-37), fresh-999 pass 0.00% to 1.11% (+1.11 pp), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 pp).'
+title: 'ShardSpec-Guard on Inkling-2-Mini: Halo SFT (0.00% to 27.11%, +27.11 points on 150 unseen distributed sharding tasks x 3 seeds)'
+description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock Halo db5cca3f Halo SFT (text-tower attention LoRA) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity & HBM cap repair). Evaluated via direct left-padded batched decode (3 seeds x 150 held-out = 450 ep/arm): strict pass 0.00% to 27.11% (+27.11 points, McNemar p=3.76e-37), fresh-999 pass 0.00% to 1.11% (+1.11 points), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
@@ -20,7 +20,7 @@ result:
   value: 0.2711
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 under direct left-padded batched decode on one H200, graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Mean reward 0.1929 to 0.5127 (+31.98 pp); fresh-seed 999 (90 ep/arm) 0.00% to 1.11% (+1.11 pp, p=1.0000); matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 pp).
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 under direct left-padded batched decode on one H200, graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Mean reward 0.1929 to 0.5127 (+31.98 points); fresh-seed 999 (90 ep/arm) 0.00% to 1.11% (+1.11 points, p=1.0000); matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 points).
   points: []
 optimization:
   category: ''

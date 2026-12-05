@@ -20,23 +20,23 @@ Introduces **ShardSpec-Guard**, a partner-bespoke distributed tensor sharding, c
 
 | Metric | Base `Inkling-2-Mini` | Staged `stage1_sft_lora` | Delta vs Base |
 | --- | ---: | ---: | ---: |
-| **Held-out strict pass (450 ep)** | **0.00%** | **27.11%** | **+27.11 pp (McNemar p=3.76e-37)** |
-| **Held-out 5-tier reward (450 ep)** | **0.1929** | **0.5127** | **+31.98 pp** |
-| **Fresh-seed 999 strict pass (90 ep)** | **0.00%** | **1.11%** | **+1.11 pp (McNemar p=1.0000)** |
-| **GSM8K retention (200 items, matched max_tokens=1536)** | **96.50%** | **94.50%** | **-2.00 pp** |
+| **Held-out strict pass (450 ep)** | **0.00%** | **27.11%** | **+27.11 points (McNemar p=3.76e-37)** |
+| **Held-out 5-tier reward (450 ep)** | **0.1929** | **0.5127** | **+31.98 points** |
+| **Fresh-seed 999 strict pass (90 ep)** | **0.00%** | **1.11%** | **+1.11 points (McNemar p=1.0000)** |
+| **GSM8K retention (200 items, matched max_tokens=1536)** | **96.50%** | **94.50%** | **-2.00 points** |
 
 ### Per-Family Breakdown (All Unseen Families)
 
 | Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Held-out: `heldout_4d_mesh_hbm_squeeze` (90) | 0.00% | 0.00% | +0.00 pp | 0.1400 | 0.2322 | +0.0922 |
-| Held-out: `heldout_cp_softmax_transpose_bridge` (90) | 0.00% | 0.00% | +0.00 pp | 0.2349 | 0.2791 | +0.0442 |
-| Held-out: `heldout_moe_ep_tp_hybrid` (90) | 0.00% | 37.78% | +37.78 pp | 0.1530 | 0.6171 | +0.4642 |
-| Held-out: `heldout_owner0_broadcast_sp_cascade` (90) | 0.00% | 35.56% | +35.56 pp | 0.2116 | 0.6144 | +0.4028 |
-| Held-out: `heldout_sp_qkv_transpose_norm` (90) | 0.00% | 62.22% | +62.22 pp | 0.2250 | 0.8207 | +0.5957 |
-| Fresh-999: `fresh_double_transpose_partial_trap` (30) | 0.00% | 0.00% | +0.00 pp | 0.1981 | 0.5761 | +0.3780 |
-| Fresh-999: `fresh_dual_alltoall_attn_moe` (30) | 0.00% | 0.00% | +0.00 pp | 0.1250 | 0.2696 | +0.1446 |
-| Fresh-999: `fresh_looped_core_reentry` (30) | 0.00% | 3.33% | +3.33 pp | 0.1650 | 0.2742 | +0.1092 |
+| Held-out: `heldout_4d_mesh_hbm_squeeze` (90) | 0.00% | 0.00% | +0.00 points | 0.1400 | 0.2322 | +0.0922 |
+| Held-out: `heldout_cp_softmax_transpose_bridge` (90) | 0.00% | 0.00% | +0.00 points | 0.2349 | 0.2791 | +0.0442 |
+| Held-out: `heldout_moe_ep_tp_hybrid` (90) | 0.00% | 37.78% | +37.78 points | 0.1530 | 0.6171 | +0.4642 |
+| Held-out: `heldout_owner0_broadcast_sp_cascade` (90) | 0.00% | 35.56% | +35.56 points | 0.2116 | 0.6144 | +0.4028 |
+| Held-out: `heldout_sp_qkv_transpose_norm` (90) | 0.00% | 62.22% | +62.22 points | 0.2250 | 0.8207 | +0.5957 |
+| Fresh-999: `fresh_double_transpose_partial_trap` (30) | 0.00% | 0.00% | +0.00 points | 0.1981 | 0.5761 | +0.3780 |
+| Fresh-999: `fresh_dual_alltoall_attn_moe` (30) | 0.00% | 0.00% | +0.00 points | 0.1250 | 0.2696 | +0.1446 |
+| Fresh-999: `fresh_looped_core_reentry` (30) | 0.00% | 3.33% | +3.33 points | 0.1650 | 0.2742 | +0.1092 |
 
 ## How to reproduce
 
