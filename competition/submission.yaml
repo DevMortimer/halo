@@ -1,7 +1,6 @@
 schema: 1
 track: opt-hf
-partner_tracks:
-- modal
+partner_tracks: []
 title: 'Stacked GPU and CPU Offline GRPO Acceleration for Qwen3-4B: Multi-Tensor AdamWBF16, Packed Completion Scoring and Hastega v8 Native Data Prep, Sub-Batch OOM Rescue'
 description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2 launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for anything it cannot reproduce exactly.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
