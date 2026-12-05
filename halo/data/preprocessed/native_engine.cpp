@@ -52,6 +52,19 @@ void* alloc_huge(size_t nbytes, int* is_mmap) {
     *is_mmap = 0; return std::malloc(sz);
 }
 // Component 1: Zero-dependency Snappy + 1-Pass L2-Hot Chunked Parquet Decoder
+// Snappy tag byte -> op length, bytes the op spans, and the masks that read a copy's offset from the bytes after the tag.
+struct SnapTag { uint32_t offmask; uint16_t himask; uint8_t len; uint8_t cons; };
+struct SnapTags {
+    SnapTag t[256];
+    constexpr SnapTags() : t{} {
+        for (unsigned g = 0; g < 256; ++g) {
+            const unsigned k = g & 3;
+            t[g] = {k == 0 ? 0u : (k == 1 ? 0xFFu : (k == 2 ? 0xFFFFu : 0xFFFFFFFFu)), static_cast<uint16_t>(k == 1 ? 0x700 : 0),
+                    static_cast<uint8_t>(k == 1 ? ((g >> 2) & 7) + 4 : (g >> 2) + 1), static_cast<uint8_t>(k == 0 ? 1 : (k == 1 ? 2 : (k == 2 ? 3 : 5)))};
+        }
+    }
+};
+constexpr SnapTags kSnapTags{};
 bool snappy_uncompress(const uint8_t* src, size_t src_len, uint8_t* dst, size_t expected_len) {
     const uint8_t* p = src; const uint8_t* end = src + src_len;
     size_t uncomp_len = 0; uint32_t shift = 0;
@@ -61,35 +74,42 @@ bool snappy_uncompress(const uint8_t* src, size_t src_len, uint8_t* dst, size_t 
     }
     if (uncomp_len != expected_len) return false; uint8_t* out = dst;
     uint8_t* out_end = dst + expected_len;
-    // Fast loop: 16-byte chunk copies overrun a literal or match by up to 15 bytes, so it runs only with 80 bytes of
-    // output and 72 of input left (an op moves at most 64); the checked loop below finishes the tail.
+    // Fast loop: one table-driven op per tag, literals and copies through the same unconditional 16-byte copy. An op
+    // moves at most 64 bytes and a 16-byte chunk overruns by up to 15, so it runs only with 80 bytes of output and 72
+    // of input left; the checked loop below finishes the tail. Offsets below 16 and long literals take the slow branch.
     while (end - p >= 72 && out_end - out >= 80) {
         const uint8_t tag = *p;
-        if ((tag & 3) == 0) {
-            size_t len = (tag >> 2) + 1;
-            ++p;
-            if (len <= 60) {
-                for (size_t i = 0; i < len; i += 16) std::memcpy(out + i, p + i, 16);
+        const SnapTag e = kSnapTags.t[tag];
+        const bool is_copy = (tag & 3) != 0;
+        size_t len = e.len;
+        const size_t off = (rd_le32(p + 1) & e.offmask) | ((static_cast<uint32_t>(tag) << 3) & e.himask);
+        if (__builtin_expect(is_copy ? (off < 16 || off > static_cast<size_t>(out - dst)) : len > 60, 0)) {
+            if (is_copy) {
+                if (off == 0 || off > static_cast<size_t>(out - dst)) return false;
+                const uint8_t* from = out - off;
+                p += e.cons;
+                if (off >= 8) for (size_t i = 0; i < len; i += 8) std::memcpy(out + i, from + i, 8);
+                else for (size_t i = 0; i < len; ++i) out[i] = from[i];
             } else {
                 const size_t extra = len - 60;
+                ++p;
                 len = (rd_le32(p) & (0xFFFFFFFFu >> (32 - 8 * extra))) + static_cast<size_t>(1);
                 p += extra;
                 if (len > static_cast<size_t>(end - p) || len > static_cast<size_t>(out_end - out)) return false;
                 std::memcpy(out, p, len);
+                p += len;
             }
-            p += len; out += len;
-        } else {
-            size_t len, off;
-            if ((tag & 3) == 1) { len = ((tag >> 2) & 7) + 4; off = (static_cast<size_t>(tag & 0xE0) << 3) | p[1]; p += 2; }
-            else if ((tag & 3) == 2) { len = (tag >> 2) + 1; off = rd_le16(p + 1); p += 3; }
-            else { len = (tag >> 2) + 1; off = rd_le32(p + 1); p += 5; }
-            if (off == 0 || off > static_cast<size_t>(out - dst)) return false;
-            const uint8_t* src = out - off;
-            if (off >= 16) for (size_t i = 0; i < len; i += 16) std::memcpy(out + i, src + i, 16);
-            else if (off >= 8) for (size_t i = 0; i < len; i += 8) std::memcpy(out + i, src + i, 8);
-            else for (size_t i = 0; i < len; ++i) out[i] = src[i];
             out += len;
+            continue;
         }
+        const uint8_t* src = is_copy ? out - off : p + 1;
+        p += is_copy ? e.cons : 1 + len;
+        std::memcpy(out, src, 16);
+        if (len > 16) {
+            std::memcpy(out + 16, src + 16, 16);
+            for (size_t i = 32; i < len; i += 16) std::memcpy(out + i, src + i, 16);
+        }
+        out += len;
     }
     while (p < end) {
         uint8_t tag = *p++; uint32_t kind = tag & 3;
@@ -949,6 +969,7 @@ struct BpeEngine {
     uint32_t byte_token_id[256];
     uint32_t ascii_char_id[128];
     uint8_t meta_cross_left[256] = {0};
+    uint64_t pair_span[256] = {0}; // bit (a << 7 | b): some merge rule joins a token ending in ASCII a to one starting with ASCII b
     std::vector<uint8_t> vocab_arena;
     std::vector<VocabSlot> vocab_slots;
     uint64_t vocab_mask = 0;
@@ -1084,6 +1105,10 @@ void merges_parse_worker(int tid, int, void* vctx) {
                     eng->merged_by_rank[rank] = idm;
                     eng->insert_pair_atomic(ida, idb, rank);
                     if (eng->is_metaspace) {
+                        if (ta.back() < 0x80u && tb[0] < 0x80u) {
+                            const uint32_t ix = static_cast<uint32_t>(ta.back()) << 7 | tb[0];
+                            __atomic_fetch_or(&eng->pair_span[ix >> 6], 1ULL << (ix & 63), __ATOMIC_RELAXED);
+                        }
                         bool b_starts_meta = tb.size() >= 3 && tb[0] == 0xE2u && tb[1] == 0x96u && tb[2] == 0x81u;
                         bool a_ends_meta = ta.size() >= 3 && ta[ta.size() - 3] == 0xE2u && ta[ta.size() - 2] == 0x96u && ta[ta.size() - 1] == 0x81u;
                         if (b_starts_meta && !a_ends_meta && !ta.empty()) ctx->slice_meta_left[static_cast<size_t>(tid) * 256u + ta.back()] = 1;
@@ -1466,6 +1491,28 @@ inline const uint8_t* next_metaspace_end(const BpeEngine& eng, const uint8_t* po
     }
     return p;
 }
+// The first index in 1..len-1 where a boundary between two ASCII characters is never joined by a merge rule (0 if none):
+// the merge walks of the two sides cannot interact, so each side can be encoded, and cached, on its own. Characters
+// are walked as init_metaspace_syms decodes them, so a malformed lead byte that swallows an ASCII byte is never split.
+inline size_t first_unjoined_boundary(const BpeEngine& eng, const uint8_t* ptr, size_t len) {
+    const uint8_t* q = ptr;
+    const uint8_t* end = ptr + len;
+    uint32_t prev = 0x80u;
+    while (q < end) {
+        const uint32_t b = *q;
+        if (b >= 0x80u) {
+            uint32_t cp = 0;
+            q += decode_utf8(q, end, cp);
+            prev = 0x80u;
+            continue;
+        }
+        const uint32_t ix = prev << 7 | b;
+        if (prev < 0x80u && prev != ' ' && b != ' ' && !((eng.pair_span[ix >> 6] >> (ix & 63)) & 1u)) return static_cast<size_t>(q - ptr);
+        prev = b;
+        ++q;
+    }
+    return 0;
+}
 inline int init_metaspace_syms(const BpeEngine& eng, const uint8_t* ptr, size_t len, uint32_t* syms) {
     const uint8_t* q = ptr;
     const uint8_t* end = ptr + len;
@@ -1577,6 +1624,27 @@ inline int resolve_short(const BpeEngine& eng, const uint8_t* ptr, size_t len, u
     if (n <= 3) memo_put(eng, w0, w1, len, static_cast<uint64_t>(syms[0]) | (n > 1 ? static_cast<uint64_t>(syms[1]) << 20 : 0) | (n > 2 ? static_cast<uint64_t>(syms[2]) << 40 : 0) | (static_cast<uint64_t>(n) << 60));
     return n;
 }
+inline void bpe_encode_piece_direct(const BpeEngine& eng, const uint8_t* ptr, size_t len, bool safe8, ThreadCaches& tc, int32_t*& out);
+// Encodes a piece as the runs between its unjoined boundaries, the first one at `cut`; false when it has none. A loop,
+// not a recursion: a piece can hold a boundary every other byte. Out of line so byte-level vocabularies keep their hot path.
+__attribute__((noinline)) bool encode_split_piece(const BpeEngine& eng, const uint8_t* ptr, size_t len, ThreadCaches& tc, int32_t*& out) {
+    size_t cut = first_unjoined_boundary(eng, ptr, len);
+    if (!cut) return false;
+    do {
+        bpe_encode_piece_direct(eng, ptr, cut, false, tc, out);
+        ptr += cut; len -= cut;
+        cut = first_unjoined_boundary(eng, ptr, len);
+    } while (cut);
+    bpe_encode_piece_direct(eng, ptr, len, false, tc, out);
+    return true;
+}
+__attribute__((noinline)) int resolve_short_metaspace(const BpeEngine& eng, ThreadCaches& tc, const uint8_t* ptr, size_t len, uint64_t w0, uint64_t w1, uint32_t* syms) {
+    int32_t buf[48], *o = buf;
+    if (!encode_split_piece(eng, ptr, len, tc, o)) return resolve_short(eng, ptr, len, w0, w1, syms);
+    const int n = static_cast<int>(o - buf);
+    for (int i = 0; i < n; ++i) syms[i] = static_cast<uint32_t>(buf[i]);
+    return n;
+}
 // Direct pointer-writing BPE encoder (zero std::vector::push_back overhead!).
 // Caller guarantees out has at least len + 16 tokens of slack (SlabArena::ensure_space).
 inline void bpe_encode_piece_direct(
@@ -1621,7 +1689,7 @@ inline void bpe_encode_piece_direct(
             return;
         }
         uint32_t syms[16];
-        const int n = resolve_short(eng, ptr, len, w0, w1, syms);
+        const int n = eng.is_metaspace ? resolve_short_metaspace(eng, tc, ptr, len, w0, w1, syms) : resolve_short(eng, ptr, len, w0, w1, syms);
         if (small) {
             if (n <= 3 && syms[0] < SMALL_TOK_LIMIT && (n < 2 || syms[1] < SMALL_TOK_LIMIT) && (n < 3 || syms[2] < SMALL_TOK_LIMIT)) {
                 sl->w = w0;
@@ -1653,6 +1721,18 @@ inline void bpe_encode_piece_direct(
             out[2] = static_cast<int32_t>(mslot->toks[2]);
             out[3] = static_cast<int32_t>(mslot->toks[3]);
             out += mslot->ntoks;
+            return;
+        }
+    }
+    if (eng.is_metaspace) {
+        int32_t* start = out;
+        if (encode_split_piece(eng, ptr, len, tc, out)) {
+            const size_t n = static_cast<size_t>(out - start);
+            if (mslot && n <= 4) {
+                mslot->hash = h; mslot->blen = static_cast<uint8_t>(len); mslot->ntoks = static_cast<uint8_t>(n);
+                for (size_t i = 0; i < n; ++i) mslot->toks[i] = static_cast<uint32_t>(start[i]);
+                std::memcpy(mslot->bytes, ptr, len);
+            }
             return;
         }
     }
@@ -2317,6 +2397,7 @@ void* halo_bpe_load_auto(const char* tokenizer_json_path, int32_t num_threads) {
         if (mctx.byte_merge.load() != 0) {
             eng->nl_cross_merge = true;
             std::memset(eng->meta_cross_left, 1, sizeof(eng->meta_cross_left));
+            std::memset(eng->pair_span, 0xFF, sizeof(eng->pair_span));
         } else {
             eng->nl_cross_merge = (mctx.nl_cross.load() != 0);
             for (int t = 0; t < actual_nt; ++t) {
