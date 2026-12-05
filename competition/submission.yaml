@@ -6,7 +6,7 @@ partner_tracks:
 - nebius
 - openrouter
 - firecrawl
-title: 'Warden-Omen v2 on Muse-Glimmer-30B: Halo offline GRPO with White Circle scoring (gain)'
+title: 'Warden-Omen v2 on Muse-Glimmer-30B: Halo offline GRPO with White Circle scoring'
 description: Post-trains meta-models/Muse-Glimmer-30B with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 38.85% to 72.38%, task solve rate 51.18% to 82.94%, GSM8K 92.50% to 88.00% (200 items). Positive on the headline metric.
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
