@@ -53,10 +53,17 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
    Liger sizes the fused head loss chunk to 16 rows for a 2k-token micro-batch of a 151,936-vocabulary model, so every
    chunk re-reads the head weight from HBM. The chunk is lifted to at most 64 rows (128 on a device above 16 GiB, never
    below Liger's own) through `chunk_mem_const`, or, on a Liger without that knob, through a chunked autograd function over
-   Liger's own cross-entropy kernel with an fp32 loss. Per-row maths is unchanged: on an RTX 3060 Ti (8 GiB) the step-1
-   loss is bit-identical, the 50-step curve differs by at most 7.7e-5 and the peak by at most 1.0023x, while an SFT step
-   runs 1.95x faster. `HALO_EXACT_STEP=0` restores Liger's sizing. It applies to families whose causal LM runs Halo's own
-   fused head loss; a family that runs upstream Liger's forward, dense Qwen3 included, keeps Liger's sizing.
+   Liger's own cross-entropy kernel with an fp32 loss. Per-row maths is unchanged. It reaches every causal LM: Halo's own
+   fused head loss takes it directly, and the upstream Liger `lce_forward` of every other family (dense Qwen3 and
+   Qwen3-MoE included) reaches it because each one scores through `LigerForCausalLMLoss`, whose call into
+   `liger_fused_linear_cross_entropy` goes through the same sizing (a scoped override of that module's `F`, installed with
+   the Liger config; Liger's own functional module is untouched). A call that sets its own `chunk_mem_const`, or asks for
+   a softcap, a bias, label smoothing, class weights or token scaling, stays Liger's. Through the real
+   `DistributedSFTTrainer` on `Qwen3ForCausalLM` (151,936 vocabulary) on an RTX 3060 Ti (8 GiB), 24 steps and 3
+   interleaved repeats per side: the chunk fires on every step, the step-1 loss is bit-identical (0.0 difference), the
+   peak is at most 1.0006x, a 12-layer SFT step runs 586.0 to 310.8 ms (1.89x) and a 28-layer LoRA step 682.7 to 545.8 ms
+   (1.25x); on a Liger without the knob the same steps run 1.89x and 1.26x faster. `HALO_EXACT_STEP=0` restores Liger's
+   sizing.
 
 10. **Dense offline GRPO checkpointing guard (`halo/trainers/vram_gc_guard.py`, `halo/trainers/grpo/offline/trainer.py`):**
     For a dense, dropout-free decoder that the trainer already checkpoints on every layer, `OfflineGRPOTrainer` reads

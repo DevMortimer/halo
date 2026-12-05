@@ -4,6 +4,7 @@ dynamic gradient-checkpointing guard."""
 import pytest
 import torch
 import torch.nn as nn
+from liger_kernel.transformers.model import loss_utils as liger_loss_utils
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
@@ -87,7 +88,12 @@ def _run(hidden0, weight0, labels, chunk_rows, shift_labels=None, **kwargs):
         loss, accuracy = ce._chunked_causal_lm_loss(h, w, labels, shift_labels, chunk_rows, kwargs)
     else:
         result = LigerForCausalLMLoss(
-            hidden_states=h, lm_head_weight=w, labels=labels, shift_labels=shift_labels, hidden_size=h.shape[-1], **kwargs
+            hidden_states=h,
+            lm_head_weight=w,
+            labels=labels,
+            shift_labels=shift_labels,
+            hidden_size=h.shape[-1],
+            **kwargs,
         )
         loss, _, accuracy, _ = unpack_cross_entropy_result(result)
     loss.backward()
@@ -118,6 +124,52 @@ def test_chunked_fallback_handles_a_ragged_last_chunk_and_an_all_ignored_batch()
     assert loss.item() == 0.0
 
 
+def test_upstream_forward_scores_through_the_chunked_loss_once_patched(monkeypatch):
+    monkeypatch.setattr(liger_loss_utils, "F", liger_loss_utils.F)
+    ce.patch_upstream_fused_linear_cross_entropy()
+    ce.patch_upstream_fused_linear_cross_entropy()
+    scored = liger_loss_utils.F.liger_fused_linear_cross_entropy
+    assert scored is ce._chunked_fused_linear_cross_entropy
+    assert scored.__wrapped__ is ce.liger_fused_linear_cross_entropy
+    assert liger_loss_utils.F.liger_layer_norm is not None  # every other name reads through
+
+
+def test_upstream_scoring_takes_the_chunk_knob_and_keeps_what_it_cannot_chunk(monkeypatch, on_gpu):
+    seen = []
+    monkeypatch.setattr(ce, "liger_fused_linear_cross_entropy", lambda *a, **k: seen.append(k) or "upstream")
+    monkeypatch.setattr(ce, "_flce_takes_chunk_mem_const", lambda: True)
+    hidden, weight, target = _meta(2046, H), _meta(V, H), torch.empty(2046, dtype=torch.long, device="meta")
+    assert ce._chunked_fused_linear_cross_entropy(hidden, weight, target, reduction="sum") == "upstream"
+    assert seen[-1]["chunk_mem_const"] > 1
+    ce._chunked_fused_linear_cross_entropy(hidden, weight, target, chunk_mem_const=3)
+    assert seen[-1]["chunk_mem_const"] == 3
+    monkeypatch.setattr(ce, "_flce_takes_chunk_mem_const", lambda: False)
+    for kwargs in ({"softcap": 30.0}, {"label_smoothing": 0.1}, {"ignore_index": -1}, {"reduction": "none"}):
+        ce._chunked_fused_linear_cross_entropy(hidden, weight, target, **kwargs)
+        assert "chunk_mem_const" not in seen[-1]
+
+
+@cuda
+@pytest.mark.parametrize("items", [None, 600])
+def test_upstream_forward_loss_takes_the_chunked_path_and_matches_ligers(no_chunk_knob, monkeypatch, items):
+    hidden, weight, labels = _case("cuda")
+    kwargs = {"return_token_accuracy": True, **({"num_items_in_batch": items} if items else {})}
+    stock = _run(hidden, weight, labels, 0, **kwargs)
+    monkeypatch.setattr(liger_loss_utils, "F", liger_loss_utils.F)
+    ce.patch_upstream_fused_linear_cross_entropy()
+    calls = []
+    real_apply = ce._ChunkedFusedLinearCrossEntropy.apply
+    monkeypatch.setattr(
+        ce._ChunkedFusedLinearCrossEntropy, "apply", staticmethod(lambda *a: calls.append(a[3]) or real_apply(*a))
+    )
+    patched = _run(hidden, weight, labels, 0, **kwargs)
+    assert calls == [ce.flce_chunk_rows_cap()]
+    assert patched[0].item() == pytest.approx(stock[0].item(), rel=1e-5)
+    assert float(patched[1]) == pytest.approx(float(stock[1]), abs=1e-6)
+    for a, b in zip(patched[2:], stock[2:], strict=True):
+        assert (a - b).norm() / b.norm() < 5e-3
+
+
 @cuda
 def test_fused_head_sum_matches_ligers_with_a_frozen_head(no_chunk_knob, monkeypatch):
     from halo.models.head_transform import HeadTransform
@@ -142,8 +194,14 @@ def test_fused_head_sum_matches_ligers_with_a_frozen_head(no_chunk_knob, monkeyp
 # ---------------------------------------------------------------- part B
 def _tiny_qwen(layers=8, **extra):
     cfg = Qwen3Config(
-        vocab_size=512, hidden_size=64, intermediate_size=128, num_hidden_layers=layers, num_attention_heads=4,
-        num_key_value_heads=2, head_dim=16, **extra,
+        vocab_size=512,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=layers,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        head_dim=16,
+        **extra,
     )
     model = Qwen3ForCausalLM(cfg).to(torch.bfloat16)
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -157,8 +215,16 @@ def test_dense_without_dropout_is_the_only_guarded_model():
     assert not vg.is_dense_and_dropout_free(_tiny_qwen(attention_dropout=0.1))
     moe = Qwen3MoeForCausalLM(
         Qwen3MoeConfig(
-            vocab_size=128, hidden_size=32, intermediate_size=64, moe_intermediate_size=32, num_hidden_layers=2,
-            num_attention_heads=2, num_key_value_heads=1, num_experts=4, num_experts_per_tok=2, head_dim=16,
+            vocab_size=128,
+            hidden_size=32,
+            intermediate_size=64,
+            moe_intermediate_size=32,
+            num_hidden_layers=2,
+            num_attention_heads=2,
+            num_key_value_heads=1,
+            num_experts=4,
+            num_experts_per_tok=2,
+            head_dim=16,
         )
     )
     assert not vg.is_dense_and_dropout_free(moe)
@@ -239,8 +305,10 @@ def _run_args(**overrides):
     from types import SimpleNamespace
 
     fields = {
-        "gradient_checkpointing": True, "gradient_checkpointing_kwargs": {"use_reentrant": False},
-        "gradient_checkpointing_plan": "off", "torch_compile": False,
+        "gradient_checkpointing": True,
+        "gradient_checkpointing_kwargs": {"use_reentrant": False},
+        "gradient_checkpointing_plan": "off",
+        "torch_compile": False,
     }
     layout = {"pp_size": 1, "ep_size": 1, "is_cp_mode": False, "is_tp_mode": False}
     return SimpleNamespace(**{**fields, **{k: v for k, v in overrides.items() if k in fields}}), SimpleNamespace(
@@ -260,8 +328,13 @@ def test_a_dense_checkpointed_run_gets_the_guard_at_the_dense_budget():
 def test_dense_budget_drops_full_checkpointing_only_under_three_quarters(total_gib, predicted_gib, policy_off):
     gib = 2**30
     policy, _ = vg.select_dynamic_gc_policy(
-        layer_bytes=[gib // 4] * 36, live_used_bytes=int((predicted_gib - 9) * gib), pending_opt_bytes=0,
-        layer_input_bytes=0, head_bytes=0, total_bytes=int(total_gib * gib), threshold=vg.DENSE_GRPO_GC_THRESHOLD,
+        layer_bytes=[gib // 4] * 36,
+        live_used_bytes=int((predicted_gib - 9) * gib),
+        pending_opt_bytes=0,
+        layer_input_bytes=0,
+        head_bytes=0,
+        total_bytes=int(total_gib * gib),
+        threshold=vg.DENSE_GRPO_GC_THRESHOLD,
     )
     assert (policy == CHECKPOINTING_OFF) is policy_off
 
