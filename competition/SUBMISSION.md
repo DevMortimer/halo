@@ -79,8 +79,8 @@ Disclosures vs Stock `db5cca3f2f52`:
   loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`).
   If `native_engine.cpp` is modified or on non-`x86_64` Linux, fallback compilation writes only to `TMPDIR` (never
   `HF_HOME` or `sys.prefix`) using portable `-mavx2 -mfma -mbmi2` on `x86_64`.
-  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `4d51f760fa28889f12b070d2cf8c1d28c9a0fe6d8d44a7a1c3513502ad7e028b`)
-  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `40161ec718ae20decc2f17ad10ce4ddf592738f650e584781288f5747fe787f8`)
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `dce6b92ef1acdd72ae32e2b3dddcfc184a4388b6c9c22a563b5b99c34527af04`)
+  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `b31265eaf8e9235acfae4255f25e7917c4d8300bc5459d55f95cb05128f0d688`)
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
   - Engine revision: merged words of 2..16 bytes are resolved once per process through a shared lock-free memo instead of once per thread, merge rules
     are one 8-byte word each, the NFC check covers only the windows around NFC-unsafe characters, and the library is built with `-O2`. The `gigatoken` bulk
