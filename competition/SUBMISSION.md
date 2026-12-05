@@ -18,9 +18,8 @@ Two stacked layers on `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. GPU: only the 
 5. **Sub-batch OOM rescue (`halo/trainers/loop/sub_batching.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/sft.py`):** In optimizer steps 0 to 2 a micro-batch that is predicted not to fit trains as `k` row slices
    whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` before the forward; a single process also catches an out-of-memory error and doubles `k`.
    On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
-6. **Optional FP8 linears (`halo/kernels/lowp/fp8_linear.py`):** `HALO_FP8_LINEAR=1` runs `nn.Linear` layers with both dimensions >= 2048 (not embeddings, `lm_head`, routers or gates) on `torch._scaled_mm` in the training forward. Off by default.
-7. **Hastega v8 CPU data preparation:** `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, and `halo/model_loading/tokenizer_backend.py` (toggles `HALO_FAST_TEXT_NATIVE` and `HALO_FAST_TEXT_GIGATOKEN`), with unit tests in `tests/cpu/data/test_native_prep_engine.py`.
-8. **Threaded lazy safetensors reads (`halo/model_loading/lazy_safetensors/materialization.py`):** `HALO_LAZY_LOAD_THREADS` (default 4, `1` reads one by one) reads the next tensors on worker threads and installs them in plan order, which shortens the launch of the 30B checkpoint.
+6. **Hastega v8 CPU data preparation:** `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, and `halo/model_loading/tokenizer_backend.py` (toggles `HALO_FAST_TEXT_NATIVE` and `HALO_FAST_TEXT_GIGATOKEN`), with unit tests in `tests/cpu/data/test_native_prep_engine.py`.
+7. **Threaded lazy safetensors reads (`halo/model_loading/lazy_safetensors/materialization.py`):** `HALO_LAZY_LOAD_THREADS` (default 4, `1` reads one by one) reads the next tensors on worker threads and installs them in plan order, which shortens the launch of the 30B checkpoint.
 
 ## Differences from Base Approach & Limitations
 
@@ -34,7 +33,7 @@ Numerical and precision disclosures vs stock `db5cca3f2f52`:
 - **Toggles and exact fallbacks:** Every optimization is guarded by an explicit `HALO_*` environment flag registered
   in `halo/env.py` and documented in `agent-docs/reference/configuration-reference.md`, allowing instant fallback to
   stock PyTorch/Liger behavior.
-- **Sub-batch rescue and FP8 linears:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps; `HALO_FP8_LINEAR` is off by default.
+- **Sub-batch rescue:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps.
   The result block below is unrebased: it was measured before these layers and is replaced when a sweep of this branch is packaged.
 - **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `muse-glimmer-30b-data-processing-cpu16`, gain 78.7557, 1,528.0 to 120,336.9 rows/s, 16 pinned CPUs), measured on the first native engine (head `1539a90a7743`) and not re-measured on v8. It stays in the tree when `benchmarks/result.json` records the GPU row.
 - **Hastega v8 output and parallel checkpoint reads:** the committed C++17 engine and `.so` are the Hastega v5 build, and v8 adds the sharded output: the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors on worker threads and installs them in plan order.
