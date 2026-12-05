@@ -4,6 +4,7 @@ toolkit causal-LM spec installs, and the fused head loss a caller scoring hidden
 from __future__ import annotations
 
 import functools
+import inspect
 from collections.abc import Callable
 
 import torch
@@ -15,6 +16,7 @@ from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unp
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.env import env_flag
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
@@ -23,6 +25,36 @@ from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy
 
 # Captured before any patch so the CPU / unsupported-kwarg fallback below cannot recurse.
 _TORCH_CROSS_ENTROPY = F.cross_entropy
+
+# 64 rows x 151936 x 2 B = 19 MiB of transient logits; 128 rows already lifted the 8 GB RTX 3060 Ti's peak step memory.
+FLCE_CHUNK_ROWS = 64
+
+
+@functools.lru_cache(maxsize=1)
+def _flce_takes_chunk_mem_const() -> bool:
+    return "chunk_mem_const" in inspect.signature(liger_fused_linear_cross_entropy).parameters
+
+
+def _flce_chunk_rows(tokens: int, hidden: int, vocab: int, chunk_mem_const: int) -> int:
+    """Liger's own sizing: ``next_pow2(ceil(tokens / ceil(vocab / (K * hidden))))`` rows, at most ``tokens``."""
+    inc_factor = -(-vocab // (chunk_mem_const * hidden))
+    return min(1 << (-(-tokens // inc_factor) - 1).bit_length(), tokens)
+
+
+def flce_chunk_kwargs(tokens: int, hidden: int, vocab: int) -> dict:
+    """Liger's fused linear cross-entropy re-reads the head weight from HBM once per row chunk, three times each (logits,
+    input grad, weight grad), and sizes the chunk so the transient logits stay near one hidden-sized slab: 16 rows for a
+    2k-token micro-batch of a 151936-vocab, 1024-hidden Qwen3, where that re-read is 67% of an SFT step on an RTX 3060 Ti.
+    ``chunk_mem_const`` lifts the chunk to the largest one of at most ``FLCE_CHUNK_ROWS`` rows, never below Liger's own;
+    each row's maths is unchanged. ``HALO_EXACT_STEP=0`` restores Liger's sizing, as does a Liger without the knob."""
+    if not env_flag("HALO_EXACT_STEP", True) or not _flce_takes_chunk_mem_const():
+        return {}
+    # Past ceil(vocab / hidden) the chunk is already every token, so the search ends there.
+    last = -(-vocab // hidden)
+    chunk_mem_const = 1
+    while chunk_mem_const < last and _flce_chunk_rows(tokens, hidden, vocab, chunk_mem_const + 1) <= FLCE_CHUNK_ROWS:
+        chunk_mem_const += 1
+    return {"chunk_mem_const": chunk_mem_const} if chunk_mem_const > 1 else {}
 
 
 @functools.lru_cache(maxsize=1)
@@ -144,13 +176,15 @@ def _fused_causal_lm_loss(
     fused_hidden_states = transform.scale_hidden(hidden_states)
     if transform.logit_scale is not None:
         fused_hidden_states = fused_hidden_states * transform.logit_scale
+    hidden_size = model.lm_head.weight.shape[-1]
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,
         lm_head_weight=model.lm_head.weight,
         labels=labels,
         shift_labels=shift_labels,
         # Off the head, as a composite wrapper's `config.hidden_size` is the wrapper's.
-        hidden_size=model.lm_head.weight.shape[-1],
+        hidden_size=hidden_size,
+        **flce_chunk_kwargs(fused_hidden_states.numel() // hidden_size, hidden_size, model.lm_head.weight.shape[0]),
         **kwargs,
     )
     loss, _, token_accuracy, _ = unpack_cross_entropy_result(result)
@@ -264,6 +298,7 @@ def fused_head_ce_sum(
         softcap=transform.softcap,
         accum_dtype=torch.float32,
         return_predicted_tokens=True,
+        **flce_chunk_kwargs(fused_hidden.size(0), fused_hidden.size(-1), weight.size(0)),
     )
     return result.loss, result.predicted_tokens
 
