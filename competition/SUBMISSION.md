@@ -23,24 +23,24 @@ Both the two-stage `folded_final` (`r=64`, `lora_alpha=64`, published adapter) a
 
 | Metric | Base `Nemotron-3.5-Lightning` | Published `folded_final` (`r=64`) | Delta vs Base | Ablation `sft_only` (`r=32`) |
 | --- | ---: | ---: | ---: | ---: |
-| **Held-out strict pass (`netpolicy_guard_pass_rate`, 450 ep)** | **15.33%** | **29.78%** | **+14.45 pp (McNemar p=4.51e-07)** | 22.22% (+6.89 pp, p=0.0192) |
-| **Held-out 5-tier reward (`mean_reward`, 450 ep)** | **0.6908** | **0.6793** | **-1.15 pp** | 0.6538 (-3.70 pp) |
-| **Unseen fresh-seed 999 strict pass (90 ep, 3 families)** | **6.67%** | **21.11%** | **+14.44 pp (McNemar p=0.0072)** | 11.11% (+4.44 pp, p=0.4240) |
+| **Held-out strict pass (`netpolicy_guard_pass_rate`, 450 ep)** | **15.33%** | **29.78%** | **+14.45 points (McNemar p=4.51e-07)** | 22.22% (+6.89 points, p=0.0192) |
+| **Held-out 5-tier reward (`mean_reward`, 450 ep)** | **0.6908** | **0.6793** | **-1.15 points** | 0.6538 (-3.70 points) |
+| **Unseen fresh-seed 999 strict pass (90 ep, 3 families)** | **6.67%** | **21.11%** | **+14.44 points (McNemar p=0.0072)** | 11.11% (+4.44 points, p=0.4240) |
 | Mean completion tokens (held-out) | 1056.9 | 883.8 | -16.4% | 884.2 |
-| **GSM8K retention (200 items, temp=0.0)** | **95.00%** | **94.50%** | **-0.50 pp** | 96.00% (+1.00 pp) |
+| **GSM8K retention (200 items, temp=0.0)** | **95.00%** | **94.50%** | **-0.50 points** | 96.00% (+1.00 points) |
 
 ### Per-Family Breakdown (Published `folded_final` `r=64` vs Base, All Unseen Families)
 
 | Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Held-out: `asymmetric_peering_mesh` (90) | 1.11% | 97.78% | +96.67 pp | 0.8019 | 0.9953 | +0.1934 |
-| Held-out: `cidr_complement_carveout` (90) | 26.67% | 11.11% | -15.56 pp | 0.5759 | 0.3168 | -0.2591 |
-| Held-out: `egress_exfil_quarantine` (90) | 44.44% | 33.33% | -11.11 pp | 0.8144 | 0.8111 | -0.0033 |
-| Held-out: `multi_tier_dmz_isolation` (90) | 0.00% | 0.00% | +0.00 pp | 0.5895 | 0.6056 | +0.0161 |
-| Held-out: `priority_inversion_cascade` (90) | 4.44% | 6.67% | +2.23 pp | 0.6724 | 0.6679 | -0.0045 |
-| Fresh-999: `bgp_prefix_hijack_dampening` (30) | 13.33% | 46.67% | +33.34 pp | 0.4101 | 0.8383 | +0.4282 |
-| Fresh-999: `canary_blue_green_cutover` (30) | 6.67% | 10.00% | +3.33 pp | 0.6472 | 0.7511 | +0.1039 |
-| Fresh-999: `egress_dns_ntp_pinning` (30) | 0.00% | 6.67% | +6.67 pp | 0.7246 | 0.7474 | +0.0228 |
+| Held-out: `asymmetric_peering_mesh` (90) | 1.11% | 97.78% | +96.67 points | 0.8019 | 0.9953 | +0.1934 |
+| Held-out: `cidr_complement_carveout` (90) | 26.67% | 11.11% | -15.56 points | 0.5759 | 0.3168 | -0.2591 |
+| Held-out: `egress_exfil_quarantine` (90) | 44.44% | 33.33% | -11.11 points | 0.8144 | 0.8111 | -0.0033 |
+| Held-out: `multi_tier_dmz_isolation` (90) | 0.00% | 0.00% | +0.00 points | 0.5895 | 0.6056 | +0.0161 |
+| Held-out: `priority_inversion_cascade` (90) | 4.44% | 6.67% | +2.23 points | 0.6724 | 0.6679 | -0.0045 |
+| Fresh-999: `bgp_prefix_hijack_dampening` (30) | 13.33% | 46.67% | +33.34 points | 0.4101 | 0.8383 | +0.4282 |
+| Fresh-999: `canary_blue_green_cutover` (30) | 6.67% | 10.00% | +3.33 points | 0.6472 | 0.7511 | +0.1039 |
+| Fresh-999: `egress_dns_ntp_pinning` (30) | 0.00% | 6.67% | +6.67 points | 0.7246 | 0.7474 | +0.0228 |
 
 ## How to reproduce
 
