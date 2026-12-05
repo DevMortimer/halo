@@ -10,6 +10,7 @@ import shutil
 import time
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -242,7 +243,7 @@ def test_native_bytelevel_bpe_matches_hf(tmp_path: Path, family: str):
 
     def encode(rows):
         return native_engine.encode_text_column_native(
-            pa.chunked_array([pa.array(rows, type=pa.string())]),
+            pa.chunked_array([rows if isinstance(rows, pa.Array) else pa.array(rows, type=pa.string())]),
             native_tok,
             eos_id=native_tok.eos_token_id,
             add_eos=True,
@@ -261,6 +262,9 @@ def test_native_bytelevel_bpe_matches_hf(tmp_path: Path, family: str):
         assert encode([filler + "e\u0301" + filler]) is None
         assert encode([filler + "\u1100\u1161" + filler]) is None
         assert encode(["\u0301" + filler, filler + "\u00e9 \uac00 " + filler]) is not None
+        raw = b"plain words " * 20 + b"cafe\xcc\x81\xff\xfe broken"  # malformed UTF-8 beside an NFC-unsafe character
+        offsets = pa.py_buffer(np.array([0, len(raw)], dtype=np.int32).tobytes())
+        assert encode(pa.Array.from_buffers(pa.string(), 1, [None, offsets, pa.py_buffer(raw)])) is None
 
 
 def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
