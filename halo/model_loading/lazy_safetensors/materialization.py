@@ -4,10 +4,13 @@ planner's knowledge and arrives here as plans."""
 from __future__ import annotations
 
 import gc
+import itertools
 import logging
 import os
-from collections import defaultdict
-from collections.abc import Callable, Iterable
+import threading
+from collections import defaultdict, deque
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 from functools import partial
@@ -17,6 +20,7 @@ import torch.nn as nn
 from safetensors import safe_open
 from transformers import PreTrainedModel
 
+from halo.env import lazy_load_threads
 from halo.hardware import device_total_bytes
 from halo.log import KEY_PREVIEW_COUNT
 from halo.model_loading.checkpoint_coverage import verify_checkpoint_coverage
@@ -134,7 +138,7 @@ class SafetensorsWeightLoader:
         self._model_path = model_path
         self._weight_map = weight_map
         self._device = device
-        self._handles: dict = {}
+        self._local = threading.local()
 
     def load_into_model(
         self,
@@ -152,9 +156,7 @@ class SafetensorsWeightLoader:
             for shard_file in sorted({plan.shard_file for plan in live}):
                 self._handle(shard_file)
             expert_sharded = 0
-            for plan in live:
-                # Ops act on non-shard dims (asserted at planning), so the ranged reads stay valid.
-                tensor = materialize_weight_plan(plan, self._read)
+            for plan, tensor in self._read_ahead(live):
                 sharded = plan.action == WeightAction.EXPERT_SHARD
                 verify_loaded_shape(
                     model,
@@ -175,6 +177,35 @@ class SafetensorsWeightLoader:
             logger.info(f"Loaded {len(live)} parameters ({expert_sharded} expert-sharded) to device={self._device}")
         finally:
             self._handles.clear()
+
+    @property
+    def _handles(self) -> dict:
+        """The calling thread's open shards: a ``safe_open`` handle is never shared between threads."""
+        return self._local.__dict__.setdefault("handles", {})
+
+    def _read_ahead(self, plans: list[WeightPlan]) -> Iterator[tuple[WeightPlan, torch.Tensor]]:
+        """Each plan with its tensor in plan order, the next ``lazy_load_threads()`` plans read meanwhile. A shard's
+        ranged reads stay valid because ops act on non-shard dims (asserted at planning)."""
+        threads = lazy_load_threads()
+        if threads <= 1:
+            for plan in plans:
+                yield plan, materialize_weight_plan(plan, self._read)
+            return
+        pool = ThreadPoolExecutor(threads, thread_name_prefix="halo-lazy-read")
+        try:
+            queued = iter(plans)
+            pending = deque(
+                (plan, pool.submit(materialize_weight_plan, plan, self._read))
+                for plan in itertools.islice(queued, threads)
+            )
+            while pending:
+                plan, tensor = pending.popleft()
+                following = next(queued, None)
+                if following is not None:
+                    pending.append((following, pool.submit(materialize_weight_plan, following, self._read)))
+                yield plan, tensor.result()
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
 
     def _handle(self, shard_file: str):
         handle = self._handles.get(shard_file)
