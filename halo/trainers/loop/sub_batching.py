@@ -13,11 +13,19 @@ import torch
 import torch.nn as nn
 
 from halo.distributed.fsdp import reshard_fsdp2_modules
-from halo.env import gc_stride, sub_batch_rescue_enabled
-from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF, apply_checkpointing_policy
+from halo.env import sub_batch_rescue_enabled
+from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
 from halo.runtime.ranks import get_global_rank, is_multi_rank_run
-from halo.trainers.vram_gc_guard import DYNAMIC_GC_VRAM_THRESHOLD, predict_gc_policy
+from halo.trainers.vram_gc_guard import (
+    DYNAMIC_GC_VRAM_THRESHOLD,
+    FUSED_HEAD_LOGIT_BYTES,
+    estimate_layer_activation_bytes,
+    estimate_pending_gradient_bytes,
+    estimate_pending_optimizer_bytes,
+    estimate_unsharded_bytes,
+    select_dynamic_gc_policy,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +53,9 @@ class SubBatchRescueMixin:
     _sub_batch_parts = 1
     _sub_batch_share = 1.0  # the slice's fraction of the micro-batch's loss tokens, which weighs a router aux loss
     _window_micro_steps = 0
-    _gc_stride_settled = False
 
     def _train_micro_batch(self, model, inputs, num_items_in_batch):
         """COLLECTIVE while ``k`` may still grow. The micro-batch's loss, summed over its slices."""
-        if not self._gc_stride_settled:
-            self._settle_gc_stride(model, inputs)
         if not (sub_batch_rescue_enabled() and self.SUPPORTS_SUB_BATCHING) or self.parallelism_config.is_cp_mode:
             return self._train_rows(model, inputs, num_items_in_batch, self.accelerator.sync_gradients)
         growing = self.state.global_step < GROW_WINDOW_STEPS
@@ -74,43 +79,6 @@ class SubBatchRescueMixin:
             logger.warning(f"Out of memory at step {self.state.global_step}; k={self._sub_batch_parts}.")
         self._window_micro_steps = 0 if self.accelerator.sync_gradients else self._window_micro_steps + 1
         return loss
-
-    def _settle_gc_stride(self, model, inputs) -> None:
-        """COLLECTIVE, once before the first forward. ``HALO_GC_STRIDE=N`` turns a run that checkpoints every layer into
-        one that checkpoints every ``N``-th, when the guard predicts that fits on every rank. Only the layers' flags
-        move, so the router and its top-k run as before and recompute less."""
-        self._gc_stride_settled = True
-        stride = gc_stride()
-        if (
-            stride < 2
-            or not self.args.gradient_checkpointing
-            or "every_n_layers" in (self.args.gradient_checkpointing_kwargs or {})
-            or self.parallelism_config.pp_size > 1
-        ):
-            return
-        memory = self._device_memory(inputs)
-        try:
-            fits = memory is not None and (
-                predict_gc_policy(
-                    model,
-                    rows=self._batch_rows(inputs),
-                    seq=int(inputs["input_ids"].shape[1]),
-                    live_used=memory[0],
-                    total=memory[1],
-                    ep_size=self.parallelism_config.ep_size,
-                    first_step=self.state.global_step == 0,
-                    policies=(stride, 1),
-                )[0]
-                == stride
-            )
-        except Exception:  # a rank-local raise here would strand its peers in the all-reduce
-            logger.exception("GC stride estimate failed; checkpointing every layer.")
-            fits = False
-        (refused,) = rank_max([int(not fits)])
-        if not refused:
-            logger.warning(
-                f"HALO_GC_STRIDE={stride}: {apply_checkpointing_policy(model, stride)} layers checkpointed."
-            )
 
     def _run_slices(self, model, inputs, num_items_in_batch):
         chunks = split_rows(inputs, self._sub_batch_parts)
@@ -167,17 +135,23 @@ class SubBatchRescueMixin:
         live_used, total = memory
         seq = int(inputs["input_ids"].shape[1])
         try:
+            opt = estimate_pending_optimizer_bytes(model) if self.state.global_step == 0 else 0
+            grads, unsharded = estimate_pending_gradient_bytes(model), estimate_unsharded_bytes(model)
             # Checkpointing, if a trainer or the guard turns it on, is what lets a slice fit at all.
             can_checkpoint = self.args.gradient_checkpointing or getattr(self, "_vram_gc_guard", None) is not None
             while parts < rows:
-                policy, predicted = predict_gc_policy(
-                    model,
-                    rows=-(-rows // parts),
-                    seq=seq,
-                    live_used=live_used,
-                    total=total,
-                    ep_size=self.parallelism_config.ep_size,
-                    first_step=self.state.global_step == 0,
+                layer_bytes, layer_input = estimate_layer_activation_bytes(
+                    model, -(-rows // parts), seq, ep_size=self.parallelism_config.ep_size
+                )
+                policy, predicted = select_dynamic_gc_policy(
+                    layer_bytes=layer_bytes,
+                    live_used_bytes=live_used,
+                    pending_opt_bytes=opt,
+                    pending_grad_bytes=grads,
+                    unsharded_bytes=unsharded,
+                    layer_input_bytes=layer_input,
+                    head_bytes=FUSED_HEAD_LOGIT_BYTES,
+                    total_bytes=total,
                 )
                 if predicted <= total * DYNAMIC_GC_VRAM_THRESHOLD and (can_checkpoint or policy == CHECKPOINTING_OFF):
                     break
