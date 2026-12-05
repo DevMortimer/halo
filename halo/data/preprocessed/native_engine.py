@@ -17,6 +17,7 @@ import threading
 import unicodedata
 import zlib
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,9 @@ _UNICODE_TBL_B64 = "eNrtW9mb4zgR/yVKht1tA3GWgeVO0tynaWeGowMELO4AYZvmHGC5mvu+7x3O
 _lib_lock = threading.Lock()
 _native_lib: ctypes.CDLL | None = None
 _native_init_attempted = False
+# One output stream per 64 MiB written by its own thread: a single writer is bound by one core's copy into the page cache.
+_WRITE_SHARD_BYTES = 64 << 20
+_WRITE_MAX_SHARDS = 8
 _unicode_keepalive: tuple[np.ndarray, np.ndarray] | None = None
 
 
@@ -629,6 +633,21 @@ def pack_bfd_native(
     return pa.Table.from_arrays([ids_arr, sl_arr], names=["input_ids", "seq_lengths"])
 
 
+def _write_arrow_shards(table: pa.Table, split_dir: str) -> list[str]:
+    """Writes ``table`` as parallel Arrow IPC streams, one per ``_WRITE_SHARD_BYTES``, and returns their names in row order."""
+    count = max(1, min(_WRITE_MAX_SHARDS, table.nbytes // _WRITE_SHARD_BYTES, table.num_rows))
+    names = [f"data-{i:05d}-of-{count:05d}.arrow" for i in range(count)]
+
+    def write(i: int) -> None:
+        part = table.slice(table.num_rows * i // count, table.num_rows * (i + 1) // count - table.num_rows * i // count)
+        with pa.OSFile(os.path.join(split_dir, names[i]), "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
+            writer.write_table(part, max_chunksize=1024)
+
+    with ThreadPoolExecutor(count) as pool:
+        list(pool.map(write, range(count)))
+    return names
+
+
 def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> None:
     """Write a HuggingFace ``DatasetDict`` directly to Arrow IPC streams without ``datasets`` copy overhead."""
     os.makedirs(output_dir, exist_ok=True)
@@ -638,9 +657,7 @@ def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> No
         table = ds.data.table
         if ds._indices is not None:
             table = table.take(ds._indices.column(0).combine_chunks())
-        arrow_path = os.path.join(split_dir, "data-00000-of-00001.arrow")
-        with pa.OSFile(arrow_path, "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
-            writer.write_table(table, max_chunksize=1024)
+        data_files = _write_arrow_shards(table, split_dir)
         info = {
             "citation": "",
             "description": "",
@@ -651,7 +668,7 @@ def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> No
         with open(os.path.join(split_dir, "dataset_info.json"), "w", encoding="utf-8") as f:
             json.dump(info, f)
         state = {
-            "_data_files": [{"filename": "data-00000-of-00001.arrow"}],
+            "_data_files": [{"filename": name} for name in data_files],
             "_fingerprint": ds._fingerprint,
             "_format_columns": ds.format["columns"] if ds.format["type"] is not None else None,
             "_format_kwargs": ds.format["format_kwargs"],
