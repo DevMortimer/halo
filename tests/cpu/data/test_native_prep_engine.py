@@ -111,6 +111,17 @@ def test_write_dataset_dict_direct_roundtrip(tmp_path: Path):
     assert os.path.isfile(out_dir / "train" / "dataset_info.json")
 
 
+def test_write_dataset_dict_direct_shards_keep_row_order(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(native_engine, "_WRITE_SHARD_BYTES", 64)
+    rows = [[i, i + 1] for i in range(40)]
+    tbl = pa.table({"input_ids": pa.array(rows, type=pa.list_(pa.int32()))})
+    out_dir = tmp_path / "sharded_out"
+    native_engine.write_dataset_dict_direct({"train": Dataset(tbl, fingerprint="abcd1234abcd1234")}, str(out_dir))
+    shards = sorted(name for name in os.listdir(out_dir / "train") if name.endswith(".arrow"))
+    assert len(shards) > 1
+    assert load_from_disk(str(out_dir))["train"]["input_ids"] == rows
+
+
 def test_native_tokenizer_proxy_lazy_materialization():
     class _DummyHF:
         def __init__(self) -> None:
