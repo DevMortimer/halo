@@ -139,9 +139,10 @@ def select_dynamic_gc_policy(
     pending_grad_bytes: int = 0,
     unsharded_bytes: int = 0,
     threshold: float = DYNAMIC_GC_VRAM_THRESHOLD,
+    policies: Sequence[int] | None = None,
 ) -> tuple[int, int]:
-    """Return ``(every_n_layers, predicted_peak_bytes)`` for the lightest policy fitting inside
-    ``threshold * total_bytes``, or every layer checkpointed and its peak when none fits.
+    """Return ``(every_n_layers, predicted_peak_bytes)`` for the lightest of ``policies`` (default: every one,
+    lightest first) fitting inside ``threshold * total_bytes``, or every layer checkpointed and its peak when none fits.
 
     The backward frees a layer's activations and FSDP2's copy of its parameters as it writes that layer's gradients,
     so the two sides never stack in full and the peak holds the larger: Gemma 4 26B-A4B EP2 peaks at 101.7 GiB at
@@ -150,7 +151,7 @@ def select_dynamic_gc_policy(
     num_layers = len(layer_bytes)
     static_bytes = live_used_bytes + pending_opt_bytes
     predicted = static_bytes + pending_grad_bytes
-    for k in dynamic_gc_policies(num_layers):
+    for k in policies or dynamic_gc_policies(num_layers):
         dropped = [dynamic_gc_layer_checkpointed(index, k) for index in range(num_layers)]
         kept_bytes = sum(saved for saved, drop in zip(layer_bytes, dropped, strict=True) if not drop)
         # A checkpointed layer keeps only its input boundary, and one of them is live during its recompute.
@@ -160,3 +161,30 @@ def select_dynamic_gc_policy(
         if predicted <= budget:
             return k, predicted
     return 1, predicted
+
+
+def predict_gc_policy(
+    model: nn.Module,
+    *,
+    rows: int,
+    seq: int,
+    live_used: int,
+    total: int,
+    ep_size: int,
+    first_step: bool,
+    policies: Sequence[int] | None = None,
+) -> tuple[int, int]:
+    """:func:`select_dynamic_gc_policy` for ``rows`` rows of ``seq`` tokens on a device holding ``live_used`` of ``total``
+    bytes, the head loss taken as chunked. Adam's state is still to come on the ``first_step``."""
+    layer_bytes, layer_input = estimate_layer_activation_bytes(model, rows, seq, ep_size=ep_size)
+    return select_dynamic_gc_policy(
+        layer_bytes=layer_bytes,
+        live_used_bytes=live_used,
+        pending_opt_bytes=estimate_pending_optimizer_bytes(model) if first_step else 0,
+        pending_grad_bytes=estimate_pending_gradient_bytes(model),
+        unsharded_bytes=estimate_unsharded_bytes(model),
+        layer_input_bytes=layer_input,
+        head_bytes=FUSED_HEAD_LOGIT_BYTES,
+        total_bytes=total,
+        policies=policies,
+    )

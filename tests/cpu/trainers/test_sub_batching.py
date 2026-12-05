@@ -14,6 +14,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
+from halo.trainers import vram_gc_guard
 from halo.trainers.loop import sub_batching
 from halo.trainers.loop.sub_batching import GROW_WINDOW_STEPS, SubBatchRescueMixin, split_rows
 from tests.common.gloo import run_gloo_ranks
@@ -38,14 +39,14 @@ class _Trainer(SubBatchRescueMixin):
     def __init__(self, model, *, oom_calls=(), global_step=0, sync_gradients=True, live_used=None):
         self.model = model
         self.live_used = live_used
-        self.args = types.SimpleNamespace(gradient_checkpointing=True)
+        self.args = types.SimpleNamespace(gradient_checkpointing=True, gradient_checkpointing_kwargs=None)
         self.collectives_before_forward = None
         self.oom_calls = set(oom_calls)
         self.calls = 0
         self.shares = []
         self.state = types.SimpleNamespace(global_step=global_step)
         self.accelerator = types.SimpleNamespace(sync_gradients=sync_gradients)
-        self.parallelism_config = types.SimpleNamespace(is_cp_mode=False, ep_size=1)
+        self.parallelism_config = types.SimpleNamespace(is_cp_mode=False, ep_size=1, pp_size=1)
 
     def _device_memory(self, inputs):
         return None if self.live_used is None else (self.live_used, GIB)
@@ -95,7 +96,7 @@ def _grad_gap(a, b):
 
 @pytest.fixture(autouse=True)
 def _row_bytes_estimate(monkeypatch):
-    monkeypatch.setattr(sub_batching, "estimate_layer_activation_bytes", _estimate_row_bytes)
+    monkeypatch.setattr(vram_gc_guard, "estimate_layer_activation_bytes", _estimate_row_bytes)
 
 
 # bf16 gradients round each slice's partial sum before the slices add, so elementwise they differ by an ulp or two;
@@ -218,7 +219,7 @@ def test_the_slice_share_is_whole_again_after_the_slices(oom_calls):
 
 def _lockstep_worker(rank, result_dir, rows):
     """Rank 1 alone reports a busy device; rank 0 would fit the whole batch. Every all-reduce is counted."""
-    sub_batching.estimate_layer_activation_bytes = _estimate_row_bytes
+    vram_gc_guard.estimate_layer_activation_bytes = _estimate_row_bytes
     reduce = dist.all_reduce
 
     def counting_all_reduce(*args, **kwargs):
@@ -262,6 +263,38 @@ def test_a_rank_that_cannot_split_keeps_every_rank_whole(tmp_path):
     rank0, rank1 = _run_two_ranks(tmp_path, 1)
     assert rank0["parts"] == rank1["parts"] == 1
     assert rank0["collectives"] == rank1["collectives"] == 1 + 1
+
+
+@pytest.fixture
+def stride_calls(monkeypatch):
+    calls = []
+    monkeypatch.setattr(sub_batching, "apply_checkpointing_policy", lambda model, every_n: calls.append(every_n) or 1)
+    monkeypatch.setenv("HALO_GC_STRIDE", "2")
+    return calls
+
+
+@pytest.mark.parametrize(("rows", "applied"), [(2, [2]), (ROWS, [])], ids=["fits", "does_not_fit"])
+def test_gc_stride_engages_only_when_the_guard_predicts_it_fits(stride_calls, rows, applied):
+    trainer = _Trainer(_model(), live_used=0)
+    batch = _batch(rows=rows)
+
+    _step(trainer, batch)
+    _step(trainer, batch)
+
+    assert stride_calls == applied
+
+
+@pytest.mark.parametrize("refusal", ["off_cuda", "explicit_policy", "unset"])
+def test_gc_stride_leaves_every_layer_checkpointed(stride_calls, monkeypatch, refusal):
+    trainer = _Trainer(_model(), live_used=None if refusal == "off_cuda" else 0)
+    if refusal == "explicit_policy":
+        trainer.args.gradient_checkpointing_kwargs = {"every_n_layers": 3}
+    if refusal == "unset":
+        monkeypatch.delenv("HALO_GC_STRIDE")
+
+    _step(trainer, _batch(rows=2))
+
+    assert stride_calls == []
 
 
 if __name__ == "__main__":
