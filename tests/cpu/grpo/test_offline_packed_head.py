@@ -59,24 +59,25 @@ def _batch(seed: int = 1) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int
     return input_ids, attention_mask, attention_mask[:, prompt_width:], completion_width
 
 
-def _scored(trainer, model, input_ids, attention_mask, width, *, packed: bool) -> torch.Tensor:
+def _scored(trainer, model, input_ids, attention_mask, width, *, host_tables: bool = True) -> torch.Tensor:
     prompt_mask, completion_mask = attention_mask[:, :-width], attention_mask[:, -width:]
     trainer._prepared_completion_widths, trainer._prepared_row_spans = host_scoring_tables(
         prompt_mask, completion_mask
     )
-    if not packed:
+    if not host_tables:
         trainer._prepared_row_spans = None
     with torch.no_grad():
         return trainer._head_logps(model, input_ids, attention_mask, width)
 
 
 @pytest.mark.cpu
-def test_packed_rows_score_as_padded_rows_past_the_sliding_window(model, trainer):
+def test_packed_rows_score_as_padded_rows_past_the_sliding_window(model, trainer, monkeypatch):
     input_ids, attention_mask, completion_mask, width = _batch()
     assert max(p + c for p, c in zip(PROMPTS, COMPLETIONS, strict=True)) > 2 * WINDOW
     assert model.config.text_config._attn_implementation == SDPA_FLEX_SLIDING
-    packed = _scored(trainer, model, input_ids, attention_mask, width, packed=True)
-    padded = _scored(trainer, model, input_ids, attention_mask, width, packed=False)
+    packed = _scored(trainer, model, input_ids, attention_mask, width)
+    monkeypatch.setenv("HALO_PACKED_OFFLINE_GRPO", "0")
+    padded = _scored(trainer, model, input_ids, attention_mask, width)
     scored = completion_mask.bool()
     assert scored.sum(dim=1).tolist() == list(COMPLETIONS)
     torch.testing.assert_close(packed[scored], padded[scored], rtol=1e-4, atol=1e-4)
@@ -93,9 +94,27 @@ def test_packed_row_runs_one_backbone_call_over_the_real_tokens(model, trainer, 
         return packed_hidden_state(unwrapped, rows)
 
     monkeypatch.setattr(trainer, "_packed_hidden_state", recording)
-    _scored(trainer, model, input_ids, attention_mask, width, packed=True)
+    _scored(trainer, model, input_ids, attention_mask, width)
     real = int(attention_mask.sum()) + sum(1 for p, c in zip(PROMPTS, COMPLETIONS, strict=True) if p + c < 2)
     assert calls == [(1, real)]
+
+
+@pytest.mark.cpu
+def test_packed_row_needs_no_host_tables(model, trainer, monkeypatch):
+    """A loader that placed the masks on the device leaves no host spans; the head still scores one packed row."""
+    input_ids, attention_mask, _, width = _batch()
+    calls = []
+    packed_hidden_state = trainer._packed_hidden_state
+
+    def recording(unwrapped, rows):
+        calls.append(rows.input_ids.shape)
+        return packed_hidden_state(unwrapped, rows)
+
+    monkeypatch.setattr(trainer, "_packed_hidden_state", recording)
+    with_tables = _scored(trainer, model, input_ids, attention_mask, width)
+    without = _scored(trainer, model, input_ids, attention_mask, width, host_tables=False)
+    assert len(calls) == 2
+    assert torch.equal(with_tables, without)
 
 
 @pytest.mark.cpu
@@ -103,8 +122,8 @@ def test_packed_row_keeps_documents_apart(model, trainer):
     input_ids, attention_mask, _, width = _batch()
     other = input_ids.clone()
     other[0] = torch.where(attention_mask[0].bool(), 127 - input_ids[0] + 2, input_ids[0])
-    first = _scored(trainer, model, input_ids, attention_mask, width, packed=True)
-    second = _scored(trainer, model, other, attention_mask, width, packed=True)
+    first = _scored(trainer, model, input_ids, attention_mask, width)
+    second = _scored(trainer, model, other, attention_mask, width)
     assert not torch.equal(first[0], second[0])
     assert torch.equal(first[1:], second[1:])
 

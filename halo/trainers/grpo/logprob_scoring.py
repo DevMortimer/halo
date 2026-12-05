@@ -454,9 +454,10 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         if head.adapters:
             self._head_scoring_unsupported = True
             return None
-        spans = self._prepared_spans_for(attention_mask, logits_to_keep)
-        if spans is not None and packed_offline_grpo_enabled() and packs_rows_by_position_ids(unwrapped_model.config):
-            # One [1, N] row of the real tokens, so no pad token is routed, projected or attended.
+        if packed_offline_grpo_enabled() and packs_rows_by_position_ids(unwrapped_model.config):
+            # One [1, N] row of the real tokens, so no pad token is routed, projected or attended. A loader that already
+            # placed the masks on the device leaves no host spans, which the span read here takes with one D2H.
+            spans = self._row_spans_for(attention_mask, logits_to_keep)
             widths = [max(n_comp, 1) for n_comp in spans[1]]
             packed = build_packed_rows(input_ids, spans[0], widths, segment_markers_for(unwrapped_model.config))
             rows = self._packed_hidden_state(unwrapped_model, packed)

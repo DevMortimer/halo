@@ -94,6 +94,17 @@ def patch_loss_utils_cross_entropy() -> None:
     loss_utils.nn = _LOSS_UTILS_NN
 
 
+def head_transform_of(model: nn.Module) -> HeadTransform:
+    model_cls = transformers_model_class(model) or type(model)
+    return resolve_head_transform_spec(model_cls).transform(model.config)
+
+
+def fused_head_supported(transform: HeadTransform) -> bool:
+    """Whether the fused loss reproduces this head: a softcap only through the softcap kernel (``HALO_SOFTCAP_FLCE``),
+    never a vocabulary cut."""
+    return transform.vocab_size is None and (transform.softcap is None or gemma_softcap_flce_enabled())
+
+
 def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_labels: bool) -> tuple[bool, HeadTransform]:
     """Whether a forward scores through the fused loss (unset, a training forward with labels does), and the family's
     head transform; checked before the backbone runs."""
@@ -101,10 +112,8 @@ def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_label
         raise ValueError("skip_logits is True, but labels and shift_labels are None")
     if skip_logits is None:
         skip_logits = model.training and has_labels
-    model_cls = transformers_model_class(model) or type(model)
-    transform = resolve_head_transform_spec(model_cls).transform(model.config)
-    unsupported_softcap = transform.softcap is not None and not gemma_softcap_flce_enabled()
-    if skip_logits and (unsupported_softcap or transform.vocab_size is not None):
+    transform = head_transform_of(model)
+    if skip_logits and not fused_head_supported(transform):
         raise ValueError(
             f"Liger fused_linear_cross_entropy cannot reproduce the head of {type(model).__name__} "
             f"({transform}): the fused loss contracts the hidden states with lm_head.weight directly, "

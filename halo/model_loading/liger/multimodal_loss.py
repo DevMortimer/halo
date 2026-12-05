@@ -14,8 +14,9 @@ from transformers.modeling_utils import slice_logits_to_keep
 
 from halo.model_loading.liger.cross_entropy import (
     _fused_causal_lm_loss,
-    _resolve_fused_scoring,
     fused_causal_lm_output,
+    fused_head_supported,
+    head_transform_of,
 )
 from halo.models.introspection.model_classes import transformers_model_class
 
@@ -57,12 +58,14 @@ def install_fused_wrapper_loss(model: nn.Module) -> bool:
         router_logits = kwargs.get("output_router_logits")
         if router_logits is None:
             router_logits = getattr(self.config.get_text_config(), "output_router_logits", False)
-        if args or not (use_fused and has_labels) or use_token_scaling or router_logits:
+        transform = head_transform_of(self)
+        # A softcapped head with HALO_SOFTCAP_FLCE=0 scores through the wrapper's own head, as before the kernel.
+        stock_head = not fused_head_supported(transform)
+        if args or not (use_fused and has_labels) or use_token_scaling or router_logits or stock_head:
             if shift_labels is not None:
                 kwargs["shift_labels"] = shift_labels
             return original_forward(*args, labels=labels, logits_to_keep=logits_to_keep, **kwargs)
 
-        _, transform = _resolve_fused_scoring(self, True, True)
         outputs = self.model(
             labels=labels,
             use_cache=kwargs.pop("use_cache", None),

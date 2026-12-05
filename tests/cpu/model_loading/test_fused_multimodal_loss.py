@@ -93,6 +93,18 @@ def test_forwards_that_need_logits_take_the_wrappers_own():
 
 
 @pytest.mark.cpu
+def test_softcap_kernel_off_takes_the_wrappers_own_head(monkeypatch):
+    model = _wrapper()
+    install_fused_wrapper_loss(model)
+    batch = _batch()
+    own = model(**batch, skip_logits=False)
+    monkeypatch.setenv("HALO_SOFTCAP_FLCE", "0")
+    stock = model(**batch)
+    assert stock.logits is not None
+    torch.testing.assert_close(stock.loss, own.loss)
+
+
+@pytest.mark.cpu
 def test_install_fused_wrapper_loss_handles_fsdp2_class_swap():
     """FSDP2 swaps model.__class__ to a torch-module subclass FSDPGemma4ForConditionalGeneration."""
     model = _wrapper()

@@ -106,7 +106,9 @@ def _get_triton_kernels():
         if RETURN_PRED:
             tl.store(pred_ptr + row, best_idx)
 
-        # Pass 2: fuse softmax gradient with softcap Jacobian (1 - tanh(z / softcap)^2) and loss scale in registers.
+        # Pass 2: fuse softmax gradient with softcap Jacobian (1 - tanh(z / softcap)^2) and loss scale in registers. Under a
+        # softcap the gradient rounds to the logits dtype after each step autograd takes it through the stock head (float
+        # cast, multiply, tanh, divide), so a bf16 run's logit gradient is the stock path's, not a once-rounded closer one.
         if NEED_GRAD:
             grad_scale = tl.load(grad_scale_ptr).to(tl.float32)
             for col_start in range(0, n_cols, BLOCK_V):
@@ -115,15 +117,20 @@ def _get_triton_kernels():
                 z = tl.load(row_ptr + cols, mask=mask, other=0.0).to(tl.float32)
                 if HAS_SOFTCAP:
                     q = (z / softcap).to(out_dtype).to(tl.float32)
-                    t_f32 = libdevice.tanh(q)
-                    s = (t_f32.to(out_dtype).to(tl.float32) * softcap).to(out_dtype).to(tl.float32)
+                    t = libdevice.tanh(q).to(out_dtype).to(tl.float32)
+                    s = (t * softcap).to(out_dtype).to(tl.float32)
                 else:
-                    t_f32 = 0.0
                     s = z
                 p = tl.exp(s - lse)
                 is_target = cols.to(tl.int64) == target
                 ds = (p - tl.where(is_target, 1.0, 0.0)) * grad_scale
-                dz = ds * (1.0 - t_f32 * t_f32) if HAS_SOFTCAP else ds
+                if HAS_SOFTCAP:
+                    g = ds.to(out_dtype).to(tl.float32)
+                    g = (g * softcap).to(out_dtype).to(tl.float32)
+                    g = (g * (1.0 - t * t)).to(out_dtype).to(tl.float32)
+                    dz = g / softcap
+                else:
+                    dz = ds
                 tl.store(row_ptr + cols, dz.to(out_dtype), mask=mask)
 
     @triton.jit
