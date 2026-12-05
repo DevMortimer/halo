@@ -133,6 +133,11 @@ def fast_text_native_enabled() -> bool:
     return env_flag("HALO_FAST_TEXT_NATIVE", True)
 
 
+def lazy_load_threads() -> int:
+    """Checkpoint tensors a lazy safetensors load reads at once: ``HALO_LAZY_LOAD_THREADS=1`` reads them one by one."""
+    return max(1, env_non_negative_int("HALO_LAZY_LOAD_THREADS", 4))
+
+
 def watchdog_bounded_seconds() -> float:
     """Longest a rank may block in one rollout call, since every peer waits at the next collective."""
     return nccl_timeout().total_seconds() * WATCHDOG_WARN_FRACTION
