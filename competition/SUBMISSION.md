@@ -25,32 +25,32 @@ Base `mistralai/Ministral-3-8B-Instruct-2512-BF16` and the exact-folded `r=64` a
 
 | Metric | Base `Ministral-3-8B` | Halo-Trained (`folded_r64`) | Delta |
 | --- | ---: | ---: | ---: |
-| **Held-out 5-tier verification score (`sqlite_guard_mean_reward`, 450 ep)** | **0.2951** | **0.6992** | **+0.4041 (+40.41 pp)** |
-| Held-out Tier 1: SQLite execution (`s_exec_mean`) | 0.3700 | 0.8978 | +0.5278 (+52.78 pp) |
-| Held-out Tier 2: Schema invariants (`s_schema_mean`) | 0.3700 | 0.8978 | +0.5278 (+52.78 pp) |
-| Held-out Tier 3: Legacy backfill (`s_backfill_mean`) | 0.3417 | 0.8222 | +0.4805 (+48.05 pp) |
-| Held-out Tier 4: Valid write probes (`s_valid_mean`) | 0.2344 | 0.5896 | +0.3552 (+35.52 pp) |
-| Held-out Tier 5: Adversarial write fuzzers (`s_adversarial_mean`) | 0.3029 | 0.7457 | +0.4428 (+44.28 pp) |
-| **Held-out strict all-checks pass (`sqlite_guard_pass_rate`, 450 ep)** | **11.11% (50/450)** | **20.67% (93/450)** | **+9.56 pp (McNemar p=7.52e-5)** |
-| **Unseen fresh-seed 999 strict pass (90 ep, 3 unseen families)** | **18.89% (17/90)** | **55.56% (50/90)** | **+36.67 pp (McNemar p=1.96e-6)** |
-| Unseen fresh-seed 999 5-tier score (90 ep) | 0.3111 | 0.6722 | +0.3611 (+36.11 pp) |
+| **Held-out 5-tier verification score (`sqlite_guard_mean_reward`, 450 ep)** | **0.2951** | **0.6992** | **+0.4041 (+40.41 points)** |
+| Held-out Tier 1: SQLite execution (`s_exec_mean`) | 0.3700 | 0.8978 | +0.5278 (+52.78 points) |
+| Held-out Tier 2: Schema invariants (`s_schema_mean`) | 0.3700 | 0.8978 | +0.5278 (+52.78 points) |
+| Held-out Tier 3: Legacy backfill (`s_backfill_mean`) | 0.3417 | 0.8222 | +0.4805 (+48.05 points) |
+| Held-out Tier 4: Valid write probes (`s_valid_mean`) | 0.2344 | 0.5896 | +0.3552 (+35.52 points) |
+| Held-out Tier 5: Adversarial write fuzzers (`s_adversarial_mean`) | 0.3029 | 0.7457 | +0.4428 (+44.28 points) |
+| **Held-out strict all-checks pass (`sqlite_guard_pass_rate`, 450 ep)** | **11.11% (50/450)** | **20.67% (93/450)** | **+9.56 points (McNemar p=7.52e-5)** |
+| **Unseen fresh-seed 999 strict pass (90 ep, 3 unseen families)** | **18.89% (17/90)** | **55.56% (50/90)** | **+36.67 points (McNemar p=1.96e-6)** |
+| Unseen fresh-seed 999 5-tier score (90 ep) | 0.3111 | 0.6722 | +0.3611 (+36.11 points) |
 | Mean completion tokens (held-out) | 960.9 | 429.0 | -55.4% |
-| **GSM8K retention (200 items, temp=0.0)** | **91.00% (182/200)** | **91.00% (182/200)** | **+0.00 pp (-27.1% tokens)** |
+| **GSM8K retention (200 items, temp=0.0)** | **91.00% (182/200)** | **91.00% (182/200)** | **+0.00 points (-27.1% tokens)** |
 
-Headline: `sqlite_guard_mean_reward` baseline `0.2951`, value `0.6992` (`+0.4041` / `+40.41` percentage points over 3 seeds `42, 137, 2026`, `450` paired episodes per arm). Positive on 3 of 3 seeds for both `sqlite_guard_mean_reward` (`+0.4713`, `+0.3549`, `+0.3863`) and strict `sqlite_guard_pass_rate` (`+13.33 pp`, `+6.00 pp`, `+9.33 pp`; Wilson 95% CIs non-overlapping: `[0.0853, 0.1435]` vs `[0.1718, 0.2465]`, paired contingency `both_pass=14`, `base_only=36`, `trained_only=79`, `both_fail=321`, exact McNemar `p = 7.52e-5`).
+Headline: `sqlite_guard_mean_reward` baseline `0.2951`, value `0.6992` (`+0.4041` / `+40.41` percentage points over 3 seeds `42, 137, 2026`, `450` paired episodes per arm). Positive on 3 of 3 seeds for both `sqlite_guard_mean_reward` (`+0.4713`, `+0.3549`, `+0.3863`) and strict `sqlite_guard_pass_rate` (`+13.33 points`, `+6.00 points`, `+9.33 points`; Wilson 95% CIs non-overlapping: `[0.0853, 0.1435]` vs `[0.1718, 0.2465]`, paired contingency `both_pass=14`, `base_only=36`, `trained_only=79`, `both_fail=321`, exact McNemar `p = 7.52e-5`).
 
 ### Per-Family Breakdown (All Unseen Families)
 
 | Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Held-out: `double_entry_ledger_balance` (90) | 25.56% | 62.22% | +36.66 pp | 0.5870 | 0.8796 | +0.2926 |
-| Held-out: `quota_sliding_bucket_trigger` (90) | 1.11% | 23.33% | +22.22 pp | 0.1167 | 0.7977 | +0.6810 |
-| Held-out: `derived_rollup_materialized_sync` (90) | 12.22% | 11.11% | -1.11 pp | 0.2768 | 0.7778 | +0.5010 |
-| Held-out: `hierarchical_dag_acyclic` (90) | 8.89% | 0.00% | -8.89 pp | 0.3294 | 0.7250 | +0.3956 |
-| Held-out: `temporal_no_overlap` (90) | 7.78% | 6.67% | -1.11 pp | 0.1653 | 0.3160 | +0.1507 |
-| Fresh-999: `inventory_reservation_conservation` (30) | 3.33% | 93.33% | +90.00 pp | 0.1042 | 0.9833 | +0.8791 |
-| Fresh-999: `role_separation_of_duties` (30) | 20.00% | 40.00% | +20.00 pp | 0.3042 | 0.7000 | +0.3958 |
-| Fresh-999: `expiry_tombstone_archive` (30) | 33.33% | 33.33% | +0.00 pp | 0.5250 | 0.3333 | -0.1917 |
+| Held-out: `double_entry_ledger_balance` (90) | 25.56% | 62.22% | +36.66 points | 0.5870 | 0.8796 | +0.2926 |
+| Held-out: `quota_sliding_bucket_trigger` (90) | 1.11% | 23.33% | +22.22 points | 0.1167 | 0.7977 | +0.6810 |
+| Held-out: `derived_rollup_materialized_sync` (90) | 12.22% | 11.11% | -1.11 points | 0.2768 | 0.7778 | +0.5010 |
+| Held-out: `hierarchical_dag_acyclic` (90) | 8.89% | 0.00% | -8.89 points | 0.3294 | 0.7250 | +0.3956 |
+| Held-out: `temporal_no_overlap` (90) | 7.78% | 6.67% | -1.11 points | 0.1653 | 0.3160 | +0.1507 |
+| Fresh-999: `inventory_reservation_conservation` (30) | 3.33% | 93.33% | +90.00 points | 0.1042 | 0.9833 | +0.8791 |
+| Fresh-999: `role_separation_of_duties` (30) | 20.00% | 40.00% | +20.00 points | 0.3042 | 0.7000 | +0.3958 |
+| Fresh-999: `expiry_tombstone_archive` (30) | 33.33% | 33.33% | +0.00 points | 0.5250 | 0.3333 | -0.1917 |
 
 ## How to reproduce
 
