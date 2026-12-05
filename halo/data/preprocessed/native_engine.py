@@ -504,7 +504,11 @@ def encode_text_column_native(
         )
         needs_norm = False
         for r in nfc_rows:
-            s = text_col[int(r)].as_py()
+            try:
+                s = text_col[int(r)].as_py()
+            except UnicodeDecodeError:  # not text at all: the reference path decides what happens to it
+                needs_norm = True
+                break
             if isinstance(s, str) and not unicodedata.is_normalized("NFC", s):
                 needs_norm = True
                 break

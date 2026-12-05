@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
 import platform
 import shutil
+import struct
 import time
+import types
 from pathlib import Path
 
 import pyarrow as pa
@@ -292,6 +295,30 @@ def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
     got = out.column("input_ids").to_pylist()
     want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
     assert got == want
+
+
+def test_malformed_utf8_in_a_flagged_row_defers_the_native_encode():
+    raw = b"plain words " * 20 + b"cafe\xcc\x81\xff\xfe broken"  # malformed UTF-8 beside an NFC-unsafe character
+    offsets = pa.py_buffer(struct.pack("<2i", 0, len(raw)))
+    column = pa.chunked_array([pa.Array.from_buffers(pa.string(), 1, [None, offsets, pa.py_buffer(raw)])])
+    flagged = (ctypes.c_int64 * 1)(0)
+    freed = []
+
+    class FakeLib:
+        def halo_bpe_encode_arrow_chunked(self, handle, descs, count, eos, add_eos, cap, workers, result):
+            result._obj.nfc_count = 1
+            result._obj.nfc_rows_ptr = ctypes.addressof(flagged)
+            return 0
+
+        def halo_free_buf(self, ptr):
+            freed.append(ptr)
+
+    tok = types.SimpleNamespace(_lib=FakeLib(), _native_handle=1, _mutated=False)
+    out = native_engine.encode_text_column_native(
+        column, tok, eos_id=None, add_eos=False, cap=None, emit_mask=False, workers=1
+    )
+    assert out is None
+    assert ctypes.addressof(flagged) in freed
 
 
 if __name__ == "__main__":
