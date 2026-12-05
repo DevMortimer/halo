@@ -9,9 +9,7 @@
 
 ## Summary of Changes
 
-This branch contains only the cohesive GPU SFT optimization modules that actively engage during `muse-glimmer-30b-sft-lora-1gpu`,
-rebased cleanly onto `db5cca3f2f529557a50dc9c76d116469dfbbdb32` with zero dead CPU-tokenization, sparse weight-sync, shared-prefix GRPO, or unrelated
-family code:
+Two stacked layers on `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. GPU: only the cohesive SFT optimization modules that actively engage during `muse-glimmer-30b-sft-lora-1gpu`, with zero dead sparse weight-sync, shared-prefix GRPO, or unrelated family code. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, plus threaded lazy safetensors reads:
 
 1. `halo/kernels/muse_flce.py`, `halo/model_loading/liger/cross_entropy.py`, & `halo/trainers/sft.py`: Chunked scaled softcapped FLCE avoiding `[N, 202048]` logit materialization during SFT.
 2. `halo/kernels/muse_kernels.py` & `halo/models/families/muse_glimmer.py`: Only the 4 active Muse Glimmer Triton kernels (`fused_sigmoid_mul`, `fused_silu_mul`, `fused_weightless_rms_norm`, `fused_muse_centered_rms_norm`) with zero dead Muse Spark code.
@@ -21,6 +19,8 @@ family code:
    whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` before the forward; a single process also catches an out-of-memory error and doubles `k`.
    On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
 6. **Optional FP8 linears (`halo/kernels/lowp/fp8_linear.py`):** `HALO_FP8_LINEAR=1` runs `nn.Linear` layers with both dimensions >= 2048 (not embeddings, `lm_head`, routers or gates) on `torch._scaled_mm` in the training forward. Off by default.
+7. **Hastega v8 CPU data preparation:** `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, and `halo/model_loading/tokenizer_backend.py` (toggles `HALO_FAST_TEXT_NATIVE` and `HALO_FAST_TEXT_GIGATOKEN`), with unit tests in `tests/cpu/data/test_native_prep_engine.py`.
+8. **Threaded lazy safetensors reads (`halo/model_loading/lazy_safetensors/materialization.py`):** `HALO_LAZY_LOAD_THREADS` (default 4, `1` reads one by one) reads the next tensors on worker threads and installs them in plan order, which shortens the launch of the 30B checkpoint.
 
 ## Differences from Base Approach & Limitations
 
@@ -36,13 +36,17 @@ Numerical and precision disclosures vs stock `db5cca3f2f52`:
   stock PyTorch/Liger behavior.
 - **Sub-batch rescue and FP8 linears:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps; `HALO_FP8_LINEAR` is off by default.
   The result block below is unrebased: it was measured before these layers and is replaced when a sweep of this branch is packaged.
+- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `muse-glimmer-30b-data-processing-cpu16`, gain 78.7557, 1,528.0 to 120,336.9 rows/s, 16 pinned CPUs), measured on the first native engine (head `1539a90a7743`) and not re-measured on v8. It stays in the tree when `benchmarks/result.json` records the GPU row.
+- **Hastega v8 output and parallel checkpoint reads:** the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors on worker threads and installs them in plan order.
+- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (352,600 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `4d51f760fa28889f12b070d2cf8c1d28c9a0fe6d8d44a7a1c3513502ad7e028b` and binary SHA-256 `40161ec718ae20decc2f17ad10ce4ddf592738f650e584781288f5747fe787f8` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O2 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
+- **Automatic `gigatoken` fallback (`HALO_FAST_TEXT_GIGATOKEN`, default on) and `int32` Arrow storage:** Text-mode preprocessing probes live token-ID parity against the HF tokenizer across multilingual/code/punctuation inputs and every special/added token, falling back automatically on any mismatch. Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>`.
 - **Checkpointing:** `gradient_checkpointing_plan: auto` already picks the lightest checkpointing policy (every layer, every 2nd, off) that a measured step predicts to fit; every policy replays the same forward, so losses and gradients are bitwise those of full checkpointing.
 
 ## Result
 
 Official complete `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu`: 12/12 points (9/10 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.426 (geometric mean of the speedups). Head-only fit rescues (base OOM, head fits): seq 32k, batch 1. Measured on Modal (`NVIDIA H200`), head `bd0b1877ede0cd4b2c8c61faedbd2b2a03447337`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt`.
+Files: `benchmarks/result.json`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `muse-glimmer-30b-data-processing-cpu16`, gain 78.7557).
 
 ```yaml
 result:
@@ -123,10 +127,13 @@ python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora
 
 One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run muse-glimmer-30b-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
+The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-processing-cpu16`.
+
 
 ## What it builds on
 
 - `https://github.com/whitecircle/halo`
+- `https://github.com/marcelroed/gigatoken`
 
 ## Platforms used
 
@@ -134,5 +141,6 @@ One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `pytho
 | Platform | What we used it for |
 |---|---|
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU) | Verified `ruff 0.9.10`, `tests/cpu/conventions/`, and family unit tests inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`. |
+| Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `muse-glimmer-30b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 78.7557). |
 | Hugging Face Jobs (`H200`) | Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`). |

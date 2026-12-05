@@ -1,0 +1,77 @@
+=== BRANCH=opt-meta-cpu-hastega HEAD=1539a90a774355b7bf6260da9e1829a39510c1c7 BASE=db5cca3f2f529557a50dc9c76d116469dfbbdb32 ROW=muse-glimmer-30b-data-processing-cpu16 ===
+g++: /usr/bin/g++
+cpu: AMD EPYC 7R13 Processor nproc=16
+[compare] scratch root /tmp/halo-ref (from --root)
+[compare] muse-glimmer-30b-data-processing-cpu16: 6 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.
+/usr/local/lib/python3.12/dist-packages/fla/utils/hardware.py:62: UserWarning: Triton is not supported on current platform, roll back to CPU.
+  _cpu_device_warning()
+{
+ "repo": "HuggingFaceFW/fineweb-edu",
+ "revision": "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9",
+ "file": "sample/10BT/000_00000.parquet",
+ "rows": 100000,
+ "columns": [
+  "id",
+  "text"
+ ],
+ "file_sha256": "6c28be092469c33d983d50786511908b4a77261e8dda3c677e8c2d04f1889bcf",
+ "text_sha256": "387c4828c71b4461d730216b73216f3bd748445a3dada02bd49e5a1d554933c5"
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/warm-up-head
+
+
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/warm-up-base
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/base-1
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/head-1
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/head-2
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/base-2
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample base in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/base-3
+[compare] muse-glimmer-30b-data-processing-cpu16 whole sample head in /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/sample/head-3
+muse-glimmer-30b-data-processing-cpu16: base db5cca3f2f52, head 1539a90a7743
+CPU only: 16 map workers on CPUs 0-15
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       1,528.0           120,336.9   78.756  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 78.756 (+7775.6%, 1 points outside noise)
+[compare] wrote /tmp/halo-ref/out/muse-glimmer-30b-data-processing-cpu16/result.json
+muse-glimmer-30b-data-processing-cpu16: base db5cca3f2f52, head 1539a90a7743
+CPU only: 16 map workers on CPUs 0-15
+point                          base rows/s         head rows/s  speedup  checks
+whole sample                       1,528.0           120,336.9   78.756  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok
+gain (geometric mean over 1 of 1 points): 78.756 (+7775.6%, 1 points outside noise)
+
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 3
+  baseline: 1528.0
+  value: 120336.9
+  conditions: 'reference row muse-glimmer-30b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16
+    map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 78.7557 (+7775.57%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 84.6/20.4, 26.0. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 64.6/64.2. The head''s warm-up launch in the clock over its measured median: whole sample 1.09. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.45/0.66 by process tree, 0.45/0.66
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 1528.0
+    value: 120336.9
+
+=== SYNCED ROW=muse-glimmer-30b-data-processing-cpu16 elapsed=481s compare_rc=0 report_rc=0 ===
+Hint: If the job is still running, use `hf jobs logs -f 6b113756219d723235d654da` to stream new logs until it completes.
