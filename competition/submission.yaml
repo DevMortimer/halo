@@ -4,8 +4,8 @@ partner_tracks:
 - white-circle
 - openrouter
 - modal
-title: 'HarmonyContract-Guard v2 on gpt-oss-20b: pure Halo SFT on 718 self-written, verified tool-call repairs (23.33% to 44.44%, +21.11 pp on 150 unseen held-out tasks x 3 seeds)'
-description: 'Post-trains unsloth/gpt-oss-20b-BF16 with stock Halo db5cca3f SFT (attention LoRA r=32, alpha=64, 80 steps, no GRPO and no fold) on 718 tool-call contract repairs from 18 train families that gpt-oss-20b wrote itself (context distillation), each row checked by a three-stage deterministic verifier. Paired vLLM 0.32.0 eval at reasoning effort low for both arms, 150 held-out tasks from 6 unseen families x 3 seeds = 450 episodes: strict pass 23.33% to 44.44% (+21.11 pp, McNemar p=5.49e-15), fresh-999 31.11% to 46.67% (+15.56 pp), matched GSM8K (200 items) 98.50% to 96.50% (-2.00 pp).'
+title: 'HarmonyContract-Guard v2 on gpt-oss-20b: pure Halo SFT on 718 self-written, verified tool-call repairs (23.33% to 44.44%, +21.11 points on 150 unseen held-out tasks x 3 seeds)'
+description: 'Post-trains unsloth/gpt-oss-20b-BF16 with stock Halo db5cca3f SFT (attention LoRA r=32, alpha=64, 80 steps, no GRPO and no fold) on 718 tool-call contract repairs from 18 train families that gpt-oss-20b wrote itself (context distillation), each row checked by a three-stage deterministic verifier. Paired vLLM 0.32.0 eval at reasoning effort low for both arms, 150 held-out tasks from 6 unseen families x 3 seeds = 450 episodes: strict pass 23.33% to 44.44% (+21.11 points, McNemar p=5.49e-15), fresh-999 31.11% to 46.67% (+15.56 points), matched GSM8K (200 items) 98.50% to 96.50% (-2.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: halo launch sft warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml
@@ -20,7 +20,7 @@ result:
   value: 0.4444
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 43, 44) x 150 held-out tasks = 450 episodes/arm (6 unseen tool-call families), temp=0.7, reasoning effort low for both arms, vLLM 0.32.0 on one H200 with the Harmony template and openai_gptoss reasoning parser. harmonycontract_pass_rate is the share of episodes whose final JSON passes strict schema, policy boundary and exact canonical equality with the programmatic gold. Mean reward 0.6423 to 0.8023 (+16.00 pp); fresh-seed 999 (90 ep/arm) 31.11% to 46.67% (+15.56 pp, p=0.0161); GSM8K (200 items, temp=0.0) 98.50% to 96.50% (-2.00 pp).
+  conditions: 3 seeds (42, 43, 44) x 150 held-out tasks = 450 episodes/arm (6 unseen tool-call families), temp=0.7, reasoning effort low for both arms, vLLM 0.32.0 on one H200 with the Harmony template and openai_gptoss reasoning parser. harmonycontract_pass_rate is the share of episodes whose final JSON passes strict schema, policy boundary and exact canonical equality with the programmatic gold. Mean reward 0.6423 to 0.8023 (+16.00 points); fresh-seed 999 (90 ep/arm) 31.11% to 46.67% (+15.56 points, p=0.0161); GSM8K (200 items, temp=0.0) 98.50% to 96.50% (-2.00 points).
   points: []
 optimization:
   category: ''
@@ -75,7 +75,7 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Round-5 recipe: one `halo launch sft` (warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml, r=32, lora_alpha=64, max_steps=80, lr 6e-05) on unsloth/gpt-oss-20b-BF16 over 718 [system, user, assistant] rows that gpt-oss-20b wrote on train-family tasks, whose analysis is in the thinking channel and whose content is only the repaired JSON plan. No GRPO stage, no adapter merge and no fold ran or ships, and the earlier SpecGuard rounds are not part of this submission. Eval: held-out canary of 45 episodes (adapter 20 against Base 14, +13.33 pp) before the remaining 405 held-out, 90 fresh-999 and 200 GSM8K episodes. Reasoning effort low is the one level of the SFT rows, the harvest, the Base headroom calibration and the eval, for Base and the adapter alike (a 32-task validation gate passed with the adapter at 19 of 32 against Base 7 of 32); the training template''s Reasoning line is pinned to it because gpt-oss-harmony.jinja renders medium when no effort is passed.'
+notes: 'Round-5 recipe: one `halo launch sft` (warden_v2_halo/recipes/gptoss_20b_harmonycontract_sft.yaml, r=32, lora_alpha=64, max_steps=80, lr 6e-05) on unsloth/gpt-oss-20b-BF16 over 718 [system, user, assistant] rows that gpt-oss-20b wrote on train-family tasks, whose analysis is in the thinking channel and whose content is only the repaired JSON plan. No GRPO stage, no adapter merge and no fold ran or ships, and the earlier SpecGuard rounds are not part of this submission. Eval: held-out canary of 45 episodes (adapter 20 against Base 14, +13.33 points) before the remaining 405 held-out, 90 fresh-999 and 200 GSM8K episodes. Reasoning effort low is the one level of the SFT rows, the harvest, the Base headroom calibration and the eval, for Base and the adapter alike (a 32-task validation gate passed with the adapter at 19 of 32 against Base 7 of 32); the training template''s Reasoning line is pinned to it because gpt-oss-harmony.jinja renders medium when no effort is passed.'
 limitations: 'Task-specific gain on multi-constraint tool-call contract repair measured on 6 unseen held-out families and 3 fresh-999 families, not a general reasoning gain; GSM8K retention is reported at the served template''s default effort for both arms. The policy-boundary stage is a deterministic in-repo check, not a White Circle call. One training run on one H200: seeds vary sampling, not training.'
 extra:
   model: unsloth/gpt-oss-20b-BF16

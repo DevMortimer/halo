@@ -24,24 +24,24 @@ Paired 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,4
 
 | Metric | Base `gpt-oss-20b` | Trained adapter | Delta vs Base |
 | --- | ---: | ---: | ---: |
-| **Held-out strict pass (450 ep)** | **23.33%** | **44.44%** | **+21.11 pp (McNemar p=5.49e-15)** |
-| **Held-out mean reward (450 ep)** | **0.6423** | **0.8023** | **+16.00 pp** |
-| **Fresh-seed 999 strict pass (90 ep)** | **31.11%** | **46.67%** | **+15.56 pp (McNemar p=0.0161)** |
-| **GSM8K retention (200 items)** | **98.50%** | **96.50%** | **-2.00 pp** |
+| **Held-out strict pass (450 ep)** | **23.33%** | **44.44%** | **+21.11 points (McNemar p=5.49e-15)** |
+| **Held-out mean reward (450 ep)** | **0.6423** | **0.8023** | **+16.00 points** |
+| **Fresh-seed 999 strict pass (90 ep)** | **31.11%** | **46.67%** | **+15.56 points (McNemar p=0.0161)** |
+| **GSM8K retention (200 items)** | **98.50%** | **96.50%** | **-2.00 points** |
 
 ### Per-Family Breakdown (All Unseen Families)
 
 | Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta |
 | --- | ---: | ---: | ---: |
-| Held-out: `grant_budget` (75) | 24.00% | 62.67% | +38.67 pp |
-| Held-out: `license_assign` (75) | 25.33% | 58.67% | +33.33 pp |
-| Held-out: `sensor_batch` (75) | 2.67% | 8.00% | +5.33 pp |
-| Held-out: `shipment_book` (75) | 33.33% | 72.00% | +38.67 pp |
-| Held-out: `stream_replay` (75) | 24.00% | 25.33% | +1.33 pp |
-| Held-out: `vault_snapshot` (75) | 30.67% | 40.00% | +9.33 pp |
-| Fresh-999: `clinic_schedule` (30) | 53.33% | 63.33% | +10.00 pp |
-| Fresh-999: `fleet_dispatch` (30) | 16.67% | 16.67% | +0.00 pp |
-| Fresh-999: `tariff_quote` (30) | 23.33% | 60.00% | +36.67 pp |
+| Held-out: `grant_budget` (75) | 24.00% | 62.67% | +38.67 points |
+| Held-out: `license_assign` (75) | 25.33% | 58.67% | +33.33 points |
+| Held-out: `sensor_batch` (75) | 2.67% | 8.00% | +5.33 points |
+| Held-out: `shipment_book` (75) | 33.33% | 72.00% | +38.67 points |
+| Held-out: `stream_replay` (75) | 24.00% | 25.33% | +1.33 points |
+| Held-out: `vault_snapshot` (75) | 30.67% | 40.00% | +9.33 points |
+| Fresh-999: `clinic_schedule` (30) | 53.33% | 63.33% | +10.00 points |
+| Fresh-999: `fleet_dispatch` (30) | 16.67% | 16.67% | +0.00 points |
+| Fresh-999: `tariff_quote` (30) | 23.33% | 60.00% | +36.67 points |
 
 ## How to reproduce
 
@@ -82,7 +82,7 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 ## Differences from Base Approach & Limitations
 
 - Reasoning effort low is the one level of the SFT rows, the harvest, the Base headroom calibration and the eval, for Base and the adapter alike (a 32-task validation gate passed with the adapter at 19 of 32 against Base 7 of 32); the training template's Reasoning line is pinned to it because gpt-oss-harmony.jinja renders medium when no effort is passed.
-- The held-out canary (45 episodes: adapter 20 against Base 14) ran first and the run would have stopped there had the adapter not led Base by 5 pp; the 45 episodes are part of the 450 reported.
+- The held-out canary (45 episodes: adapter 20 against Base 14) ran first and the run would have stopped there had the adapter not led Base by 5 points; the 45 episodes are part of the 450 reported.
 - GSM8K ran at the served template's default effort for both arms, so it is matched between them but not at the effort of the held-out arms.
 - No White Circle API call was made in this round. The policy-boundary stage is the deterministic in-repo verifier, and the earlier live receipts (`warden_v2_halo/wc_live_scoring_receipt.json`, `warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch.
 - Preserves `competition/trajectories/ft-gpt-oss.tar.gz`.
