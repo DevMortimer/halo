@@ -1,6 +1,7 @@
-# opt-mistral-gpu-pilot: Mistral-Small-4 GPU Training & Offline-GRPO Optimization
+# Submission: `opt-mistral-stacked` (`opt-mistral`)
 
-Team lead: @DevMortimer
+- Branch of the public fork that holds the final code: `opt-mistral-stacked`
+- Team lead: @DevMortimer
 
 ## Summary
 
