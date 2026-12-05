@@ -9,7 +9,7 @@
 
 ## Summary of Changes
 
-Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked linear cross-entropy that never materializes the full logits of the tanh-softcapped head, wired into the Liger fused loss and the chunked scoring path, plus the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default; optional FP8 linears on torch._scaled_mm. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.
+Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked linear cross-entropy that never materializes the full logits of the tanh-softcapped head, wired into the Liger fused loss and the chunked scoring path, plus the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.
 
 ### GPU layer
 
@@ -18,11 +18,10 @@ Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked 
 3. `halo/optimizers/adamw_bf16.py`: the multi-tensor AdamWBF16 launch also runs on Hopper (sm90) and workstation Blackwell (sm120), not only B200 and B300.
 4. `halo/env.py` & `agent-docs/reference/configuration-reference.md`: the `HALO_SOFTCAP_FLCE` toggle.
 
-### Sub-batch rescue and FP8 linears
+### Sub-batch rescue
 
 5. **Sub-batch OOM rescue (`halo/trainers/loop/sub_batching.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/distributed_trainer.py`):**
    In optimizer steps 0 to 2 a micro-batch that is predicted not to fit trains as `k` row slices whose losses, each over the step's `num_items_in_batch`, add up to the whole micro-batch's loss. Every rank agrees on `k` in one all-reduce before the forward; only a single process also catches an out-of-memory error and doubles `k`. On by default; `HALO_SUB_BATCH_RESCUE=0` trains every micro-batch whole.
-6. **Optional FP8 linears (`halo/kernels/lowp/fp8_linear.py`):** `HALO_FP8_LINEAR=1` retypes `nn.Linear` layers with both dimensions >= 2048 (not embeddings, `lm_head`, routers or gates) to run their training forward on `torch._scaled_mm`; the backward stays bf16. Off by default. On an L4 (SM89) it matched bf16 loss within 0.01% at step 1 but gave no step-time gain (0.996x), so it stays off.
 
 ### CPU layer, data preparation (Hastega v8)
 
