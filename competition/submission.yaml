@@ -3,7 +3,7 @@ track: opt-meta
 partner_tracks:
 - modal
 title: Chunked Scaled Softcapped FLCE, Fused Triton Glimmer Kernels, Fused LoRA, Sub-Batch OOM Rescue, Hastega v8 Native Data Prep and Threaded Checkpoint Reads for Muse-Glimmer-30B
-description: Surgical GPU SFT optimization branch for Meta Muse-Glimmer-30B on db5cca3f combining chunked scaled softcapped linear cross-entropy for the 202k vocabulary, fused Triton pre-transpose QK-norm, attention gate, centered RMSNorm, SwiGLU, and SAC-safe fused addmm PEFT LoRA, with an on-by-default sub-batch rescue for a micro-batch that will not fit and optional FP8 linears. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff and sharded Arrow output, plus HALO_LAZY_LOAD_THREADS threaded lazy safetensors reads.
+description: 'Surgical GPU SFT optimization branch for Meta Muse-Glimmer-30B on db5cca3f combining chunked scaled softcapped linear cross-entropy for the 202k vocabulary, fused Triton pre-transpose QK-norm, attention gate, centered RMSNorm, SwiGLU, and SAC-safe fused addmm PEFT LoRA, with an on-by-default sub-batch rescue for a micro-batch that will not fit and optional FP8 linears. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff and sharded Arrow output, plus HALO_LAZY_LOAD_THREADS threaded lazy safetensors reads.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora-1gpu --point 1024x1
