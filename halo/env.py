@@ -214,3 +214,9 @@ def fast_offline_grpo_enabled() -> bool:
 def gradient_checkpointing_plan_default_auto() -> bool:
     """Whether an unset ``gradient_checkpointing_plan`` plans (``auto``) when the run can take a plan, else it stays off."""
     return env_flag("HALO_GC_PLAN", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
