@@ -92,3 +92,6 @@ def test_fast_packed_per_token_logps_is_not_blocked_by_qwen3_class_tp_plan(monke
     out = trainer._fast_packed_per_token_logps(model, ids, mask, 4)
     assert out is not None and called == [4]
 
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

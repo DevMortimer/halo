@@ -362,3 +362,7 @@ def test_no_guard_under_a_pipeline_runner_a_dropout_or_the_env_switch(monkeypatc
     assert vg.dense_grpo_guard(_tiny_qwen(attention_dropout=0.1), *_run_args(), pipelined=False) is None
     monkeypatch.setenv("HALO_DYNAMIC_GRPO_GC", "0")
     assert vg.dense_grpo_guard(_tiny_qwen(), *_run_args(), pipelined=False) is None
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

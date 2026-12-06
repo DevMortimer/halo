@@ -94,3 +94,7 @@ def test_packed_row_attends_one_document_per_call_in_forward_and_recompute(model
     # runs twice: its forward, and the recompute backward reads the attention slot for again.
     lengths = [prompt + completion for prompt, completion in zip(PROMPTS, COMPLETIONS, strict=True)]
     assert calls == [(length, True, True) for length in lengths] * (2 * model.config.num_hidden_layers)
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

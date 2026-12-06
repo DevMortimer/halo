@@ -205,3 +205,7 @@ def test_shared_prompt_rows_route_every_token_to_the_same_experts(trainer, monke
     for layer in range(len(replicated)):
         for row in range(len(ROWS)):
             assert torch.equal(shared[layer][layout[row]], replicated[layer][flats[row]])
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

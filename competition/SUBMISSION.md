@@ -149,6 +149,11 @@ One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`
 - `https://github.com/whitecircle/halo`
 - `https://github.com/marcelroed/gigatoken`
 
+### Shared-Prompt Prefix KV Packing and Whole-Run E2E Consistency
+
+- Stacked `opt-grpo-prefix-kv` (`098c7907`): `HALO_GRPO_SHARED_PREFIX_KV` (on by default) and `keep_groups_together` pack each group's shared prompt once ahead of its completions on `sdpa` (including Qwen3 MoE per-document dispatch), verified in `tests/cpu/grpo/test_offline_shared_prompt_prefix.py` and `benchmarks/grpo_shared_prefix_gpu_receipt.json`.
+- Hardware/GPU consistency: the banked primary row is CPU tokenization (`qwen3-4b-tokenization-cpu16`), so `run.hardware` stays empty and `run.gpus` stays `1` per competition schema rules; 1-GPU sweeps (`qwen3-4b-offline-grpo-1gpu`, `qwen3-4b-sft-1gpu`) and AB/BA isolated-cache whole-run E2E benchmarks run on 1 GPU.
+
 ## Platforms used
 
 

@@ -63,3 +63,7 @@ def test_flce_chunk_lift_keeps_loss_and_grads():
     assert out["lifted"][0].item() == pytest.approx(out["stock"][0].item(), rel=1e-6)
     for a, b in zip(out["lifted"][1:], out["stock"][1:], strict=True):
         assert (a - b).norm() / b.norm() < 5e-3
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
