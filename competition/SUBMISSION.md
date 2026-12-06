@@ -82,3 +82,4 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 |---|---|
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `nemotron-3.5-lightning-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 42.6137). |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` (1/1 points, head `fc79e2e8bb91`). |
+| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |

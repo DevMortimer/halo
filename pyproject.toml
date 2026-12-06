@@ -27,7 +27,7 @@ dependencies = [
     "datasets>=5.0.1,<6.0.0",
     "ddgs>=9.10.0,<10.0.0",
     "faiss-cpu>=1.10.0,<2.0.0",
-    "flash-linear-attention>=0.6.0,<0.7.0",  # DeltaNet kernels for Qwen3.5 hybrid attention
+    "flash-linear-attention==0.6.0",  # DeltaNet kernels for Qwen3.5 hybrid attention
     "gradio>=6.15.1,<7.0.0",
     "gram-newton-schulz",
     "huggingface-hub>=1.0.0,<2.0.0",
