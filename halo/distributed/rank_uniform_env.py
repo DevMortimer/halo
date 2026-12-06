@@ -21,6 +21,7 @@ from halo.env import (
     active_token_flce_enabled,
     fs_probe_timeout,
     nccl_timeout,
+    selective_uncheckpoint_enabled,
     store_timeout,
     sub_batch_rescue_enabled,
     weight_sync_gather_ahead,
@@ -60,6 +61,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
         "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
     }
 
@@ -87,7 +89,8 @@ def agree_rank_uniform_env() -> None:
         "HALO_FP32_MATMUL_PRECISION whether a rank's fp32 matmuls round through TF32, "
         "HALO_WEIGHT_SYNC_GATHER_AHEAD the order in which the RL weight sync issues its expert gathers, "
         "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, "
-        "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, and the rest are wire "
+        "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
+        "HALO_SELECTIVE_UNCHECKPOINT whether ranks selectively uncheckpoint decoder layers, and the rest are wire "
         "parameters shared by both ends of the all-to-all.",
     )
     # Agreed by now, so a refused count raises on every rank before a save's first gather.
