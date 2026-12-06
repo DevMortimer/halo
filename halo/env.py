@@ -221,3 +221,9 @@ def active_token_flce_enabled() -> bool:
     """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
     ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
     return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
+
+
+def selective_uncheckpoint_enabled() -> bool:
+    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
+    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
