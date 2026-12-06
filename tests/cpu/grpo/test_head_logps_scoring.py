@@ -236,3 +236,7 @@ def test_cuda_fused_selective_log_softmax_head_logps_parity():
     ).item()
     assert cos > 0.9999
 
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
+

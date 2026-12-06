@@ -12,23 +12,21 @@ import triton
 import triton.language as tl
 from torch.autograd import Function
 
-from halo.env import env_flag, env_str, parse_flag
+from halo.env import (
+    moe_post_router_fusion_enabled as moe_post_router_fusion_enabled,
+)
+from halo.env import moe_triton_grouped_mm_mode
 
 _sm_count_cache: dict[int, int] = {}
 _auto_triton_gmm_cache: dict[int, bool] = {}
-
-
-def moe_post_router_fusion_enabled() -> bool:
-    """``HALO_MOE_POST_ROUTER_FUSION=0`` disables weighted-GLU commutation, bias fusion, and fast permute."""
-    return env_flag("HALO_MOE_POST_ROUTER_FUSION", True)
 
 
 def triton_grouped_mm_enabled(device: torch.device) -> bool:
     """Whether ``grouped_mm`` uses the sync-free Triton kernel on ``device`` (default ``auto``: SM < 90)."""
     if device.type != "cuda":
         return False
-    raw = (env_str("HALO_MOE_TRITON_GROUPED_MM") or "auto").strip().lower()
-    if raw == "auto":
+    mode = moe_triton_grouped_mm_mode()
+    if mode == "auto":
         idx = device.index if device.index is not None else torch.cuda.current_device()
         cached = _auto_triton_gmm_cache.get(idx)
         if cached is None:
@@ -36,8 +34,7 @@ def triton_grouped_mm_enabled(device: torch.device) -> bool:
             cached = (major * 10 + minor) < 90
             _auto_triton_gmm_cache[idx] = cached
         return cached
-    parsed = parse_flag(raw)
-    return bool(parsed) if parsed is not None else False
+    return mode == "on"
 
 
 def _device_sm_count(device: torch.device) -> int:

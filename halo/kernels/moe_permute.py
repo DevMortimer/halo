@@ -7,8 +7,8 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.env import moe_post_router_fusion_enabled
 from halo.kernels.histogram import sync_free_bincount
-from halo.kernels.triton_grouped_mm import moe_post_router_fusion_enabled
 
 _BLOCK_H = 1024
 # index_select reads an index of up to this many rows with a kernel of its own, and a longer one through gather's.
