@@ -28,6 +28,10 @@ from halo.trainers.construction.ctor_slots import get_ctor_arg, get_ctor_config,
 from halo.trainers.construction.trainer_rules import reject_cp_packed_collator, reject_multi_document_collator
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +137,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
     # False for a subclass whose own loss records none of the loss metrics below: their per-log flush would be a
     # world collective carrying nothing.
     RECORDS_LOSS_METRICS: ClassVar[bool] = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
 
     def __init__(self, *args, **kwargs):
         _replace_chunked_nll_loss_type(get_ctor_config(args, kwargs, _CTOR_POSITIONS))
@@ -152,6 +157,13 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         self._configure_distributed_modes()
         self._muse_sft_flce = self._maybe_install_muse_sft_flce()
 
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+        )
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
 
     def _maybe_install_muse_sft_flce(self) -> bool:
@@ -195,6 +207,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             loss, outputs = Trainer.compute_loss(self, model, inputs, return_outputs=True)
         else:
             self._add_trl_forward_inputs(inputs, prediction_loss_only)
+            if self._selective_uncheckpoint is not None and model.training:
+                self._selective_uncheckpoint.before_forward(model, inputs, self.state.global_step)
             tree_plan = inputs.get(TREE_ATTENTION_KEY)
             with expert_load_token_weights(None if tree_plan is None else tree_plan["leaf_count"]):
                 loss, outputs = Trainer.compute_loss(
