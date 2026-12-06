@@ -8,7 +8,6 @@ from __future__ import annotations
 import functools
 
 import torch
-import torch.nn.functional as F
 import triton
 import triton.language as tl
 
@@ -25,6 +24,10 @@ def _triton_dot_dtype(dtype: torch.dtype):
     if dtype == torch.float16:
         return tl.float16
     return tl.float32
+
+
+def _st_bchpn(t: torch.Tensor) -> tuple[int, int, int, int, int]:
+    return (t.stride(0), t.stride(2), t.stride(1), t.stride(3), t.stride(4))
 
 
 @functools.lru_cache(maxsize=64)
@@ -1490,13 +1493,8 @@ def _ssd_forward_triton(
         nheads,
         float(dt_limit[0]),
         float(dt_limit[1]),
-        dt_c.stride(0),
-        dt_c.stride(1),
-        dt_c.stride(2),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
+        *dt_c.stride(),
+        *dt_out.stride(),
         HAS_DT_BIAS=dt_bias is not None,
         DT_SOFTPLUS=dt_softplus,
         BLOCK_Q=block_q_cs,
@@ -1525,25 +1523,12 @@ def _ssd_forward_triton(
         ratio,
         n_p_tiles,
         n_n_tiles,
-        x_c.stride(0),
-        x_c.stride(1),
-        x_c.stride(2),
-        x_c.stride(3),
-        b_c.stride(0),
-        b_c.stride(1),
-        b_c.stride(2),
-        b_c.stride(3),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
+        *x_c.stride(),
+        *b_c.stride(),
+        *dt_out.stride(),
         seq_stride_b,
         seq_stride_l,
-        states.stride(0),
-        states.stride(2),
-        states.stride(1),
-        states.stride(3),
-        states.stride(4),
+        *_st_bchpn(states),
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
@@ -1573,10 +1558,7 @@ def _ssd_forward_triton(
         states.stride(2),
         states.stride(1),
         1,
-        dA_cs.stride(0),
-        dA_cs.stride(1),
-        dA_cs.stride(2),
-        dA_cs.stride(3),
+        *dA_cs.stride(),
         init_c.stride(0),
         init_c.stride(1),
         1,
@@ -1599,19 +1581,9 @@ def _ssd_forward_triton(
         chunk_size,
         dstate,
         n_m_tiles,
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        b_c.stride(0),
-        b_c.stride(1),
-        b_c.stride(2),
-        b_c.stride(3),
-        cb.stride(0),
-        cb.stride(1),
-        cb.stride(2),
-        cb.stride(3),
-        cb.stride(4),
+        *c_c.stride(),
+        *b_c.stride(),
+        *cb.stride(),
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
         BLOCK_N=block_n,
@@ -1638,34 +1610,14 @@ def _ssd_forward_triton(
         ratio,
         n_m_tiles,
         n_p_tiles,
-        x_c.stride(0),
-        x_c.stride(1),
-        x_c.stride(2),
-        x_c.stride(3),
-        cb.stride(0),
-        cb.stride(1),
-        cb.stride(2),
-        cb.stride(3),
-        cb.stride(4),
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
-        prev_states.stride(0),
-        prev_states.stride(2),
-        prev_states.stride(1),
-        prev_states.stride(3),
-        prev_states.stride(4),
+        *x_c.stride(),
+        *cb.stride(),
+        *c_c.stride(),
+        *dt_out.stride(),
+        *_st_bchpn(prev_states),
         seq_stride_b,
         seq_stride_l,
-        out.stride(0),
-        out.stride(1),
-        out.stride(2),
-        out.stride(3),
+        *out.stride(),
         HAS_D=D is not None,
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
@@ -1748,25 +1700,12 @@ def _ssd_backward_triton(
         ratio,
         n_p_tiles,
         n_n_tiles,
-        do_c.stride(0),
-        do_c.stride(1),
-        do_c.stride(2),
-        do_c.stride(3),
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        dA_cs.stride(0),
-        dA_cs.stride(1),
-        dA_cs.stride(2),
-        dA_cs.stride(3),
+        *do_c.stride(),
+        *c_c.stride(),
+        *dA_cs.stride(),
         seq_stride_b,
         seq_stride_l,
-        dstates.stride(0),
-        dstates.stride(2),
-        dstates.stride(1),
-        dstates.stride(3),
-        dstates.stride(4),
+        *_st_bchpn(dstates),
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
@@ -1808,10 +1747,7 @@ def _ssd_backward_triton(
         dstates.stride(2),
         dstates.stride(1),
         1,
-        dA_cs.stride(0),
-        dA_cs.stride(1),
-        dA_cs.stride(2),
-        dA_cs.stride(3),
+        *dA_cs.stride(),
         init_stride_b,
         init_stride_h,
         1,
@@ -1846,33 +1782,14 @@ def _ssd_backward_triton(
         dstate,
         ratio,
         n_m_tiles,
-        x_c.stride(0),
-        x_c.stride(1),
-        x_c.stride(2),
-        x_c.stride(3),
-        do_c.stride(0),
-        do_c.stride(1),
-        do_c.stride(2),
-        do_c.stride(3),
-        b_c.stride(0),
-        b_c.stride(1),
-        b_c.stride(2),
-        b_c.stride(3),
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
+        *x_c.stride(),
+        *do_c.stride(),
+        *b_c.stride(),
+        *c_c.stride(),
+        *dt_out.stride(),
         seq_stride_b,
         seq_stride_l,
-        cb.stride(0),
-        cb.stride(1),
-        cb.stride(2),
-        cb.stride(3),
-        cb.stride(4),
+        *cb.stride(),
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
@@ -1907,38 +1824,15 @@ def _ssd_backward_triton(
         ratio,
         n_m_tiles,
         n_p_tiles,
-        x_c.stride(0),
-        x_c.stride(1),
-        x_c.stride(2),
-        x_c.stride(3),
-        do_c.stride(0),
-        do_c.stride(1),
-        do_c.stride(2),
-        do_c.stride(3),
-        b_c.stride(0),
-        b_c.stride(1),
-        b_c.stride(2),
-        b_c.stride(3),
-        cb.stride(0),
-        cb.stride(1),
-        cb.stride(2),
-        cb.stride(3),
-        cb.stride(4),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
-        dnew_states.stride(0),
-        dnew_states.stride(2),
-        dnew_states.stride(1),
-        dnew_states.stride(3),
-        dnew_states.stride(4),
+        *x_c.stride(),
+        *do_c.stride(),
+        *b_c.stride(),
+        *cb.stride(),
+        *dt_out.stride(),
+        *_st_bchpn(dnew_states),
         seq_stride_b,
         seq_stride_l,
-        dx.stride(0),
-        dx.stride(1),
-        dx.stride(2),
-        dx.stride(3),
+        *dx.stride(),
         HAS_D=D is not None,
         HAS_SEQ_IDX=seq_c is not None,
         SINGLE_P_TILE=n_p_tiles == 1,
@@ -1969,38 +1863,15 @@ def _ssd_backward_triton(
         ratio,
         n_m_tiles,
         n_n_tiles,
-        do_c.stride(0),
-        do_c.stride(1),
-        do_c.stride(2),
-        do_c.stride(3),
-        b_c.stride(0),
-        b_c.stride(1),
-        b_c.stride(2),
-        b_c.stride(3),
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        dcb.stride(0),
-        dcb.stride(1),
-        dcb.stride(2),
-        dcb.stride(3),
-        dcb.stride(4),
-        dA_cs.stride(0),
-        dA_cs.stride(1),
-        dA_cs.stride(2),
-        dA_cs.stride(3),
-        prev_states.stride(0),
-        prev_states.stride(2),
-        prev_states.stride(1),
-        prev_states.stride(3),
-        prev_states.stride(4),
+        *do_c.stride(),
+        *b_c.stride(),
+        *c_c.stride(),
+        *dcb.stride(),
+        *dA_cs.stride(),
+        *_st_bchpn(prev_states),
         seq_stride_b,
         seq_stride_l,
-        dC.stride(0),
-        dC.stride(1),
-        dC.stride(2),
-        dC.stride(3),
+        *dC.stride(),
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
@@ -2027,34 +1898,14 @@ def _ssd_backward_triton(
         ratio,
         n_m_tiles,
         n_n_tiles,
-        x_c.stride(0),
-        x_c.stride(1),
-        x_c.stride(2),
-        x_c.stride(3),
-        c_c.stride(0),
-        c_c.stride(1),
-        c_c.stride(2),
-        c_c.stride(3),
-        dcb.stride(0),
-        dcb.stride(1),
-        dcb.stride(2),
-        dcb.stride(3),
-        dcb.stride(4),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
-        dnew_states.stride(0),
-        dnew_states.stride(2),
-        dnew_states.stride(1),
-        dnew_states.stride(3),
-        dnew_states.stride(4),
+        *x_c.stride(),
+        *c_c.stride(),
+        *dcb.stride(),
+        *dt_out.stride(),
+        *_st_bchpn(dnew_states),
         seq_stride_b,
         seq_stride_l,
-        dB.stride(0),
-        dB.stride(1),
-        dB.stride(2),
-        dB.stride(3),
+        *dB.stride(),
         HAS_SEQ_IDX=seq_c is not None,
         DOT_DTYPE=dot_dtype,
         BLOCK_Q=block_q,
@@ -2083,16 +1934,9 @@ def _ssd_backward_triton(
         chunk_size,
         float(dt_limit[0]),
         float(dt_limit[1]),
-        dt_out.stride(0),
-        dt_out.stride(1),
-        dt_out.stride(2),
-        dt_out.stride(3),
-        dt_raw_c.stride(0),
-        dt_raw_c.stride(1),
-        dt_raw_c.stride(2),
-        ddt_raw.stride(0),
-        ddt_raw.stride(1),
-        ddt_raw.stride(2),
+        *dt_out.stride(),
+        *dt_raw_c.stride(),
+        *ddt_raw.stride(),
         HAS_DT_BIAS=dt_bias is not None,
         DT_SOFTPLUS=dt_softplus,
         BLOCK_Q=block_q_cs,
@@ -2109,186 +1953,6 @@ def _ssd_backward_triton(
         None if D is None else dD_buf.to(D.dtype),
         None if dt_bias is None else ddt_bias_buf.to(dt_bias.dtype),
         None if not needs_init_grad else dinit.to(init_dtype or x.dtype),
-    )
-
-
-def _ssd_backward_chunked(
-    dout: torch.Tensor,
-    dfinal_state: torch.Tensor | None,
-    x: torch.Tensor,
-    dt_raw: torch.Tensor,
-    dt_out: torch.Tensor,
-    dA_cs: torch.Tensor,
-    prev_states: torch.Tensor,
-    A: torch.Tensor,
-    B: torch.Tensor,
-    C: torch.Tensor,
-    D: torch.Tensor | None,
-    dt_bias: torch.Tensor | None,
-    chunk_size: int,
-    dt_softplus: bool,
-    dt_limit: tuple[float, float],
-    seq_idx: torch.Tensor | None,
-    needs_init_grad: bool,
-    init_dtype: torch.dtype | None = None,
-):
-    """Exact PyTorch chunk-tiled backward fallback for CPU unit tests."""
-    batch, seqlen, nheads, headdim = x.shape
-    ngroups, dstate = B.shape[2], B.shape[3]
-    ratio = nheads // ngroups
-    nchunks = (seqlen + chunk_size - 1) // chunk_size
-    pad_size = nchunks * chunk_size - seqlen
-
-    def _pad_chunk(t: torch.Tensor) -> torch.Tensor:
-        if pad_size > 0:
-            t = F.pad(t, (0, 0) * (t.dim() - 2) + (0, pad_size))
-        return t.reshape(batch, nchunks, chunk_size, *t.shape[2:])
-
-    x_c = _pad_chunk(x.float())
-    dout_c = _pad_chunk(dout.float())
-    b_c = _pad_chunk(B.float())
-    c_c = _pad_chunk(C.float())
-    dt_c = dt_out.permute(0, 2, 3, 1)
-    dA_c = dA_cs.permute(0, 2, 1, 3)
-    seq_p = (
-        F.pad(seq_idx, (0, pad_size), value=-1).reshape(batch, nchunks, chunk_size) if seq_idx is not None else None
-    )
-
-    exp_dA = torch.exp(dA_c).permute(0, 1, 3, 2)
-    if seq_p is not None:
-        seq_start = seq_p[:, :, :1]
-        same_start = seq_p == seq_start
-        prev_end = F.pad(seq_p[:, :-1, -1:], (0, 0, 1, 0), value=-2)
-        carry_mask = torch.cat([torch.ones_like(same_start[:, :1, :1]), seq_start[:, 1:] == prev_end[:, 1:]], dim=1)
-        exp_dA_off = exp_dA * (same_start & carry_mask).unsqueeze(-1)
-    else:
-        carry_mask = None
-        exp_dA_off = exp_dA
-
-    dout_off_g = (dout_c * exp_dA_off.unsqueeze(-1)).reshape(batch, nchunks, chunk_size, ngroups, ratio, headdim)
-    dprev_local = torch.einsum("bcqgkp,bcqgn->bcgkpn", dout_off_g, c_c).reshape(
-        batch, nchunks, nheads, headdim, dstate
-    )
-
-    dnew_states = torch.empty_like(prev_states)
-    running = (
-        torch.zeros((batch, nheads, headdim, dstate), device=x.device, dtype=torch.float32)
-        if dfinal_state is None
-        else dfinal_state.float().clone()
-    )
-    for c_idx in range(nchunks - 1, -1, -1):
-        dnew_states[:, c_idx] = running
-        last_q = min(chunk_size, seqlen - c_idx * chunk_size) - 1
-        decay = torch.exp(dA_c[:, c_idx, :, last_q])
-        if seq_p is not None:
-            same = (seq_p[:, c_idx, 0] == seq_p[:, c_idx, last_q]) & carry_mask[:, c_idx, 0]
-            decay = decay * same.unsqueeze(-1)
-        running = dprev_local[:, c_idx] + running * decay[:, :, None, None]
-    dinit = running if needs_init_grad else None
-
-    dx_c = torch.empty_like(x_c)
-    ddt_out_c = torch.empty((batch, nchunks, chunk_size, nheads), device=x.device, dtype=torch.float32)
-    ddA_cs_c = torch.empty((batch, nchunks, nheads, chunk_size), device=x.device, dtype=torch.float32)
-    db_c = torch.empty((batch, nchunks, chunk_size, ngroups, dstate), device=x.device, dtype=torch.float32)
-    dc_c = torch.empty((batch, nchunks, chunk_size, ngroups, dstate), device=x.device, dtype=torch.float32)
-
-    q_idx = torch.arange(chunk_size, device=x.device)
-    causal = q_idx[:, None] >= q_idx[None, :]
-    d_param = D.float() if D is not None else None
-
-    for c_idx in range(nchunks):
-        last_q = min(chunk_size, seqlen - c_idx * chunk_size) - 1
-        xc, doc, bc, cc = x_c[:, c_idx], dout_c[:, c_idx], b_c[:, c_idx], c_c[:, c_idx]
-        dtc, dAc = dt_c[:, c_idx], dA_c[:, c_idx]
-        pst_g = prev_states[:, c_idx].float().reshape(batch, ngroups, ratio, headdim, dstate)
-        dnst_g = dnew_states[:, c_idx].float().reshape(batch, ngroups, ratio, headdim, dstate)
-
-        e_off = exp_dA_off[:, c_idx]
-        y_off_h = torch.einsum("bqgn,bgkpn->bqgkp", cc, pst_g).reshape(batch, chunk_size, nheads, headdim)
-        ddA_off = (doc * y_off_h).sum(dim=-1) * e_off
-        dc_off = torch.einsum(
-            "bqgkp,bgkpn->bqgn",
-            (doc * e_off.unsqueeze(-1)).reshape(batch, chunk_size, ngroups, ratio, headdim),
-            pst_g,
-        )
-
-        s_scale = torch.exp(torch.clamp(dAc[:, :, last_q : last_q + 1] - dAc, max=0.0)).permute(0, 2, 1)
-        if seq_p is not None:
-            s_scale = s_scale * (seq_p[:, c_idx] == seq_p[:, c_idx, last_q : last_q + 1]).unsqueeze(-1)
-        xdt_s = (xc * (dtc * s_scale).unsqueeze(-1)).reshape(batch, chunk_size, ngroups, ratio, headdim)
-        db_st = torch.einsum("bqgkp,bgkpn->bqgn", xdt_s, dnst_g)
-        dx_st_raw = torch.einsum("bqgn,bgkpn->bqgkp", bc, dnst_g).reshape(batch, chunk_size, nheads, headdim)
-        dx_st = dx_st_raw * (dtc * s_scale).unsqueeze(-1)
-        dx_st_dot_x = (dx_st_raw * xc).sum(dim=-1)
-        ddt_st = dx_st_dot_x * s_scale
-        ddA_st_term = dx_st_dot_x * (dtc * s_scale)
-
-        cb = torch.einsum("bqgn,bsgn->bqsg", cc, bc)
-        diff = torch.where(causal[None, None], dAc[:, :, :, None] - dAc[:, :, None, :], -1e9)
-        L = torch.where(causal[None, None], torch.exp(diff), 0.0).permute(0, 2, 3, 1)
-        if seq_p is not None:
-            L = L * (seq_p[:, c_idx, :, None] == seq_p[:, c_idx, None, :]).unsqueeze(-1)
-        cb_h = cb.repeat_interleave(ratio, dim=-1)
-        M = cb_h * L
-        xdt = xc * dtc.unsqueeze(-1)
-        dxdt_diag = torch.einsum("bqsh,bqhp->bshp", M, doc)
-        dx_diag = dxdt_diag * dtc.unsqueeze(-1)
-        ddt_diag = (dxdt_diag * xc).sum(dim=-1)
-
-        dM = torch.einsum("bqhp,bshp->bqsh", doc, xdt)
-        dCB = (dM * L).reshape(batch, chunk_size, chunk_size, ngroups, ratio).sum(dim=-1)
-        dc_diag = torch.einsum("bqsg,bsgn->bqgn", dCB, bc)
-        db_diag = torch.einsum("bqsg,bqgn->bsgn", dCB, cc)
-        dL = dM * cb_h * L
-        ddA_diag = dL.sum(dim=2) - dL.sum(dim=1)
-
-        ddA_q = (ddA_off + ddA_diag - ddA_st_term).permute(0, 2, 1)
-        ddA_q[:, :, last_q] = ddA_q[:, :, last_q] + ddA_st_term.sum(dim=1)
-        decay_vec = torch.exp(dAc[:, :, last_q])
-        if seq_p is not None:
-            same = (seq_p[:, c_idx, 0] == seq_p[:, c_idx, last_q]) & carry_mask[:, c_idx, 0]
-            decay_vec = decay_vec * same.unsqueeze(-1)
-        ddA_q[:, :, last_q] = (
-            ddA_q[:, :, last_q] + (dnew_states[:, c_idx] * prev_states[:, c_idx]).sum(dim=(-1, -2)) * decay_vec
-        )
-
-        dx_tot = dx_diag + dx_st
-        if d_param is not None:
-            dx_tot = dx_tot + doc * d_param[None, None, :, None]
-        dx_c[:, c_idx] = dx_tot
-        ddt_out_c[:, c_idx] = ddt_diag + ddt_st
-        ddA_cs_c[:, c_idx] = ddA_q
-        db_c[:, c_idx] = db_diag + db_st
-        dc_c[:, c_idx] = dc_diag + dc_off
-
-    ddA = torch.flip(torch.cumsum(torch.flip(ddA_cs_c, dims=[-1]), dim=-1), dims=[-1]).permute(0, 1, 3, 2)
-    ddt_eff = ddt_out_c + ddA * A.float()[None, None, None, :]
-    dA = (ddA * dt_c).sum(dim=(0, 1, 2))
-
-    dx = dx_c.reshape(batch, -1, nheads, headdim)[:, :seqlen]
-    dB = db_c.reshape(batch, -1, ngroups, dstate)[:, :seqlen]
-    dC = dc_c.reshape(batch, -1, ngroups, dstate)[:, :seqlen]
-    ddt_eff = ddt_eff.reshape(batch, -1, nheads)[:, :seqlen]
-
-    dt_pre = dt_raw.float()
-    if dt_bias is not None:
-        dt_pre = dt_pre + dt_bias.float()
-    dt_sp = F.softplus(dt_pre) if dt_softplus else dt_pre
-    in_bounds = (dt_sp >= dt_limit[0]) & (dt_sp <= dt_limit[1])
-    ddt_sp = ddt_eff * in_bounds
-    ddt_pre = ddt_sp * torch.sigmoid(dt_pre) if dt_softplus else ddt_sp
-    ddt_bias = ddt_pre.sum(dim=(0, 1)) if dt_bias is not None else None
-    dD = (dout.float() * x.float()).sum(dim=(0, 1, 3)) if D is not None else None
-
-    return (
-        dx.to(x.dtype),
-        ddt_pre.to(dt_raw.dtype),
-        dA.to(A.dtype),
-        dB.to(B.dtype),
-        dC.to(C.dtype),
-        None if dD is None else dD.to(D.dtype),
-        None if ddt_bias is None else ddt_bias.to(dt_bias.dtype),
-        None if dinit is None else dinit.to(init_dtype or x.dtype),
     )
 
 
@@ -2347,8 +2011,7 @@ class _Mamba2SSDFunction(torch.autograd.Function):
         seq_idx = seq_t if ctx.has_seq_idx else None
         if dout is None:
             dout = torch.zeros_like(x, dtype=torch.float32)
-        bwd_fn = _ssd_backward_triton if x.is_cuda else _ssd_backward_chunked
-        grads = bwd_fn(
+        grads = _ssd_backward_triton(
             dout,
             dfinal_state if ctx.return_final_states else None,
             x,

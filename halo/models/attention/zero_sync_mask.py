@@ -1,11 +1,7 @@
 """Zero-sync host batch metadata and attention/recurrent mask fast paths.
 
-Collators inspect 2D padding masks on the CPU before accelerate's async H2D transfer, attaching a
-non-tensor ``HostBatchMeta`` record that survives ``send_to_device`` without triggering CUDA syncs.
-On entry to a training step the trainer pops the metadata, tags the device masks with their
-CPU-known all-ones status, and short-circuits ``transformers.masking_utils``'s device-to-host
-``fast_all`` / ``torch.all`` checks (disable via ``HALO_ZERO_SYNC_STEP=0``).
-"""
+Attaches CPU-inspected ``HostBatchMeta`` before H2D transfer so trainers short-circuit
+``transformers.masking_utils`` device-to-host ``fast_all`` checks (``HALO_ZERO_SYNC_STEP=0`` disables)."""
 
 from __future__ import annotations
 
@@ -198,7 +194,9 @@ def install_zero_sync_mask_patches() -> None:
         mapping = getattr(masking_utils, "LAYER_PATTERN_TO_MASK_FUNCTION_MAPPING", None)
         if isinstance(mapping, dict) and mapping.get("linear_attention") is orig_recurrent:
             mapping["linear_attention"] = _zero_sync_create_recurrent_attention_mask
-        _rebind_imported_mask_fn("create_recurrent_attention_mask", orig_recurrent, _zero_sync_create_recurrent_attention_mask)
+        _rebind_imported_mask_fn(
+            "create_recurrent_attention_mask", orig_recurrent, _zero_sync_create_recurrent_attention_mask
+        )
     elif orig_recurrent is not None and getattr(orig_recurrent, _PATCHED_ATTR, False):
         # A model module may have been imported after the first install call; rebind if it cached the unwrapped fn.
         unwrapped = getattr(orig_recurrent, "__wrapped__", None)
