@@ -121,6 +121,7 @@ def _record_loss_metrics(
 class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
     SUPPORTS_CP = True
     SUPPORTS_HYBRID_CP = True
+    SUPPORTS_SUB_BATCHING = True
     # Canonical last-stage loss; the PP-incompatible knobs are rejected in _split_pipeline_stage.
     PP_REFUSAL = None
     SUPPORTS_LOWP_PRECISION = True
@@ -240,7 +241,9 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             return loss
         weighted = require_router_aux_loss_coef(base_transformers_model(model).config) * aux.to(loss.dtype)
         forward_added = weighted if self.label_smoother is None and self.compute_loss_func is None else 0.0
-        target = weighted / self.current_gradient_accumulation_steps if model.training else weighted
+        target = (
+            weighted * self._sub_batch_share / self.current_gradient_accumulation_steps if model.training else weighted
+        )
         # The factor Trainer.compute_loss multiplies a loss by on the num_items_in_batch path.
         if not self.args.average_tokens_across_devices:
             hf_loss_scale = 1
