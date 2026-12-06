@@ -21,7 +21,8 @@ from halo.distributed.parallelism_rules import (
     reject_custom_parallelism_under_accelerate,
 )
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
-from halo.env import zero_sync_step_enabled
+from halo.env import active_token_flce_enabled, zero_sync_step_enabled
+from halo.kernels.active_token_flce import active_token_context, consume_active_token_plan
 from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
@@ -397,7 +398,7 @@ class DistributedTrainerMixin(
         agree_rank_uniform_env()
         install_zero_sync_mask_patches()
         if (
-            zero_sync_step_enabled()
+            (zero_sync_step_enabled() or active_token_flce_enabled())
             and getattr(self, "data_collator", None) is not None
             and not isinstance(self.data_collator, HostMetaCollator)
         ):
@@ -640,22 +641,26 @@ class DistributedTrainerMixin(
 
     def _prepare_inputs(self, inputs):
         self._consume_host_batch_meta(inputs)
+        consume_active_token_plan(inputs)
         return super()._prepare_inputs(inputs)
 
     def training_step(self, model, inputs, num_items_in_batch=None):
         """Arm FSDP2's per-window toggles and complete its post-backward after the inherited step. COLLECTIVE once a
         step's last backward is done, which frees the DeepEP buffers its grows retired."""
         self._consume_host_batch_meta(inputs)
+        active_plan = consume_active_token_plan(inputs)
         self._accumulate_unmasked_output_tokens(self._extract_output_token_count(inputs))
         self._accumulate_attention_flops(inputs)
         if self._pp_runner is not None:
             # The schedule drives forward and backward, so the inherited step must not also run them.
-            loss = self._pp_training_step(inputs)
+            with active_token_context(active_plan):
+                loss = self._pp_training_step(inputs)
             free_retired_ep_buffers()
             return loss
         self._warn_once_on_thin_memory_margin()
         try:
-            loss = self._train_micro_batch(model, inputs, num_items_in_batch)
+            with active_token_context(active_plan):
+                loss = self._train_micro_batch(model, inputs, num_items_in_batch)
         except torch.OutOfMemoryError as e:
             # The peers die on launch failures in whatever kernel is on-stream (DeepEP combine, cuBLAS; Xid 43),
             # which read like a compute bug, so the rank that ran out of memory says so, whichever rank it is.

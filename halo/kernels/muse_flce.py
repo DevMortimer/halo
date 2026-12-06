@@ -14,6 +14,7 @@ import triton.language as tl
 from transformers.utils import ModelOutput
 
 from halo.env import muse_flce_enabled
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 _MUSE_FLCE_ENABLED = muse_flce_enabled()
@@ -421,11 +422,24 @@ def muse_causal_lm_loss(
     if shift_targets.numel() == 0:
         return (hidden_states.sum() * 0.0).float(), None
 
-    denom_tensor = _to_cuda_denom(shift_hidden, num_items_in_batch)
+    active_idx, _active_count, is_empty = resolve_active_token_slice(
+        shift_targets.numel(), shift_targets, ignore_index, device=shift_hidden.device
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(hidden_states, weight, bias)
+        acc = hidden_states.new_zeros((), dtype=torch.float32) if return_token_accuracy else None
+        return loss, acc
+    if active_idx is not None:
+        act_hidden = shift_hidden.index_select(0, active_idx)
+        act_targets = shift_targets.index_select(0, active_idx)
+    else:
+        act_hidden = shift_hidden.contiguous()
+        act_targets = shift_targets.contiguous()
+    denom_tensor = _to_cuda_denom(act_hidden, num_items_in_batch)
     loss, acc, _ = _MuseChunkedFLCE.apply(
-        shift_hidden.contiguous(),
+        act_hidden,
         weight,
-        shift_targets.contiguous(),
+        act_targets,
         bias,
         denom_tensor,
         ignore_index,
@@ -450,10 +464,23 @@ def muse_head_ce_sum(
     if frozen_head:
         weight, bias = weight.detach(), None if bias is None else bias.detach()
     fused_hidden = transform.scale_hidden(hidden)
+    orig_n = targets.numel()
+    active_idx, _active_count, is_empty = resolve_active_token_slice(
+        orig_n, targets, LABEL_IGNORE_INDEX, device=fused_hidden.device
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(fused_hidden, weight, bias)
+        return loss, torch.full((orig_n,), -1, dtype=torch.long, device=fused_hidden.device)
+    if active_idx is not None:
+        act_hidden = fused_hidden.index_select(0, active_idx)
+        act_targets = targets.index_select(0, active_idx)
+    else:
+        act_hidden = fused_hidden.contiguous()
+        act_targets = targets.contiguous()
     loss, _, pred = _MuseChunkedFLCE.apply(
-        fused_hidden.contiguous(),
+        act_hidden,
         weight,
-        targets.contiguous(),
+        act_targets,
         bias,
         None,
         LABEL_IGNORE_INDEX,
@@ -463,6 +490,10 @@ def muse_head_ce_sum(
         True,
         True,
     )
+    if active_idx is not None and pred is not None:
+        full_pred = torch.full((orig_n,), -1, dtype=pred.dtype, device=pred.device)
+        full_pred.index_copy_(0, active_idx, pred)
+        pred = full_pred
     return loss, pred
 
 
