@@ -44,11 +44,16 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
-from halo.env import fast_offline_grpo_enabled
+from halo.env import fast_offline_grpo_enabled, zero_sync_step_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.zero_sync_mask import (
+    HostBatchMeta,
+    compute_mask_all_ones,
+    propagate_joined_mask_flag,
+)
 from halo.models.introspection.context_window import is_bounded_length
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
@@ -83,6 +88,26 @@ from halo.trainers.metrics.world_metrics import WorldMetrics
 logger = logging.getLogger(__name__)
 
 
+def build_offline_grpo_host_batch_meta(batch: dict[str, Any]) -> HostBatchMeta | None:
+    """Compute mask all-ones flags and real completion widths on CPU before H2D transfer."""
+    flags = compute_mask_all_ones(batch)
+    comp_widths = None
+    comp_mask = batch.get("completion_attention_mask")
+    if (
+        torch.is_tensor(comp_mask)
+        and comp_mask.device.type == "cpu"
+        and comp_mask.dim() == 2
+        and comp_mask.size(1) > 0
+    ):
+        comp_widths = (
+            (comp_mask.size(0), comp_mask.size(1)),
+            completion_widths(comp_mask, comp_mask.size(1)),
+        )
+    if not flags and comp_widths is None:
+        return None
+    return HostBatchMeta(mask_all_ones=flags, completion_widths=comp_widths)
+
+
 class OfflineGRPOTrainer(
     LogprobScoringMixin,
     OfflineGRPOPipelineMixin,
@@ -95,6 +120,7 @@ class OfflineGRPOTrainer(
     adapters disabled; native expert LoRA uses an explicit frozen base model."""
 
     _tag_names = ["trl", "offline-grpo"]
+    _host_batch_meta_fn = staticmethod(build_offline_grpo_host_batch_meta)
 
     # Single-forward objective whose denominators come from batch metadata alone; the KL reference
     # is scored by the shared reference sweep before training.
@@ -338,21 +364,29 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _consume_host_batch_meta(self, inputs):
+        meta = super()._consume_host_batch_meta(inputs)
+        if meta is not None and zero_sync_step_enabled() and meta.completion_widths is not None:
+            self._prepared_completion_widths = meta.completion_widths
+        return meta
+
     def _prepare_inputs(self, inputs):
         # Compute real completion widths on CPU before H2D transfer so scoring avoids a CUDA stream sync.
-        self._prepared_completion_widths = None
-        if isinstance(inputs, dict):
-            comp_mask = inputs.get("completion_attention_mask")
-            if (
-                torch.is_tensor(comp_mask)
-                and comp_mask.device.type == "cpu"
-                and comp_mask.dim() == 2
-                and comp_mask.size(1) > 0
-            ):
-                self._prepared_completion_widths = (
-                    (comp_mask.size(0), comp_mask.size(1)),
-                    completion_widths(comp_mask, comp_mask.size(1)),
-                )
+        meta = self._consume_host_batch_meta(inputs)
+        if meta is None and getattr(self, "_prepared_completion_widths", None) is None:
+            self._prepared_completion_widths = None
+            if isinstance(inputs, dict):
+                comp_mask = inputs.get("completion_attention_mask")
+                if (
+                    torch.is_tensor(comp_mask)
+                    and comp_mask.device.type == "cpu"
+                    and comp_mask.dim() == 2
+                    and comp_mask.size(1) > 0
+                ):
+                    self._prepared_completion_widths = (
+                        (comp_mask.size(0), comp_mask.size(1)),
+                        completion_widths(comp_mask, comp_mask.size(1)),
+                    )
         return super()._prepare_inputs(inputs)
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
@@ -442,7 +476,10 @@ class OfflineGRPOTrainer(
         keeps."""
         completion_ids = batch["completion_input_ids"]
         input_ids = torch.cat([batch["prompt_input_ids"], completion_ids], dim=1)
-        attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
+        prompt_mask = batch["prompt_attention_mask"]
+        comp_mask = batch["completion_attention_mask"]
+        attention_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+        propagate_joined_mask_flag(attention_mask, prompt_mask, comp_mask)
         return input_ids, attention_mask, completion_ids.size(1)
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):

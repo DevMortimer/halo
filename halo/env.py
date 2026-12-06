@@ -225,3 +225,9 @@ def sub_batch_rescue_enabled() -> bool:
     """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
     ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
     return env_flag("HALO_SUB_BATCH_RESCUE", True)
+
+
+def zero_sync_step_enabled() -> bool:
+    """Whether zero-host-sync training-step fast paths (host-side mask/width precomputation and single-slice
+    sub-batch bypass) are enabled; ``HALO_ZERO_SYNC_STEP=0`` disables them."""
+    return env_flag("HALO_ZERO_SYNC_STEP", True)
