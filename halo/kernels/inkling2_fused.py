@@ -20,6 +20,7 @@ from halo.env import (
     inkling2_fused_message_gate_enabled,
     inkling2_fused_short_conv_enabled,
 )
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.fused_lora import install_fused_peft_lora as _unified_install_fused_peft_lora
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
@@ -937,7 +938,22 @@ def fused_chunked_softcapped_ce(
         else (head.bias[:vocab_size] if vocab_size is not None and head.bias.shape[0] > vocab_size else head.bias)
     )
 
-    valid_count = (shift_targets != ignore_index).sum().to(torch.float32)
+    active_idx, active_count, is_empty = resolve_active_token_slice(
+        shift_targets.numel(), shift_targets, ignore_index, device=shift_hidden.device
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(hidden_states, weight, bias)
+        acc = hidden_states.new_zeros((), dtype=torch.float32) if return_token_accuracy else None
+        return loss, acc
+    if active_idx is not None:
+        shift_hidden = shift_hidden.index_select(0, active_idx)
+        shift_targets = shift_targets.index_select(0, active_idx)
+
+    valid_count = (
+        hidden_states.new_full((), float(active_count), dtype=torch.float32)
+        if active_count is not None
+        else (shift_targets != ignore_index).sum().to(torch.float32)
+    )
     if num_items_in_batch is not None:
         denom = (
             num_items_in_batch.detach().to(device=hidden_states.device, dtype=torch.float32)

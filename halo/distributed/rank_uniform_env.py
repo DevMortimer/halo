@@ -17,7 +17,14 @@ from halo.distributed.expert_parallel.deepep.settings import (
     EP_CAPACITY_DEDUP,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
-from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, sub_batch_rescue_enabled, weight_sync_gather_ahead
+from halo.env import (
+    active_token_flce_enabled,
+    fs_probe_timeout,
+    nccl_timeout,
+    store_timeout,
+    sub_batch_rescue_enabled,
+    weight_sync_gather_ahead,
+)
 from halo.model_loading.dtype import resolved_float32_matmul_precision
 from halo.models.attention.sdpa_flex_sliding import flex_sliding_enabled
 from halo.models.attention.selection import FLASH_ATTENTION_DETERMINISTIC_ENV, flash_attention_deterministic
@@ -52,6 +59,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
     }
 

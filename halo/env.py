@@ -243,3 +243,9 @@ def sub_batch_rescue_enabled() -> bool:
     """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
     ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
     return env_flag("HALO_SUB_BATCH_RESCUE", True)
+
+
+def active_token_flce_enabled() -> bool:
+    """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
+    ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
+    return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
