@@ -14,6 +14,12 @@ import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
+from halo.kernels.active_token_flce import (
+    active_token_context,
+    attach_active_token_meta,
+    consume_active_token_plan,
+    current_active_token_plan,
+)
 from halo.trainers.loop import sub_batching
 from halo.trainers.loop.sub_batching import GROW_WINDOW_STEPS, SubBatchRescueMixin, split_rows
 from tests.common.gloo import run_gloo_ranks
@@ -262,6 +268,129 @@ def test_a_rank_that_cannot_split_keeps_every_rank_whole(tmp_path):
     rank0, rank1 = _run_two_ranks(tmp_path, 1)
     assert rank0["parts"] == rank1["parts"] == 1
     assert rank0["collectives"] == rank1["collectives"] == 1 + 1
+
+
+class _StubSelectiveGuard:
+    def __init__(self, *, can_revert: bool = True):
+        self.reverted_on_oom = False
+        self.revert_steps: list[int] = []
+        self._can_revert = can_revert
+
+    def can_revert_on_oom(self) -> bool:
+        return self._can_revert and not self.reverted_on_oom
+
+    def revert_to_full_checkpointing(self, model, *, step: int = 0) -> None:
+        self.reverted_on_oom = True
+        self.revert_steps.append(step)
+
+
+@pytest.mark.parametrize("global_step", [0, GROW_WINDOW_STEPS + 1], ids=["warmup", "late-spike"])
+def test_two_stage_oom_cascade_reverts_selective_gc_before_halving_sub_batch(global_step):
+    batch = _batch()
+    reference = _Trainer(_model())
+    reference_loss = _step(reference, batch)
+    # Call 1 OOMs under selective uncheckpointing -> Stage 1 reverts to full GC.
+    # Call 2 OOMs under full GC at k=1 -> Stage 2 halves to k=2.
+    # Call 4 OOMs on slice 1 at k=2 -> Stage 2 halves to k=4; calls 5..8 succeed.
+    rescued = _Trainer(_model(), oom_calls={1, 2, 4}, global_step=global_step)
+    guard = _StubSelectiveGuard(can_revert=True)
+    rescued._selective_uncheckpoint = guard
+    loss = _step(rescued, batch)
+    assert guard.reverted_on_oom is True
+    assert guard.revert_steps == [global_step]
+    assert rescued._sub_batch_parts == 4
+    assert rescued.calls == 8
+    assert loss.item() == pytest.approx(reference_loss.item(), rel=1e-5)
+    assert _grad_gap(rescued.model.weight, reference.model.weight) < 1e-5
+
+
+def test_proactive_sub_batch_reverts_selective_uncheckpoint_guard():
+    batch = _batch()
+    busy = _Trainer(_model(), live_used=BUSY_BYTES)
+    guard = _StubSelectiveGuard(can_revert=True)
+    busy._selective_uncheckpoint = guard
+    _step(busy, batch)
+    assert busy._sub_batch_parts == 4
+    assert guard.reverted_on_oom is True
+    assert guard.revert_steps == [0]
+
+
+def test_offline_grpo_batch_shape_enables_proactive_sub_batching():
+    batch = _batch()
+    grpo_batch = {
+        "x": batch["x"],
+        "labels": batch["labels"],
+        "prompt_input_ids": torch.zeros(ROWS, 4, dtype=torch.long),
+        "completion_input_ids": torch.zeros(ROWS, 2, dtype=torch.long),
+    }
+    whole = _Trainer(_model())
+    whole_loss = _step(whole, grpo_batch)
+    busy = _Trainer(_model(), live_used=BUSY_BYTES)
+    sliced_loss = _step(busy, grpo_batch)
+    assert busy._batch_shape(grpo_batch)[:2] == (ROWS, 6)
+    assert (busy._sub_batch_parts, busy.calls) == (4, 4)
+    assert sliced_loss.item() == pytest.approx(whole_loss.item(), rel=1e-5)
+    assert _grad_gap(busy.model.weight, whole.model.weight) < 1e-5
+
+
+def test_active_token_plan_row_slice_avoids_token_count_sync_and_preserves_counts():
+    batch = _batch(rows=4)
+    # Row 0 all ignored, row 1..3 mixed so slices have asymmetric and zero counts.
+    batch["labels"][0, :] = IGNORE
+    attach_active_token_meta(batch)
+    plan = consume_active_token_plan(batch)
+    assert plan is not None
+
+    seen_counts: list[int] = []
+
+    class _ZeroSyncPlanTrainer(_Trainer):
+        def _extract_output_token_count(self, inputs):
+            raise AssertionError("active-token plan row_offsets should avoid _extract_output_token_count")
+
+        def _train_rows(self, model, inputs, num_items_in_batch, window_end):
+            sub_plan = current_active_token_plan()
+            assert sub_plan is not None
+            seen_counts.append(sub_plan.n_active)
+            return super()._train_rows(model, inputs, num_items_in_batch, window_end)
+
+    trainer = _ZeroSyncPlanTrainer(_model())
+    trainer._sub_batch_parts = 4
+    with active_token_context(plan):
+        _step(trainer, batch)
+    assert seen_counts[0] == 0
+    assert sum(seen_counts) == plan.n_active
+    assert sum(trainer.shares) == pytest.approx(1.0)
+    assert trainer.shares[0] == 0.0
+
+
+def test_split_rows_preserves_all_ones_mask_tag():
+    batch = _batch(rows=4)
+    mask = torch.ones(4, WIDTH, dtype=torch.long)
+    mask._halo_mask_all_ones = True
+    batch["attention_mask"] = mask
+    chunks = split_rows(batch, 2)
+    assert all(getattr(c["attention_mask"], "_halo_mask_all_ones", False) is True for c in chunks)
+
+    padded = torch.ones(4, WIDTH, dtype=torch.long)
+    padded[0, -1] = 0
+    padded._halo_mask_all_ones = False
+    batch["attention_mask"] = padded
+    padded_chunks = split_rows(batch, 2)
+    assert all(getattr(c["attention_mask"], "_halo_mask_all_ones", False) is False for c in padded_chunks)
+
+
+def test_policy_gradient_trainer_skips_slice_token_count_sync():
+    class _GrpoLikeTrainer(_Trainer):
+        POLICY_GRADIENT_LOSS = True
+
+        def _extract_output_token_count(self, inputs):
+            raise AssertionError("policy-gradient trainer must not sync via _extract_output_token_count")
+
+    trainer = _GrpoLikeTrainer(_model())
+    trainer._sub_batch_parts = 4
+    loss = _step(trainer, _batch())
+    assert trainer.calls == 4
+    assert torch.isfinite(loss)
 
 
 if __name__ == "__main__":
