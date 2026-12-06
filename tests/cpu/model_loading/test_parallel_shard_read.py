@@ -72,3 +72,6 @@ def test_a_missing_key_fails_the_load_in_plan_order(tmp_path, monkeypatch):
 
     with pytest.raises(RuntimeError, match="w1_2"):
         SafetensorsWeightLoader(str(tmp_path), weight_map, device="cpu").load_into_model(_shell(plans), plans)
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

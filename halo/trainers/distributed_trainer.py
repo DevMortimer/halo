@@ -21,6 +21,7 @@ from halo.distributed.parallelism_rules import (
     reject_custom_parallelism_under_accelerate,
 )
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
+from halo.env import zero_sync_step_enabled
 from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
@@ -38,6 +39,12 @@ from halo.model_loading.parallel.peft_setup import (
     verify_adapters_trainable,
 )
 from halo.models.attention.sdpa_flex_sliding import reject_full_determinism_after_warmup
+from halo.models.attention.zero_sync_mask import (
+    HostMetaCollator,
+    build_default_host_batch_meta,
+    consume_host_batch_meta,
+    install_zero_sync_mask_patches,
+)
 from halo.models.families.qwen4_exp.forwards import verify_qwen4_exp_patched
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.introspection.config_access import (
@@ -388,6 +395,15 @@ class DistributedTrainerMixin(
         # Latched, so an entry script's own pre-load call makes this free; a trainer built without the script
         # scaffold needs it for the bucketed grad sweeps (TP replicated, QLoRA) over groups spanning OS nodes.
         agree_rank_uniform_env()
+        install_zero_sync_mask_patches()
+        if (
+            zero_sync_step_enabled()
+            and getattr(self, "data_collator", None) is not None
+            and not isinstance(self.data_collator, HostMetaCollator)
+        ):
+            meta_fn = getattr(self, "_host_batch_meta_fn", build_default_host_batch_meta)
+            if meta_fn is not None:
+                self.data_collator = HostMetaCollator(self.data_collator, meta_fn)
 
         # Before any wrapping: adapters sit outside the TP graph and would train rank-inconsistently.
         if config.is_tp_mode:
@@ -619,9 +635,17 @@ class DistributedTrainerMixin(
                 logs["num_unmasked_output_tokens_seen"] = total_output_tokens
         super().log(logs, start_time)
 
+    def _consume_host_batch_meta(self, inputs):
+        return consume_host_batch_meta(inputs)
+
+    def _prepare_inputs(self, inputs):
+        self._consume_host_batch_meta(inputs)
+        return super()._prepare_inputs(inputs)
+
     def training_step(self, model, inputs, num_items_in_batch=None):
         """Arm FSDP2's per-window toggles and complete its post-backward after the inherited step. COLLECTIVE once a
         step's last backward is done, which frees the DeepEP buffers its grows retired."""
+        self._consume_host_batch_meta(inputs)
         self._accumulate_unmasked_output_tokens(self._extract_output_token_count(inputs))
         self._accumulate_attention_flops(inputs)
         if self._pp_runner is not None:

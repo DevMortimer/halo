@@ -67,3 +67,6 @@ def test_forward_count_is_one_per_layer_plus_one_per_checkpointed_layer(every_n_
     model = _model()
     apply_checkpointing_policy(model, every_n_layers)
     assert _step(model)[2] == forwards
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

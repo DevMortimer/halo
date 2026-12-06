@@ -358,8 +358,11 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         term = self._armed_completion_term
         all_logps, all_entropies, term_values = [], [], []
         for start in range(0, input_ids.size(0), batch_size):
-            ids = input_ids[start : start + batch_size]
-            mask = attention_mask[start : start + batch_size]
+            if start == 0 and batch_size >= input_ids.size(0):
+                ids, mask = input_ids, attention_mask
+            else:
+                ids = input_ids[start : start + batch_size]
+                mask = attention_mask[start : start + batch_size]
             rows = slice(start, start + batch_size)
             completion_ids = ids[:, -logits_to_keep:]
             targets = self._scored_targets(completion_ids, rows)

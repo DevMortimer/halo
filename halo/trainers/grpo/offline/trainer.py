@@ -48,6 +48,7 @@ from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.zero_sync_mask import propagate_joined_mask_flag
 from halo.models.introspection.context_window import is_bounded_length
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
@@ -421,7 +422,10 @@ class OfflineGRPOTrainer(
         keeps."""
         completion_ids = batch["completion_input_ids"]
         input_ids = torch.cat([batch["prompt_input_ids"], completion_ids], dim=1)
-        attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
+        prompt_mask = batch["prompt_attention_mask"]
+        comp_mask = batch["completion_attention_mask"]
+        attention_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+        propagate_joined_mask_flag(attention_mask, prompt_mask, comp_mask)
         return input_ids, attention_mask, completion_ids.size(1)
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):

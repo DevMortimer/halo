@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 
 from halo.distributed.fsdp import reshard_fsdp2_modules
-from halo.env import sub_batch_rescue_enabled
+from halo.env import sub_batch_rescue_enabled, zero_sync_step_enabled
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
 from halo.runtime.ranks import get_global_rank, is_multi_rank_run
@@ -81,8 +81,17 @@ class SubBatchRescueMixin:
         return loss
 
     def _run_slices(self, model, inputs, num_items_in_batch):
+        zero_sync = zero_sync_step_enabled()
+        if zero_sync and self._sub_batch_parts <= 1:
+            return self._train_rows(model, dict(inputs), num_items_in_batch, self.accelerator.sync_gradients)
         chunks = split_rows(inputs, self._sub_batch_parts)
-        tokens = [float(self._extract_output_token_count(chunk)) for chunk in chunks]
+        if zero_sync and len(chunks) <= 1:
+            return self._train_rows(model, dict(chunks[0]), num_items_in_batch, self.accelerator.sync_gradients)
+        raw_counts = [self._extract_output_token_count(chunk) for chunk in chunks]
+        if zero_sync and raw_counts and all(torch.is_tensor(c) for c in raw_counts):
+            tokens = torch.stack([c.detach().to(torch.float32) for c in raw_counts]).tolist()
+        else:
+            tokens = [float(c) for c in raw_counts]
         total = sum(tokens)
         loss = None
         try:

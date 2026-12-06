@@ -183,3 +183,6 @@ def test_fused_head_sum_matches_ligers_with_a_frozen_head(no_chunk_knob, monkeyp
     assert out["chunked"][0].item() == pytest.approx(out["stock"][0].item(), rel=1e-5)
     assert torch.equal(out["chunked"][1], out["stock"][1])
     assert (out["chunked"][2] - out["stock"][2]).norm() / out["stock"][2].norm() < 5e-3
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
