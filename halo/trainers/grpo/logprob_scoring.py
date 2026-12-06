@@ -22,7 +22,8 @@ from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
-from halo.kernels.gpt_oss_flce import fused_selective_log_softmax, gpt_oss_flce_enabled
+from halo.env import gpt_oss_flce_enabled
+from halo.kernels.gpt_oss_flce import fused_selective_log_softmax
 from halo.kernels.logprobs import checkpointed_chunks, logit_chunk_rows
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation

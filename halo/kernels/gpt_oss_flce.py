@@ -10,6 +10,7 @@ import torch
 import torch.nn as nn
 
 from halo.env import gpt_oss_flce_enabled
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 logger = logging.getLogger(__name__)
@@ -283,10 +284,30 @@ def gpt_oss_fused_lm_loss(
     else:
         denom_tensor = shift_hidden.new_tensor(float(num_items_in_batch), dtype=torch.float32)
 
+    orig_n = shift_targets.numel()
+    out_shape = labels[..., 1:].shape if shift_labels is None else shift_labels.shape
+    active_idx, _active_count, is_empty = resolve_active_token_slice(
+        orig_n, shift_targets, ignore_index, device=shift_hidden.device
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(hidden_states, head.weight, head.bias)
+        acc = hidden_states.new_zeros((), dtype=torch.float32) if return_token_accuracy else None
+        pred = (
+            torch.full(out_shape, -1, dtype=torch.long, device=shift_hidden.device)
+            if return_predicted_tokens
+            else None
+        )
+        return loss, acc, pred
+    if active_idx is not None:
+        act_hidden = shift_hidden.index_select(0, active_idx)
+        act_targets = shift_targets.index_select(0, active_idx)
+    else:
+        act_hidden = shift_hidden.contiguous()
+        act_targets = shift_targets.contiguous()
     loss, token_accuracy, predicted_tokens = _ChunkedGptOssLinearCrossEntropy.apply(
-        shift_hidden.contiguous(),
+        act_hidden,
         head.weight,
-        shift_targets.contiguous(),
+        act_targets,
         head.bias,
         denom_tensor,
         ignore_index,
@@ -294,7 +315,10 @@ def gpt_oss_fused_lm_loss(
         return_predicted_tokens,
     )
     if predicted_tokens is not None:
-        out_shape = labels[..., 1:].shape if shift_labels is None else shift_labels.shape
+        if active_idx is not None:
+            full_pred = torch.full((orig_n,), -1, dtype=predicted_tokens.dtype, device=predicted_tokens.device)
+            full_pred.index_copy_(0, active_idx, predicted_tokens)
+            predicted_tokens = full_pred
         predicted_tokens = predicted_tokens.view(out_shape)
     return loss, token_accuracy, predicted_tokens
 
