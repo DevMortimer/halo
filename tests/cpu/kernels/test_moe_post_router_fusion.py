@@ -8,30 +8,30 @@ from unittest.mock import patch
 
 import pytest
 import torch
-import torch.nn.functional as F
-
-from halo.distributed.expert_parallel.config import EPConfig
-from halo.distributed.expert_parallel.families.gemma4 import EPGemma4MoELayer
-from halo.distributed.expert_parallel.families.gpt_oss import EPGptOssMoELayer
-from halo.distributed.expert_parallel.families.mistral4 import EPMistral4MoELayer
-from halo.kernels.fused_glu import GluCombine
-from halo.kernels.grouped_mm import grouped_mm
-from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEGatherPermute, MoEUnpermute, MoEWeightedUnpermute
-from halo.kernels.moe_route_sort import sort_routing_by_expert
-from halo.kernels.triton_grouped_mm import (
-    moe_post_router_fusion_enabled,
-    triton_dual_grouped_mm,
-    triton_grouped_mm,
-    triton_grouped_mm_add,
-    triton_grouped_mm_enabled,
-)
-from halo.models.moe.expert_lora_spec import ExpertLoraSpec
 from transformers.models.gemma4.configuration_gemma4 import Gemma4TextConfig
 from transformers.models.gemma4.modeling_gemma4 import Gemma4TextExperts
 from transformers.models.gpt_oss.configuration_gpt_oss import GptOssConfig
 from transformers.models.gpt_oss.modeling_gpt_oss import GptOssMLP
 from transformers.models.mistral4.configuration_mistral4 import Mistral4Config
 from transformers.models.mistral4.modeling_mistral4 import Mistral4MoE
+
+from halo.distributed.expert_parallel.config import EPConfig
+from halo.distributed.expert_parallel.families.gemma4 import EPGemma4MoELayer
+from halo.distributed.expert_parallel.families.gpt_oss import EPGptOssMoELayer
+from halo.distributed.expert_parallel.families.mistral4 import EPMistral4MoELayer
+from halo.distributed.rank_uniform_env import rank_uniform_settings
+from halo.env import moe_post_router_fusion_enabled, moe_triton_grouped_mm_mode
+from halo.kernels.fused_glu import GluCombine
+from halo.kernels.grouped_mm import grouped_mm
+from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEUnpermute
+from halo.kernels.moe_route_sort import sort_routing_by_expert
+from halo.kernels.triton_grouped_mm import (
+    triton_dual_grouped_mm,
+    triton_grouped_mm,
+    triton_grouped_mm_add,
+    triton_grouped_mm_enabled,
+)
+from halo.models.moe.expert_lora_spec import ExpertLoraSpec
 
 
 def test_env_toggles(monkeypatch):
@@ -46,11 +46,7 @@ def test_env_toggles(monkeypatch):
     monkeypatch.setenv("HALO_MOE_TRITON_GROUPED_MM", "1")
     assert triton_grouped_mm_enabled(torch.device("cuda", 0)) is True
 
-    from halo.distributed.rank_uniform_env import rank_uniform_settings
-    from halo.env import moe_post_router_fusion_enabled as env_moe_fusion
-    from halo.env import moe_triton_grouped_mm_mode
-
-    assert env_moe_fusion() is False
+    assert moe_post_router_fusion_enabled() is False
     assert moe_triton_grouped_mm_mode() == "on"
     settings = rank_uniform_settings()
     assert settings["HALO_MOE_POST_ROUTER_FUSION"] is False
