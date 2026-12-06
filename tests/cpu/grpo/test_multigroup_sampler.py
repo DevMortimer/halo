@@ -62,5 +62,17 @@ def test_no_shuffle_is_deterministic_and_seed_independent():
     assert list(a) == list(b) == a.indices_sequence
 
 
+@pytest.mark.parametrize("epoch", [0, 1])
+def test_keep_groups_shuffles_whole_groups(epoch):
+    gids = _group_ids()
+    sampler = MultiGroupSampler(gids, rank=0, world_size=2, shuffle=True, seed=42, keep_groups=True)
+    sampler.set_epoch(epoch)
+    order = list(sampler)
+
+    assert sorted(order) == sorted(sampler.indices_sequence)
+    assert [gids[i] for i in order[::5]] != sorted(gids[i] for i in order[::5])
+    assert all(len({gids[i] for i in order[start : start + 5]}) == 1 for start in range(0, len(order) - 4, 5))
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
