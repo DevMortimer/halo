@@ -5,6 +5,8 @@ import torch
 import torch.nn.functional as F
 from torch.autograd import Function
 
+from halo.kernels.triton_grouped_mm import triton_grouped_mm, triton_grouped_mm_enabled
+
 # torch's grouped GEMM reads every operand's trailing stride as a multiple of this; a rank or width below it is refused
 # with a stride error at the first matmul, not at construction.
 GROUPED_MM_STRIDE_ALIGNMENT_BYTES = 16
@@ -48,4 +50,12 @@ class _GroupedMMFunction(Function):
 
 
 def grouped_mm(mat_a, mat_b, *, offs=None):
+    if (
+        offs is not None
+        and mat_a.is_cuda
+        and mat_a.dtype in (torch.bfloat16, torch.float16)
+        and mat_b.dtype == mat_a.dtype
+        and triton_grouped_mm_enabled(mat_a.device)
+    ):
+        return triton_grouped_mm(mat_a, mat_b, offs=offs)
     return _GroupedMMFunction.apply(mat_a, mat_b, offs)
