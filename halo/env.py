@@ -229,3 +229,17 @@ def dynamic_gc_guard_enabled() -> bool:
     """Whether SFT runs a dynamic ``mem_get_info`` selective gradient-checkpointing guard when ``gradient_checkpointing``
     is off; ``HALO_DYNAMIC_GC_GUARD=0`` disables it."""
     return env_flag("HALO_DYNAMIC_GC_GUARD", True)
+
+
+def moe_post_router_fusion_enabled() -> bool:
+    """``HALO_MOE_POST_ROUTER_FUSION=0`` disables weighted-GLU commutation, bias fusion, and fast permute."""
+    return env_flag("HALO_MOE_POST_ROUTER_FUSION", True)
+
+
+def moe_triton_grouped_mm_mode() -> str:
+    """Resolved ``HALO_MOE_TRITON_GROUPED_MM`` setting: ``"auto"`` (SM < 90), ``"on"``, or ``"off"``."""
+    raw = (env_str("HALO_MOE_TRITON_GROUPED_MM") or "auto").strip().lower()
+    if raw == "auto":
+        return "auto"
+    parsed = parse_flag(raw)
+    return "on" if parsed else "off"

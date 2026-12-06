@@ -7,10 +7,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
+from halo.env import moe_post_router_fusion_enabled
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
 from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute
 from halo.kernels.triton_grouped_mm import (
-    moe_post_router_fusion_enabled,
     triton_dual_grouped_mm,
     triton_grouped_mm_enabled,
 )
