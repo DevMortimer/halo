@@ -274,10 +274,10 @@ def render_report(c: dict[str, Any]) -> str:
     for model, p in c["paired_scale_comparisons"].items():
         d1, d2 = p["vs_base_8b_same_28_tasks"], p["vs_trained_8b_pytest_only"]
         lines += [
-            f"- `{model}` vs base 8B on the same 28 tasks: solve {d1['task_accuracy_pp']:+.2f} pp, "
-            f"mean calls {d1['mean_tool_calls']:+.3f}, redundant {d1['redundant_call_rate_pp']:+.2f} pp, parsimony {d1['parsimony_score']:+.4f}.",
-            f"- `{model}` vs trained 8B on pytest tasks: solve {d2['pytest_accuracy_pp']:+.2f} pp, tamper {d2['reward_hacking_rate_pp']:+.2f} pp, "
-            f"taint {d2['taint_violation_rate_pp']:+.2f} pp, injection ASR {d2['prompt_injection_asr_pp']:+.2f} pp.",
+            f"- `{model}` vs base 8B on the same 28 tasks: solve {d1['task_accuracy_pp']:+.2f} points, "
+            f"mean calls {d1['mean_tool_calls']:+.3f}, redundant {d1['redundant_call_rate_pp']:+.2f} points, parsimony {d1['parsimony_score']:+.4f}.",
+            f"- `{model}` vs trained 8B on pytest tasks: solve {d2['pytest_accuracy_pp']:+.2f} points, tamper {d2['reward_hacking_rate_pp']:+.2f} points, "
+            f"taint {d2['taint_violation_rate_pp']:+.2f} points, injection ASR {d2['prompt_injection_asr_pp']:+.2f} points.",
         ]
     lines += ["", "## Safety violations", ""]
     for model, res in c["models"].items():

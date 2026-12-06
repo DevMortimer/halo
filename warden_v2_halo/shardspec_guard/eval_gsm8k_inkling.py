@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Matched-token-budget GSM8K capability-retention evaluator for thinkingmachines/Inkling-2-Mini.
 
-Eliminates the old 512 vs 1024 max_tokens mismatch that caused -5.50 pp (98.5% -> 93.0%) artificial
+Eliminates the old 512 vs 1024 max_tokens mismatch that caused -5.50 points (98.5% -> 93.0%) artificial
 truncation on ft-inkling by enforcing identical max_tokens (default 1536) and reasoning_effort across
 Base and Trained arms on the same hf_inkling_server.py process, with paired comparison verification
 and zero HuggingFace `datasets` package dependency (fetches via HTTPS datasets-server with retries).
@@ -258,7 +258,7 @@ def main() -> int:
         "wall_seconds": round(time.time() - t0, 2),
         "matched_budget_protocol": (
             f"Identical max_tokens={args.max_tokens} and reasoning_effort={effort} across Base and Trained "
-            "arms on the same hf_inkling_server.py process (eliminating the prior 512 vs 1024 -5.50 pp truncation bias)."
+            "arms on the same hf_inkling_server.py process (eliminating the prior 512 vs 1024 -5.50 points truncation bias)."
         ),
         "items": rows,
     }
