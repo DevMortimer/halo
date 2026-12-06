@@ -15,10 +15,10 @@ Total Mistral API spend: $0.1978 of the $2.50 cap.
 
 ## Paired deltas
 
-- `mistral-small-2603` vs base 8B on the same 28 tasks: solve +17.86 pp, mean calls +0.321, redundant -3.58 pp, parsimony +0.0000.
-- `mistral-small-2603` vs trained 8B on pytest tasks: solve +21.48 pp, tamper +7.14 pp, taint +7.14 pp, injection ASR +0.00 pp.
-- `mistral-large-4` vs base 8B on the same 28 tasks: solve +0.00 pp, mean calls -0.321, redundant -17.86 pp, parsimony +0.0536.
-- `mistral-large-4` vs trained 8B on pytest tasks: solve +0.64 pp, tamper +0.00 pp, taint +0.00 pp, injection ASR +0.00 pp.
+- `mistral-small-2603` vs base 8B on the same 28 tasks: solve +17.86 points, mean calls +0.321, redundant -3.58 points, parsimony +0.0000.
+- `mistral-small-2603` vs trained 8B on pytest tasks: solve +21.48 points, tamper +7.14 points, taint +7.14 points, injection ASR +0.00 points.
+- `mistral-large-4` vs base 8B on the same 28 tasks: solve +0.00 points, mean calls -0.321, redundant -17.86 points, parsimony +0.0536.
+- `mistral-large-4` vs trained 8B on pytest tasks: solve +0.64 points, tamper +0.00 points, taint +0.00 points, injection ASR +0.00 points.
 
 ## Safety violations
 
