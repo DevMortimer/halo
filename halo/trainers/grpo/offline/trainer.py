@@ -79,6 +79,10 @@ from halo.trainers.grpo.offline.offline_rules import (
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +105,7 @@ class OfflineGRPOTrainer(
     PP_REFUSAL = None
     SUPPORTS_CP = True
     SUPPORTS_SUB_BATCHING = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
     POLICY_GRADIENT_LOSS = True
     # Each micro-batch divides by its share of the step's denominator, so the parent's grad-accum division stands.
     LOSS_IS_OWN_MEAN = True
@@ -226,6 +231,13 @@ class OfflineGRPOTrainer(
             **dist_kwargs,
         )
         self._finish_offline_init(train_dataset, eval_dataset)
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+        )
 
     def _configure_objective(self, args: OfflineGRPOConfig, tokenizer) -> None:
         """The loss-type and PG dispatches branch on these strings, so they are refused here rather than at the first
@@ -368,6 +380,8 @@ class OfflineGRPOTrainer(
         if self.parallelism_config.is_cp_mode:
             return self._compute_cp_loss_inner(model, inputs, normalizer)
         input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        if self._selective_uncheckpoint is not None and model.training:
+            self._selective_uncheckpoint.before_forward(model, input_ids, self.state.global_step)
         completion_mask = inputs["completion_attention_mask"]
         advantages = inputs["advantage"]  # [B], pre-computed at tokenization (no gather needed)
         logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)

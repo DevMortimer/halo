@@ -28,6 +28,10 @@ from halo.trainers.construction.ctor_slots import get_ctor_arg, get_ctor_config,
 from halo.trainers.construction.trainer_rules import reject_cp_packed_collator, reject_multi_document_collator
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
 from halo.trainers.vram_gc_guard import DynamicVRAMGCGuard
 
 logger = logging.getLogger(__name__)
@@ -134,6 +138,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
     # False for a subclass whose own loss records none of the loss metrics below: their per-log flush would be a
     # world collective carrying nothing.
     RECORDS_LOSS_METRICS: ClassVar[bool] = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
     # A host built without ``__init__`` still reads it in the sub-batch memory estimate and the forward.
     _vram_gc_guard: DynamicVRAMGCGuard | None = None
 
@@ -156,6 +161,13 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         self._fused_wrapper_loss = self._maybe_install_fused_wrapper_loss()
         self._vram_gc_guard = self._maybe_install_vram_gc_guard()
 
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+        )
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
 
     def _maybe_install_vram_gc_guard(self) -> DynamicVRAMGCGuard | None:
@@ -219,6 +231,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
                         self._fused_wrapper_loss or (base_cfg is not None and fused_loss_applied(base_cfg))
                     ),
                 )
+            if self._selective_uncheckpoint is not None and model.training:
+                self._selective_uncheckpoint.before_forward(model, inputs, self.state.global_step)
             tree_plan = inputs.get(TREE_ATTENTION_KEY)
             with expert_load_token_weights(None if tree_plan is None else tree_plan["leaf_count"]):
                 loss, outputs = Trainer.compute_loss(
