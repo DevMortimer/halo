@@ -13,6 +13,7 @@ import torch.nn.functional as F
 import transformers.models.inkling2.modeling_inkling2 as inkling2_modeling
 import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop_modeling
 
+from halo.env import inkling2_router_replay_enabled
 from halo.kernels.fused_glu import resolve_softcapped_glu
 from halo.kernels.inkling2_fused import (
     _is_plain_linear_head,
@@ -29,7 +30,6 @@ from halo.kernels.inkling2_fused import (
 )
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
-from halo.env import inkling2_router_replay_enabled
 from halo.models.gradient_checkpointing import active_recompute_scope, patch_layer_forward
 from halo.models.head_transform import resolve_head_transform_spec
 from halo.models.introspection.param_roles import FP32_INTERLAYER_RESIDUAL_ATTR
@@ -372,22 +372,12 @@ def _layer_crossing_taps(convolution, hidden_states: torch.Tensor) -> tuple[tupl
 
 
 def _validated_convolution_positions(convolution, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    """Document positions for CUDA short convolutions without any device-to-host sync: both the fused Triton kernels
+    and the masked CUDA fallback handle broadcast ``[1, S]`` and per-row ``[B, S]`` ``position_ids`` directly."""
     positions = getattr(convolution, "document_positions", None)
     if positions is None or positions.dim() != 2:
         return None
-    if positions.shape[0] != 1:
-        if _has_restart(positions):
-            raise ValueError(
-                f"position_ids of shape {tuple(positions.shape)} restart inside a row: the short convolutions stop "
-                "their taps at document starts on one [1, N] row only; packed documents run as one [1, N] row."
-            )
-        return None
-    if hidden_states.shape[0] != 1:
-        if crossing_taps(positions, convolution.conv_kernel_size):
-            raise ValueError(
-                f"A batch of {hidden_states.shape[0]} rows shares one position_ids row that restarts; packed documents "
-                "run as one [1, N] row."
-            )
+    if positions.shape[0] not in (1, hidden_states.shape[0]):
         return None
     return positions
 
@@ -411,12 +401,62 @@ def _can_use_fused_short_conv(
         and 1 <= convolution.conv_kernel_size <= 8
     ):
         return False
-    if positions is not None and (not positions.is_cuda or positions.shape[-1] != hidden_states.shape[1]):
+    if positions is not None and (
+        not positions.is_cuda
+        or positions.shape[-1] != hidden_states.shape[1]
+        or positions.shape[0] not in (1, hidden_states.shape[0])
+    ):
         return False
     return not (
         conv_mask is not None
         and (not conv_mask.is_cuda or conv_mask.dim() != 2 or conv_mask.shape != hidden_states.shape[:2])
     )
+
+
+def _short_convolution_masked_fallback(
+    convolution, hidden_states: torch.Tensor, conv_mask: torch.Tensor | None, positions: torch.Tensor
+) -> torch.Tensor:
+    """Zero-sync masked short-convolution path: removes cross-document taps via boolean masks instead of ``nonzero``."""
+    input_dtype = hidden_states.dtype
+    residual = hidden_states.float()
+    context = inkling2_modeling.apply_mask_to_padding_states(residual, conv_mask).transpose(1, 2)
+    weight = convolution.conv1d.weight.squeeze(1)
+    out = inkling2_modeling.causal_conv1d_fn(context, weight, convolution.conv1d.bias)
+    seq_len = context.shape[-1]
+    # Output t sums weight[:, K - 1 - lag] * x[t - lag]; mask out terms where position < lag <= t without host sync.
+    for lag in range(1, min(convolution.conv_kernel_size, seq_len)):
+        cross = (positions[:, lag:] < lag).to(context.dtype).unsqueeze(1)
+        leaked = weight[:, convolution.conv_kernel_size - 1 - lag].view(1, -1, 1) * context[:, :, :-lag] * cross
+        out = out - F.pad(leaked.to(out.dtype), (lag, 0))
+    out = (out.transpose(1, 2) + residual) / math.sqrt(convolution.conv_kernel_size + 1)
+    return out.to(input_dtype)
+
+
+def _dynamic_short_convolution_masked_fallback(
+    convolution,
+    hidden_states: torch.Tensor,
+    dynamic_input: torch.Tensor,
+    conv_mask: torch.Tensor | None,
+    positions: torch.Tensor,
+) -> torch.Tensor:
+    """Zero-sync masked dynamic short-convolution path supporting both ``[1, S]`` and ``[B, S]`` ``position_ids``."""
+    kernel_size = convolution.conv_kernel_size
+    input_dtype = hidden_states.dtype
+    batch_size, seq_len, hidden_size = hidden_states.shape
+    dynamic_weights = convolution.weight_proj(dynamic_input).float()
+    dynamic_weights = dynamic_weights.view(batch_size, seq_len, convolution.num_heads, 1, kernel_size)
+    weights = convolution.static_weight.float().T.view(convolution.num_heads, -1, kernel_size) + dynamic_weights
+    # The tap at lag l reads the token l back, which is in this token's document only while l <= its position.
+    reach = positions[:, :, None] >= torch.arange(kernel_size, device=positions.device)
+    weights = weights * reach[:, :, None, None, :]
+
+    residual = hidden_states.float()
+    context = inkling2_modeling.apply_mask_to_padding_states(residual, conv_mask).transpose(1, 2)
+    context = F.pad(context, (kernel_size - 1, 0))
+    windows = context.unfold(-1, kernel_size, 1).flip(-1).transpose(1, 2)
+    windows = windows.reshape(batch_size, seq_len, convolution.num_heads, -1, kernel_size)
+    out = (windows * weights).sum(-1).reshape(batch_size, seq_len, hidden_size)
+    return ((out + residual) / math.sqrt(2 * kernel_size + 1)).to(input_dtype)
 
 
 def _short_convolution_forward(upstream):
@@ -447,6 +487,13 @@ def _short_convolution_forward(upstream):
                 return fused_short_convolution(
                     hidden_states, conv1d.weight.squeeze(1), conv1d.bias, positions, conv_mask
                 )
+            if (
+                positions is not None
+                and positions.is_cuda
+                and positions.shape[-1] == hidden_states.shape[1]
+                and kwargs.get("seq_idx") is None
+            ):
+                return _short_convolution_masked_fallback(self, hidden_states, conv_mask, positions)
         taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
@@ -498,6 +545,15 @@ def _dynamic_short_convolution_forward(upstream):
                 return fused_dynamic_short_convolution(
                     hidden_states, self.static_weight, dynamic_weights, positions, conv_mask
                 )
+            if (
+                positions is not None
+                and positions.is_cuda
+                and positions.shape[-1] == hidden_states.shape[1]
+                and kwargs.get("seq_idx") is None
+            ):
+                return _dynamic_short_convolution_masked_fallback(
+                    self, hidden_states, dynamic_input, conv_mask, positions
+                )
         taps = () if cache is not None else _layer_crossing_taps(self, hidden_states)
         if not taps:
             return upstream(
@@ -509,24 +565,9 @@ def _dynamic_short_convolution_forward(upstream):
                 cache_offset=cache_offset,
                 **kwargs,
             )
-        kernel_size = self.conv_kernel_size
-        input_dtype = hidden_states.dtype
-        batch_size, seq_len, hidden_size = hidden_states.shape
-        dynamic_weights = self.weight_proj(dynamic_input).float()
-        dynamic_weights = dynamic_weights.view(batch_size, seq_len, self.num_heads, 1, kernel_size)
-        weights = self.static_weight.float().T.view(self.num_heads, -1, kernel_size) + dynamic_weights
-        # The tap at lag l reads the token l back, which is in this token's document only while l <= its position.
-        positions = self.document_positions[0]
-        reach = positions[:, None] >= torch.arange(kernel_size, device=positions.device)
-        weights = weights * reach[None, :, None, None, :]
-
-        residual = hidden_states.float()
-        context = inkling2_modeling.apply_mask_to_padding_states(residual, conv_mask).transpose(1, 2)
-        context = F.pad(context, (kernel_size - 1, 0))
-        windows = context.unfold(-1, kernel_size, 1).flip(-1).transpose(1, 2)
-        windows = windows.reshape(batch_size, seq_len, self.num_heads, -1, kernel_size)
-        out = (windows * weights).sum(-1).reshape(batch_size, seq_len, hidden_size)
-        return ((out + residual) / math.sqrt(2 * kernel_size + 1)).to(input_dtype)
+        return _dynamic_short_convolution_masked_fallback(
+            self, hidden_states, dynamic_input, conv_mask, self.document_positions
+        )
 
     return forward
 
