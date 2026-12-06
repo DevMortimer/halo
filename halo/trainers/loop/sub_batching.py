@@ -14,6 +14,7 @@ import torch.nn as nn
 
 from halo.distributed.fsdp import reshard_fsdp2_modules
 from halo.env import sub_batch_rescue_enabled, zero_sync_step_enabled
+from halo.kernels.active_token_flce import active_token_context, current_active_token_plan
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
 from halo.runtime.ranks import get_global_rank, is_multi_rank_run
@@ -94,12 +95,22 @@ class SubBatchRescueMixin:
             tokens = [float(c) for c in raw_counts]
         total = sum(tokens)
         loss = None
+        parent_plan = current_active_token_plan()
+        row_cursor = 0
         try:
             for i, (chunk, count) in enumerate(zip(chunks, tokens, strict=True)):
                 # An all-masked micro-batch has no tokens to weigh by: its slices share it evenly.
                 self._sub_batch_share = count / total if total > 0.0 else 1.0 / len(chunks)
                 window_end = self.accelerator.sync_gradients and i == len(chunks) - 1
-                part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
+                chunk_rows = self._batch_rows(chunk)
+                sub_plan = (
+                    parent_plan.for_row_slice(row_cursor, row_cursor + chunk_rows)
+                    if parent_plan is not None and chunk_rows > 0
+                    else None
+                )
+                row_cursor += chunk_rows
+                with active_token_context(sub_plan):
+                    part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
                 loss = part if loss is None else loss + part
         finally:
             # Eval and later steps run whole and read the class default, not the last slice's fraction.

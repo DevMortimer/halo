@@ -215,3 +215,9 @@ def zero_sync_step_enabled() -> bool:
     """Whether zero-host-sync training-step fast paths (host-side mask/span precomputation, single-slice sub-batch
     bypass, packed SDPA mask skip, and sync-free Liger FLCE) are enabled; ``HALO_ZERO_SYNC_STEP=0`` disables them."""
     return env_flag("HALO_ZERO_SYNC_STEP", True)
+
+
+def active_token_flce_enabled() -> bool:
+    """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
+    ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
+    return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
