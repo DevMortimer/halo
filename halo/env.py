@@ -243,3 +243,9 @@ def moe_triton_grouped_mm_mode() -> str:
         return "auto"
     parsed = parse_flag(raw)
     return "on" if parsed else "off"
+
+
+def active_token_flce_enabled() -> bool:
+    """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
+    ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
+    return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)

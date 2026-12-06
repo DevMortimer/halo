@@ -18,6 +18,7 @@ from halo.distributed.expert_parallel.deepep.settings import (
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
 from halo.env import (
+    active_token_flce_enabled,
     fs_probe_timeout,
     moe_post_router_fusion_enabled,
     moe_triton_grouped_mm_mode,
@@ -60,6 +61,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
         "HALO_MOE_POST_ROUTER_FUSION": moe_post_router_fusion_enabled(),
         "HALO_MOE_TRITON_GROUPED_MM": moe_triton_grouped_mm_mode(),

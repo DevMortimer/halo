@@ -10,7 +10,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from liger_kernel.transformers import LigerCrossEntropyLoss
-from liger_kernel.transformers.functional import liger_fused_linear_cross_entropy
+from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
+from liger_kernel.transformers.model import loss_utils as liger_loss_utils
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
@@ -92,6 +93,64 @@ _LOSS_UTILS_NN = _AttributeOverride(
 def patch_loss_utils_cross_entropy() -> None:
     """Route ``transformers.loss.loss_utils``' cross-entropy through Liger. Idempotent."""
     loss_utils.nn = _LOSS_UTILS_NN
+
+
+_UNSCORED_SOFTCAP_KWARGS = ("use_token_scaling", "ce_weight", "label_smoothing", "lse_square_scale", "return_z_loss")
+
+
+def _softcap_aware_fused_linear_cross_entropy(
+    input: torch.Tensor,
+    weight: torch.Tensor,
+    target: torch.Tensor,
+    bias: torch.Tensor | None = None,
+    **kwargs,
+):
+    softcap = kwargs.get("softcap")
+    reduction = kwargs.get("reduction", "mean")
+    ignore_index = int(kwargs.get("ignore_index", LABEL_IGNORE_INDEX))
+    want_accuracy = bool(kwargs.get("return_token_accuracy", False))
+    want_tokens = bool(kwargs.get("return_predicted_tokens", False))
+    if (
+        softcap is not None
+        and gemma_softcap_flce_enabled()
+        and input.is_cuda
+        and not input.is_meta
+        and not target.is_meta
+        and reduction in ("sum", "mean")
+        and not any(kwargs.get(name) for name in _UNSCORED_SOFTCAP_KWARGS)
+    ):
+        loss, preds = register_fused_softcap_flce(
+            input,
+            weight,
+            target,
+            bias,
+            softcap=float(softcap),
+            ignore_index=ignore_index,
+            reduction=reduction,
+            return_predicted_tokens=want_accuracy or want_tokens,
+        )
+        if not (want_accuracy or want_tokens):
+            return loss
+        accuracy = None
+        if want_accuracy and preds is not None:
+            valid = target != ignore_index
+            accuracy = ((preds == target) & valid).sum().float() / valid.sum().clamp_min(1).float()
+        return CrossEntropyOutput(
+            loss=loss, z_loss=None, token_accuracy=accuracy, predicted_tokens=preds if want_tokens else None
+        )
+    return liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
+
+
+functools.update_wrapper(_softcap_aware_fused_linear_cross_entropy, liger_fused_linear_cross_entropy)
+
+_LIGER_LOSS_UTILS_F = _AttributeOverride(
+    liger_loss_utils.F, liger_fused_linear_cross_entropy=_softcap_aware_fused_linear_cross_entropy
+)
+
+
+def patch_upstream_fused_linear_cross_entropy() -> None:
+    """Route upstream Liger's softcapped ``LigerForCausalLMLoss`` through ``register_fused_softcap_flce``. Idempotent."""
+    liger_loss_utils.F = _LIGER_LOSS_UTILS_F
 
 
 def head_transform_of(model: nn.Module) -> HeadTransform:

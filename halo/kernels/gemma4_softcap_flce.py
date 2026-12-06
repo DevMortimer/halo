@@ -9,6 +9,7 @@ import torch
 import torch.nn.functional as F
 
 from halo.env import softcap_flce_enabled
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 # Target chunk logits buffer budget (~128 MiB at bf16, e.g. 256 rows x 262,144 vocab).
@@ -195,6 +196,8 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         reduction: str,
         denom: torch.Tensor | float | None,
         return_predicted_tokens: bool,
+        active_idx: torch.Tensor | None = None,
+        active_count: int | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         ce_kernel, _, _ = _get_triton_kernels()
         num_tokens, hidden_size = hidden.shape
@@ -212,19 +215,15 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         b_work = None if bias is None else (bias if bias.dtype == compute_dtype else bias.to(compute_dtype))
         t_work = target.contiguous()
 
-        # Skip -100 prompt and padding tokens before the [N, vocab] GEMM, Triton CE, and backward GEMMs.
-        valid_idx = torch.nonzero(t_work != ignore_index, as_tuple=False).squeeze(-1)
-        n_active = int(valid_idx.numel())
-        if n_active == 0:
-            loss = torch.zeros((), device=device, dtype=torch.float32)
-            pred_1d = torch.full((num_tokens,), -1, dtype=torch.int64, device=device) if return_predicted_tokens else None
-            if pred_1d is not None:
-                ctx.mark_non_differentiable(pred_1d)
-            grad_input = torch.zeros((num_tokens, hidden_size), dtype=hidden.dtype, device=device) if need_dx else None
-            grad_weight = torch.zeros_like(weight) if need_dw else None
-            grad_bias = torch.zeros_like(bias) if need_db else None
-            ctx.save_for_backward(grad_input, grad_weight, grad_bias)
-            return loss, pred_1d
+        # Zero-sync active-token compaction using CPU-precomputed indices when available.
+        if active_idx is not None:
+            valid_idx = active_idx
+            n_active = int(active_count) if active_count is not None else int(valid_idx.numel())
+            compacted = n_active < num_tokens
+        else:
+            valid_idx = None
+            n_active = num_tokens
+            compacted = False
 
         if denom is not None:
             d_t = (
@@ -235,13 +234,16 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
             inv_scale = torch.where(d_t > 0, d_t.reciprocal(), d_t.new_zeros(()))
             has_scale = True
         elif reduction == "mean":
-            inv_scale = torch.tensor(1.0 / n_active, device=device, dtype=torch.float32)
+            if active_count is not None:
+                inv_scale = hidden.new_full((), 1.0 / max(active_count, 1), dtype=torch.float32)
+            else:
+                vc = (t_work != ignore_index).sum(dtype=torch.float32)
+                inv_scale = torch.where(vc > 0, vc.reciprocal(), vc.new_zeros(()))
             has_scale = True
         else:
             inv_scale = torch.ones((), device=device, dtype=torch.float32)
             has_scale = False
 
-        compacted = n_active < num_tokens
         h_active = h_work.index_select(0, valid_idx) if compacted else h_work
         t_active = t_work.index_select(0, valid_idx) if compacted else t_work
 
@@ -253,7 +255,9 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         fuse_scale_in_ce = has_scale and compute_dtype != torch.float16
         ce_grad_scale = inv_scale if fuse_scale_in_ce else torch.ones((), device=device, dtype=torch.float32)
 
-        grad_input_active = torch.empty((n_active, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
+        grad_input_active = (
+            torch.empty((n_active, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
+        )
         use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
         use_fp32_addmm = (
             use_fp32_accum
@@ -386,6 +390,8 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
             None,
             None,
             None,
+            None,
+            None,
         )
 
 
@@ -416,22 +422,38 @@ def register_fused_softcap_flce(
         ce_reduction = "sum" if denom is not None else reduction
         loss = F.cross_entropy(logits_f32, flat_t, ignore_index=ignore_index, reduction=ce_reduction)
         if denom is not None:
-            d_f32 = denom.to(device=loss.device, dtype=torch.float32) if isinstance(denom, torch.Tensor) else float(denom)
+            d_f32 = (
+                denom.to(device=loss.device, dtype=torch.float32) if isinstance(denom, torch.Tensor) else float(denom)
+            )
             loss = loss / d_f32
         preds = None
         if return_predicted_tokens:
             preds = torch.where(flat_t == ignore_index, -1, logits_f32.argmax(dim=-1))
         return loss, preds
+    flat_t_c = flat_t.contiguous()
+    active_idx, active_count, is_empty = resolve_active_token_slice(
+        flat_t_c.numel(), flat_t_c, ignore_index, device=flat_h.device
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(flat_h, weight, bias)
+        preds = (
+            torch.full((flat_t_c.numel(),), -1, dtype=torch.int64, device=flat_h.device)
+            if return_predicted_tokens
+            else None
+        )
+        return loss, preds
     return _RegisterFusedSoftcapFLCE.apply(
         flat_h.contiguous(),
         weight.contiguous(),
-        flat_t.contiguous(),
+        flat_t_c,
         None if bias is None else bias.contiguous(),
         softcap,
         ignore_index,
         reduction,
         denom,
         return_predicted_tokens,
+        active_idx,
+        active_count,
     )
 
 
