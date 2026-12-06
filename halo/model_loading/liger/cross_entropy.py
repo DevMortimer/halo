@@ -11,6 +11,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import triton
+import triton.language as tl
+from liger_kernel.ops import fused_linear_cross_entropy as liger_flce_ops
 from liger_kernel.ops.cross_entropy import liger_cross_entropy_kernel
 from liger_kernel.transformers import LigerCrossEntropyLoss
 from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
@@ -19,7 +21,7 @@ from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unp
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
-from halo.env import env_flag
+from halo.env import env_flag, zero_sync_step_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
@@ -37,6 +39,51 @@ _SMALL_GPU_BYTES = 16 * 2**30
 _CE_MAX_BLOCK = 65536 // 2
 _UNSCORED_FLCE_KWARGS = ("use_token_scaling", "ce_weight", "label_smoothing", "lse_square_scale", "return_z_loss")
 _UNSCORED_BY_FALLBACK = (*_UNSCORED_FLCE_KWARGS, "final_logit_softcapping", "return_predicted_tokens")
+_LIGER_BWD_PATCHED_ATTR = "_halo_zero_sync_flce_bwd"
+
+
+@triton.jit
+def _scale_inplace_if_not_one_kernel(x_ptr, s_ptr, n_elements, BLOCK: tl.constexpr):
+    s = tl.load(s_ptr).to(tl.float32)
+    if s == 1.0:
+        return
+    pid = tl.program_id(0).to(tl.int64)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n_elements
+    x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    tl.store(x_ptr + offs, x * s, mask=mask)
+
+
+def _scale_inplace_if_not_one(tensor: torch.Tensor | None, grad_output: torch.Tensor) -> None:
+    if tensor is None or tensor.numel() == 0:
+        return
+    if tensor.is_cuda and grad_output.is_cuda and tensor.is_contiguous():
+        n = tensor.numel()
+        block = 1024
+        _scale_inplace_if_not_one_kernel[(triton.cdiv(n, block),)](
+            tensor, grad_output.reshape(-1), n, BLOCK=block
+        )
+    else:
+        tensor.mul_(grad_output)
+
+
+def install_zero_sync_liger_flce_backward() -> None:
+    """Replace Liger FLCE backward's 2-sync ``torch.equal(grad_output, torch.tensor(1.0, ...))`` check on CUDA."""
+    orig_bwd = getattr(liger_flce_ops, "fused_linear_cross_entropy_backward", None)
+    if orig_bwd is None or getattr(orig_bwd, _LIGER_BWD_PATCHED_ATTR, False):
+        return
+
+    @functools.wraps(orig_bwd)
+    def _zero_sync_flce_backward(grad_output, grad_input, grad_weight, grad_bias):
+        if zero_sync_step_enabled() and torch.is_tensor(grad_output) and grad_output.is_cuda and grad_output.numel() == 1:
+            _scale_inplace_if_not_one(grad_input, grad_output)
+            _scale_inplace_if_not_one(grad_weight, grad_output)
+            _scale_inplace_if_not_one(grad_bias, grad_output)
+            return grad_input, grad_weight, grad_bias
+        return orig_bwd(grad_output, grad_input, grad_weight, grad_bias)
+
+    setattr(_zero_sync_flce_backward, _LIGER_BWD_PATCHED_ATTR, True)
+    liger_flce_ops.fused_linear_cross_entropy_backward = _zero_sync_flce_backward
 
 
 @functools.lru_cache(maxsize=1)
@@ -95,7 +142,7 @@ class _ChunkedFusedLinearCrossEntropy(torch.autograd.Function):
         )
         loss_1d = torch.zeros(rows, dtype=torch.float32, device=hidden.device)
         predicted = torch.full((rows,), -1, dtype=torch.int64, device=hidden.device)
-        kept = int((targets != LABEL_IGNORE_INDEX).sum())
+        kept = 1 if (reduction == "sum" and zero_sync_step_enabled()) else int((targets != LABEL_IGNORE_INDEX).sum())
         for start in range(0, rows, chunk_rows):
             stop = min(start + chunk_rows, rows)
             chunk = hidden[start:stop]
@@ -147,6 +194,10 @@ class _ChunkedFusedLinearCrossEntropy(torch.autograd.Function):
     def backward(ctx, grad_loss, _grad_predicted):
         # Scaled where it stands: a copy of the weight-sized gradient would lift the step's peak memory.
         grad_hidden, grad_weight = ctx.saved_tensors
+        if zero_sync_step_enabled() and grad_loss.is_cuda and grad_loss.numel() == 1:
+            _scale_inplace_if_not_one(grad_hidden, grad_loss)
+            _scale_inplace_if_not_one(grad_weight, grad_loss)
+            return grad_hidden, grad_weight, None, None, None, None
         grad_weight = None if grad_weight is None else grad_weight.mul_(grad_loss)
         return grad_hidden.mul_(grad_loss), grad_weight, None, None, None, None
 
@@ -176,13 +227,27 @@ def _chunked_fused_linear_cross_entropy(input, weight, target, bias=None, **kwar
     if "chunk_mem_const" not in kwargs:
         reduction = kwargs.get("reduction", "mean")
         ignore_index = kwargs.get("ignore_index", LABEL_IGNORE_INDEX)
+        unscored = any(kwargs.get(name) for name in _UNSCORED_FLCE_KWARGS)
         chunk_rows = (
             0
-            if any(kwargs.get(name) for name in _UNSCORED_FLCE_KWARGS)
-            or reduction not in ("sum", "mean")
-            or ignore_index != LABEL_IGNORE_INDEX
+            if unscored or reduction not in ("sum", "mean") or ignore_index != LABEL_IGNORE_INDEX
             else _fallback_chunk_rows(input, weight, bias, kwargs.get("softcap"))
         )
+        if (
+            chunk_rows == 0
+            and zero_sync_step_enabled()
+            and reduction == "sum"
+            and not unscored
+            and ignore_index == LABEL_IGNORE_INDEX
+            and bias is None
+            and kwargs.get("softcap") is None
+            and input.is_cuda
+            and input.dtype == weight.dtype
+        ):
+            # Avoid upstream Liger FLCE's target_mask.sum().item() + backward torch.equal host syncs.
+            lifted = flce_chunk_kwargs(input.size(0), input.size(-1), weight.size(0))
+            chunk_mem_const = lifted.get("chunk_mem_const", 1)
+            chunk_rows = _flce_chunk_rows(input.size(0), input.size(-1), weight.size(0), chunk_mem_const)
         if chunk_rows:
             loss, predicted = _ChunkedFusedLinearCrossEntropy.apply(
                 input, weight, target, chunk_rows, kwargs.get("accum_dtype"), reduction
@@ -197,6 +262,7 @@ def _chunked_fused_linear_cross_entropy(input, weight, target, bias=None, **kwar
                 loss=loss, z_loss=None, token_accuracy=accuracy, predicted_tokens=predicted if want_tokens else None
             )
         kwargs.update(flce_chunk_kwargs(input.size(0), input.size(-1), weight.size(0)))
+    install_zero_sync_liger_flce_backward()
     return liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
 
 

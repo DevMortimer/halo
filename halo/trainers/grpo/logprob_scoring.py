@@ -21,7 +21,9 @@ from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.env import zero_sync_step_enabled
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
+from halo.models.attention.packed_sdpa import _BOUNDS_ATTR
 from halo.models.attention.selection import effective_attn_implementation
 from halo.models.forward_capture import capturing_forward_outputs
 from halo.models.introspection.modality import config_declares_multimodality
@@ -368,8 +370,11 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         term = self._armed_completion_term
         all_logps, all_entropies, term_values = [], [], []
         for start in range(0, input_ids.size(0), batch_size):
-            ids = input_ids[start : start + batch_size]
-            mask = attention_mask[start : start + batch_size]
+            if start == 0 and batch_size >= input_ids.size(0):
+                ids, mask = input_ids, attention_mask
+            else:
+                ids = input_ids[start : start + batch_size]
+                mask = attention_mask[start : start + batch_size]
             rows = slice(start, start + batch_size)
             completion_ids = ids[:, -logits_to_keep:]
             targets = self._scored_targets(completion_ids, rows)
@@ -422,9 +427,14 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         """Hidden states at the rows' scored positions, from one backbone call under one EP capacity scope."""
         bump_forward_generation()
         backbone = hidden_state_backbone(unwrapped_model)
+        attention_mask = None
+        if zero_sync_step_enabled() and getattr(rows.kwargs.get("cu_seq_lens_q"), _BOUNDS_ATTR, None) is not None:
+            layer_types = getattr(getattr(unwrapped_model, "config", None), "layer_types", None)
+            if layer_types:
+                attention_mask = dict.fromkeys(layer_types, None)
         hidden = backbone(
             input_ids=rows.input_ids,
-            attention_mask=None,
+            attention_mask=attention_mask,
             position_ids=rows.position_ids,
             use_cache=False,
             **rows.kwargs,

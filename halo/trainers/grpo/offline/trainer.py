@@ -44,13 +44,18 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
-from halo.env import env_flag
+from halo.env import env_flag, zero_sync_step_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit_chunk_rows, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
 from halo.models.attention.packed_sdpa import ensure_per_document_sdpa
 from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
+from halo.models.attention.zero_sync_mask import (
+    HostBatchMeta,
+    compute_mask_all_ones,
+    propagate_joined_mask_flag,
+)
 from halo.models.introspection.context_window import is_bounded_length
 from halo.models.segment_markers import packing_isolation_is_measured, segment_markers_for
 from halo.runtime.collectives import all_gather_cat
@@ -95,6 +100,49 @@ from halo.trainers.vram_gc_guard import DynamicVRAMGCGuard, dense_grpo_guard
 logger = logging.getLogger(__name__)
 
 
+def build_offline_grpo_host_batch_meta(batch: dict[str, Any]) -> HostBatchMeta | None:
+    """Compute mask all-ones flags, completion widths, row spans, and shared-prompt groups on CPU before H2D."""
+    flags = compute_mask_all_ones(batch)
+    comp_widths = None
+    row_spans = None
+    prompt_groups = None
+    comp_mask = batch.get("completion_attention_mask")
+    if (
+        torch.is_tensor(comp_mask)
+        and comp_mask.device.type == "cpu"
+        and comp_mask.dim() == 2
+        and comp_mask.size(1) > 0
+    ):
+        comp_widths = (
+            (comp_mask.size(0), comp_mask.size(1)),
+            completion_widths(comp_mask, comp_mask.size(1)),
+        )
+        prompt_mask = batch.get("prompt_attention_mask")
+        if (
+            torch.is_tensor(prompt_mask)
+            and prompt_mask.device.type == "cpu"
+            and prompt_mask.dim() == 2
+            and prompt_mask.size(0) == comp_mask.size(0)
+        ):
+            full_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+            table = row_spans_on_device(full_mask, comp_mask.size(1))
+            if not table[:, RowSpan.MALFORMED].any():
+                key = (full_mask.size(0), full_mask.size(1), comp_mask.size(1))
+                spans, n_comps = host_row_spans(table)
+                row_spans = (key, (spans, n_comps))
+                prompt_ids = batch.get("prompt_input_ids")
+                groups = shared_prompt_groups(prompt_ids, spans, n_comps) if torch.is_tensor(prompt_ids) else []
+                prompt_groups = (key, groups)
+    if not flags and comp_widths is None and row_spans is None:
+        return None
+    return HostBatchMeta(
+        mask_all_ones=flags,
+        completion_widths=comp_widths,
+        row_spans=row_spans,
+        prompt_groups=prompt_groups,
+    )
+
+
 class OfflineGRPOTrainer(
     LogprobScoringMixin,
     OfflineGRPOPipelineMixin,
@@ -107,6 +155,7 @@ class OfflineGRPOTrainer(
     adapters disabled; native expert LoRA uses an explicit frozen base model."""
 
     _tag_names = ["trl", "offline-grpo"]
+    _host_batch_meta_fn = staticmethod(build_offline_grpo_host_batch_meta)
 
     # Read by the sub-batch memory estimate and the forward, also on a host built without ``__init__``.
     _vram_gc_guard: DynamicVRAMGCGuard | None = None
@@ -356,8 +405,25 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _consume_host_batch_meta(self, inputs):
+        meta = super()._consume_host_batch_meta(inputs)
+        if meta is not None and zero_sync_step_enabled():
+            if meta.completion_widths is not None:
+                self._prepared_completion_widths = meta.completion_widths
+            if meta.row_spans is not None:
+                self._prepared_row_spans = meta.row_spans
+            if meta.prompt_groups is not None:
+                self._prepared_prompt_groups = meta.prompt_groups
+        return meta
+
     def _prepare_inputs(self, inputs):
-        self._prepare_row_tables(inputs)
+        meta = self._consume_host_batch_meta(inputs)
+        if (
+            meta is None
+            and getattr(self, "_prepared_completion_widths", None) is None
+            and getattr(self, "_prepared_row_spans", None) is None
+        ):
+            self._prepare_row_tables(inputs)
         return super()._prepare_inputs(inputs)
 
     def _prepare_row_tables(self, inputs):
@@ -488,7 +554,10 @@ class OfflineGRPOTrainer(
         keeps."""
         completion_ids = batch["completion_input_ids"]
         input_ids = torch.cat([batch["prompt_input_ids"], completion_ids], dim=1)
-        attention_mask = torch.cat([batch["prompt_attention_mask"], batch["completion_attention_mask"]], dim=1)
+        prompt_mask = batch["prompt_attention_mask"]
+        comp_mask = batch["completion_attention_mask"]
+        attention_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+        propagate_joined_mask_flag(attention_mask, prompt_mask, comp_mask)
         return input_ids, attention_mask, completion_ids.size(1)
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):

@@ -18,7 +18,9 @@ from torch.utils.data import DataLoader
 from transformers.trainer_utils import seed_worker
 
 from halo.distributed.context_parallel.sequence_chunks import LeftPaddingGuard
+from halo.env import zero_sync_step_enabled
 from halo.hardware import current_device
+from halo.models.attention.zero_sync_mask import HostMetaCollator, build_default_host_batch_meta
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.consensus import rank_consensus, rank_max
 from halo.runtime.ranks import get_global_world_size, has_process_group, is_global_main_process, is_multi_rank_run
@@ -284,8 +286,12 @@ class DataParallelLoaderMixin:
 
     def _loader_collate_fn(self, collator):
         """Under CP, :class:`LeftPaddingGuard` refuses a left-padded batch on the host before it moves to the
-        device."""
-        return LeftPaddingGuard(collator) if self.parallelism_config.is_cp_mode else collator
+        device. Wraps with :class:`HostMetaCollator` so CPU-side mask/span facts survive async H2D transfer."""
+        guarded = LeftPaddingGuard(collator) if self.parallelism_config.is_cp_mode else collator
+        if not zero_sync_step_enabled() or isinstance(guarded, HostMetaCollator):
+            return guarded
+        meta_fn = getattr(self, "_host_batch_meta_fn", build_default_host_batch_meta)
+        return HostMetaCollator(guarded, meta_fn) if meta_fn is not None else guarded
 
     def _train_loader_batch_size(self) -> int:
         """GRPO overrides this to draw a whole generation round."""
