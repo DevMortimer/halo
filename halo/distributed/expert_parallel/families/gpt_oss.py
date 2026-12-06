@@ -8,7 +8,12 @@ import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
-from halo.kernels.moe_permute import MoEExpertBiasGather
+from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute
+from halo.kernels.triton_grouped_mm import (
+    moe_post_router_fusion_enabled,
+    triton_dual_grouped_mm,
+    triton_grouped_mm_enabled,
+)
 from halo.models.moe.balancing import BALANCING_BIASES_ATTR
 from halo.models.moe.expert_layout import split_interleaved_gate_up
 from halo.models.moe.family_specs import GPT_OSS
@@ -135,6 +140,60 @@ class EPGptOssMoELayer(EPMoELayerBase):
 
     def _deinterleaved_gate_up_attrs(self) -> tuple[str, str]:
         return ("gate_proj_gmm", "up_proj_gmm") if hasattr(self, "gate_proj_gmm") else ("gate_proj", "up_proj")
+
+    def _supports_fused_bias_weighted_ffn(self) -> bool:
+        return moe_post_router_fusion_enabled() and fused_glu_enabled() and self._lowp is None
+
+    def _compute_experts_grouped_fused(
+        self,
+        sorted_tokens: torch.Tensor,
+        offs: torch.Tensor,
+        sorted_token_idx: torch.Tensor,
+        sorted_weights: torch.Tensor,
+        sorted_expert_ids: torch.Tensor,
+        inv_map: torch.Tensor,
+        output_dtype: torch.dtype,
+    ) -> torch.Tensor:
+        """Fuse gate/up biases and routing weights into GLU, and down bias into unpermute."""
+        gate_attr, up_attr = self._deinterleaved_gate_up_attrs()
+        gate_bias = getattr(self, f"{gate_attr}_bias", None)
+        up_bias = getattr(self, f"{up_attr}_bias", None)
+        down_bias = getattr(self, "down_proj_bias", None)
+        has_gu_lora = self._expert_adapters_enabled and (
+            gate_attr in self._expert_lora_attrs or up_attr in self._expert_lora_attrs
+        )
+
+        with torch.amp.autocast("cuda", dtype=output_dtype):
+            if (
+                not has_gu_lora
+                and output_dtype in (torch.bfloat16, torch.float16)
+                and triton_grouped_mm_enabled(sorted_tokens.device)
+            ):
+                gate_w = getattr(self, gate_attr).to(output_dtype)
+                up_w = getattr(self, up_attr).to(output_dtype)
+                gate_up = triton_dual_grouped_mm(sorted_tokens, gate_w, up_w, offs=offs)
+                gated = self._gptoss_glu.packed_bias_weighted(
+                    gate_up, gate_bias, up_bias, sorted_weights, sorted_expert_ids, offs
+                )
+            else:
+                gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
+                up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
+                gated = self._gptoss_glu.bias_weighted(
+                    gate, up, gate_bias, up_bias, sorted_weights, sorted_expert_ids, offs
+                )
+            down_out = self._expert_proj(gated.to(output_dtype), "down_proj", offs, output_dtype)
+
+        if down_bias is not None:
+            return MoEBiasWeightedUnpermute.apply(
+                down_out.to(output_dtype).contiguous(),
+                down_bias,
+                sorted_weights,
+                sorted_token_idx,
+                sorted_expert_ids,
+                inv_map,
+                offs,
+            )
+        return MoEUnpermute.apply(down_out.to(output_dtype).contiguous(), sorted_token_idx, inv_map)
 
     def _grouped_expert_ffn(
         self,
