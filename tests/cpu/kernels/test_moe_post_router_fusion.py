@@ -46,6 +46,21 @@ def test_env_toggles(monkeypatch):
     monkeypatch.setenv("HALO_MOE_TRITON_GROUPED_MM", "1")
     assert triton_grouped_mm_enabled(torch.device("cuda", 0)) is True
 
+    from halo.distributed.rank_uniform_env import rank_uniform_settings
+    from halo.env import moe_post_router_fusion_enabled as env_moe_fusion
+    from halo.env import moe_triton_grouped_mm_mode
+
+    assert env_moe_fusion() is False
+    assert moe_triton_grouped_mm_mode() == "on"
+    settings = rank_uniform_settings()
+    assert settings["HALO_MOE_POST_ROUTER_FUSION"] is False
+    assert settings["HALO_MOE_TRITON_GROUPED_MM"] == "on"
+    monkeypatch.delenv("HALO_MOE_POST_ROUTER_FUSION", raising=False)
+    monkeypatch.delenv("HALO_MOE_TRITON_GROUPED_MM", raising=False)
+    defaults = rank_uniform_settings()
+    assert defaults["HALO_MOE_POST_ROUTER_FUSION"] is True
+    assert defaults["HALO_MOE_TRITON_GROUPED_MM"] == "auto"
+
 
 @pytest.mark.parametrize("combine", [GluCombine.silu(), GluCombine.gelu_tanh(), GluCombine.gptoss(1.702, 7.0)])
 def test_weighted_glu_cpu_parity(combine: GluCombine):

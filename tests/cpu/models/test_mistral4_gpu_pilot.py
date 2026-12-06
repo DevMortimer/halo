@@ -371,3 +371,7 @@ def test_cuda_packed_mistral4_varlen_sdpa_parity():
     flat_ref = torch.cat([serial_grads[n].float().reshape(-1) for n in serial_grads])
     flat_got = torch.cat([p.grad.detach().float().reshape(-1) for n, p in model.named_parameters() if n in serial_grads])
     assert F.cosine_similarity(flat_ref.unsqueeze(0), flat_got.unsqueeze(0)).item() > 0.9999
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
