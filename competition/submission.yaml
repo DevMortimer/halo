@@ -1,6 +1,7 @@
 schema: 1
 track: opt-hf
-partner_tracks: []
+partner_tracks:
+- lovable
 title: 'Stacked GPU and CPU Offline GRPO Acceleration for Qwen3-4B: Shared-Prefix KV Packing, Multi-Tensor AdamWBF16, Hastega v8 Native Data Prep, and Sub-Batch OOM Rescue'
 description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2 launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for anything it cannot reproduce exactly.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -39,8 +40,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks (qwen3-4b-tokenization-cpu16, 99.2929x) and pytest verification. Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head c2e6e44f3b0e, benchmarks/gpu_grpo_result.json and artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json).
-  url: ''
+  used: 'Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks (qwen3-4b-tokenization-cpu16, 99.2929x) and pytest verification. Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head c2e6e44f3b0e, benchmarks/gpu_grpo_result.json and artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.'
+  url: https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6
   video: ''
 final_review: false
 trajectories:

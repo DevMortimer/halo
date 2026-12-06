@@ -161,6 +161,7 @@ One launch of the row on 16 pinned CPUs of an AMD EPYC 7R13 Processor, no GPU (`
 |---|---|
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran official 3-repeat `compare.py` benchmarks against `db5cca3f2f529557a50dc9c76d116469dfbbdb32` inside `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, plus `ruff 0.9.10`, `tests/cpu/conventions/`, `tests/cpu/benchmarks/`, `tests/cpu/model_loading/test_gigatoken_backend.py`, and downstream SFT `int32` collator verification. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` GPU sweep of `qwen3-4b-offline-grpo-1gpu` (`2/2` points, head `c2e6e44f3b0e`, `benchmarks/gpu_grpo_result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`). |
+| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 
 ## Official `compare.py report` Output
 
