@@ -55,10 +55,34 @@ class SubBatchRescueMixin:
     _sub_batch_share = 1.0  # the slice's fraction of the micro-batch's loss tokens, which weighs a router aux loss
     _window_micro_steps = 0
 
+    def _run_with_selective_gc_fallback(self, model, run_fn):
+        guard = getattr(self, "_selective_uncheckpoint", None)
+        if guard is None or self._window_micro_steps != 0 or is_multi_rank_run():
+            return run_fn()
+        hit_oom = False
+        try:
+            return run_fn()
+        except torch.OutOfMemoryError:
+            if not guard.can_revert_on_oom():
+                raise
+            hit_oom = True
+        if hit_oom:
+            # Outside the handler, which holds the failed forward's frames and activations.
+            model.zero_grad(set_to_none=True)
+            reshard_fsdp2_modules(model)
+            gc.collect()
+            torch.cuda.empty_cache()
+            guard.revert_to_full_checkpointing(model, step=self.state.global_step)
+        return run_fn()
+
     def _train_micro_batch(self, model, inputs, num_items_in_batch):
         """COLLECTIVE while ``k`` may still grow. The micro-batch's loss, summed over its slices."""
         if not (sub_batch_rescue_enabled() and self.SUPPORTS_SUB_BATCHING) or self.parallelism_config.is_cp_mode:
-            return self._train_rows(model, inputs, num_items_in_batch, self.accelerator.sync_gradients)
+            loss = self._run_with_selective_gc_fallback(
+                model, lambda: self._train_rows(model, inputs, num_items_in_batch, self.accelerator.sync_gradients)
+            )
+            self._window_micro_steps = 0 if self.accelerator.sync_gradients else self._window_micro_steps + 1
+            return loss
         growing = self.state.global_step < GROW_WINDOW_STEPS
         if growing:
             self._sub_batch_parts = self._agreed_parts(model, inputs, num_items_in_batch)
@@ -66,7 +90,9 @@ class SubBatchRescueMixin:
         retry = growing and self._window_micro_steps == 0 and not is_multi_rank_run()
         while True:
             try:
-                loss = self._run_slices(model, inputs, num_items_in_batch)
+                loss = self._run_with_selective_gc_fallback(
+                    model, lambda: self._run_slices(model, inputs, num_items_in_batch)
+                )
                 break
             except torch.OutOfMemoryError:
                 if not (retry and self._can_split_further(model, inputs, num_items_in_batch)):
