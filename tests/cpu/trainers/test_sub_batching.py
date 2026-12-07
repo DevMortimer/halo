@@ -28,10 +28,10 @@ ROWS, WIDTH, VOCAB = 8, 6, 16
 IGNORE = -100
 PG_TIMEOUT = datetime.timedelta(seconds=10)
 GIB = 1024**3
-# A slice of ``rows`` rows is predicted to peak at ``live + head (0.125 GiB) + rows * ROW_BYTES`` on a 1 GiB device whose
-# budget is 0.92 GiB: the whole batch of 8 fits an empty device, and a device holding 0.6 GiB fits only 2 rows.
-ROW_BYTES = int(0.09 * GIB)
-BUSY_BYTES = int(0.6 * GIB)
+# A slice of ``rows`` rows is predicted to peak at ``live + head (0.25 GiB) + rows * ROW_BYTES`` on a 1 GiB device whose
+# budget is 0.92 GiB: the whole batch of 8 fits an empty device, and a device holding 0.49 GiB fits only 2 rows.
+ROW_BYTES = int(0.08 * GIB)
+BUSY_BYTES = int(0.49 * GIB)
 
 
 def _estimate_row_bytes(model, rows, seq, *, ep_size=1):
