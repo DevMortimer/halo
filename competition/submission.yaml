@@ -39,7 +39,7 @@ finetune:
   - 'openrouter: google/gemma-4-26b-a4b-it'
   - 'nebius: google/gemma-3-27b-it'
   - 'modal: stage1_sft_lora on-policy rollouts (vllm 0.32.0)'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --adapter-revision 19cefb18c118141a1f8c1357c085669767294e69 --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -81,3 +81,5 @@ extra:
   model: google/gemma-4-26B-A4B-it
   method: Halo SFT + Round-2 On-Policy Hard-Mined Offline GRPO (DAPO) + exact r=128 fold on language-tower attention
   hardware_cost_usd: 3.77 USD (1x Modal H200 Functions across Round-1 and Round-2)
+  adapter_revision: 19cefb18c118141a1f8c1357c085669767294e69
+  adapter_sha256: bd182cb8274c70015b404ff80b627182820c0ca7baa64eb817f429ae453292d1
