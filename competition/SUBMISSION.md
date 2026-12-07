@@ -43,6 +43,15 @@ Paired tests. Episode-level exact McNemar: held-out 204 against 0 discordant (p 
 
 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM compact reasoning. Receipts: `warden_v2_halo/results/ft-hf-template-guard/`.
 
+## Round-4 Union SFT + Strict-Contract GRPO Breakthrough (`r4_union_sc_grpo`, 48.44%)
+
+- Published private HF adapter: `DevMortimer/warden-omen-v2-qwen3-4b` at revision `162bed22d96ead98133b7a0523549b20cda7540c` (SHA-256 `85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1`, `132,188,392` bytes, LoRA `r=32`, `lora_alpha=64`).
+- Selection: blind validation lock (`val_selection.json`, equal-weight structural mix `0.3792` pass / `0.7691` reward vs `0.0083` / `0.4040` base).
+- Held-out 3-seed strict pass (`450` episodes): `0.22%` (`1/450`) to **`48.44%` (`218/450`)**, delta `+48.22` percentage points over base (`+2.66` percentage points over the earlier `45.78%` SFT floor), worst seed `48.00%` (`72/150`), held-out mean reward `0.6310` to `0.8676`, exact McNemar `p = 9.50e-66`.
+- Per-family held-out strict pass: `falcon_bracket_parallel_tools` `52.22%` (`47/90`), `granite_role_json` `100.00%` (`90/90`), `harmony_channel_tools` `0.00%` (`0/90`, reward `0.8750`), `nemotron_reasoning_budget` `0.00%` (`0/90`, reward `0.5371`), `zephyr_xml_multimodal` `90.00%` (`81/90`).
+- Fresh seed 999 (`90` episodes): `0.00%` to `16.67%` (`15/90`, reward `0.5100` to `0.6248`); GSM8K-200 greedy: `91.00%` to `91.50%` (`183/200`).
+- Receipts: `warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json` and `warden_v2_halo/colab_wave2/FINDINGS.md`.
+
 ## How to reproduce
 
 Evaluate (serves vLLM, waits for /health, runs 3 seeds):

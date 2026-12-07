@@ -2,8 +2,9 @@ schema: 1
 track: ft-hf
 partner_tracks:
 - modal
-title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Halo SFT LoRA that repairs Jinja2 chat templates (held-out strict pass 0.44% to 45.78% under vLLM)'
-description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 with stock Halo db5cca3f SFT (halo launch sft, 75 steps, LoRA rank 32, lora_alpha 64) on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs). 600 verified SFT repairs from 7 training families. Matched evaluation of Base and adapter on the BF16 base under vLLM 0.32.0 on one Modal H200: 5 unseen held-out families (150 tasks x 3 seeds, 450 episodes) strict pass 0.44% to 45.78%, 3 more unseen fresh families (30 tasks x 3 seeds) 0.00% to 33.33%, mean 5-tier reward 0.601 to 0.853 and 0.411 to 0.608, GSM8K (first 200 test items, greedy) 94.50% to 96.00%. 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning).'
+title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Round-4 Union SFT + Strict-Contract GRPO LoRA (held-out strict pass 0.22% to 48.44%)'
+description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 in BF16 (LoRA rank 32, lora_alpha 64) on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs). Winner arm r4_union_sc_grpo (selected via blind validation lock on val_hard_train_r3 + val_train_r2) combines Round-4 balanced union SFT (1,280 verified repairs, 160 steps) with 48 groups of strict-contract GRPO (strict_fail_positive_advantage_count=0, mean_kl=8e-5). Matched 3-seed BF16 evaluation (5 unseen held-out families, 150 tasks x 3 seeds = 450 episodes): strict pass 0.22% to 48.44% (218/450, worst seed 48.00%, exact McNemar p = 9.50e-66, +48.22 percentage points over base, +2.66 percentage points over the earlier 45.78% Modal H200 SFT floor), held-out mean 5-tier reward 0.6310 to 0.8676, fresh seed 999 (90 episodes) 0.00% to 16.67%, GSM8K (200 items, greedy) 91.00% to 91.50%. Two held-out families (Harmony channel,
+  Nemotron reasoning budget) remain at 0% strict pass despite high partial reward (0.8750 and 0.5371).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
@@ -14,11 +15,11 @@ run:
 result:
   metric: template_guard_pass_rate
   unit: ratio (0-1)
-  baseline: 0.0044
-  value: 0.4578
+  baseline: 0.0022
+  value: 0.4844
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm at temperature 0.7, strict pass (all 5 verifier tiers); Base and the adapter are served by one vLLM 0.32.0 server on the BF16 base on one H200, same prompts and seeds. Fresh seed 999 (90 episodes per arm) 0.00% to 33.33%; GSM8K (first 200 test items, greedy) 94.50% to 96.00%.
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm, strict pass (all 5 verifier tiers); matched BF16 evaluation of Base and r4_union_sc_grpo (DevMortimer/warden-omen-v2-qwen3-4b, revision 162bed22d96ead98133b7a0523549b20cda7540c, adapter SHA-256 85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1). Held-out strict pass 0.22% (1/450) to 48.44% (218/450, worst seed 48.00%, McNemar p = 9.50e-66); fresh seed 999 (90 episodes) 0.00% to 16.67%; GSM8K (first 200 items, greedy) 91.00% to 91.50%. Earlier Modal 1x H200 vLLM 0.32.0 SFT receipt (0.44% to 45.78%) is retained on this branch as the prior floor.
   points: []
 optimization:
   category: ''
@@ -34,7 +35,7 @@ finetune:
   dataset_code: warden_v2_halo/template_guard/build_datasets.py
   generated_with:
   - 'Qwen/Qwen3-4B-Instruct-2507: base-model rollouts mined as negatives for the offline GRPO groups'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision 162bed22d96ead98133b7a0523549b20cda7540c --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -81,6 +82,8 @@ artifacts:
 - warden_v2_halo/results/ft-hf/turn_forked/eval_summary.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
 - warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json
+- warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json
+- warden_v2_halo/colab_wave2/FINDINGS.md
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
@@ -92,5 +95,8 @@ notes: 'Recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml, run wit
 limitations: Tasks and verifier are authored by the same team, so the result is TemplateGuard repair, not general chat-template skill. One training run; the seeds vary sampling, not training. 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM compact reasoning. See SUBMISSION.md.
 extra:
   model: Qwen/Qwen3-4B-Instruct-2507
-  method: Halo SFT (completions only), LoRA rank 32 on attention and MLP projections
+  method: Two-stage BF16 LoRA rank 32 (Round-4 balanced union SFT + strict-contract GRPO r4_union_sc_grpo)
   hardware_cost_usd: 1.08 USD (1x Modal H200)
+  adapter_arm: r4_union_sc_grpo
+  adapter_revision: 162bed22d96ead98133b7a0523549b20cda7540c
+  adapter_sha256: 85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1
