@@ -167,6 +167,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             self.parallelism_config,
             pipelined=self._pp_runner is not None,
             callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
         )
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
 
@@ -175,6 +176,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         config = self.parallelism_config
         if (
             self.args.gradient_checkpointing
+            or getattr(self, "_ep_gradient_checkpointing_enabled", False)
             or not dynamic_gc_guard_enabled()
             or config.pp_size > 1
             or self._pp_runner is not None
