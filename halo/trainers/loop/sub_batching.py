@@ -60,7 +60,6 @@ def split_rows(inputs: dict, parts: int) -> list[dict]:
 class SubBatchRescueMixin:
     # A trainer declares it only after checking its loss is a token sum over the step's ``num_items_in_batch``.
     SUPPORTS_SUB_BATCHING: ClassVar[bool] = False
-
     _sub_batch_parts = 1
     _sub_batch_share = 1.0  # the slice's fraction of the micro-batch's loss tokens, which weighs a router aux loss
     _window_micro_steps = 0

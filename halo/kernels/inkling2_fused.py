@@ -156,16 +156,13 @@ def _attn_res_stats_weights_fwd(
     m_mask = m_offs < M
     is_blk = m_offs < K
     is_part = m_offs == K
-
     sum_sq = tl.zeros((M_PAD,), dtype=tl.float32)
     dot0 = tl.zeros((M_PAD,), dtype=tl.float32)
     dot1 = tl.zeros((M_PAD,), dtype=tl.float32)
     dot2 = tl.zeros((M_PAD,), dtype=tl.float32)
     dot3 = tl.zeros((M_PAD,), dtype=tl.float32)
-
     blk_row = block_ptr + n * stride_bn
     part_row = partial_ptr + n * stride_pn
-
     for h_start in range(0, H, BLOCK_H):
         h_offs = h_start + tl.arange(0, BLOCK_H)
         h_mask = h_offs < H
@@ -188,12 +185,10 @@ def _attn_res_stats_weights_fwd(
         if Q > 3:
             q3 = tl.load(q_ptr + 3 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32)
             dot3 += tl.sum(x * q3[None, :], axis=1)
-
     # tl.rsqrt is rsqrt.approx.f32 (a few ULP); the error compounds over the 3 loop passes and flips top-8 routes.
     rstd = tl.div_rn(1.0, tl.sqrt_rn(sum_sq * inv_h + eps))
     tl.store(rstd_ptr + n * M + m_offs, rstd, mask=m_mask)
     scale = rstd * inv_sqrt_h
-
     row_base = n * Q * M
     _store_softmax_row(dot0, scale, m_mask, scores_ptr, weights_ptr, row_base, m_offs)
     if Q > 1:
@@ -212,16 +207,13 @@ def _attn_res_out_fwd(
     n = tl.program_id(0).to(tl.int64)
     h_offs = tl.program_id(1) * BLOCK_H + tl.arange(0, BLOCK_H)
     h_mask = h_offs < H
-
     out0 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     out1 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     out2 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     out3 = tl.zeros((BLOCK_H,), dtype=tl.float32)
-
     blk_row = block_ptr + n * stride_bn
     rstd_base = rstd_ptr + n * M
     w_base = weights_ptr + n * Q * M
-
     for m in range(0, K):
         r = tl.load(rstd_base + m)
         v = tl.load(blk_row + m * stride_bm + h_offs, mask=h_mask, other=0.0).to(tl.float32) * r
@@ -232,7 +224,6 @@ def _attn_res_out_fwd(
             out2 += tl.load(w_base + 2 * M + m) * v
         if Q > 3:
             out3 += tl.load(w_base + 3 * M + m) * v
-
     r_p = tl.load(rstd_base + K)
     v_p = tl.load(partial_ptr + n * stride_pn + h_offs, mask=h_mask, other=0.0).to(tl.float32) * r_p
     out0 += tl.load(w_base + K) * v_p
@@ -242,7 +233,6 @@ def _attn_res_out_fwd(
         out2 += tl.load(w_base + 2 * M + K) * v_p
     if Q > 3:
         out3 += tl.load(w_base + 3 * M + K) * v_p
-
     out_base = out_ptr + n * Q * H
     tl.store(out_base + h_offs, out0, mask=h_mask)
     if Q > 1:
@@ -277,16 +267,13 @@ def _attn_res_bwd_prep(
     m_mask = m_offs < M
     is_blk = m_offs < K
     is_part = m_offs == K
-
     dw0 = tl.zeros((M_PAD,), dtype=tl.float32)
     dw1 = tl.zeros((M_PAD,), dtype=tl.float32)
     dw2 = tl.zeros((M_PAD,), dtype=tl.float32)
     dw3 = tl.zeros((M_PAD,), dtype=tl.float32)
-
     blk_row = block_ptr + n * stride_bn
     part_row = partial_ptr + n * stride_pn
     dy_base = dy_ptr + n * Q * H
-
     for h_start in range(0, H, BLOCK_H):
         h_offs = h_start + tl.arange(0, BLOCK_H)
         h_mask = h_offs < H
@@ -308,7 +295,6 @@ def _attn_res_bwd_prep(
         if Q > 3:
             dy3 = tl.load(dy_base + 3 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32)
             dw3 += tl.sum(x * dy3[None, :], axis=1)
-
     rstd = tl.load(rstd_ptr + n * M + m_offs, mask=m_mask, other=0.0)
     row_base = n * Q * M
     c_num = _bwd_softmax_row(
@@ -326,7 +312,6 @@ def _attn_res_bwd_prep(
         c_num += _bwd_softmax_row(
             dw3, rstd, m_mask, scores_ptr, weights_ptr, alpha_ptr, beta_ptr, row_base + 3 * M, m_offs, inv_sqrt_h
         )
-
     c = (rstd * rstd * inv_h) * c_num
     tl.store(c_ptr + n * M + m_offs, c, mask=m_mask)
 
@@ -341,20 +326,16 @@ def _attn_res_bwd_dx_dq(
     g = tl.program_id(0).to(tl.int64)
     h_offs = tl.program_id(1) * BLOCK_H + tl.arange(0, BLOCK_H)
     h_mask = h_offs < H
-
     n_start = g * rows_per_group
     n_end = tl.minimum(n_start + rows_per_group, N)
-
     q0 = tl.load(q_ptr + h_offs, mask=h_mask, other=0.0).to(tl.float32)
     q1 = tl.load(q_ptr + H + h_offs, mask=h_mask, other=0.0).to(tl.float32) if Q > 1 else q0
     q2 = tl.load(q_ptr + 2 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32) if Q > 2 else q0
     q3 = tl.load(q_ptr + 3 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32) if Q > 3 else q0
-
     dq0 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     dq1 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     dq2 = tl.zeros((BLOCK_H,), dtype=tl.float32)
     dq3 = tl.zeros((BLOCK_H,), dtype=tl.float32)
-
     for n in range(n_start, n_end):
         dy_base = dy_ptr + n * Q * H
         dy0 = tl.load(dy_base + h_offs, mask=h_mask, other=0.0).to(tl.float32)
@@ -411,7 +392,6 @@ def _attn_res_bwd_dx_dq(
                 dq2 += tl.load(b_base + 2 * M + K) * x_p
             if Q > 3:
                 dq3 += tl.load(b_base + 3 * M + K) * x_p
-
     if NEED_DQ:
         dq_base = dq_partial_ptr + g * Q * H
         tl.store(dq_base + h_offs, dq0, mask=h_mask)
@@ -534,7 +514,6 @@ def _softcap_ce_fwd_bwd_kernel(
     row = tl.program_id(0).to(tl.int64)
     target = tl.load(targets_ptr + row).to(tl.int64)
     row_ptr = logits_ptr + row * stride_r
-
     if target == ignore_index:
         tl.store(loss_ptr + row, 0.0)
         if RETURN_ACC:
@@ -545,11 +524,9 @@ def _softcap_ce_fwd_bwd_kernel(
                 v_offs = v_start + tl.arange(0, BLOCK_V)
                 tl.store(row_ptr + v_offs, zeros, mask=v_offs < V)
         return
-
     m = float("-inf")
     d = 0.0
     best_idx = 0
-
     for v_start in range(0, V, BLOCK_V):
         v_offs = v_start + tl.arange(0, BLOCK_V)
         mask = v_offs < V
@@ -563,14 +540,12 @@ def _softcap_ce_fwd_bwd_kernel(
         new_m = tl.maximum(m, tile_max)
         d = d * tl.exp(m - new_m) + tl.sum(tl.where(mask, tl.exp(s_masked - new_m), 0.0), axis=0)
         m = new_m
-
     lse = m + tl.log(d)
     z_t = tl.load(row_ptr + target).to(tl.float32)
     s_t = softcap * tanh(z_t * inv_softcap) if HAS_SOFTCAP else z_t
     tl.store(loss_ptr + row, lse - s_t)
     if RETURN_ACC:
         tl.store(correct_ptr + row, (best_idx == target).to(tl.int32))
-
     if COMPUTE_GRAD:
         for v_start in range(0, V, BLOCK_V):
             v_offs = v_start + tl.arange(0, BLOCK_V)
@@ -761,11 +736,9 @@ def fused_chunked_softcapped_ce(
     else:
         shift_hidden = hidden_states.reshape(-1, hidden_states.shape[-1])
         shift_targets = shift_labels.reshape(-1)
-
     if shift_targets.numel() == 0:
         zero = (hidden_states.sum() * 0.0).float()
         return zero, None
-
     shift_targets = shift_targets.to(device=hidden_states.device, dtype=torch.long).contiguous()
     weight = head.weight[:vocab_size] if vocab_size is not None and head.weight.shape[0] > vocab_size else head.weight
     bias = (
@@ -773,7 +746,6 @@ def fused_chunked_softcapped_ce(
         if head.bias is None
         else (head.bias[:vocab_size] if vocab_size is not None and head.bias.shape[0] > vocab_size else head.bias)
     )
-
     active_idx, active_count, is_empty = resolve_active_token_slice(
         shift_targets.numel(), shift_targets, ignore_index, device=shift_hidden.device
     )
@@ -784,7 +756,6 @@ def fused_chunked_softcapped_ce(
     if active_idx is not None:
         shift_hidden = shift_hidden.index_select(0, active_idx)
         shift_targets = shift_targets.index_select(0, active_idx)
-
     valid_count = (
         hidden_states.new_full((), float(active_count), dtype=torch.float32)
         if active_count is not None
@@ -799,7 +770,6 @@ def fused_chunked_softcapped_ce(
     else:
         denom = valid_count
     inv_denom = torch.where(denom > 0, 1.0 / denom.clamp_min(1.0), torch.zeros_like(denom))
-
     N = shift_hidden.shape[0]
     V = weight.shape[0]
     if chunk_rows is None:
@@ -812,7 +782,6 @@ def fused_chunked_softcapped_ce(
         chunk_rows = _flce_chunk_size(N, V, elem_bytes, device=shift_hidden.device)
     else:
         chunk_rows = max(1, min(chunk_rows, N))
-
     if shift_hidden.is_cuda and weight.is_cuda and fused_head_enabled():
         loss, total_correct = _FusedChunkedSoftcappedCE.apply(
             shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy,
@@ -823,7 +792,6 @@ def fused_chunked_softcapped_ce(
             shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy,
             chunk_rows
         )
-
     token_accuracy: torch.Tensor | None = None
     if return_token_accuracy:
         token_accuracy = torch.where(
@@ -842,7 +810,6 @@ def _dual_rmsnorm_concat_fwd_kernel(
     which = tl.program_id(1)
     out_row = out_ptr + n * stride_on + which * H
     out_ty = out_ptr.dtype.element_ty
-
     if SINGLE_PASS:
         offs = tl.arange(0, BLOCK_H)
         mask = offs < H
@@ -889,10 +856,8 @@ def _dual_rmsnorm_concat_bwd_kernel(
     else:
         if not NEED_DM:
             return
-
     rstd = tl.load(rstd_ptr + which * N + n)
     dout_row = dout_ptr + n * stride_don + which * H
-
     if SINGLE_PASS:
         offs = tl.arange(0, BLOCK_H)
         mask = offs < H
@@ -1128,16 +1093,13 @@ def _static_sconv_fwd_kernel(
     n_t = tl.cdiv(S, BLOCK_T)
     b = pid_bt // n_t
     t_block = pid_bt - b * n_t
-
     t_offs = t_block * BLOCK_T + tl.arange(0, BLOCK_T)
     c_offs = pid_c * BLOCK_C + tl.arange(0, BLOCK_C)
     t_in = t_offs < S
     c_in = c_offs < C
     tc_in = t_in[:, None] & c_in[None, :]
-
     x_b_ptr = x_ptr + b.to(tl.int64) * stride_xb
     y_b_ptr = y_ptr + b.to(tl.int64) * stride_xb
-
     x_cur = tl.load(x_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], mask=tc_in, other=0.0).to(
         tl.float32
     )
@@ -1145,21 +1107,17 @@ def _static_sconv_fwd_kernel(
     if HAS_BIAS:
         bias_v = tl.load(b_ptr + c_offs, mask=c_in, other=0.0).to(tl.float32)
         acc = acc + bias_v[None, :]
-
     if HAS_POS:
         pos_b = b if stride_posb != 0 else 0
         pos_t = tl.load(pos_ptr + pos_b.to(tl.int64) * stride_posb + t_offs, mask=t_in, other=0)
-
     if HAS_MASK:
         mask_b_ptr = mask_ptr + b.to(tl.int64) * stride_maskb
         m0 = tl.load(mask_b_ptr + t_offs, mask=t_in, other=0).to(tl.float32)
         x_cur_m = x_cur * m0[:, None]
     else:
         x_cur_m = x_cur
-
     w0 = tl.load(w_ptr + c_offs.to(tl.int64) * K + (K - 1), mask=c_in, other=0.0).to(tl.float32)
     acc = acc + x_cur_m * w0[None, :]
-
     for lag in tl.static_range(1, K):
         src_t = t_offs - lag
         src_ok = t_in & (src_t >= 0)
@@ -1175,10 +1133,7 @@ def _static_sconv_fwd_kernel(
             x_src = x_src * m_src[:, None]
         wl = tl.load(w_ptr + c_offs.to(tl.int64) * K + (K - 1 - lag), mask=c_in, other=0.0).to(tl.float32)
         acc = acc + x_src * wl[None, :]
-
-    tl.store(
-        y_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], acc * inv_scale, mask=tc_in
-    )
+    tl.store(y_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], acc * inv_scale, mask=tc_in)
 
 
 @triton.jit
@@ -1193,13 +1148,11 @@ def _static_sconv_bwd_kernel(
     n_t = tl.cdiv(S, BLOCK_T)
     b = pid_bt // n_t
     t_block = pid_bt - b * n_t
-
     t_offs = t_block * BLOCK_T + tl.arange(0, BLOCK_T)
     c_offs = pid_c * BLOCK_C + tl.arange(0, BLOCK_C)
     t_in = t_offs < S
     c_in = c_offs < C
     tc_in = t_in[:, None] & c_in[None, :]
-
     dy_b_ptr = dy_ptr + b.to(tl.int64) * stride_xb
     dy_cur = (
         tl.load(dy_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], mask=tc_in, other=0.0).to(
@@ -1207,17 +1160,14 @@ def _static_sconv_bwd_kernel(
         )
         * inv_scale
     )
-
     if HAS_POS:
         pos_b = b if stride_posb != 0 else 0
         pos_b_ptr = pos_ptr + pos_b.to(tl.int64) * stride_posb
     if HAS_MASK:
         mask_b_ptr = mask_ptr + b.to(tl.int64) * stride_maskb
-
     if NEED_DB:
         db_val = tl.sum(dy_cur, axis=0)
         tl.store(db_part_ptr + pid_bt.to(tl.int64) * C + c_offs, db_val, mask=c_in)
-
     if NEED_DX:
         dx_acc = dy_cur
         if HAS_MASK:
@@ -1245,7 +1195,6 @@ def _static_sconv_bwd_kernel(
         dx_acc = dx_acc + conv_dx
         dx_b_ptr = dx_ptr + b.to(tl.int64) * stride_xb
         tl.store(dx_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], dx_acc, mask=tc_in)
-
     if NEED_DW:
         x_b_ptr = x_ptr + b.to(tl.int64) * stride_xb
         if HAS_POS:
@@ -1362,23 +1311,19 @@ def _dyn_sconv_fwd_kernel(
     t_block = pid_bt - b * n_t
     h = pid_hd // n_d
     d_block = pid_hd - h * n_d
-
     t_offs = t_block * BLOCK_T + tl.arange(0, BLOCK_T)
     d_offs = d_block * BLOCK_D + tl.arange(0, BLOCK_D)
     c_offs = h * head_dim + d_offs
     t_in = t_offs < S
     d_in = d_offs < head_dim
     td_in = t_in[:, None] & d_in[None, :]
-
     x_b_ptr = x_ptr + b.to(tl.int64) * stride_xb
     y_b_ptr = y_ptr + b.to(tl.int64) * stride_xb
     dw_bh_ptr = dw_ptr + b.to(tl.int64) * stride_dwb + h.to(tl.int64) * K
-
     x_cur = tl.load(x_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], mask=td_in, other=0.0).to(
         tl.float32
     )
     acc = x_cur
-
     if HAS_POS:
         pos_b = b if stride_posb != 0 else 0
         pos_t = tl.load(pos_ptr + pos_b.to(tl.int64) * stride_posb + t_offs, mask=t_in, other=0)
@@ -1388,11 +1333,9 @@ def _dyn_sconv_fwd_kernel(
         x_cur_m = x_cur * m0[:, None]
     else:
         x_cur_m = x_cur
-
     sw0 = tl.load(sw_ptr + c_offs, mask=d_in, other=0.0).to(tl.float32)
     dw0 = tl.load(dw_bh_ptr + t_offs.to(tl.int64) * stride_dws + 0, mask=t_in, other=0.0).to(tl.float32)
     acc = acc + x_cur_m * (sw0[None, :] + dw0[:, None])
-
     for lag in tl.static_range(1, K):
         src_t = t_offs - lag
         src_ok = t_in & (src_t >= 0)
@@ -1409,7 +1352,6 @@ def _dyn_sconv_fwd_kernel(
         swl = tl.load(sw_ptr + lag * C + c_offs, mask=d_in, other=0.0).to(tl.float32)
         dwl = tl.load(dw_bh_ptr + t_offs.to(tl.int64) * stride_dws + lag, mask=src_ok, other=0.0).to(tl.float32)
         acc = acc + x_src * (swl[None, :] + dwl[:, None])
-
     tl.store(y_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], acc * inv_scale, mask=td_in)
 
 
@@ -1429,30 +1371,25 @@ def _dyn_sconv_bwd_kernel(
     t_block = pid_bt - b * n_t
     h = pid_hd // n_d
     d_block = pid_hd - h * n_d
-
     t_offs = t_block * BLOCK_T + tl.arange(0, BLOCK_T)
     d_offs = d_block * BLOCK_D + tl.arange(0, BLOCK_D)
     c_offs = h * head_dim + d_offs
     t_in = t_offs < S
     d_in = d_offs < head_dim
     td_in = t_in[:, None] & d_in[None, :]
-
     dy_b_ptr = dy_ptr + b.to(tl.int64) * stride_xb
     dw_bh_ptr = dw_ptr + b.to(tl.int64) * stride_dwb + h.to(tl.int64) * K
-
     dy_cur = (
         tl.load(dy_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], mask=td_in, other=0.0).to(
             tl.float32
         )
         * inv_scale
     )
-
     if HAS_POS:
         pos_b = b if stride_posb != 0 else 0
         pos_b_ptr = pos_ptr + pos_b.to(tl.int64) * stride_posb
     if HAS_MASK:
         mask_b_ptr = mask_ptr + b.to(tl.int64) * stride_maskb
-
     if NEED_DX:
         dx_acc = dy_cur
         if HAS_MASK:
@@ -1482,7 +1419,6 @@ def _dyn_sconv_bwd_kernel(
         dx_acc = dx_acc + conv_dx
         dx_b_ptr = dx_ptr + b.to(tl.int64) * stride_xb
         tl.store(dx_b_ptr + t_offs[:, None].to(tl.int64) * stride_xs + c_offs[None, :], dx_acc, mask=td_in)
-
     if NEED_DSW or NEED_DDW:
         x_b_ptr = x_ptr + b.to(tl.int64) * stride_xb
         if HAS_POS:

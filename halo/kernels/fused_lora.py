@@ -77,7 +77,6 @@ def _register_fused_lora_ops():
                 x2d.new_empty((x2d.shape[0], base_weight.shape[0])),
                 x2d.new_empty((x2d.shape[0], lora_a.shape[0])),
             )
-
     if not (hasattr(torch.ops, "halo") and hasattr(torch.ops.halo, "fused_multi_lora_fwd")):
 
         @torch.library.custom_op("halo::fused_multi_lora_fwd", mutates_args=())
@@ -111,7 +110,6 @@ def _register_fused_lora_ops():
                 x2d.new_empty((x2d.shape[0], sum_r)),
                 *[x2d.new_empty((x2d.shape[0], w.shape[0])) for w in base_weights],
             ]
-
     return torch.ops.halo.fused_lora_fwd.default, torch.ops.halo.fused_multi_lora_fwd.default
 
 
@@ -340,7 +338,6 @@ class _SiblingLoraGroup:
 
 class _DiscoveryController:
     """One-shot parent hook that partitions sibling PEFT LoRA layers by exact input tensor identity."""
-
     __slots__ = ("candidates", "records", "active", "handles")
 
     def __init__(self, candidates: list[nn.Module]) -> None:
@@ -400,7 +397,6 @@ def register_fused_multi_lora(model: nn.Module) -> int:
         linear_cls = importlib.import_module("peft.tuners.lora.layer").Linear
     except Exception:
         return 0
-
     claimed: set[int] = set()
     controllers = 0
     for parent in reversed(list(model.modules())):
@@ -496,6 +492,5 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
             if tensors is not None:
                 return _FusedLoraLinear.apply(x, *tensors)
         return orig_forward(self, x, *args, **kwargs)
-
     setattr(fused_lora_forward, _PATCHED_ATTR, True)
     patch_forward(linear_cls, fused_lora_forward)

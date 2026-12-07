@@ -73,7 +73,6 @@ def estimate_layer_activation_bytes(
     per_layer_config = getattr(cfg, "per_layer_config", None)
     num_layers = len(plan_layers(model))
     matmul_scores = effective_attn_implementation(base.config) == SDPA_FLEX_SLIDING
-
     elem_bytes = 2
     tokens = rows * seq
     # Norm outputs and residual sums of the stream, then the dense MLP's three projections with its input and output.
@@ -82,7 +81,6 @@ def estimate_layer_activation_bytes(
     if moe_inter > 0 and top_k > 0:
         skew = _EP_ACTIVATION_SKEW if ep_size > 1 else 1.0
         moe_per_tok = int(top_k * (3 * moe_inter + hidden) * skew)
-
     layer_bytes = []
     for index in range(num_layers):
         layer_cfg = per_layer_config[index] if per_layer_config else cfg

@@ -74,7 +74,6 @@ def resolve_worst_case_shape(
     """Return ``(worst_rows, worst_seq)`` combining configured upper bounds and the live micro-batch shape."""
     cfg_rows = int(getattr(args, "per_device_train_batch_size", 0) or 0)
     worst_rows = max(actual_rows, cfg_rows)
-
     max_prompt = int(getattr(args, "max_prompt_length", None) or 0)
     max_comp = int(getattr(args, "max_completion_length", None) or 0)
     if max_prompt > 0 and max_comp > 0:
@@ -86,12 +85,10 @@ def resolve_worst_case_shape(
             or max(max_prompt, max_comp, 0)
             or 0
         )
-
     cfg = text_config(base_transformers_model(model).config)
     max_pos = int(get_config_field(cfg, "max_position_embeddings", 0) or 0)
     if max_pos > 0 and cfg_seq > max_pos:
         cfg_seq = max_pos
-
     worst_seq = max(actual_seq, cfg_seq) if cfg_seq > 0 else actual_seq
     return worst_rows, worst_seq
 
@@ -166,14 +163,12 @@ def _probe_worst_case_layer_bytes(
     backbone = backbone_with_layers(model)
     if backbone is None:
         return "fallback", None, 0
-
     sigs = _layer_signature(model, layers)
     rep_by_sig: dict[tuple[type, str], int] = {}
     for idx, sig in enumerate(sigs):
         if sig not in rep_by_sig and len(rep_by_sig) < 2:
             rep_by_sig[sig] = idx
     probe_indices = set(rep_by_sig.values())
-
     param_ptrs = {
         tensor.untyped_storage().data_ptr()
         for tensor in chain(model.parameters(), model.buffers())
@@ -208,7 +203,6 @@ def _probe_worst_case_layer_bytes(
 
     def _post(_mod, _args, _out):
         active_idx[0] = -1
-
     try:
         for idx, layer in enumerate(layers):
             layer.gradient_checkpointing = idx not in probe_indices
@@ -244,12 +238,10 @@ def _probe_worst_case_layer_bytes(
             handle.remove()
         for layer, flag in zip(layers, saved_flags, strict=True):
             layer.gradient_checkpointing = flag
-
     if hit_oom:
         gc.collect()
         torch.cuda.empty_cache()
         return "oom", None, 0
-
     measured_by_sig = {sig: sum(layer_storages[idx].values()) for sig, idx in rep_by_sig.items()}
     if not any(measured_by_sig.values()):
         return "fallback", None, boundary_bytes

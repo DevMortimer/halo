@@ -118,7 +118,6 @@ def _l2_clip_fwd_kernel(
     tau = tl.load(tau_ptr + b * st_b + s * st_s).to(tl.float32) if HAS_TAU else 1.0
     x_tok = x_ptr + b * sx_b + s * sx_s
     y_tok = y_ptr + b * sy_b + s * sy_s
-
     for h in range(H):
         u = tl.load(x_tok + h * sx_h + offs * sx_d, mask=mask, other=0.0).to(tl.float32)
         if HAS_SCALE:
@@ -149,7 +148,6 @@ def _l2_clip_bwd_kernel(
     dy_tok = dy_ptr + b * sdy_b + s * sdy_s
     x_tok = x_ptr + b * sx_b + s * sx_s
     dx_tok = dx_ptr + b * sdx_b + s * sdx_s
-
     for h in range(H):
         dy = tl.load(dy_tok + h * sdy_h + offs * sdy_d, mask=mask, other=0.0).to(tl.float32)
         if HAS_TAU:

@@ -21,7 +21,6 @@ _active_plan_local = threading.local()
 @dataclass(frozen=True)
 class ActiveTokenMeta:
     """CPU-computed active-label facts surviving async H2D transfer without device syncs."""
-
     n_active: int
     n_sliced: int
     n_padded: int
@@ -34,7 +33,6 @@ class ActiveTokenMeta:
 @dataclass(frozen=True)
 class ActiveTokenPlan:
     """Device-resident active-token indices bound to the current forward pass."""
-
     n_active: int
     n_sliced: int
     n_padded: int
@@ -81,7 +79,6 @@ def attach_active_token_meta(batch: Any) -> Any:
         return batch
     if ACTIVE_TOKEN_META_KEY in batch:
         return batch
-
     shift_labels = batch.get("shift_labels")
     labels = batch.get("labels")
     is_shift = False
@@ -93,14 +90,12 @@ def attach_active_token_meta(batch: Any) -> Any:
         is_shift = False
     else:
         return batch
-
     if source.ndim == 1:
         seq_len = int(source.shape[0])
         rows = source.unsqueeze(0)
     else:
         seq_len = int(source.shape[-1])
         rows = source.reshape(-1, seq_len)
-
     if is_shift:
         active_mask = rows != LABEL_IGNORE_INDEX
         n_sliced = int(rows.numel())
@@ -110,7 +105,6 @@ def attach_active_token_meta(batch: Any) -> Any:
         active_mask = shifted != LABEL_IGNORE_INDEX
         n_sliced = int(shifted.numel())
         n_padded = int(rows.numel())
-
     per_row = active_mask.sum(dim=-1).tolist()
     offsets = [0]
     running = 0
@@ -119,7 +113,6 @@ def attach_active_token_meta(batch: Any) -> Any:
         offsets.append(running)
     n_active = running
     all_supervised = n_active == n_sliced
-
     batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(
         n_active=n_active, n_sliced=n_sliced, n_padded=n_padded, all_supervised=all_supervised, seq_len=seq_len,
         is_shift_labels=is_shift, row_offsets=tuple(offsets)
@@ -209,7 +202,6 @@ def resolve_active_token_slice(
         return None, None, False
     if target.device.type == "meta" or device.type == "meta":
         return None, None, False
-
     plan = current_active_token_plan()
     if plan is not None and (num_tokens == plan.n_sliced or num_tokens == plan.n_padded):
         if plan.all_supervised:
@@ -221,7 +213,6 @@ def resolve_active_token_slice(
             if idx.device != device:
                 idx = idx.to(device=device, non_blocking=True)
             return idx, plan.n_active, False
-
     if allow_sync_fallback and not torch.compiler.is_compiling() and target.numel() == num_tokens:
         valid_idx = torch.nonzero(target != ignore_index, as_tuple=False).squeeze(-1)
         n_active = int(valid_idx.numel())
@@ -230,5 +221,4 @@ def resolve_active_token_slice(
         if n_active == num_tokens:
             return None, n_active, False
         return valid_idx, n_active, False
-
     return None, None, False

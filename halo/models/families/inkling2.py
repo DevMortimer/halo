@@ -113,7 +113,6 @@ def _rms_norm_forward(upstream):
         ):
             return fused_inkling2_rmsnorm(hidden_states, self.weight, self.variance_epsilon)
         return upstream(self, hidden_states)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -125,7 +124,6 @@ def _unweighted_rms_norm_forward(upstream):
         ):
             return fused_inkling2_rmsnorm(hidden_states, None, self.eps)
         return upstream(self, hidden_states)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -136,7 +134,6 @@ def _query_proj_forward(upstream):
         if out is not None:
             return out
         return self.norm(states, position_ids).transpose(1, 2)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -159,7 +156,6 @@ def _kv_proj_forward(upstream):
         if out is not None:
             return out
         return norm(states).transpose(1, 2)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -172,7 +168,6 @@ def _gated_output_proj_forward(upstream):
             gate_logits = self.gate_proj(hidden_states)
             return self.linear(fused_sigmoid_gate_mul(attn_output, gate_logits))
         return upstream(self, attn_output, hidden_states)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -202,7 +197,6 @@ def _experts_forward(upstream):
                 expert_out.to(out_dtype).contiguous(), sorted_weights, sorted_token_idx, inv_map
             )
         return upstream(self, hidden_states, top_k_index, top_k_weights)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -303,7 +297,6 @@ def _softcapped_swiglu_forward(upstream):
         if combine is not None and gate.is_cuda:
             return combine(gate, up)
         return upstream(self, gate, up)
-
     return functools.wraps(upstream)(forward)
 
 
@@ -315,7 +308,6 @@ def _experts_apply_gate(upstream):
         if combine is not None and gate_up.is_cuda:
             return combine.packed(gate_up)
         return upstream(self, gate_up)
-
     _apply_gate.__name__ = upstream.__name__
     _apply_gate.__doc__ = upstream.__doc__
     return _apply_gate
@@ -343,13 +335,11 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
         head = getattr(self, "lm_head", None)
         plain_head = _is_plain_linear_head(head)
         use_fused = (self.training and has_labels) if skip_logits is None else bool(skip_logits)
-
         if not (
             use_fused and has_labels and plain_head and not wants_tuple and not use_token_scaling
             and fused_head_enabled() and len(args) <= 5
         ):
             return upstream(self, *args, labels=labels, logits_to_keep=logits_to_keep, **kwargs)
-
         backbone_kwargs = dict(kwargs)
         shift_labels = backbone_kwargs.pop("shift_labels", None)
         num_items_in_batch = backbone_kwargs.pop("num_items_in_batch", None)
@@ -357,14 +347,12 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
         ignore_index = backbone_kwargs.pop("ignore_index", LABEL_IGNORE_INDEX)
         backbone_kwargs.pop("use_token_scaling", None)
         backbone_kwargs.pop("return_dict", None)
-
         outputs = self.model(*args, **backbone_kwargs)
         hidden_states = modeling.slice_logits_to_keep(outputs.last_hidden_state, logits_to_keep)
         transform = resolve_head_transform_spec(type(self)).transform(self.config)
         softcap = getattr(getattr(self, "logit_softcap", None), "softcap", None)
         if softcap is None:
             softcap = transform.softcap
-
         loss, token_accuracy = fused_chunked_softcapped_ce(
             head,
             hidden_states,
@@ -376,7 +364,6 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
             ignore_index=ignore_index,
             return_token_accuracy=return_token_accuracy,
         )
-
         out_kwargs = {
             "loss": loss,
             "logits": None,
@@ -392,7 +379,6 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
         if token_accuracy is not None:
             result.token_accuracy = token_accuracy
         return result
-
     return functools.wraps(upstream)(forward)
 
 
@@ -408,7 +394,6 @@ def _relative_distance_forward(upstream):
             return upstream(inputs_embeds, cache, is_sliding)
         q_len = inputs_embeds.shape[1]
         return torch.zeros((), dtype=torch.long, device=inputs_embeds.device).expand(q_len, q_len)
-
     return get_relative_distance
 
 
@@ -429,7 +414,6 @@ def _relative_position_bias_forward(upstream):
         relative_states = fast if fast is not None else self.norm(relative_states, position_ids)
         # relative_states: [batch, q_len, num_heads, d_rel] -> [batch, num_heads, q_len, rel_extent]
         return (relative_states @ self.proj).transpose(1, 2)
-
     return forward
 
 
@@ -459,7 +443,6 @@ def _decoder_layer_forward(upstream):
         finally:
             for convolution in convolutions:
                 convolution.document_positions = None
-
     return forward
 
 
@@ -584,7 +567,6 @@ def _dynamic_short_convolution_masked_fallback(
     # The tap at lag l reads the token l back, which is in this token's document only while l <= its position.
     reach = positions[:, :, None] >= torch.arange(kernel_size, device=positions.device)
     weights = weights * reach[:, :, None, None, :]
-
     residual = hidden_states.float()
     context = inkling2_modeling.apply_mask_to_padding_states(residual, conv_mask).transpose(1, 2)
     context = F.pad(context, (kernel_size - 1, 0))
@@ -642,7 +624,6 @@ def _short_convolution_forward(upstream):
             out = out.index_add(-1, tokens, -leaked.to(out.dtype).unsqueeze(0))
         out = (out.transpose(1, 2) + residual) / math.sqrt(self.conv_kernel_size + 1)
         return out.to(input_dtype)
-
     return forward
 
 
@@ -690,7 +671,6 @@ def _dynamic_short_convolution_forward(upstream):
         return _dynamic_short_convolution_masked_fallback(
             self, hidden_states, dynamic_input, conv_mask, self.document_positions
         )
-
     return forward
 
 
@@ -702,7 +682,6 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
 
     def cls(name: str):
         return getattr(modeling, f"{prefix}{name}")
-
     router = cls("TopKRouter")
     if router.forward is _router_forward:
         return

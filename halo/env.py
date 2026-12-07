@@ -258,9 +258,9 @@ def selective_uncheckpoint_enabled() -> bool:
 
 
 def selective_uncheckpoint_multirank_enabled() -> bool:
-    """Opt-in multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
-    default off so distributed EP/FSDP runs keep full checkpointing unless explicitly opted in."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", False)
+    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
+    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
 
 
 def adamw_fused_step_enabled() -> bool:
