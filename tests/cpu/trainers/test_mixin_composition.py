@@ -81,6 +81,7 @@ _OWNERSHIP = {
         "_has_mixed_mesh_grads",
         "_install_ep_clip",
         "_install_qlora_clip",
+        "_install_deferred_local_clip",
         "_install_tp_clip",
     ),
     GradientSyncMixin: (

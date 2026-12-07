@@ -15,6 +15,7 @@ import torch
 import transformers.masking_utils as masking_utils
 
 from halo.env import zero_sync_step_enabled
+from halo.kernels.active_token_flce import attach_active_token_meta
 
 MASK_ALL_ONES_ATTR = "_halo_mask_all_ones"
 HOST_BATCH_META_KEY = "_halo_host_batch_meta"
@@ -62,10 +63,12 @@ class HostMetaCollator:
 
     def __call__(self, features):
         batch = self.collator(features)
-        if zero_sync_step_enabled() and isinstance(batch, MutableMapping):
-            meta = self.meta_fn(batch)
-            if meta is not None:
-                batch[HOST_BATCH_META_KEY] = meta
+        if isinstance(batch, MutableMapping):
+            if zero_sync_step_enabled():
+                meta = self.meta_fn(batch)
+                if meta is not None:
+                    batch[HOST_BATCH_META_KEY] = meta
+            attach_active_token_meta(batch)
         return batch
 
 

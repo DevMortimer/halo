@@ -231,3 +231,27 @@ def zero_sync_step_enabled() -> bool:
     """Whether zero-host-sync training-step fast paths (host-side mask/width precomputation and single-slice
     sub-batch bypass) are enabled; ``HALO_ZERO_SYNC_STEP=0`` disables them."""
     return env_flag("HALO_ZERO_SYNC_STEP", True)
+
+
+def active_token_flce_enabled() -> bool:
+    """Whether zero-sync active-token head slicing in fused linear cross-entropy is enabled;
+    ``HALO_ACTIVE_TOKEN_FLCE=0`` disables it."""
+    return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
+
+
+def selective_uncheckpoint_enabled() -> bool:
+    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
+    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
+
+
+def selective_uncheckpoint_multirank_enabled() -> bool:
+    """Opt-in multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
+    default off so distributed EP/FSDP runs keep full checkpointing unless explicitly opted in."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", False)
+
+
+def adamw_fused_step_enabled() -> bool:
+    """Whether multi-tensor AdamWBF16 launches (SM80-SM120) and deferred single-rank gradient clipping are
+    enabled; ``HALO_ADAMW_FUSED_STEP=0`` restores per-tensor launches and eager in-place clipping."""
+    return env_flag("HALO_ADAMW_FUSED_STEP", True)

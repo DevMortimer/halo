@@ -6,15 +6,17 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable
 
+import liger_kernel.transformers.model.loss_utils as liger_loss_utils
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from liger_kernel.transformers import LigerCrossEntropyLoss
-from liger_kernel.transformers.functional import liger_fused_linear_cross_entropy
+from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
@@ -90,6 +92,50 @@ _LOSS_UTILS_NN = _AttributeOverride(
 def patch_loss_utils_cross_entropy() -> None:
     """Route ``transformers.loss.loss_utils``' cross-entropy through Liger. Idempotent."""
     loss_utils.nn = _LOSS_UTILS_NN
+
+
+def _active_token_fused_linear_cross_entropy(input, weight, target, bias=None, **kwargs):
+    """Route Liger FLCE through zero-sync active-token head slicing with empty-batch autograd safety."""
+    reduction = kwargs.get("reduction", "mean")
+    ignore_index = kwargs.get("ignore_index", LABEL_IGNORE_INDEX)
+    want_accuracy = kwargs.get("return_token_accuracy")
+    want_tokens = kwargs.get("return_predicted_tokens")
+    orig_n = target.numel()
+    active_idx, _active_count, is_empty = (
+        resolve_active_token_slice(orig_n, target, ignore_index, device=input.device)
+        if reduction in ("sum", "mean") and not input.is_meta and not target.is_meta
+        else (None, None, False)
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(input, weight, bias)
+        if not (want_accuracy or want_tokens):
+            return loss
+        acc = input.new_zeros((), dtype=torch.float32) if want_accuracy else None
+        pred = torch.full((orig_n,), -1, dtype=torch.long, device=input.device) if want_tokens else None
+        return CrossEntropyOutput(loss=loss, z_loss=None, token_accuracy=acc, predicted_tokens=pred)
+    if active_idx is not None:
+        input = input.index_select(0, active_idx)
+        target = target.index_select(0, active_idx)
+    result = liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
+    if active_idx is not None and want_tokens and getattr(result, "predicted_tokens", None) is not None:
+        pred = result.predicted_tokens
+        full_pred = torch.full((orig_n,), -1, dtype=pred.dtype, device=pred.device)
+        full_pred.index_copy_(0, active_idx, pred)
+        return CrossEntropyOutput(
+            loss=result.loss, z_loss=result.z_loss, token_accuracy=result.token_accuracy, predicted_tokens=full_pred
+        )
+    return result
+
+
+functools.update_wrapper(_active_token_fused_linear_cross_entropy, liger_fused_linear_cross_entropy)
+_LIGER_LOSS_UTILS_F = _AttributeOverride(
+    liger_loss_utils.F, liger_fused_linear_cross_entropy=_active_token_fused_linear_cross_entropy
+)
+
+
+def patch_upstream_fused_linear_cross_entropy() -> None:
+    """Route upstream Liger's ``LigerForCausalLMLoss`` through active-token slicing. Idempotent."""
+    liger_loss_utils.F = _LIGER_LOSS_UTILS_F
 
 
 def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_labels: bool) -> tuple[bool, HeadTransform]:
@@ -254,7 +300,7 @@ def fused_head_ce_sum(
     fused_hidden = transform.scale_hidden(hidden)
     if transform.logit_scale is not None:
         fused_hidden = fused_hidden * transform.logit_scale
-    result = liger_fused_linear_cross_entropy(
+    result = _active_token_fused_linear_cross_entropy(
         fused_hidden,
         weight,
         targets,

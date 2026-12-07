@@ -13,10 +13,12 @@ import torch
 import torch.nn as nn
 
 from halo.distributed.fsdp import reshard_fsdp2_modules
-from halo.env import sub_batch_rescue_enabled, zero_sync_step_enabled
+from halo.env import sub_batch_rescue_enabled
+from halo.kernels.active_token_flce import active_token_context, current_active_token_plan
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
 from halo.runtime.ranks import get_global_rank, is_multi_rank_run
+from halo.trainers.selective_uncheckpoint import _loop_multiplier
 from halo.trainers.vram_gc_guard import (
     DYNAMIC_GC_VRAM_THRESHOLD,
     FUSED_HEAD_LOGIT_BYTES,
@@ -30,7 +32,7 @@ from halo.trainers.vram_gc_guard import (
 logger = logging.getLogger(__name__)
 
 # Adam's state first exists after step 0, so a step-0 fit can still OOM at step 1; later ``k`` is frozen.
-GROW_WINDOW_STEPS = 3
+GROW_WINDOW_STEPS = 2
 
 
 def split_rows(inputs: dict, parts: int) -> list[dict]:
@@ -40,10 +42,19 @@ def split_rows(inputs: dict, parts: int) -> list[dict]:
     rows = Counter(v.shape[0] for v in inputs.values() if torch.is_tensor(v) and v.ndim).most_common(1)[0][0]
     parts = min(parts, rows)
     bounds = [rows * i // parts for i in range(parts + 1)]
-    return [
-        {k: v[lo:hi] if torch.is_tensor(v) and v.ndim and v.shape[0] == rows else v for k, v in inputs.items()}
-        for lo, hi in pairwise(bounds)
-    ]
+    slices: list[dict] = []
+    for lo, hi in pairwise(bounds):
+        chunk = {}
+        for k, v in inputs.items():
+            if torch.is_tensor(v) and v.ndim and v.shape[0] == rows:
+                view = v[lo:hi]
+                if getattr(v, "_halo_mask_all_ones", False):
+                    view._halo_mask_all_ones = True
+                chunk[k] = view
+            else:
+                chunk[k] = v
+        slices.append(chunk)
+    return slices
 
 
 class SubBatchRescueMixin:
@@ -54,20 +65,51 @@ class SubBatchRescueMixin:
     _sub_batch_share = 1.0  # the slice's fraction of the micro-batch's loss tokens, which weighs a router aux loss
     _window_micro_steps = 0
 
+    def _run_with_selective_gc_fallback(self, model, run_fn):
+        guard = getattr(self, "_selective_uncheckpoint", None)
+        if guard is None or self._window_micro_steps != 0 or is_multi_rank_run():
+            return run_fn()
+        hit_oom = False
+        try:
+            return run_fn()
+        except torch.OutOfMemoryError:
+            if not guard.can_revert_on_oom():
+                raise
+            hit_oom = True
+        if hit_oom:
+            # Outside the handler, which holds the failed forward's frames and activations.
+            model.zero_grad(set_to_none=True)
+            reshard_fsdp2_modules(model)
+            gc.collect()
+            torch.cuda.empty_cache()
+            guard.revert_to_full_checkpointing(model, step=self.state.global_step)
+        return run_fn()
+
     def _train_micro_batch(self, model, inputs, num_items_in_batch):
         """COLLECTIVE while ``k`` may still grow. The micro-batch's loss, summed over its slices."""
         if not (sub_batch_rescue_enabled() and self.SUPPORTS_SUB_BATCHING) or self.parallelism_config.is_cp_mode:
-            return self._train_rows(model, inputs, num_items_in_batch, self.accelerator.sync_gradients)
+            loss = self._run_with_selective_gc_fallback(
+                model, lambda: self._train_rows(model, inputs, num_items_in_batch, self.accelerator.sync_gradients)
+            )
+            self._window_micro_steps = 0 if self.accelerator.sync_gradients else self._window_micro_steps + 1
+            return loss
         growing = self.state.global_step < GROW_WINDOW_STEPS
         if growing:
             self._sub_batch_parts = self._agreed_parts(model, inputs, num_items_in_batch)
+        guard = getattr(self, "_selective_uncheckpoint", None)
+        if self._sub_batch_parts > 1 and guard is not None and not getattr(guard, "reverted_on_oom", False):
+            guard.revert_to_full_checkpointing(model, step=self.state.global_step)
+        had_selective = guard is not None and not getattr(guard, "reverted_on_oom", False)
         # A retry discards the window's gradients, so it runs only on the window's first micro-batch.
-        retry = growing and self._window_micro_steps == 0 and not is_multi_rank_run()
         while True:
             try:
-                loss = self._run_slices(model, inputs, num_items_in_batch)
+                loss = self._run_with_selective_gc_fallback(
+                    model, lambda: self._run_slices(model, inputs, num_items_in_batch)
+                )
                 break
             except torch.OutOfMemoryError:
+                just_reverted = had_selective and guard is not None and bool(getattr(guard, "reverted_on_oom", False))
+                retry = (growing or just_reverted) and self._window_micro_steps == 0 and not is_multi_rank_run()
                 if not (retry and self._can_split_further(model, inputs, num_items_in_batch)):
                     raise
             # Outside the handler, which holds the failed forward's frames and so its activations.
@@ -81,25 +123,45 @@ class SubBatchRescueMixin:
         return loss
 
     def _run_slices(self, model, inputs, num_items_in_batch):
-        zero_sync = zero_sync_step_enabled()
-        if zero_sync and self._sub_batch_parts <= 1:
+        if self._sub_batch_parts <= 1:
             return self._train_rows(model, dict(inputs), num_items_in_batch, self.accelerator.sync_gradients)
         chunks = split_rows(inputs, self._sub_batch_parts)
-        if zero_sync and len(chunks) <= 1:
+        if len(chunks) <= 1:
             return self._train_rows(model, dict(chunks[0]), num_items_in_batch, self.accelerator.sync_gradients)
-        raw_counts = [self._extract_output_token_count(chunk) for chunk in chunks]
-        if zero_sync and raw_counts and all(torch.is_tensor(c) for c in raw_counts):
-            tokens = torch.stack([c.detach().to(torch.float32) for c in raw_counts]).tolist()
+        parent_plan = current_active_token_plan()
+        chunk_row_counts = [self._batch_rows(chunk) for chunk in chunks]
+        total_rows = sum(chunk_row_counts)
+        needs_share = bool(getattr(self, "aux_loss_enabled", not getattr(self, "POLICY_GRADIENT_LOSS", False)))
+        if not needs_share:
+            tokens = [1.0] * len(chunks)
+        elif parent_plan is not None and total_rows > 0 and len(parent_plan.row_offsets) == total_rows + 1:
+            tokens = []
+            cursor = 0
+            for chunk_rows in chunk_row_counts:
+                tokens.append(float(parent_plan.row_offsets[cursor + chunk_rows] - parent_plan.row_offsets[cursor]))
+                cursor += chunk_rows
         else:
-            tokens = [float(c) for c in raw_counts]
+            raw_counts = [self._extract_output_token_count(chunk) for chunk in chunks]
+            if raw_counts and all(torch.is_tensor(c) for c in raw_counts):
+                tokens = torch.stack([c.detach().to(torch.float32) for c in raw_counts]).tolist()
+            else:
+                tokens = [0.0 if c is None else float(c) for c in raw_counts]
         total = sum(tokens)
         loss = None
+        row_cursor = 0
         try:
-            for i, (chunk, count) in enumerate(zip(chunks, tokens, strict=True)):
+            for i, (chunk, count, chunk_rows) in enumerate(zip(chunks, tokens, chunk_row_counts, strict=True)):
                 # An all-masked micro-batch has no tokens to weigh by: its slices share it evenly.
                 self._sub_batch_share = count / total if total > 0.0 else 1.0 / len(chunks)
                 window_end = self.accelerator.sync_gradients and i == len(chunks) - 1
-                part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
+                sub_plan = (
+                    parent_plan.for_row_slice(row_cursor, row_cursor + chunk_rows)
+                    if parent_plan is not None and chunk_rows > 0
+                    else None
+                )
+                row_cursor += chunk_rows
+                with active_token_context(sub_plan):
+                    part = self._train_rows(model, dict(chunk), num_items_in_batch, window_end)
                 loss = part if loss is None else loss + part
         finally:
             # Eval and later steps run whole and read the class default, not the last slice's fraction.
@@ -129,9 +191,29 @@ class SubBatchRescueMixin:
         return min(wanted, most_rows)
 
     @staticmethod
-    def _batch_rows(inputs) -> int:
+    def _batch_shape(inputs) -> tuple[int, int, torch.device | None]:
+        """Return ``(rows, seq_len, device)`` for SFT, OfflineGRPO, or embedding batches."""
         tokens = inputs.get("input_ids")
-        return int(tokens.shape[0]) if torch.is_tensor(tokens) and tokens.ndim == 2 else 0
+        if torch.is_tensor(tokens) and tokens.ndim == 2:
+            return int(tokens.shape[0]), int(tokens.shape[1]), tokens.device
+        prompt_ids = inputs.get("prompt_input_ids")
+        comp_ids = inputs.get("completion_input_ids")
+        if (
+            torch.is_tensor(prompt_ids)
+            and prompt_ids.ndim == 2
+            and torch.is_tensor(comp_ids)
+            and comp_ids.ndim == 2
+            and prompt_ids.shape[0] == comp_ids.shape[0]
+        ):
+            return int(prompt_ids.shape[0]), int(prompt_ids.shape[1] + comp_ids.shape[1]), prompt_ids.device
+        embeds = inputs.get("inputs_embeds")
+        if torch.is_tensor(embeds) and embeds.ndim >= 2:
+            return int(embeds.shape[0]), int(embeds.shape[1]), embeds.device
+        return 0, 0, None
+
+    @staticmethod
+    def _batch_rows(inputs) -> int:
+        return SubBatchRescueMixin._batch_shape(inputs)[0]
 
     def _parts_that_fit(self, model, inputs, rows: int) -> int:
         """The smallest power-of-two ``k`` at least the current one whose slice is predicted to fit in this rank's free
@@ -142,7 +224,9 @@ class SubBatchRescueMixin:
         if memory is None:
             return parts
         live_used, total = memory
-        seq = int(inputs["input_ids"].shape[1])
+        _, seq, _ = self._batch_shape(inputs)
+        if seq <= 0:
+            return parts
         try:
             opt = estimate_pending_optimizer_bytes(model) if self.state.global_step == 0 else 0
             grads, unsharded = estimate_pending_gradient_bytes(model), estimate_unsharded_bytes(model)
@@ -152,6 +236,9 @@ class SubBatchRescueMixin:
                 layer_bytes, layer_input = estimate_layer_activation_bytes(
                     model, -(-rows // parts), seq, ep_size=self.parallelism_config.ep_size
                 )
+                loop_mult = _loop_multiplier(model)
+                if loop_mult > 1:
+                    layer_bytes = [val * loop_mult for val in layer_bytes]
                 policy, predicted = select_dynamic_gc_policy(
                     layer_bytes=layer_bytes,
                     live_used_bytes=live_used,
@@ -174,9 +261,9 @@ class SubBatchRescueMixin:
     def _device_memory(inputs) -> tuple[int, int] | None:
         """``(live_used, total)`` bytes of the batch's CUDA device: what is in use beyond the allocator's reusable
         cache. None off CUDA."""
-        tokens = inputs.get("input_ids")
-        if not torch.is_tensor(tokens) or tokens.device.type != "cuda":
+        _, _, device = SubBatchRescueMixin._batch_shape(inputs)
+        if device is None or device.type != "cuda":
             return None
-        free, total = torch.cuda.mem_get_info(tokens.device)
-        cached = max(0, torch.cuda.memory_reserved(tokens.device) - torch.cuda.memory_allocated(tokens.device))
+        free, total = torch.cuda.mem_get_info(device)
+        cached = max(0, torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device))
         return max(0, total - free - cached), total
