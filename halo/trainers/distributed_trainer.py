@@ -23,7 +23,7 @@ from halo.distributed.parallelism_rules import (
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
 from halo.env import active_token_flce_enabled, zero_sync_step_enabled
 from halo.kernels.active_token_flce import active_token_context, consume_active_token_plan
-from halo.kernels.fused_lora import install_fused_peft_lora
+from halo.kernels.fused_lora import install_fused_peft_lora, register_fused_multi_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
     trl_reapplication_config,
@@ -436,6 +436,7 @@ class DistributedTrainerMixin(
         self._cast_peft_params_to_compute_dtype()
         if peft_model is not None:
             install_fused_peft_lora(patch_layer_forward)
+            register_fused_multi_lora(self.model)
         # FP32 master weights before FSDP2 wrapping so it sees fp32 params and produces fp32 grads.
         if config.fp32_non_ep_params:
             self._upcast_non_ep_params_to_fp32()

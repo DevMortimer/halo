@@ -253,3 +253,8 @@ def adamw_fused_step_enabled() -> bool:
     gradient-clipping scale handoff are enabled; ``HALO_ADAMW_FUSED_STEP=0`` falls back to per-tensor launches
     and eager in-place gradient clipping."""
     return env_flag("HALO_ADAMW_FUSED_STEP", True)
+
+def fused_multi_lora_enabled() -> bool:
+    """Whether sibling-grouped multi-projection PEFT LoRA fusion is enabled."""
+    return env_flag("HALO_FUSED_MULTI_LORA", True)
+
