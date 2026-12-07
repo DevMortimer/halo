@@ -274,3 +274,8 @@ def inkling_batched_flex_enabled() -> bool:
     """Whether Inkling 2 relative FlexAttention batches uniform-mask multi-row inputs into a single launch;
     ``HALO_INKLING_BATCHED_FLEX=0`` restores row-by-row execution."""
     return env_flag("HALO_INKLING_BATCHED_FLEX", True)
+
+def fused_multi_lora_enabled() -> bool:
+    """Whether sibling-grouped multi-projection PEFT LoRA fusion is enabled."""
+    return env_flag("HALO_FUSED_MULTI_LORA", True)
+
