@@ -412,12 +412,12 @@ def _weighted_glu_bwd_kernel(
             gate_in = tl.where(glu <= limit, 1.0, 0.0) if CLAMP_ACTIVATED else tl.where(gate <= limit, 1.0, 0.0)
             dgate = dout_w * up_g * dglu * gate_in
             dup = dout_w * activated * up_in
-        if HAS_WEIGHT:
+        if HAS_WEIGHT:  # noqa: SIM102
             if weight_grad:
                 dot += tl.where(mask, dout * act_out, 0.0)
         tl.store(dgate_ptr + row * stride_dgate + cols, dgate, mask=mask)
         tl.store(dup_ptr + row * stride_dup + cols, dup, mask=mask)
-    if HAS_WEIGHT:
+    if HAS_WEIGHT:  # noqa: SIM102
         if weight_grad:
             tl.store(dweight_ptr + row, tl.sum(dot, axis=0))
 
@@ -686,75 +686,6 @@ class _FusedBiasWeightedGLU(torch.autograd.Function):
         )
 
 
-class _FusedPackedBiasWeightedGLU(torch.autograd.Function):
-    """Packed ``[N, 2M]`` variant of :class:`_FusedBiasWeightedGLU` returning one contiguous ``[N, 2M]`` grad."""
-
-    @staticmethod
-    def forward(
-        ctx,
-        gate_up: torch.Tensor,
-        gate_bias: torch.Tensor | None,
-        up_bias: torch.Tensor | None,
-        weights: torch.Tensor,
-        eids: torch.Tensor,
-        offs: torch.Tensor,
-        combine: GluCombine,
-    ) -> torch.Tensor:
-        shape = gate_up.shape
-        rows2d = _as_rows(gate_up)
-        width = shape[-1] // 2
-        w1d = weights.contiguous().view(-1)
-        ctx.has_bias = gate_bias is not None and up_bias is not None
-        ctx.combine, ctx.shape, ctx.w_shape = combine, shape, weights.shape
-        ctx.num_experts = gate_bias.shape[0] if ctx.has_bias else 0
-        ctx.bias_dtype = gate_bias.dtype if ctx.has_bias else gate_up.dtype
-        ctx.save_for_backward(
-            rows2d,
-            w1d,
-            gate_bias if ctx.has_bias else None,
-            up_bias if ctx.has_bias else None,
-            eids if ctx.has_bias else None,
-            offs if ctx.has_bias else None,
-        )
-        out = _weighted_glu_forward(rows2d[:, :width], rows2d[:, width:], w1d, gate_bias, up_bias, eids, combine)
-        return out.view(*shape[:-1], width)
-
-    @staticmethod
-    def backward(ctx, grad_out: torch.Tensor):
-        rows2d, w1d, gate_bias, up_bias, eids, offs = ctx.saved_tensors
-        width = rows2d.shape[-1] // 2
-        grad = torch.empty(rows2d.shape, device=rows2d.device, dtype=rows2d.dtype)
-        dgate, dup = grad[:, :width], grad[:, width:]
-        dw = _weighted_glu_backward(
-            rows2d[:, :width],
-            rows2d[:, width:],
-            grad_out,
-            w1d,
-            gate_bias,
-            up_bias,
-            eids,
-            dgate,
-            dup,
-            ctx.combine,
-            need_weight_grad=ctx.needs_input_grad[3],
-        )
-        dgb = dub = None
-        if ctx.has_bias and (ctx.needs_input_grad[1] or ctx.needs_input_grad[2]):
-            dgb, dub = _segment_bias_grad_2(dgate, dup, offs, ctx.num_experts, ctx.bias_dtype)
-            if not ctx.needs_input_grad[1]:
-                dgb = None
-            if not ctx.needs_input_grad[2]:
-                dub = None
-        return (
-            grad.view(ctx.shape),
-            dgb,
-            dub,
-            dw.view(ctx.w_shape) if dw is not None else None,
-            None,
-            None,
-            None,
-        )
-
 
 def fused_glu_enabled() -> bool:
     return _FUSED_GLU_ENABLED
@@ -827,23 +758,6 @@ class GluCombine:
         u = up if up_bias is None else up + up_bias.index_select(0, eids).to(up.dtype)
         return self._eager(g, u) * weights.unsqueeze(-1).to(gate.dtype)
 
-    def packed_bias_weighted(
-        self,
-        gate_up: torch.Tensor,
-        gate_bias: torch.Tensor | None,
-        up_bias: torch.Tensor | None,
-        weights: torch.Tensor,
-        eids: torch.Tensor,
-        offs: torch.Tensor,
-    ) -> torch.Tensor:
-        if gate_up.is_cuda and fused_glu_enabled():
-            return _FusedPackedBiasWeightedGLU.apply(gate_up, gate_bias, up_bias, weights, eids, offs, self)
-        g, u = gate_up.chunk(2, dim=-1)
-        if gate_bias is not None:
-            g = g + gate_bias.index_select(0, eids).to(g.dtype)
-        if up_bias is not None:
-            u = u + up_bias.index_select(0, eids).to(u.dtype)
-        return self._eager(g, u) * weights.unsqueeze(-1).to(gate_up.dtype)
 
     def _eager(self, gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
         if self.activation == _SILU:

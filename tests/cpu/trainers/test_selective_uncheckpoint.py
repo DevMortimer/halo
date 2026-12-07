@@ -210,10 +210,10 @@ def _multirank_selective_worker(rank, result_dir, mode):
     """Real 2-rank Gloo worker testing default-off, opt-in synchronized probing, and single-rank probe failure."""
     gib = 2**30
     total = 16 * gib
-    if mode == "default_off":
-        os.environ.pop("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", None)
+    if mode == "opt_out":
+        os.environ["HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK"] = "0"
     else:
-        os.environ["HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK"] = "1"
+        os.environ.pop("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", None)
 
     model = _tiny_qwen(num_layers=4)
     args, layout = _run_args(per_device_train_batch_size=2, max_length=128)
@@ -268,7 +268,7 @@ def _multirank_selective_worker(rank, result_dir, mode):
 
 
 def test_multirank_default_keeps_full_checkpointing_and_zero_collectives(tmp_path):
-    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "default_off", pg_timeout=PG_TIMEOUT)
+    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "opt_out", pg_timeout=PG_TIMEOUT)
     r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
     for res in (r0, r1):
         assert res["builder_is_none"] is True
@@ -282,7 +282,7 @@ def test_multirank_default_keeps_full_checkpointing_and_zero_collectives(tmp_pat
 
 
 def test_multirank_opt_in_probing_synchronizes_max_bytes_and_zero_steady_syncs(tmp_path):
-    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "opt_in", pg_timeout=PG_TIMEOUT)
+    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "default_on", pg_timeout=PG_TIMEOUT)
     r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
     assert r0["builder_is_none"] is False and r1["builder_is_none"] is False
     assert r0["probe_source"] == r1["probe_source"] == "multirank_synthetic_probe"
