@@ -14,6 +14,7 @@ PKG_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MODEL=""
 ADAPTER=""
 ADAPTER_NAME="warden_adapter"
+ADAPTER_REVISION=""
 SEED=""
 FRESH_SEED=""
 FRESH_COUNT=""
@@ -72,7 +73,7 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
+    --model|--host|--port|--health-timeout|--workers|--adapter|--adapter-revision|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
     --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
@@ -104,6 +105,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --adapter)
       ADAPTER="$2"
+      shift 2
+      ;;
+    --adapter-revision)
+      ADAPTER_REVISION="$2"
       shift 2
       ;;
     --seeds)
@@ -316,7 +321,11 @@ else
 
   SERVER_CMD=("${SERVER_PREFIX[@]}" "${MODEL}" --host "${HOST}" --port "${PORT}")
   if [[ -n "${ADAPTER}" ]]; then
-    SERVER_CMD+=(--enable-lora --max-lora-rank 128 --lora-modules "${ADAPTER_NAME}=${ADAPTER}")
+    RESOLVED_ADAPTER="${ADAPTER}"
+    if [[ -n "${ADAPTER_REVISION}" && ! -d "${ADAPTER}" ]]; then
+      RESOLVED_ADAPTER="$("${PYTHON_BIN}" -c 'import sys; from huggingface_hub import snapshot_download; print(snapshot_download(repo_id=sys.argv[1], revision=sys.argv[2]))' "${ADAPTER}" "${ADAPTER_REVISION}")"
+    fi
+    SERVER_CMD+=(--enable-lora --max-lora-rank 128 --lora-modules "${ADAPTER_NAME}=${RESOLVED_ADAPTER}")
     EVAL_MODEL="${ADAPTER_NAME}"
   fi
   if [[ -n "${TOOL_CALL_PARSER}" && "${USING_FALLBACK}" == "0" ]]; then
