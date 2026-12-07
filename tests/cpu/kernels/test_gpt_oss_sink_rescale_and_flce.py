@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from halo.kernels.gpt_oss_flce import gpt_oss_fused_lm_loss
+from halo.distributed.expert_parallel.families.gpt_oss import EPGptOssMoELayer
+from halo.kernels.gpt_oss_flce import (
+    _FLCE_MAX_LOGIT_BYTES_LARGE,
+    _FLCE_TARGET_LOGIT_BYTES,
+    _flce_chunk_size,
+    _flce_logit_budget_bytes,
+    gpt_oss_fused_lm_loss,
+)
 from halo.kernels.gpt_oss_sink_rescale import fused_sink_rescale, fused_sink_rescale_enabled
 from halo.models.attention.gpt_oss_sinks import _rescale
 
@@ -133,6 +141,37 @@ assert mp.gpt_oss_lce_forward is fwd
 """
     proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_flce_vram_aware_chunk_sizing_and_oom_floor():
+    class _FakeProps:
+        def __init__(self, total_memory: int):
+            self.total_memory = total_memory
+
+    cuda_dev = torch.device("cuda", 0)
+    # 141 GiB H200 with 90 GiB allocated -> 4 GiB logit budget -> 8192 active rows fit in 1 single chunk.
+    with (
+        patch("torch.cuda.is_available", return_value=True),
+        patch("torch.cuda.get_device_properties", return_value=_FakeProps(141 * 1024**3)),
+        patch("torch.cuda.memory_allocated", return_value=90 * 1024**3),
+    ):
+        assert _flce_logit_budget_bytes(cuda_dev) == _FLCE_MAX_LOGIT_BYTES_LARGE
+        assert _flce_chunk_size(8192, 201088, 2, device=cuda_dev) == 8192
+        assert _flce_chunk_size(12288, 201088, 2, device=cuda_dev) == 6144
+
+    # Tight VRAM on 8 GiB GPU -> floors at 256 MiB (640 rows at V=201088 bf16) for OOM rescue.
+    with (
+        patch("torch.cuda.is_available", return_value=True),
+        patch("torch.cuda.get_device_properties", return_value=_FakeProps(8 * 1024**3)),
+        patch("torch.cuda.memory_allocated", return_value=6 * 1024**3),
+    ):
+        assert _flce_logit_budget_bytes(cuda_dev) == _FLCE_TARGET_LOGIT_BYTES
+        assert _flce_chunk_size(4096, 201088, 2, device=cuda_dev) == 640
+
+
+def test_gpt_oss_ep_layer_disables_weight_commuting_bias_fusion():
+    dummy = EPGptOssMoELayer.__new__(EPGptOssMoELayer)
+    assert dummy._supports_fused_bias_weighted_ffn() is False
 
 
 if __name__ == "__main__":

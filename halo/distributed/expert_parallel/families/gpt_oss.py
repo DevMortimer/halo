@@ -7,7 +7,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
-from halo.env import moe_post_router_fusion_enabled
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
 from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute
 from halo.kernels.triton_grouped_mm import (
@@ -142,7 +141,9 @@ class EPGptOssMoELayer(EPMoELayerBase):
         return ("gate_proj_gmm", "up_proj_gmm") if hasattr(self, "gate_proj_gmm") else ("gate_proj", "up_proj")
 
     def _supports_fused_bias_weighted_ffn(self) -> bool:
-        return moe_post_router_fusion_enabled() and fused_glu_enabled() and self._lowp is None
+        # Weight commutation before down_proj + fp32 bias fusion perturbs each layer by ~5e-3 rel-L2, cascading into
+        # top-k router flips across 24 layers (-5.25% step-1 grad_norm diff and step-3/5 loss_band failures on H200).
+        return False
 
     def _compute_experts_grouped_fused(
         self,

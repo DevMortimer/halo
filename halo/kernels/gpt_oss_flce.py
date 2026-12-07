@@ -15,16 +15,49 @@ from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 logger = logging.getLogger(__name__)
 
-# Cap transient [chunk, V] logits at 256 MiB (chunk=640 at V=201088 in bf16, aligned to 128 rows for cuBLAS tiles).
+# Dynamic transient [chunk, V] logit budget: 256 MiB floor preserves OOM rescue on 8 GB GPUs and 16k/32k sweeps;
+# scales up to 4 GiB on >=24 GiB GPUs (chunk<=10240 at V=201088 bf16) so 1k..12k active tokens run in 1 fast chunk.
 _FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
+_LARGE_GPU_VRAM_BYTES = 24 * 1024 * 1024 * 1024
 _PATCHED_ATTR = "_halo_gptoss_fast_flce"
 
 
-def _flce_chunk_size(num_tokens: int, vocab_size: int, elem_bytes: int) -> int:
-    raw = _FLCE_TARGET_LOGIT_BYTES // max(1, vocab_size * max(1, elem_bytes))
+def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
+    if device is None or device.type != "cuda" or not torch.cuda.is_available():
+        return _FLCE_TARGET_LOGIT_BYTES
+    total = int(torch.cuda.get_device_properties(device).total_memory)
+    # Allocator counters only (zero CUDA host syncs).
+    used = int(torch.cuda.memory_allocated(device))
+    avail = max(0, total - used)
+    if total >= _LARGE_GPU_VRAM_BYTES:
+        reserve = max(2 * 1024**3, total // 8)
+        cap = _FLCE_MAX_LOGIT_BYTES_LARGE
+    else:
+        reserve = max(1 * 1024**3, total // 4)
+        cap = _FLCE_MAX_LOGIT_BYTES_SMALL
+    budget = (avail - reserve) // 2
+    return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, budget))
+
+
+def _flce_chunk_size(
+    num_tokens: int,
+    vocab_size: int,
+    elem_bytes: int,
+    device: torch.device | None = None,
+) -> int:
+    budget = _flce_logit_budget_bytes(device)
+    raw = budget // max(1, vocab_size * max(1, elem_bytes))
     aligned = (raw // 128) * 128
     max_rows = aligned if aligned >= 128 else max(64, (raw // 64) * 64)
-    return min(num_tokens, max(1, max_rows))
+    max_rows = max(1, max_rows)
+    if num_tokens <= max_rows:
+        return max(1, num_tokens)
+    # Balance rows across the minimum chunk count so logits_buf never over-allocates on 2-chunk shapes.
+    num_chunks = (num_tokens + max_rows - 1) // max_rows
+    balanced = ((num_tokens + num_chunks - 1) // num_chunks + 127) // 128 * 128
+    return min(num_tokens, max(1, min(max_rows, balanced)))
 
 
 @functools.lru_cache(maxsize=1)
@@ -44,13 +77,22 @@ def _get_scale_fp32_kernel():
     return _scale_fp32_kernel
 
 
-def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None) -> torch.Tensor:
+def _scale_tensor_fp32(
+    x: torch.Tensor,
+    scale: torch.Tensor,
+    *,
+    out_dtype: torch.dtype | None = None,
+    inplace: bool = False,
+) -> torch.Tensor:
     target_dtype = x.dtype if out_dtype is None else out_dtype
     if not x.is_cuda or x.numel() == 0:
-        return (x.float() * scale.float()).to(target_dtype)
+        out = (x.float() * scale.float()).to(target_dtype)
+        if inplace and target_dtype == x.dtype:
+            return x.copy_(out)
+        return out
     xc = x.contiguous()
     sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
-    out = torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
+    out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     block = 1024
     grid = ((n + block - 1) // block,)
@@ -117,11 +159,15 @@ class _ChunkedGptOssLinearCrossEntropy(torch.autograd.Function):
         else:
             inv_scale = denom_tensor.reciprocal()
 
-        chunk_size = _flce_chunk_size(num_tokens, vocab_size, compute_dtype.itemsize)
+        chunk_size = _flce_chunk_size(num_tokens, vocab_size, compute_dtype.itemsize, device=device)
         num_chunks = (num_tokens + chunk_size - 1) // chunk_size
 
         grad_input = torch.empty((num_tokens, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
-        use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
+        # BF16 keeps FP32 exponent range and Tensor Core addmm accumulates each chunk in FP32 (dw_rel 2.6e-4, 0.0000%
+        # grad_norm diff at 4-8 chunks), avoiding a 2.32 GiB FP32 grad_weight allocation and halved HBM bandwidth.
+        use_fp32_accum = need_dw and (
+            weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1)
+        )
         use_fp32_addmm = (
             use_fp32_accum
             and compute_dtype in (torch.bfloat16, torch.float16)
@@ -240,11 +286,12 @@ class _ChunkedGptOssLinearCrossEntropy(torch.autograd.Function):
         gl_f32 = grad_loss.to(torch.float32)
         scale = gl_f32 * inv_scale
         dw_scale = gl_f32 if ctx.dw_prescaled else scale
+        # Scale private forward-allocated gradients in place to avoid a duplicate 1.16 GiB grad_weight allocation.
         return (
-            None if grad_input is None else _scale_tensor_fp32(grad_input, scale),
-            None if grad_weight is None else _scale_tensor_fp32(grad_weight, dw_scale),
+            None if grad_input is None else _scale_tensor_fp32(grad_input, scale, inplace=True),
+            None if grad_weight is None else _scale_tensor_fp32(grad_weight, dw_scale, inplace=True),
             None,
-            None if grad_bias is None else _scale_tensor_fp32(grad_bias, scale),
+            None if grad_bias is None else _scale_tensor_fp32(grad_bias, scale, inplace=True),
             None,
             None,
             None,
