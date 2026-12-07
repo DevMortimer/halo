@@ -243,3 +243,10 @@ def selective_uncheckpoint_enabled() -> bool:
     """Whether worst-case-guarded selective activation uncheckpointing is enabled;
     ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
     return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
+
+
+def adamw_fused_step_enabled() -> bool:
+    """Whether multi-tensor AdamWBF16 launches on Ampere through Blackwell GPUs and single-rank deferred
+    gradient-clipping scale handoff are enabled; ``HALO_ADAMW_FUSED_STEP=0`` falls back to per-tensor launches
+    and eager in-place gradient clipping."""
+    return env_flag("HALO_ADAMW_FUSED_STEP", True)
