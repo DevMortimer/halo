@@ -98,14 +98,14 @@ Disclosures vs Stock `db5cca3f2f52`:
   the fast path and background loader entirely.
 - **Hastega v8 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
   In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the
-  committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (385,312 bytes,
+  committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (401,688 bytes,
   under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying
   both source and binary SHA-256 digests against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`. On Linux `x86_64`,
   loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`).
   If `native_engine.cpp` is modified or on non-`x86_64` Linux, fallback compilation writes only to `TMPDIR` (never
   `HF_HOME` or `sys.prefix`) using portable `-mavx2 -mfma -mbmi2` on `x86_64`.
-  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `758e911296455217534d46ac5008e5c214168e6ad7c786bf0cabd9998c5b36ae`)
-  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `86cf4be7ea06f5fabb8f073e1b5fd376df28c1ea7b2566db2ce46dca75e4f3b7`)
+  - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `54042b006a5aca2c92a1fe3a4aeb9ed327713119442a29c88100203916502513`)
+  - Prebuilt Linux x86_64 binary: `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (SHA-256: `8b0fa1df3c5a872f9f3fb7a0c391c79c1b7c55573326ddd3290377112a084fcc`)
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
   - Engine revision: merged words of 2..16 bytes are resolved once per process through a shared lock-free memo instead of once per thread, merge rules
     are one 8-byte word each, the NFC check covers only the windows around NFC-unsafe characters, and the library is built with `-O2`. The `gigatoken` bulk

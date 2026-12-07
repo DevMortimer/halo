@@ -32,6 +32,26 @@ class HostBatchMeta:
     row_spans: tuple[tuple[int, int, int], tuple[list[tuple[int, int]], list[int]]] | None = None
     prompt_groups: tuple[tuple[int, int, int], list[list[int]]] | None = None
 
+    def clone(self) -> HostBatchMeta:
+        return HostBatchMeta(
+            mask_all_ones=dict(self.mask_all_ones),
+            completion_widths=(
+                (self.completion_widths[0], list(self.completion_widths[1]))
+                if self.completion_widths is not None
+                else None
+            ),
+            row_spans=(
+                (self.row_spans[0], (list(self.row_spans[1][0]), list(self.row_spans[1][1])))
+                if self.row_spans is not None
+                else None
+            ),
+            prompt_groups=(
+                (self.prompt_groups[0], [list(g) for g in self.prompt_groups[1]])
+                if self.prompt_groups is not None
+                else None
+            ),
+        )
+
 
 def compute_mask_all_ones(batch: Mapping[str, Any]) -> dict[str, bool]:
     """Check known 2D CPU mask tensors for all-ones on the host before H2D copy."""
