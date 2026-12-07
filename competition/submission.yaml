@@ -20,7 +20,7 @@ result:
   conditions: Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32 (394 halo/ LoC across 6 files). Verified on CPU PyTorch (78 passed, 1039 convention subtests passed; Mistral4ForCausalLM offline-GRPO packed vs serial cos > 0.99999, rel loss diff < 1e-5 across arbitrary non-power-of-two lengths; EPMistral4MoELayer direct router parity < 1e-6; native F.rms_norm parity) plus ruff 0.9.10 clean; CUDA Triton kernel micro-verify queued for idle GPU / 8-GPU sweep.
   points: []
 optimization:
-  category: other
+  category: async-rl
   dataset: openbmb/UltraFeedback
   subset: ''
   dataset_reason: Reference row mistral-small-4-offline-grpo-ep8 pins openbmb/UltraFeedback rollouts.

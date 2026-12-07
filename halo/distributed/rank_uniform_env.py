@@ -20,6 +20,7 @@ from halo.distributed.grad_reduce import GRAD_BUCKET_MB
 from halo.env import (
     active_token_flce_enabled,
     adamw_fused_step_enabled,
+    exact_step_enabled,
     fs_probe_timeout,
     moe_post_router_fusion_enabled,
     moe_triton_grouped_mm_mode,
@@ -67,6 +68,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
         "HALO_ADAMW_FUSED_STEP": adamw_fused_step_enabled(),
         "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
+        "HALO_EXACT_STEP": exact_step_enabled(),
         "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
         "HALO_MOE_POST_ROUTER_FUSION": moe_post_router_fusion_enabled(),
