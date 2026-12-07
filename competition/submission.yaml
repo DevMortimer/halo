@@ -2,7 +2,6 @@ schema: 1
 track: opt-inkling
 partner_tracks:
 - modal
-- lovable
 title: IEEE-754 PTX div.rn Fused Looped-Transformer Kernels, Router Replay, Budget SAC, Fused LoRA, Sub-Batch OOM Rescue, Hastega v8 Native Data Prep and Threaded Checkpoint Reads for Inkling-2-Mini
 description: 'GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32, eliminating looped MoE router drift), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, single-rank memory-budget activation checkpoint skipping, and SAC-safe fused addmm PEFT LoRA, with an on-by-default sub-batch rescue for a micro-batch that will not fit. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff and sharded Arrow output, plus HALO_LAZY_LOAD_THREADS threaded lazy safetensors reads.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -71,8 +70,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: 'Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests, the official 3-repeat compare.py CPU benchmark of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 42.6655), and prior 12-point H200 pre-rebase sweep). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.'
-  url: https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6
+  used: 'Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests, the official 3-repeat compare.py CPU benchmark of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 42.6655), and prior 12-point H200 pre-rebase sweep).'
+  url: ''
   video: ''
 final_review: false
 trajectories:
