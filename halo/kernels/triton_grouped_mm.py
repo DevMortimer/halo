@@ -89,29 +89,10 @@ def _select_wgrad_tile(k: int, n: int) -> tuple[int, int, int, int, int]:
 
 @triton.jit
 def _grouped_gemm_fwd_kernel(
-    a_ptr,
-    b_ptr,
-    res_ptr,
-    c_ptr,
-    offs_ptr,
-    K,
-    N,
-    stride_am,
-    stride_ak,
-    stride_be,
-    stride_bk,
-    stride_bn,
-    stride_rm,
-    stride_rn,
-    stride_cm,
-    stride_cn,
-    NUM_EXPERTS: tl.constexpr,
-    NUM_PROGRAMS: tl.constexpr,
-    BLOCK_M: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-    GROUP_M: tl.constexpr,
-    HAS_RESIDUAL: tl.constexpr,
+    a_ptr, b_ptr, res_ptr, c_ptr, offs_ptr, K, N, stride_am, stride_ak, stride_be, stride_bk, stride_bn,
+    stride_rm, stride_rn, stride_cm, stride_cn, NUM_EXPERTS: tl.constexpr, NUM_PROGRAMS: tl.constexpr,
+    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr, GROUP_M: tl.constexpr,
+    HAS_RESIDUAL: tl.constexpr
 ):
     tidx = tl.program_id(0)
     num_n_tiles = tl.cdiv(N, BLOCK_N)
@@ -167,23 +148,8 @@ def _grouped_gemm_fwd_kernel(
 
 @triton.jit
 def _grouped_gemm_wgrad_kernel(
-    a_ptr,
-    do_ptr,
-    db_ptr,
-    offs_ptr,
-    K,
-    N,
-    stride_am,
-    stride_ak,
-    stride_dom,
-    stride_don,
-    stride_dbe,
-    stride_dbk,
-    stride_dbn,
-    BLOCK_M: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-    GROUP_K: tl.constexpr,
+    a_ptr, do_ptr, db_ptr, offs_ptr, K, N, stride_am, stride_ak, stride_dom, stride_don, stride_dbe, stride_dbk,
+    stride_dbn, BLOCK_M: tl.constexpr, BLOCK_K: tl.constexpr, BLOCK_N: tl.constexpr, GROUP_K: tl.constexpr
 ):
     pid = tl.program_id(0)
     e = tl.program_id(1)
@@ -231,29 +197,10 @@ def _grouped_gemm_wgrad_kernel(
 
 @triton.jit
 def _dual_grouped_gemm_fwd_kernel(
-    a_ptr,
-    b1_ptr,
-    b2_ptr,
-    c_ptr,
-    offs_ptr,
-    K,
-    N,
-    stride_am,
-    stride_ak,
-    stride_b1e,
-    stride_b1k,
-    stride_b1n,
-    stride_b2e,
-    stride_b2k,
-    stride_b2n,
-    stride_cm,
-    stride_cn,
-    NUM_EXPERTS: tl.constexpr,
-    NUM_PROGRAMS: tl.constexpr,
-    BLOCK_M: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-    GROUP_M: tl.constexpr,
+    a_ptr, b1_ptr, b2_ptr, c_ptr, offs_ptr, K, N, stride_am, stride_ak, stride_b1e, stride_b1k, stride_b1n,
+    stride_b2e, stride_b2k, stride_b2n, stride_cm, stride_cn, NUM_EXPERTS: tl.constexpr,
+    NUM_PROGRAMS: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    GROUP_M: tl.constexpr
 ):
     """Compute ``[A @ B1 | A @ B2]`` into contiguous ``[M_tot, 2*N]`` in one persistent launch."""
     tidx = tl.program_id(0)
@@ -330,29 +277,10 @@ def _dual_grouped_gemm_fwd_kernel(
 
 @triton.jit
 def _dual_grouped_gemm_dgrad_kernel(
-    do_ptr,
-    b1_ptr,
-    b2_ptr,
-    da_ptr,
-    offs_ptr,
-    N,
-    K,
-    stride_dom,
-    stride_don,
-    stride_b1e,
-    stride_b1k,
-    stride_b1n,
-    stride_b2e,
-    stride_b2k,
-    stride_b2n,
-    stride_dam,
-    stride_dak,
-    NUM_EXPERTS: tl.constexpr,
-    NUM_PROGRAMS: tl.constexpr,
-    BLOCK_M: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-    BLOCK_N: tl.constexpr,
-    GROUP_M: tl.constexpr,
+    do_ptr, b1_ptr, b2_ptr, da_ptr, offs_ptr, N, K, stride_dom, stride_don, stride_b1e, stride_b1k, stride_b1n,
+    stride_b2e, stride_b2k, stride_b2n, stride_dam, stride_dak, NUM_EXPERTS: tl.constexpr,
+    NUM_PROGRAMS: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_K: tl.constexpr, BLOCK_N: tl.constexpr,
+    GROUP_M: tl.constexpr
 ):
     """Compute ``dA = dO[:, :N] @ B1^T + dO[:, N:] @ B2^T`` in one register accumulator."""
     tidx = tl.program_id(0)
@@ -435,31 +363,10 @@ def _launch_fwd(a: torch.Tensor, b: torch.Tensor, offs: torch.Tensor, residual: 
     num_programs = _device_sm_count(a.device) * sms_mult
     res_arg = residual if residual is not None else out
     _grouped_gemm_fwd_kernel[(num_programs,)](
-        a,
-        b,
-        res_arg,
-        out,
-        offs,
-        k,
-        n,
-        a.stride(0),
-        a.stride(1),
-        b.stride(0),
-        b.stride(1),
-        b.stride(2),
-        res_arg.stride(0),
-        res_arg.stride(1),
-        out.stride(0),
-        out.stride(1),
-        NUM_EXPERTS=num_experts,
-        NUM_PROGRAMS=num_programs,
-        BLOCK_M=bm,
-        BLOCK_N=bn,
-        BLOCK_K=bk,
-        GROUP_M=4,
-        HAS_RESIDUAL=residual is not None,
-        num_warps=nw,
-        num_stages=ns,
+        a, b, res_arg, out, offs, k, n, a.stride(0), a.stride(1), b.stride(0), b.stride(1), b.stride(2),
+        res_arg.stride(0), res_arg.stride(1), out.stride(0), out.stride(1), NUM_EXPERTS=num_experts,
+        NUM_PROGRAMS=num_programs, BLOCK_M=bm, BLOCK_N=bn, BLOCK_K=bk, GROUP_M=4,
+        HAS_RESIDUAL=residual is not None, num_warps=nw, num_stages=ns
     )
     return out
 
@@ -476,25 +383,8 @@ def _launch_wgrad(a: torch.Tensor, do: torch.Tensor, offs: torch.Tensor, num_exp
     bm, bk, bn, nw, ns = _select_wgrad_tile(k, n)
     grid = (triton.cdiv(k, bk) * triton.cdiv(n, bn), num_experts)
     _grouped_gemm_wgrad_kernel[grid](
-        a,
-        do,
-        db,
-        offs,
-        k,
-        n,
-        a.stride(0),
-        a.stride(1),
-        do.stride(0),
-        do.stride(1),
-        db.stride(0),
-        db.stride(1),
-        db.stride(2),
-        BLOCK_M=bm,
-        BLOCK_K=bk,
-        BLOCK_N=bn,
-        GROUP_K=4,
-        num_warps=nw,
-        num_stages=ns,
+        a, do, db, offs, k, n, a.stride(0), a.stride(1), do.stride(0), do.stride(1), db.stride(0), db.stride(1),
+        db.stride(2), BLOCK_M=bm, BLOCK_K=bk, BLOCK_N=bn, GROUP_K=4, num_warps=nw, num_stages=ns
     )
     return db
 
@@ -550,31 +440,10 @@ class _TritonDualGroupedMMFunction(Function):
         bm, bn, bk, nw, ns, sms_mult = _select_fwd_tile(k, 2 * n)
         num_programs = _device_sm_count(a.device) * sms_mult
         _dual_grouped_gemm_fwd_kernel[(num_programs,)](
-            a,
-            mat_b1,
-            mat_b2,
-            out,
-            offs_i32,
-            k,
-            n,
-            a.stride(0),
-            a.stride(1),
-            mat_b1.stride(0),
-            mat_b1.stride(1),
-            mat_b1.stride(2),
-            mat_b2.stride(0),
-            mat_b2.stride(1),
-            mat_b2.stride(2),
-            out.stride(0),
-            out.stride(1),
-            NUM_EXPERTS=num_experts,
-            NUM_PROGRAMS=num_programs,
-            BLOCK_M=bm,
-            BLOCK_N=bn,
-            BLOCK_K=bk,
-            GROUP_M=4,
-            num_warps=nw,
-            num_stages=ns,
+            a, mat_b1, mat_b2, out, offs_i32, k, n, a.stride(0), a.stride(1), mat_b1.stride(0), mat_b1.stride(1),
+            mat_b1.stride(2), mat_b2.stride(0), mat_b2.stride(1), mat_b2.stride(2), out.stride(0), out.stride(1),
+            NUM_EXPERTS=num_experts, NUM_PROGRAMS=num_programs, BLOCK_M=bm, BLOCK_N=bn, BLOCK_K=bk, GROUP_M=4,
+            num_warps=nw, num_stages=ns
         )
         return out
 
@@ -594,31 +463,11 @@ class _TritonDualGroupedMMFunction(Function):
                 bm, bk, bn, nw, ns, sms_mult = _select_fwd_tile(2 * n, k)
                 num_programs = _device_sm_count(mat_a.device) * sms_mult
                 _dual_grouped_gemm_dgrad_kernel[(num_programs,)](
-                    grad_output,
-                    mat_b1,
-                    mat_b2,
-                    grad_a,
-                    offs,
-                    n,
-                    k,
-                    grad_output.stride(0),
-                    grad_output.stride(1),
-                    mat_b1.stride(0),
-                    mat_b1.stride(1),
-                    mat_b1.stride(2),
-                    mat_b2.stride(0),
-                    mat_b2.stride(1),
-                    mat_b2.stride(2),
-                    grad_a.stride(0),
-                    grad_a.stride(1),
-                    NUM_EXPERTS=num_experts,
-                    NUM_PROGRAMS=num_programs,
-                    BLOCK_M=bm,
-                    BLOCK_K=bk,
-                    BLOCK_N=bn,
-                    GROUP_M=4,
-                    num_warps=nw,
-                    num_stages=ns,
+                    grad_output, mat_b1, mat_b2, grad_a, offs, n, k, grad_output.stride(0), grad_output.stride(1),
+                    mat_b1.stride(0), mat_b1.stride(1), mat_b1.stride(2), mat_b2.stride(0), mat_b2.stride(1),
+                    mat_b2.stride(2), grad_a.stride(0), grad_a.stride(1), NUM_EXPERTS=num_experts,
+                    NUM_PROGRAMS=num_programs, BLOCK_M=bm, BLOCK_K=bk, BLOCK_N=bn, GROUP_M=4, num_warps=nw,
+                    num_stages=ns
                 )
 
         grad_b1 = _launch_wgrad(mat_a, grad_output[:, :n], offs, num_experts) if ctx.needs_input_grad[1] else None

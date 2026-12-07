@@ -51,5 +51,4 @@ GPU optimization branch for `mistralai/Mistral-Small-4-119B-2603` on base `db5cc
 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit, packed-offline-GRPO parity, native RMSNorm parity, and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `mistral-small-4-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 45.7409).
-- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.
 

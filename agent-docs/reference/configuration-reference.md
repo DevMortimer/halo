@@ -198,6 +198,7 @@ Read from the environment (not the YAML); set in the launch command / `.env`. To
 | `CLEARML_PROJECT` / `CLEARML_TASK` | `project_name` arg / `run_name` basename | Set by the same trainer setup, same unconditional overwrite, and read by the transformers ClearML integration when `report_to` includes `clearml` — which is why the task name IS an env var here and is not one for wandb. |
 | `HALO_MISTRAL4_FUSED_ROUTER` | on | `0` disables the fused Triton softmax-top-k router kernel in `EPMistral4MoELayer` and falls back to eager PyTorch routing. |
 | `HALO_MISTRAL4_FUSED_MLA_ROPE` | on | `0` disables the fused Triton MLA interleaved RoPE and Llama-4 position query scaling kernel in `Mistral4Attention` and falls back to upstream eager attention prep. |
+| `HALO_MISTRAL4_WAVE8` | `1` | Enable bit-exact fused Triton MLA KV expand and PTX-rounded MLA RoPE kernels for Mistral4 on CUDA (`0` falls back to prior path). |
 | `HALO_OFFLINE_GRPO_PACK_MICROBATCH` | on | `0` disables packed varlen multi-row chunked scoring in `OfflineGRPOTrainer` and falls back to the serial per-row loop. |
 
 ## Trainer-to-config quick reference

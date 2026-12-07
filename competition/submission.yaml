@@ -1,7 +1,6 @@
 schema: 1
 track: opt-mistral
-partner_tracks:
-- lovable
+partner_tracks: []
 title: 'Stacked GPU and CPU Acceleration for Mistral-Small-4: Packed Offline-GRPO, Fused MoE Router, Fused MLA RoPE and Hastega v8 Native Data Prep, Sub-Batch OOM Rescue'
 description: 'Two stacked layers on db5cca3f. GPU: packed varlen offline-GRPO scoring with per-row restarting position_ids, direct router linear projection plus fused Triton softmax-top-k MoE router, fused Triton MLA interleaved RoPE with Llama-4 query scaling, and native F.rms_norm for Mistral4RMSNorm. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -37,8 +36,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: 'Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.'
-  url: https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6
+  used: ''
+  url: ''
   video: ''
 final_review: false
 trajectories:

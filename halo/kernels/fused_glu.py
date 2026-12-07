@@ -412,12 +412,12 @@ def _weighted_glu_bwd_kernel(
             gate_in = tl.where(glu <= limit, 1.0, 0.0) if CLAMP_ACTIVATED else tl.where(gate <= limit, 1.0, 0.0)
             dgate = dout_w * up_g * dglu * gate_in
             dup = dout_w * activated * up_in
-        if HAS_WEIGHT:
+        if HAS_WEIGHT:  # noqa: SIM102
             if weight_grad:
                 dot += tl.where(mask, dout * act_out, 0.0)
         tl.store(dgate_ptr + row * stride_dgate + cols, dgate, mask=mask)
         tl.store(dup_ptr + row * stride_dup + cols, dup, mask=mask)
-    if HAS_WEIGHT:
+    if HAS_WEIGHT:  # noqa: SIM102
         if weight_grad:
             tl.store(dweight_ptr + row, tl.sum(dot, axis=0))
 

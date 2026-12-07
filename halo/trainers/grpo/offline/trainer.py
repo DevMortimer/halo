@@ -244,6 +244,7 @@ class OfflineGRPOTrainer(
             self.parallelism_config,
             pipelined=self._pp_runner is not None,
             callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
         )
 
     def _configure_objective(self, args: OfflineGRPOConfig, tokenizer) -> None:

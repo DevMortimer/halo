@@ -256,3 +256,7 @@ def adamw_fused_step_enabled() -> bool:
     gradient-clipping scale handoff are enabled; ``HALO_ADAMW_FUSED_STEP=0`` falls back to per-tensor launches
     and eager in-place gradient clipping."""
     return env_flag("HALO_ADAMW_FUSED_STEP", True)
+
+
+def mistral4_wave8_enabled() -> bool:
+    return env_flag("HALO_MISTRAL4_WAVE8", True)
