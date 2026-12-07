@@ -155,13 +155,16 @@ def _muse_scaled_softcap_ce_kernel(
             tl.store(row_base + cols, dx, mask=mask)
 
 
-def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None) -> torch.Tensor:
+def _scale_tensor_fp32(
+    x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None, inplace: bool = False
+) -> torch.Tensor:
     target_dtype = x.dtype if out_dtype is None else out_dtype
     if not x.is_cuda or x.numel() == 0:
-        return (x.float() * scale.float()).to(target_dtype)
+        out = (x.float() * scale.float()).to(target_dtype)
+        return x.copy_(out) if (inplace and target_dtype == x.dtype) else out
     xc = x.contiguous()
     sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
-    out = torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
+    out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     _scale_fp32_kernel[((n + 1023) // 1024,)](xc, sc, out, n, BLOCK=1024)
     return out
@@ -201,11 +204,34 @@ def is_plain_linear_head(head: nn.Module | None) -> bool:
     return False
 
 
-def _flce_chunk_size(num_tokens: int, vocab_size: int, elem_bytes: int) -> int:
-    raw = _FLCE_TARGET_LOGIT_BYTES // max(1, vocab_size * max(1, elem_bytes))
+_FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
+_LARGE_GPU_VRAM_BYTES = 24 * 1024 * 1024 * 1024
+
+
+def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
+    if device is None or device.type != "cuda" or not torch.cuda.is_available():
+        return _FLCE_TARGET_LOGIT_BYTES
+    total = int(torch.cuda.get_device_properties(device).total_memory)
+    avail = max(0, total - int(torch.cuda.memory_allocated(device)))
+    if total >= _LARGE_GPU_VRAM_BYTES:
+        reserve = max(2 * 1024**3, total // 8)
+        cap = _FLCE_MAX_LOGIT_BYTES_LARGE
+    else:
+        reserve = max(1 * 1024**3, total // 4)
+        cap = _FLCE_MAX_LOGIT_BYTES_SMALL
+    return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, (avail - reserve) // 2))
+
+
+def _flce_chunk_size(num_tokens: int, vocab_size: int, elem_bytes: int, device: torch.device | None = None) -> int:
+    raw = _flce_logit_budget_bytes(device) // max(1, vocab_size * max(1, elem_bytes))
     aligned = (raw // 128) * 128
-    max_rows = aligned if aligned >= 128 else max(64, (raw // 64) * 64)
-    return min(num_tokens, max(1, max_rows))
+    max_rows = max(1, aligned if aligned >= 128 else max(64, (raw // 64) * 64))
+    if num_tokens <= max_rows:
+        return max(1, num_tokens)
+    num_chunks = (num_tokens + max_rows - 1) // max_rows
+    balanced = ((num_tokens + num_chunks - 1) // num_chunks + 127) // 128 * 128
+    return min(num_tokens, max(1, min(max_rows, balanced)))
 
 
 def _to_cuda_denom(ref: torch.Tensor, num_items_in_batch) -> torch.Tensor | None:
@@ -254,7 +280,7 @@ class _MuseChunkedFLCE(torch.autograd.Function):
         else:
             inv_scale = torch.where(denom_tensor > 0, denom_tensor.reciprocal(), denom_tensor.new_zeros(()))
 
-        chunk_size = _flce_chunk_size(num_tokens, vocab_size, compute_dtype.itemsize)
+        chunk_size = _flce_chunk_size(num_tokens, vocab_size, compute_dtype.itemsize, device=device)
         num_chunks = (num_tokens + chunk_size - 1) // chunk_size
 
         grad_input = torch.empty((num_tokens, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
@@ -262,7 +288,11 @@ class _MuseChunkedFLCE(torch.autograd.Function):
         prescale_h_for_dw = need_dw and not is_sum_reduction and compute_dtype != torch.float16
         h_for_dw = _scale_tensor_fp32(h_work, inv_scale, out_dtype=compute_dtype) if prescale_h_for_dw else h_work
 
-        use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
+        # BF16 keeps FP32 exponent range and Tensor Core addmm accumulates each chunk in FP32, avoiding a 2+ GiB
+        # FP32 grad_weight allocation and halved HBM bandwidth on multi-chunk runs.
+        use_fp32_accum = need_dw and (
+            weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1)
+        )
         use_fp32_addmm = (
             use_fp32_accum
             and compute_dtype in (torch.bfloat16, torch.float16)
@@ -383,10 +413,10 @@ class _MuseChunkedFLCE(torch.autograd.Function):
         scale = gl_f32 * inv_scale
         dw_scale = gl_f32 if ctx.dw_prescaled else scale
         return (
-            None if grad_input is None else _scale_tensor_fp32(grad_input, scale),
+            None if grad_input is None else _scale_tensor_fp32(grad_input, scale, inplace=True),
             None if grad_weight is None else _scale_inplace_if_not_one(grad_weight, dw_scale),
             None,
-            None if grad_bias is None else _scale_tensor_fp32(grad_bias, scale),
+            None if grad_bias is None else _scale_tensor_fp32(grad_bias, scale, inplace=True),
             None,
             None,
             None,
