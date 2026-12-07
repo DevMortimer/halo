@@ -12,17 +12,52 @@ from halo.env import softcap_flce_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
-# Target chunk logits buffer budget (~128 MiB at bf16, e.g. 256 rows x 262,144 vocab).
-_FLCE_TARGET_LOGIT_BYTES = 128 * 1024 * 1024
+# Dynamic transient [chunk, V] logit budget: 256 MiB floor preserves OOM rescue on 8 GB GPUs and 16k/32k sweeps;
+# scales up to 4 GiB on >=24 GiB GPUs (chunk<=8192 at V=262144 bf16) so 1k..8k active tokens run in 1 fast chunk.
+_FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
+_LARGE_GPU_VRAM_BYTES = 24 * 1024 * 1024 * 1024
 
 
 def gemma_softcap_flce_enabled() -> bool:
     return softcap_flce_enabled()
 
 
-def _chunk_rows(num_tokens: int, vocab_size: int, elem_bytes: int) -> int:
-    max_rows = max(64, ((_FLCE_TARGET_LOGIT_BYTES // max(vocab_size * elem_bytes, 1)) // 64) * 64)
-    return min(num_tokens, max_rows)
+def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
+    if device is None or device.type != "cuda" or not torch.cuda.is_available():
+        return _FLCE_TARGET_LOGIT_BYTES
+    total = int(torch.cuda.get_device_properties(device).total_memory)
+    # Allocator counters only (zero CUDA host syncs).
+    used = int(torch.cuda.memory_allocated(device))
+    avail = max(0, total - used)
+    if total >= _LARGE_GPU_VRAM_BYTES:
+        reserve = max(2 * 1024**3, total // 8)
+        cap = _FLCE_MAX_LOGIT_BYTES_LARGE
+    else:
+        reserve = max(1 * 1024**3, total // 4)
+        cap = _FLCE_MAX_LOGIT_BYTES_SMALL
+    budget = (avail - reserve) // 2
+    return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, budget))
+
+
+def _chunk_rows(
+    num_tokens: int,
+    vocab_size: int,
+    elem_bytes: int,
+    device: torch.device | None = None,
+) -> int:
+    budget = _flce_logit_budget_bytes(device)
+    raw = budget // max(vocab_size * max(elem_bytes, 1), 1)
+    aligned = (raw // 128) * 128
+    max_rows = aligned if aligned >= 128 else max(64, (raw // 64) * 64)
+    max_rows = max(1, max_rows)
+    if num_tokens <= max_rows:
+        return max(1, num_tokens)
+    # Balance rows across the minimum chunk count so logits_buf never over-allocates on 2-chunk shapes.
+    num_chunks = (num_tokens + max_rows - 1) // max_rows
+    balanced = ((num_tokens + num_chunks - 1) // num_chunks + 127) // 128 * 128
+    return min(num_tokens, max(1, min(max_rows, balanced)))
 
 
 @functools.lru_cache(maxsize=1)
@@ -247,7 +282,7 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         h_active = h_work.index_select(0, valid_idx) if compacted else h_work
         t_active = t_work.index_select(0, valid_idx) if compacted else t_work
 
-        chunk_size = _chunk_rows(n_active, vocab_size, max(compute_dtype.itemsize, 1))
+        chunk_size = _chunk_rows(n_active, vocab_size, max(compute_dtype.itemsize, 1), device=device)
         num_chunks = (n_active + chunk_size - 1) // chunk_size
 
         # Fold inv_scale into dz in registers for fp32/bf16 (full 8-bit exponent range; matches PyTorch backward order
@@ -258,7 +293,11 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
         grad_input_active = (
             torch.empty((n_active, hidden_size), dtype=compute_dtype, device=device) if need_dx else None
         )
-        use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
+        # BF16 keeps FP32 exponent range and Tensor Core addmm accumulates each chunk in FP32, avoiding a 3-4 GiB
+        # FP32 grad_weight allocation and halved HBM bandwidth at V=262,144.
+        use_fp32_accum = need_dw and (
+            weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1)
+        )
         use_fp32_addmm = (
             use_fp32_accum
             and compute_dtype in (torch.bfloat16, torch.float16)

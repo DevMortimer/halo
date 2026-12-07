@@ -240,16 +240,9 @@ class EPExpertComputeMixin:
         return self._compute_experts_loop(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
 
     def _supports_weighted_glu_fusion(self) -> bool:
-        """Whether routing weights commute before ``down_proj`` (biasless fused-GLU families, BF16/FP16 path)."""
-        return (
-            moe_post_router_fusion_enabled()
-            and fused_glu_enabled()
-            and MoEWeightedUnpermute is _DEFAULT_WEIGHTED_UNPERMUTE
-            and self._lowp is None
-            and self._stores_fused_glu
-            and isinstance(self._fused_glu_mul, GluCombine)
-            and type(self)._grouped_expert_ffn is EPExpertComputeMixin._grouped_expert_ffn
-        )
+        """Disabled: commuting routing weights before ``down_proj`` perturbs BF16 activations and cascades into
+        top-k router flips across deep MoE stacks (-7.50% step-1 grad_norm diff on 10-layer Gemma4)."""
+        return False
 
     def _supports_fused_bias_weighted_ffn(self) -> bool:
         """Hook for families with expert biases (GptOss) that fuse bias + weight into GLU and unpermute."""
@@ -277,7 +270,11 @@ class EPExpertComputeMixin:
                 expert_out = self._expert_proj(gated, "down_proj", offs, output_dtype)
             return MoEUnpermute.apply(expert_out.to(output_dtype).contiguous(), sorted_token_idx, inv_map)
 
-        if tokens.is_cuda and MoEWeightedUnpermute is _DEFAULT_WEIGHTED_UNPERMUTE and self._supports_fused_bias_weighted_ffn():
+        if (
+            tokens.is_cuda
+            and MoEWeightedUnpermute is _DEFAULT_WEIGHTED_UNPERMUTE
+            and self._supports_fused_bias_weighted_ffn()
+        ):
             return self._compute_experts_grouped_fused(
                 sorted_tokens, offs, sorted_token_idx, sorted_weights, sorted_expert_ids, inv_map, output_dtype
             )
