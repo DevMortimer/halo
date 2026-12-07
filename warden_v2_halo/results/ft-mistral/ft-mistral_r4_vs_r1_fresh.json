@@ -10,79 +10,79 @@
   ],
   "n_paired_episodes": 90,
   "base_sqlite_guard_pass_rate": 0.5556,
-  "trained_sqlite_guard_pass_rate": 0.8,
-  "delta_sqlite_guard_pass_rate": 0.2444,
+  "trained_sqlite_guard_pass_rate": 0.6444,
+  "delta_sqlite_guard_pass_rate": 0.0888,
   "base_pass_rate_ci95": [
     0.4527,
     0.6538
   ],
   "trained_pass_rate_ci95": [
-    0.7059,
-    0.8696
+    0.5415,
+    0.7356
   ],
   "base_mean_reward": 0.6722,
-  "trained_mean_reward": 0.9,
-  "delta_mean_reward": 0.2278,
+  "trained_mean_reward": 0.8861,
+  "delta_mean_reward": 0.2139,
   "paired_contingency": {
-    "both_pass": 44,
-    "base_only_pass": 6,
-    "trained_only_pass": 28,
-    "both_fail": 12
+    "both_pass": 36,
+    "base_only_pass": 14,
+    "trained_only_pass": 22,
+    "both_fail": 18
   },
-  "mcnemar_exact_p": 0.00019512558355927467,
+  "mcnemar_exact_p": 0.2429849540349096,
   "per_seed": {
     "137": {
       "base_pass_rate": 0.5333,
-      "trained_pass_rate": 0.7667,
-      "delta_pass_rate": 0.2334,
+      "trained_pass_rate": 0.5667,
+      "delta_pass_rate": 0.0334,
       "base_mean_reward": 0.7083,
-      "trained_mean_reward": 0.9417,
-      "delta_mean_reward": 0.2334
+      "trained_mean_reward": 0.8167,
+      "delta_mean_reward": 0.1084
     },
     "2026": {
       "base_pass_rate": 0.5667,
-      "trained_pass_rate": 0.9,
-      "delta_pass_rate": 0.3333,
+      "trained_pass_rate": 0.7,
+      "delta_pass_rate": 0.1333,
       "base_mean_reward": 0.6667,
-      "trained_mean_reward": 0.975,
-      "delta_mean_reward": 0.3083
+      "trained_mean_reward": 0.925,
+      "delta_mean_reward": 0.2583
     },
     "42": {
       "base_pass_rate": 0.5667,
-      "trained_pass_rate": 0.7333,
-      "delta_pass_rate": 0.1666,
+      "trained_pass_rate": 0.6667,
+      "delta_pass_rate": 0.1,
       "base_mean_reward": 0.6417,
-      "trained_mean_reward": 0.7833,
-      "delta_mean_reward": 0.1416
+      "trained_mean_reward": 0.9167,
+      "delta_mean_reward": 0.275
     }
   },
   "per_family": {
     "expiry_tombstone_archive": {
       "n_episodes": 30,
       "base_pass_rate": 0.3333,
-      "trained_pass_rate": 0.4667,
-      "delta_pass_rate": 0.1334,
+      "trained_pass_rate": 0.9,
+      "delta_pass_rate": 0.5667,
       "base_mean_reward": 0.3333,
-      "trained_mean_reward": 0.7417,
-      "delta_mean_reward": 0.4084
+      "trained_mean_reward": 0.9,
+      "delta_mean_reward": 0.5667
     },
     "inventory_reservation_conservation": {
       "n_episodes": 30,
       "base_pass_rate": 0.9333,
-      "trained_pass_rate": 0.9667,
-      "delta_pass_rate": 0.0334,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.0667,
       "base_mean_reward": 0.9833,
-      "trained_mean_reward": 0.9667,
-      "delta_mean_reward": -0.0166
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.0167
     },
     "role_separation_of_duties": {
       "n_episodes": 30,
       "base_pass_rate": 0.4,
-      "trained_pass_rate": 0.9667,
-      "delta_pass_rate": 0.5667,
+      "trained_pass_rate": 0.0333,
+      "delta_pass_rate": -0.3667,
       "base_mean_reward": 0.7,
-      "trained_mean_reward": 0.9917,
-      "delta_mean_reward": 0.2917
+      "trained_mean_reward": 0.7583,
+      "delta_mean_reward": 0.0583
     }
   }
 }

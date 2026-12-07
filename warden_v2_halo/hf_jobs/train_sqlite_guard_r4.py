@@ -149,10 +149,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", type=Path, default=Path("/bench/ft_mistral_r4"))
     ap.add_argument("--work-dir", type=Path, default=Path("/tmp/sg_r4_train"))
     ap.add_argument("--sft-only", action="store_true", help="Skip Stage-2 Offline GRPO and exact r=64 fold.")
+    ap.add_argument(
+        "--stage",
+        choices=("all", "sft", "grpo"),
+        default="all",
+        help="Stage split for separate vllm-0.32.0 harvest (i654): sft, grpo (after external harvest), or all.",
+    )
     ap.add_argument("--rehearse", action="store_true", help="No GPU: check recipes and datasets, build the fallback groups, print the plan.")
     args = ap.parse_args(argv)
     if args.rehearse:
         return rehearse(args.root.resolve(), args.work_dir)
+    if args.sft_only:
+        args.stage = "sft"
 
     t_all = time.time()
     root = args.root.resolve()
@@ -203,28 +211,48 @@ def main(argv: list[str] | None = None) -> int:
     timings: dict[str, float] = {}
     commands: list[str] = []
 
-    # Stage 1: stock Halo SFT, one epoch over 1,344 verified SQLite-Guard Round-4 repairs.
-    sft_cmd = ["halo", "launch", "sft", SFT_RECIPE_REL]
-    commands.append(" ".join(sft_cmd))
-    timings["sft_seconds"] = _run_logged(sft_cmd, cwd=halo_dir, log_path=logs_dir / "ft-mistral-r4_halo_launch_sft.log", env=env)
+    if args.stage in ("all", "sft"):
+        # Stage 1: stock Halo SFT, one full epoch over 1,260 verified SQLite-Guard Round-4 repairs.
+        sft_cmd = ["halo", "launch", "sft", SFT_RECIPE_REL]
+        commands.append(" ".join(sft_cmd))
+        timings["sft_seconds"] = _run_logged(sft_cmd, cwd=halo_dir, log_path=logs_dir / "ft-mistral-r4_halo_launch_sft.log", env=env)
 
-    sft_out = halo_dir / sft_cfg["output_dir"]
-    sft_final = _resolve_saved_adapter(sft_out)
-    _copy_adapter_clean(sft_final, ckpts_dir / ARM_SFT)
+        sft_out = halo_dir / sft_cfg["output_dir"]
+        sft_final = _resolve_saved_adapter(sft_out)
+        _copy_adapter_clean(sft_final, ckpts_dir / ARM_SFT)
+    else:
+        prior_sft = out_dst / "checkpoints" / ARM_SFT
+        assert (prior_sft / "adapter_model.safetensors").is_file(), f"Missing Stage-1 adapter for --stage grpo: {prior_sft}"
+        _copy_adapter_clean(prior_sft, ckpts_dir / ARM_SFT)
+        sft_final = ckpts_dir / ARM_SFT
+        prior_manifest_path = out_dst / "train_manifest_r4.json"
+        if prior_manifest_path.is_file():
+            prior_m = json.loads(prior_manifest_path.read_text(encoding="utf-8"))
+            timings["sft_seconds"] = float((prior_m.get("timings_seconds") or {}).get("sft_seconds", 0.0))
+        else:
+            timings["sft_seconds"] = 0.0
 
     parity_doc: dict[str, Any] | None = None
     onpolicy_doc: dict[str, Any] | None = None
     stage2_ran = False
-    if not args.sft_only:
-        # On-policy harvest: the Stage-1 adapter's own rollouts, graded by the sqlite3 verifier, become the Stage-2 groups.
+    if args.stage in ("all", "grpo"):
         onpolicy_receipt = out_local / "onpolicy_receipt_r4.json"
-        onpolicy_cmd = [
-            sys.executable, str(halo_dir / ONPOLICY_REL), "--adapter-dir", str(ckpts_dir / ARM_SFT),
-            "--tasks", str(halo_dir / GRPO_PROMPTS_REL), "--out", str(halo_dir / GRPO_DATA_REL),
-            "--receipt", str(onpolicy_receipt), "--work-dir", str(work / "onpolicy"),
-        ]
-        commands.append(" ".join(onpolicy_cmd))
-        timings["onpolicy_harvest_seconds"] = _run_logged(onpolicy_cmd, cwd=halo_dir, log_path=logs_dir / "ft-mistral-r4_onpolicy_harvest.log", env=env)
+        if args.stage == "all":
+            # On-policy harvest: the Stage-1 adapter's own rollouts, graded by the sqlite3 verifier, become the Stage-2 groups.
+            onpolicy_cmd = [
+                sys.executable, str(halo_dir / ONPOLICY_REL), "--adapter-dir", str(ckpts_dir / ARM_SFT),
+                "--tasks", str(halo_dir / GRPO_PROMPTS_REL), "--out", str(halo_dir / GRPO_DATA_REL),
+                "--receipt", str(onpolicy_receipt), "--work-dir", str(work / "onpolicy"),
+            ]
+            commands.append(" ".join(onpolicy_cmd))
+            timings["onpolicy_harvest_seconds"] = _run_logged(onpolicy_cmd, cwd=halo_dir, log_path=logs_dir / "ft-mistral-r4_onpolicy_harvest.log", env=env)
+        else:
+            ext_receipt = out_dst / "onpolicy_receipt_r4.json"
+            ext_groups = out_dst / "grpo_r4_groups.jsonl"
+            assert ext_receipt.is_file(), f"Missing external vllm harvest receipt: {ext_receipt}"
+            shutil.copy2(ext_receipt, onpolicy_receipt)
+            if ext_groups.is_file():
+                shutil.copy2(ext_groups, halo_dir / GRPO_DATA_REL)
         onpolicy_doc = json.loads(onpolicy_receipt.read_text(encoding="utf-8"))
         if onpolicy_doc["groups"] < MIN_GROUPS:
             print(f"[ft-mistral-r4 train] only {onpolicy_doc['groups']} on-policy contrast groups (< {MIN_GROUPS}): Stage 2 is skipped and the Stage-1 adapter ships alone", flush=True)

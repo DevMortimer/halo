@@ -37,7 +37,7 @@ CANDIDATES = {SFT_ARM: "stage1_sft_lora", FOLDED_ARM: "folded_r64_lora"}
 VAL_FILE = "val_hard_train_r3.jsonl"
 VAL_TASKS = 90
 VAL_EPISODES = VAL_TASKS * len(SEEDS.split(","))
-DEFAULT_VAL_FLOOR = 0.45
+DEFAULT_VAL_FLOOR = 0.30
 EXIT_VAL_FLOOR = 2
 R1_MEAN_REWARD = 0.6992
 

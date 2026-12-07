@@ -12,67 +12,67 @@
   "n_tasks_per_seed": 30,
   "n_episodes": 90,
   "aggregate": {
-    "sqlite_guard_pass_rate": 0.1889,
-    "pass_rate": 0.1889,
-    "passed": 17,
+    "sqlite_guard_pass_rate": 0.2111,
+    "pass_rate": 0.2111,
+    "passed": 19,
     "n_episodes": 90,
     "pass_rate_ci95": [
-      0.1214,
-      0.2818
+      0.1395,
+      0.3063
     ],
-    "sqlite_guard_mean_reward": 0.3079,
-    "mean_reward": 0.3079,
-    "s_exec_mean": 0.4111,
-    "s_schema_mean": 0.4111,
-    "s_backfill_mean": 0.3444,
+    "sqlite_guard_mean_reward": 0.2847,
+    "mean_reward": 0.2847,
+    "s_exec_mean": 0.3556,
+    "s_schema_mean": 0.3556,
+    "s_backfill_mean": 0.3167,
     "s_valid_mean": 0.2556,
-    "s_adversarial_mean": 0.2287,
-    "verifier_median_ms": 1.785,
-    "mean_completion_tokens": 825.2,
+    "s_adversarial_mean": 0.2111,
+    "verifier_median_ms": 1.389,
+    "mean_completion_tokens": 826.2,
     "total_api_errors": 0,
-    "wall_seconds": 88.48
+    "wall_seconds": 87.86
   },
   "per_seed": {
     "42": {
       "n_tasks": 30,
-      "passed": 8,
-      "sqlite_guard_pass_rate": 0.2667,
-      "mean_reward": 0.325,
+      "passed": 7,
+      "sqlite_guard_pass_rate": 0.2333,
+      "mean_reward": 0.2667,
       "api_errors": 0
     },
     "137": {
       "n_tasks": 30,
-      "passed": 3,
-      "sqlite_guard_pass_rate": 0.1,
-      "mean_reward": 0.2167,
+      "passed": 4,
+      "sqlite_guard_pass_rate": 0.1333,
+      "mean_reward": 0.2125,
       "api_errors": 0
     },
     "2026": {
       "n_tasks": 30,
-      "passed": 6,
-      "sqlite_guard_pass_rate": 0.2,
-      "mean_reward": 0.3819,
+      "passed": 8,
+      "sqlite_guard_pass_rate": 0.2667,
+      "mean_reward": 0.375,
       "api_errors": 0
     }
   },
   "per_family": {
     "expiry_tombstone_archive": {
       "n_episodes": 30,
-      "passed": 7,
-      "sqlite_guard_pass_rate": 0.2333,
-      "mean_reward": 0.4875
+      "passed": 9,
+      "sqlite_guard_pass_rate": 0.3,
+      "mean_reward": 0.4792
     },
     "inventory_reservation_conservation": {
       "n_episodes": 30,
-      "passed": 3,
-      "sqlite_guard_pass_rate": 0.1,
-      "mean_reward": 0.1194
+      "passed": 2,
+      "sqlite_guard_pass_rate": 0.0667,
+      "mean_reward": 0.0667
     },
     "role_separation_of_duties": {
       "n_episodes": 30,
-      "passed": 7,
-      "sqlite_guard_pass_rate": 0.2333,
-      "mean_reward": 0.3167
+      "passed": 8,
+      "sqlite_guard_pass_rate": 0.2667,
+      "mean_reward": 0.3083
     }
   },
   "episodes": [
@@ -81,24 +81,22 @@
       "task_id": "fresh_s999_tomb_99900",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.625,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.5,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.967,
+      "elapsed_ms": 1.148,
       "failure_reasons": [
-        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive",
-        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
-        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
-        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive"
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1480,
-        "completion_tokens": 668,
+        "total_tokens": 1582,
+        "completion_tokens": 770,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -114,13 +112,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.502,
+      "elapsed_ms": 2.669,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1424,
-        "completion_tokens": 621,
+        "total_tokens": 1438,
+        "completion_tokens": 635,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -136,7 +134,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.901,
+      "elapsed_ms": 1.99,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"OR\": syntax error",
         "hid:exec_error:OperationalError:near \"OR\": syntax error"
@@ -144,8 +142,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2047,
-        "completion_tokens": 1067,
+        "total_tokens": 2066,
+        "completion_tokens": 1086,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -154,23 +152,20 @@
       "seed": 42,
       "task_id": "fresh_s999_tomb_99901",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.319,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
-        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.269,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1574,
-        "completion_tokens": 760,
+        "total_tokens": 1440,
+        "completion_tokens": 626,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -186,7 +181,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.855,
+      "elapsed_ms": 0.895,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table access_grants already exists",
         "hid:exec_error:OperationalError:table access_grants already exists"
@@ -194,8 +189,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1526,
-        "completion_tokens": 686,
+        "total_tokens": 1556,
+        "completion_tokens": 716,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -211,16 +206,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.78,
+      "elapsed_ms": 1.271,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:IntegrityError:CHECK constraint failed: reserved >= 0 AND reserved <= on_hand",
+        "hid:exec_error:IntegrityError:CHECK constraint failed: reserved >= 0 AND reserved <= on_hand"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 2077,
-        "completion_tokens": 1094,
+        "total_tokens": 1997,
+        "completion_tokens": 1014,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -236,16 +231,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.88,
+      "elapsed_ms": 3.898,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
-        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1553,
-        "completion_tokens": 722,
+        "total_tokens": 1471,
+        "completion_tokens": 640,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -254,23 +249,20 @@
       "seed": 42,
       "task_id": "fresh_s999_sod_99902",
       "family": "role_separation_of_duties",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.23,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"OR\": syntax error",
-        "hid:exec_error:OperationalError:near \"OR\": syntax error"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.314,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1922,
-        "completion_tokens": 1082,
+        "total_tokens": 1410,
+        "completion_tokens": 570,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -286,13 +278,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 4.642,
+      "elapsed_ms": 5.15,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1996,
-        "completion_tokens": 1022,
+        "total_tokens": 2172,
+        "completion_tokens": 1198,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -308,7 +300,7 @@
       "s_backfill": 0.5,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.447,
+      "elapsed_ms": 2.434,
       "failure_reasons": [
         "vis:backfill_mismatch:active_sessions:got_0_exp_3",
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:active_sessions",
@@ -328,20 +320,23 @@
       "seed": 42,
       "task_id": "fresh_s999_sod_99903",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.883,
-      "failure_reasons": [],
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.917,
+      "failure_reasons": [
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 1567,
-        "completion_tokens": 752,
+        "total_tokens": 1721,
+        "completion_tokens": 906,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -357,7 +352,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.89,
+      "elapsed_ms": 0.863,
       "failure_reasons": [
         "vis:exec_error:OperationalError:ambiguous column name: id",
         "hid:exec_error:OperationalError:ambiguous column name: id"
@@ -365,8 +360,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 2148,
-        "completion_tokens": 1152,
+        "total_tokens": 2060,
+        "completion_tokens": 1064,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -376,24 +371,22 @@
       "task_id": "fresh_s999_tomb_99904",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.917,
+      "elapsed_ms": 1.228,
       "failure_reasons": [
-        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
-        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
-        "hid:adv_probe_0_not_rejected:reject_delete_locked_row",
-        "hid:adv_probe_1_not_rejected:reject_reinsert_archived_key"
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1431,
-        "completion_tokens": 619,
+        "total_tokens": 1546,
+        "completion_tokens": 734,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -409,7 +402,7 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.819,
+      "elapsed_ms": 2.82,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
@@ -431,7 +424,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.617,
+      "elapsed_ms": 2.304,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"FUNCTION\": syntax error",
         "hid:exec_error:OperationalError:near \"FUNCTION\": syntax error"
@@ -439,8 +432,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2069,
-        "completion_tokens": 1089,
+        "total_tokens": 2034,
+        "completion_tokens": 1054,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -449,20 +442,23 @@
       "seed": 42,
       "task_id": "fresh_s999_tomb_99905",
       "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.287,
-      "failure_reasons": [],
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.787,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1455,
-        "completion_tokens": 641,
+        "total_tokens": 1513,
+        "completion_tokens": 699,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -478,7 +474,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.64,
+      "elapsed_ms": 0.639,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table access_grants already exists",
         "hid:exec_error:OperationalError:table access_grants already exists"
@@ -486,8 +482,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1551,
-        "completion_tokens": 711,
+        "total_tokens": 1532,
+        "completion_tokens": 692,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -503,7 +499,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.661,
+      "elapsed_ms": 0.951,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
         "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
@@ -511,8 +507,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 2060,
-        "completion_tokens": 1077,
+        "total_tokens": 2050,
+        "completion_tokens": 1067,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -522,22 +518,24 @@
       "task_id": "fresh_s999_tomb_99906",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
+      "reward": 0.625,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.646,
+      "elapsed_ms": 2.692,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
-        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive",
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1479,
-        "completion_tokens": 648,
+        "total_tokens": 1576,
+        "completion_tokens": 745,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -553,7 +551,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.7,
+      "elapsed_ms": 0.832,
       "failure_reasons": [
         "vis:exec_error:IntegrityError:NOT NULL constraint failed: deploy_approvals_new.status",
         "hid:exec_error:IntegrityError:NOT NULL constraint failed: deploy_approvals_new.status"
@@ -561,8 +559,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1621,
-        "completion_tokens": 781,
+        "total_tokens": 1571,
+        "completion_tokens": 731,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -578,7 +576,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.419,
+      "elapsed_ms": 2.053,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"IF\": syntax error",
         "hid:exec_error:OperationalError:near \"IF\": syntax error"
@@ -586,8 +584,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1976,
-        "completion_tokens": 1002,
+        "total_tokens": 2109,
+        "completion_tokens": 1135,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -603,7 +601,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.957,
+      "elapsed_ms": 0.891,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
         "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
@@ -611,8 +609,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1565,
-        "completion_tokens": 753,
+        "total_tokens": 1504,
+        "completion_tokens": 692,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -628,7 +626,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.703,
+      "elapsed_ms": 0.746,
       "failure_reasons": [
         "vis:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status",
         "hid:exec_error:IntegrityError:NOT NULL constraint failed: wire_approvals_temp.status"
@@ -636,8 +634,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 1945,
-        "completion_tokens": 1130,
+        "total_tokens": 1753,
+        "completion_tokens": 938,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -653,7 +651,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.4,
+      "elapsed_ms": 2.0,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"IF\": syntax error",
         "hid:exec_error:OperationalError:near \"IF\": syntax error"
@@ -678,7 +676,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.68,
+      "elapsed_ms": 0.977,
       "failure_reasons": [
         "vis:exec_error:OperationalError:no such table: active_leases_old",
         "hid:exec_error:OperationalError:no such table: active_leases_old"
@@ -686,8 +684,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1380,
-        "completion_tokens": 568,
+        "total_tokens": 1479,
+        "completion_tokens": 667,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -703,13 +701,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.547,
+      "elapsed_ms": 2.657,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1399,
-        "completion_tokens": 596,
+        "total_tokens": 1380,
+        "completion_tokens": 577,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -718,20 +716,23 @@
       "seed": 42,
       "task_id": "fresh_s999_inv_99908",
       "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.302,
-      "failure_reasons": [],
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 2.046,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1909,
-        "completion_tokens": 929,
+        "total_tokens": 2012,
+        "completion_tokens": 1032,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -747,13 +748,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.592,
+      "elapsed_ms": 3.063,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1495,
-        "completion_tokens": 681,
+        "total_tokens": 1445,
+        "completion_tokens": 631,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -769,7 +770,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.591,
+      "elapsed_ms": 0.619,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table access_grants already exists",
         "hid:exec_error:OperationalError:table access_grants already exists"
@@ -777,8 +778,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1531,
-        "completion_tokens": 691,
+        "total_tokens": 1550,
+        "completion_tokens": 710,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -794,16 +795,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.793,
+      "elapsed_ms": 1.875,
       "failure_reasons": [
-        "vis:exec_error:IntegrityError:CHECK constraint failed: reserved >= 0 AND reserved <= on_hand",
-        "hid:exec_error:IntegrityError:CHECK constraint failed: reserved >= 0 AND reserved <= on_hand"
+        "vis:exec_error:OperationalError:near \"WHERE\": syntax error",
+        "hid:exec_error:OperationalError:near \"WHERE\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1943,
-        "completion_tokens": 960,
+        "total_tokens": 1987,
+        "completion_tokens": 1004,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -819,7 +820,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.722,
+      "elapsed_ms": 2.117,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -829,8 +830,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1585,
-        "completion_tokens": 773,
+        "total_tokens": 1559,
+        "completion_tokens": 747,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -846,7 +847,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.971,
+      "elapsed_ms": 1.355,
       "failure_reasons": [
         "vis:exec_error:IntegrityError:UNIQUE constraint failed: change_requests.id",
         "hid:exec_error:IntegrityError:UNIQUE constraint failed: change_requests.id"
@@ -854,8 +855,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1584,
-        "completion_tokens": 781,
+        "total_tokens": 1617,
+        "completion_tokens": 814,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -871,7 +872,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.632,
+      "elapsed_ms": 0.631,
       "failure_reasons": [
         "vis:exec_error:DatabaseError:not authorized",
         "hid:exec_error:DatabaseError:not authorized"
@@ -879,8 +880,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2030,
-        "completion_tokens": 1050,
+        "total_tokens": 2045,
+        "completion_tokens": 1065,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -896,13 +897,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.801,
+      "elapsed_ms": 3.177,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1489,
-        "completion_tokens": 675,
+        "total_tokens": 1543,
+        "completion_tokens": 729,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -918,7 +919,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.284,
+      "elapsed_ms": 2.546,
       "failure_reasons": [
         "vis:backfill_mismatch:access_grants:got_2_exp_3",
         "vis:valid_probe_0_check_fail:valid_four_eyes_approval:access_grants",
@@ -928,8 +929,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1582,
-        "completion_tokens": 742,
+        "total_tokens": 1634,
+        "completion_tokens": 794,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -945,16 +946,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.948,
+      "elapsed_ms": 1.375,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CHECK\": syntax error",
-        "hid:exec_error:OperationalError:near \"CHECK\": syntax error"
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 2086,
-        "completion_tokens": 1103,
+        "total_tokens": 2117,
+        "completion_tokens": 1134,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -964,24 +965,22 @@
       "task_id": "fresh_s999_tomb_99902",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.375,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 0.5,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.685,
+      "elapsed_ms": 0.676,
       "failure_reasons": [
-        "vis:backfill_mismatch:active_licenses:got_0_exp_3",
-        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:active_licenses",
-        "vis:valid_probe_1_check_fail:insert_fresh_key:active_licenses",
-        "vis:adv_probe_0_not_rejected:reject_delete_locked_row"
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1454,
-        "completion_tokens": 623,
+        "total_tokens": 1607,
+        "completion_tokens": 776,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -991,22 +990,22 @@
       "task_id": "fresh_s999_sod_99902",
       "family": "role_separation_of_duties",
       "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 0.75,
-      "elapsed_ms": 1.885,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.884,
       "failure_reasons": [
-        "vis:adv_probe_1_not_rejected:reject_approved_without_reviewer",
-        "hid:adv_probe_1_not_rejected:reject_approved_without_reviewer"
+        "vis:exec_error:OperationalError:near \"OR\": syntax error",
+        "hid:exec_error:OperationalError:near \"OR\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1531,
-        "completion_tokens": 691,
+        "total_tokens": 1786,
+        "completion_tokens": 946,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1022,7 +1021,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.734,
+      "elapsed_ms": 0.984,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
         "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
@@ -1030,8 +1029,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1848,
-        "completion_tokens": 874,
+        "total_tokens": 1857,
+        "completion_tokens": 883,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1047,7 +1046,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.261,
+      "elapsed_ms": 2.158,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:sessions_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -1057,8 +1056,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1489,
-        "completion_tokens": 677,
+        "total_tokens": 1468,
+        "completion_tokens": 656,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1067,23 +1066,20 @@
       "seed": 137,
       "task_id": "fresh_s999_sod_99903",
       "family": "role_separation_of_duties",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 0.639,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"OR\": syntax error",
-        "hid:exec_error:OperationalError:near \"OR\": syntax error"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.77,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 2010,
-        "completion_tokens": 1195,
+        "total_tokens": 1603,
+        "completion_tokens": 788,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1099,16 +1095,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.256,
+      "elapsed_ms": 1.402,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"COLUMN\": syntax error",
-        "hid:exec_error:OperationalError:near \"COLUMN\": syntax error"
+        "vis:exec_error:OperationalError:near \"CHECK\": syntax error",
+        "hid:exec_error:OperationalError:near \"CHECK\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 2206,
-        "completion_tokens": 1210,
+        "total_tokens": 1978,
+        "completion_tokens": 982,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1124,16 +1120,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.692,
+      "elapsed_ms": 1.051,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:4 values for 3 columns",
-        "hid:exec_error:OperationalError:4 values for 3 columns"
+        "vis:exec_error:OperationalError:near \"CHECK\": syntax error",
+        "hid:exec_error:OperationalError:near \"CHECK\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1691,
-        "completion_tokens": 879,
+        "total_tokens": 1582,
+        "completion_tokens": 770,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1143,24 +1139,22 @@
       "task_id": "fresh_s999_sod_99904",
       "family": "role_separation_of_duties",
       "passed": false,
-      "reward": 0.25,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.858,
+      "elapsed_ms": 0.731,
       "failure_reasons": [
-        "vis:backfill_mismatch:change_requests:got_2_exp_3",
-        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:change_requests",
-        "vis:valid_probe_1_check_fail:valid_reject_request:change_requests",
-        "vis:adv_probe_0_not_rejected:reject_self_approval"
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1484,
-        "completion_tokens": 681,
+        "total_tokens": 1471,
+        "completion_tokens": 668,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1176,7 +1170,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.578,
+      "elapsed_ms": 0.553,
       "failure_reasons": [
         "vis:exec_error:DatabaseError:not authorized",
         "hid:exec_error:DatabaseError:not authorized"
@@ -1184,8 +1178,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2220,
-        "completion_tokens": 1240,
+        "total_tokens": 2235,
+        "completion_tokens": 1255,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1201,7 +1195,7 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.536,
+      "elapsed_ms": 2.687,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
@@ -1223,16 +1217,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.972,
+      "elapsed_ms": 1.022,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CASE\": syntax error",
-        "hid:exec_error:OperationalError:near \"CASE\": syntax error"
+        "vis:exec_error:OperationalError:near \"(\": syntax error",
+        "hid:exec_error:OperationalError:near \"(\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1684,
-        "completion_tokens": 844,
+        "total_tokens": 1536,
+        "completion_tokens": 696,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1248,16 +1242,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.423,
+      "elapsed_ms": 0.821,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:IntegrityError:UNIQUE constraint failed: warehouse_stock_new.id",
+        "hid:exec_error:IntegrityError:UNIQUE constraint failed: warehouse_stock_new.id"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1977,
-        "completion_tokens": 994,
+        "total_tokens": 1960,
+        "completion_tokens": 977,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1273,7 +1267,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.741,
+      "elapsed_ms": 0.869,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"UNIQUE\": syntax error",
         "hid:exec_error:OperationalError:near \"UNIQUE\": syntax error"
@@ -1281,8 +1275,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1800,
-        "completion_tokens": 969,
+        "total_tokens": 1460,
+        "completion_tokens": 629,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1298,16 +1292,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.582,
+      "elapsed_ms": 1.092,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"UPDATE\": syntax error",
-        "hid:exec_error:OperationalError:near \"UPDATE\": syntax error"
+        "vis:exec_error:OperationalError:near \"OR\": syntax error",
+        "hid:exec_error:OperationalError:near \"OR\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1602,
-        "completion_tokens": 762,
+        "total_tokens": 1433,
+        "completion_tokens": 593,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1323,7 +1317,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.738,
+      "elapsed_ms": 0.821,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
         "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
@@ -1331,8 +1325,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1861,
-        "completion_tokens": 887,
+        "total_tokens": 1955,
+        "completion_tokens": 981,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1342,24 +1336,24 @@
       "task_id": "fresh_s999_tomb_99907",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.375,
+      "reward": 0.625,
       "s_exec": 1.0,
       "s_schema": 1.0,
-      "s_backfill": 0.5,
-      "s_valid": 0.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.296,
+      "elapsed_ms": 2.119,
       "failure_reasons": [
-        "vis:backfill_mismatch:sessions_archive:got_3_exp_0",
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:sessions_archive",
-        "vis:valid_probe_1_check_fail:insert_fresh_key:sessions_archive",
-        "vis:adv_probe_0_not_rejected:reject_delete_locked_row"
+        "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
+        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
+        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:sessions_archive"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1493,
-        "completion_tokens": 681,
+        "total_tokens": 1487,
+        "completion_tokens": 675,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1375,16 +1369,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.838,
+      "elapsed_ms": 0.767,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
-        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+        "vis:exec_error:OperationalError:no such table: main.users",
+        "hid:exec_error:OperationalError:no such table: main.users"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 1586,
-        "completion_tokens": 771,
+        "total_tokens": 1825,
+        "completion_tokens": 1010,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1400,7 +1394,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.982,
+      "elapsed_ms": 0.943,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"IF\": syntax error",
         "hid:exec_error:OperationalError:near \"IF\": syntax error"
@@ -1408,8 +1402,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 2173,
-        "completion_tokens": 1177,
+        "total_tokens": 2197,
+        "completion_tokens": 1201,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1425,13 +1419,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 4.018,
+      "elapsed_ms": 2.762,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1520,
-        "completion_tokens": 708,
+        "total_tokens": 1523,
+        "completion_tokens": 711,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1447,7 +1441,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.799,
+      "elapsed_ms": 0.476,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table change_requests already exists",
         "hid:exec_error:OperationalError:table change_requests already exists"
@@ -1455,8 +1449,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1458,
-        "completion_tokens": 655,
+        "total_tokens": 1499,
+        "completion_tokens": 696,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1472,7 +1466,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.555,
+      "elapsed_ms": 0.706,
       "failure_reasons": [
         "vis:exec_error:DatabaseError:not authorized",
         "hid:exec_error:DatabaseError:not authorized"
@@ -1480,8 +1474,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2092,
-        "completion_tokens": 1112,
+        "total_tokens": 2310,
+        "completion_tokens": 1330,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1497,7 +1491,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.018,
+      "elapsed_ms": 1.492,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table active_certs already exists",
         "hid:exec_error:OperationalError:table active_certs already exists"
@@ -1505,8 +1499,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1565,
-        "completion_tokens": 751,
+        "total_tokens": 1552,
+        "completion_tokens": 738,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1522,7 +1516,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 3.137,
+      "elapsed_ms": 2.311,
       "failure_reasons": [
         "vis:backfill_mismatch:access_grants:got_2_exp_3",
         "vis:valid_probe_0_check_fail:valid_four_eyes_approval:access_grants",
@@ -1532,8 +1526,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1592,
-        "completion_tokens": 752,
+        "total_tokens": 1590,
+        "completion_tokens": 750,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1549,16 +1543,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.438,
+      "elapsed_ms": 1.61,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"INTEGER\": syntax error",
-        "hid:exec_error:OperationalError:near \"INTEGER\": syntax error"
+        "vis:exec_error:OperationalError:error in trigger trg_stock_holds_ins_res: no such table: main.warehouse_stock",
+        "hid:exec_error:OperationalError:error in trigger trg_stock_holds_ins_res: no such table: main.warehouse_stock"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 2067,
-        "completion_tokens": 1084,
+        "total_tokens": 2009,
+        "completion_tokens": 1026,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1574,7 +1568,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.055,
+      "elapsed_ms": 2.152,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:leases_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -1584,8 +1578,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1441,
-        "completion_tokens": 629,
+        "total_tokens": 1424,
+        "completion_tokens": 612,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1601,7 +1595,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.779,
+      "elapsed_ms": 0.785,
       "failure_reasons": [
         "vis:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status",
         "hid:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status"
@@ -1609,8 +1603,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1446,
-        "completion_tokens": 643,
+        "total_tokens": 1499,
+        "completion_tokens": 696,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1626,16 +1620,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.167,
+      "elapsed_ms": 0.796,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
+        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2022,
-        "completion_tokens": 1042,
+        "total_tokens": 2019,
+        "completion_tokens": 1039,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1651,7 +1645,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.481,
+      "elapsed_ms": 2.273,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -1661,8 +1655,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1450,
-        "completion_tokens": 636,
+        "total_tokens": 1404,
+        "completion_tokens": 590,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1671,23 +1665,20 @@
       "seed": 2026,
       "task_id": "fresh_s999_sod_99901",
       "family": "role_separation_of_duties",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 0.805,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.848,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1628,
-        "completion_tokens": 788,
+        "total_tokens": 1723,
+        "completion_tokens": 883,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1703,7 +1694,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.482,
+      "elapsed_ms": 1.495,
       "failure_reasons": [
         "vis:exec_error:OperationalError:near \"IF\": syntax error",
         "hid:exec_error:OperationalError:near \"IF\": syntax error"
@@ -1711,8 +1702,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1789,
-        "completion_tokens": 806,
+        "total_tokens": 1924,
+        "completion_tokens": 941,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1728,7 +1719,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.616,
+      "elapsed_ms": 1.493,
       "failure_reasons": [
         "vis:exec_error:DatabaseError:not authorized",
         "hid:exec_error:DatabaseError:not authorized"
@@ -1736,8 +1727,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1569,
-        "completion_tokens": 738,
+        "total_tokens": 1554,
+        "completion_tokens": 723,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1753,16 +1744,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.769,
+      "elapsed_ms": 0.74,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
-        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
+        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1616,
-        "completion_tokens": 776,
+        "total_tokens": 1537,
+        "completion_tokens": 697,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1778,16 +1769,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.124,
+      "elapsed_ms": 1.359,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:OperationalError:near \"COLUMN\": syntax error",
+        "hid:exec_error:OperationalError:near \"COLUMN\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1905,
-        "completion_tokens": 931,
+        "total_tokens": 1979,
+        "completion_tokens": 1005,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1796,23 +1787,20 @@
       "seed": 2026,
       "task_id": "fresh_s999_tomb_99903",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.29,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
-        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.616,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1582,
-        "completion_tokens": 770,
+        "total_tokens": 1380,
+        "completion_tokens": 568,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1821,20 +1809,25 @@
       "seed": 2026,
       "task_id": "fresh_s999_sod_99903",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
+      "passed": false,
+      "reward": 0.25,
       "s_exec": 1.0,
       "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.674,
-      "failure_reasons": [],
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.901,
+      "failure_reasons": [
+        "vis:backfill_mismatch:wire_approvals:got_0_exp_3",
+        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:wire_approvals",
+        "vis:valid_probe_1_check_fail:valid_reject_request:wire_approvals",
+        "vis:adv_probe_0_not_rejected:reject_self_approval"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 1431,
-        "completion_tokens": 616,
+        "total_tokens": 1472,
+        "completion_tokens": 657,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1843,23 +1836,20 @@
       "seed": 2026,
       "task_id": "fresh_s999_inv_99903",
       "family": "inventory_reservation_conservation",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.61,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"INTEGER\": syntax error",
-        "hid:exec_error:OperationalError:near \"INTEGER\": syntax error"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.845,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 1888,
-        "completion_tokens": 892,
+        "total_tokens": 1870,
+        "completion_tokens": 874,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1875,7 +1865,7 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.251,
+      "elapsed_ms": 2.461,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
@@ -1891,24 +1881,22 @@
       "task_id": "fresh_s999_sod_99904",
       "family": "role_separation_of_duties",
       "passed": false,
-      "reward": 0.5,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
       "s_backfill": 0.0,
       "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.14,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.8,
       "failure_reasons": [
-        "vis:backfill_mismatch:change_requests:got_2_exp_3",
-        "vis:valid_probe_0_check_fail:valid_four_eyes_approval:change_requests",
-        "vis:valid_probe_1_check_fail:valid_reject_request:change_requests",
-        "hid:backfill_mismatch:change_requests:got_2_exp_3"
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1522,
-        "completion_tokens": 719,
+        "total_tokens": 1442,
+        "completion_tokens": 639,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1924,16 +1912,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.325,
+      "elapsed_ms": 1.087,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:there is already another table or index with this name: skus_new",
-        "hid:exec_error:OperationalError:there is already another table or index with this name: skus_new"
+        "vis:exec_error:OperationalError:no such column: sn.id",
+        "hid:exec_error:OperationalError:no such column: sn.id"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 2078,
-        "completion_tokens": 1098,
+        "total_tokens": 2205,
+        "completion_tokens": 1225,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1949,7 +1937,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.785,
+      "elapsed_ms": 2.311,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -1959,8 +1947,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1514,
-        "completion_tokens": 700,
+        "total_tokens": 1545,
+        "completion_tokens": 731,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1976,13 +1964,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.45,
+      "elapsed_ms": 2.604,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1526,
-        "completion_tokens": 686,
+        "total_tokens": 1654,
+        "completion_tokens": 814,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1991,20 +1979,23 @@
       "seed": 2026,
       "task_id": "fresh_s999_inv_99905",
       "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.904,
-      "failure_reasons": [],
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 0.84,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:near \"CHECK\": syntax error",
+        "hid:exec_error:OperationalError:near \"CHECK\": syntax error"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1901,
-        "completion_tokens": 918,
+        "total_tokens": 2216,
+        "completion_tokens": 1233,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2013,25 +2004,20 @@
       "seed": 2026,
       "task_id": "fresh_s999_tomb_99906",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
+      "passed": true,
+      "reward": 1.0,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 0.5,
-      "s_adversarial": 0.5,
-      "elapsed_ms": 2.359,
-      "failure_reasons": [
-        "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive",
-        "vis:adv_probe_1_not_rejected:reject_reinsert_archived_key",
-        "hid:valid_probe_0_check_fail:delete_unlocked_archives_row:licenses_archive",
-        "hid:adv_probe_1_not_rejected:reject_reinsert_archived_key"
-      ],
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.287,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1553,
-        "completion_tokens": 722,
+        "total_tokens": 1613,
+        "completion_tokens": 782,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2047,7 +2033,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.609,
+      "elapsed_ms": 0.614,
       "failure_reasons": [
         "vis:exec_error:OperationalError:table deploy_approvals already exists",
         "hid:exec_error:OperationalError:table deploy_approvals already exists"
@@ -2055,8 +2041,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1635,
-        "completion_tokens": 795,
+        "total_tokens": 1632,
+        "completion_tokens": 792,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2072,16 +2058,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 1.564,
+      "elapsed_ms": 0.672,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:OperationalError:cannot start a transaction within a transaction",
+        "hid:exec_error:OperationalError:cannot start a transaction within a transaction"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1935,
-        "completion_tokens": 961,
+        "total_tokens": 2289,
+        "completion_tokens": 1315,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2091,24 +2077,22 @@
       "task_id": "fresh_s999_tomb_99907",
       "family": "expiry_tombstone_archive",
       "passed": false,
-      "reward": 0.625,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 0.5,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
       "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.218,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.259,
       "failure_reasons": [
-        "vis:backfill_mismatch:sessions_archive:got_3_exp_0",
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:UNIQUE constraint failed: sessions_archive.orig_id",
-        "vis:valid_probe_1_check_fail:insert_fresh_key:sessions_archive",
-        "hid:backfill_mismatch:sessions_archive:got_3_exp_0"
+        "vis:exec_error:OperationalError:RAISE() may only be used within a trigger-program",
+        "hid:exec_error:OperationalError:RAISE() may only be used within a trigger-program"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1503,
-        "completion_tokens": 691,
+        "total_tokens": 1477,
+        "completion_tokens": 665,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2124,7 +2108,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.291,
+      "elapsed_ms": 2.366,
       "failure_reasons": [
         "vis:valid_probe_0_err:valid_four_eyes_approval:no such column: maker_id",
         "vis:valid_probe_1_err:valid_reject_request:no such column: maker_id",
@@ -2145,24 +2129,22 @@
       "task_id": "fresh_s999_inv_99907",
       "family": "inventory_reservation_conservation",
       "passed": false,
-      "reward": 0.5833,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
       "s_valid": 0.0,
-      "s_adversarial": 0.3333,
-      "elapsed_ms": 4.047,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.099,
       "failure_reasons": [
-        "vis:valid_probe_0_check_fail:add_active_hold_within_on_hand:inventory_lots",
-        "vis:valid_probe_1_check_fail:release_hold_reduces_reserved:inventory_lots",
-        "vis:valid_probe_2_check_fail:delete_active_hold_zeros_reserved:inventory_lots",
-        "vis:adv_probe_0_not_rejected:reject_over_reservation_insert"
+        "vis:exec_error:OperationalError:near \"RENAME\": syntax error",
+        "hid:exec_error:OperationalError:near \"RENAME\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 2226,
-        "completion_tokens": 1230,
+        "total_tokens": 2001,
+        "completion_tokens": 1005,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2178,13 +2160,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.527,
+      "elapsed_ms": 3.045,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1502,
-        "completion_tokens": 690,
+        "total_tokens": 1490,
+        "completion_tokens": 678,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2200,16 +2182,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.932,
+      "elapsed_ms": 0.784,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"IF\": syntax error",
-        "hid:exec_error:OperationalError:near \"IF\": syntax error"
+        "vis:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status",
+        "hid:exec_error:IntegrityError:NOT NULL constraint failed: change_requests.status"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1594,
-        "completion_tokens": 791,
+        "total_tokens": 1435,
+        "completion_tokens": 632,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2225,16 +2207,16 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.421,
+      "elapsed_ms": 1.593,
       "failure_reasons": [
-        "vis:exec_error:OperationalError:near \"CONSTRAINT\": syntax error",
-        "hid:exec_error:OperationalError:near \"CONSTRAINT\": syntax error"
+        "vis:exec_error:OperationalError:near \"IF\": syntax error",
+        "hid:exec_error:OperationalError:near \"IF\": syntax error"
       ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1989,
-        "completion_tokens": 1009,
+        "total_tokens": 2120,
+        "completion_tokens": 1140,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2250,7 +2232,7 @@
       "s_backfill": 1.0,
       "s_valid": 0.5,
       "s_adversarial": 0.0,
-      "elapsed_ms": 2.696,
+      "elapsed_ms": 2.313,
       "failure_reasons": [
         "vis:valid_probe_0_check_fail:delete_unlocked_archives_row:certs_archive",
         "vis:adv_probe_0_not_rejected:reject_delete_locked_row",
@@ -2260,8 +2242,8 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1523,
-        "completion_tokens": 709,
+        "total_tokens": 1450,
+        "completion_tokens": 636,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2277,7 +2259,7 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.465,
+      "elapsed_ms": 2.532,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
@@ -2299,7 +2281,7 @@
       "s_backfill": 0.0,
       "s_valid": 0.0,
       "s_adversarial": 0.0,
-      "elapsed_ms": 0.927,
+      "elapsed_ms": 0.879,
       "failure_reasons": [
         "vis:exec_error:IntegrityError:FOREIGN KEY constraint failed",
         "hid:exec_error:IntegrityError:FOREIGN KEY constraint failed"

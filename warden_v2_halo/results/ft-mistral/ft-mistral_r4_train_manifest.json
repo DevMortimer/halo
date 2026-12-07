@@ -8,11 +8,11 @@
   "sft_recipe": "warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml",
   "grpo_recipe": "warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_offline_grpo.yaml",
   "sft": {
-    "learning_rate": 2.5e-05,
+    "learning_rate": 6e-05,
     "num_train_epochs": 1.0,
     "lora_r": 32,
     "lora_alpha": 64,
-    "wall_seconds": 397.8
+    "wall_seconds": 368.6
   },
   "grpo": {
     "learning_rate": 3e-06,
@@ -29,14 +29,14 @@
     "halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml"
   ],
   "timings_seconds": {
-    "sft_seconds": 397.8
+    "sft_seconds": 368.6
   },
-  "total_wall_seconds": 401.9,
+  "total_wall_seconds": 372.7,
   "adapters": {
     "stage1_sft_lora": {
       "r": 32,
       "lora_alpha": 64,
-      "sha256": "09cf293a8700c0c892713e42e5f0ba6168b4475e5921be77acae628706e2c6fb",
+      "sha256": "3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc",
       "size_mb": 170.07
     }
   },

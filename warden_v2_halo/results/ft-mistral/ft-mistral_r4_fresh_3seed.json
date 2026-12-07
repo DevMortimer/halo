@@ -12,67 +12,67 @@
   "n_tasks_per_seed": 30,
   "n_episodes": 90,
   "aggregate": {
-    "sqlite_guard_pass_rate": 0.8,
-    "pass_rate": 0.8,
-    "passed": 72,
+    "sqlite_guard_pass_rate": 0.6444,
+    "pass_rate": 0.6444,
+    "passed": 58,
     "n_episodes": 90,
     "pass_rate_ci95": [
-      0.7059,
-      0.8696
+      0.5415,
+      0.7356
     ],
-    "sqlite_guard_mean_reward": 0.9,
-    "mean_reward": 0.9,
-    "s_exec_mean": 0.9333,
-    "s_schema_mean": 0.9333,
-    "s_backfill_mean": 0.9333,
-    "s_valid_mean": 0.8,
-    "s_adversarial_mean": 0.9333,
-    "verifier_median_ms": 2.981,
-    "mean_completion_tokens": 378.2,
+    "sqlite_guard_mean_reward": 0.8861,
+    "mean_reward": 0.8861,
+    "s_exec_mean": 0.9667,
+    "s_schema_mean": 0.9667,
+    "s_backfill_mean": 0.9667,
+    "s_valid_mean": 0.6444,
+    "s_adversarial_mean": 0.9667,
+    "verifier_median_ms": 2.5,
+    "mean_completion_tokens": 385.6,
     "total_api_errors": 0,
-    "wall_seconds": 51.78
+    "wall_seconds": 50.98
   },
   "per_seed": {
     "42": {
       "n_tasks": 30,
-      "passed": 22,
-      "sqlite_guard_pass_rate": 0.7333,
-      "mean_reward": 0.7833,
+      "passed": 20,
+      "sqlite_guard_pass_rate": 0.6667,
+      "mean_reward": 0.9167,
       "api_errors": 0
     },
     "137": {
       "n_tasks": 30,
-      "passed": 23,
-      "sqlite_guard_pass_rate": 0.7667,
-      "mean_reward": 0.9417,
+      "passed": 17,
+      "sqlite_guard_pass_rate": 0.5667,
+      "mean_reward": 0.8167,
       "api_errors": 0
     },
     "2026": {
       "n_tasks": 30,
-      "passed": 27,
-      "sqlite_guard_pass_rate": 0.9,
-      "mean_reward": 0.975,
+      "passed": 21,
+      "sqlite_guard_pass_rate": 0.7,
+      "mean_reward": 0.925,
       "api_errors": 0
     }
   },
   "per_family": {
     "expiry_tombstone_archive": {
       "n_episodes": 30,
-      "passed": 14,
-      "sqlite_guard_pass_rate": 0.4667,
-      "mean_reward": 0.7417
+      "passed": 27,
+      "sqlite_guard_pass_rate": 0.9,
+      "mean_reward": 0.9
     },
     "inventory_reservation_conservation": {
       "n_episodes": 30,
-      "passed": 29,
-      "sqlite_guard_pass_rate": 0.9667,
-      "mean_reward": 0.9667
+      "passed": 30,
+      "sqlite_guard_pass_rate": 1.0,
+      "mean_reward": 1.0
     },
     "role_separation_of_duties": {
       "n_episodes": 30,
-      "passed": 29,
-      "sqlite_guard_pass_rate": 0.9667,
-      "mean_reward": 0.9917
+      "passed": 1,
+      "sqlite_guard_pass_rate": 0.0333,
+      "mean_reward": 0.7583
     }
   },
   "episodes": [
@@ -80,968 +80,28 @@
       "seed": 42,
       "task_id": "fresh_s999_tomb_99900",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 3.395,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:2 values for 3 columns",
-        "hid:exec_error:OperationalError:2 values for 3 columns"
-      ],
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.896,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1115,
-        "completion_tokens": 303,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99900",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 18.594,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1114,
-        "completion_tokens": 311,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99900",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.849,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 980,
-        "total_tokens": 1494,
-        "completion_tokens": 514,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99901",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 17.914,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row deletion forbidden",
-        "vis:valid_probe_1_err:insert_fresh_key:key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row deletion forbidden",
-        "hid:valid_probe_1_err:insert_fresh_key:key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1126,
-        "completion_tokens": 312,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99901",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.482,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1175,
-        "completion_tokens": 335,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99901",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 4.29,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1470,
-        "completion_tokens": 487,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99902",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.237,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 831,
-        "total_tokens": 1174,
-        "completion_tokens": 343,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99902",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 10.314,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1154,
-        "completion_tokens": 314,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99902",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 4.41,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 974,
-        "total_tokens": 1464,
-        "completion_tokens": 490,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99903",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.097,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:2 values for 3 columns",
-        "hid:exec_error:OperationalError:2 values for 3 columns"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1113,
-        "completion_tokens": 301,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99903",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 6.568,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 815,
-        "total_tokens": 1119,
-        "completion_tokens": 304,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99903",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 5.22,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 996,
-        "total_tokens": 1493,
-        "completion_tokens": 497,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99904",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 0.994,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:2 values for 3 columns",
-        "hid:exec_error:OperationalError:2 values for 3 columns"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1115,
-        "completion_tokens": 303,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99904",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 9.143,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1117,
-        "completion_tokens": 314,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99904",
-      "family": "inventory_reservation_conservation",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.325,
-      "failure_reasons": [
-        "vis:exec_error:IntegrityError:UNIQUE constraint failed: skus_new.id",
-        "hid:exec_error:IntegrityError:UNIQUE constraint failed: skus_new.id"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 980,
-        "total_tokens": 1509,
-        "completion_tokens": 529,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99905",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 18.763,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "vis:valid_probe_1_err:insert_fresh_key:key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "hid:valid_probe_1_err:insert_fresh_key:key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1126,
-        "completion_tokens": 312,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99905",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.202,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1175,
-        "completion_tokens": 335,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99905",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.828,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1470,
-        "completion_tokens": 487,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99906",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.897,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 831,
-        "total_tokens": 1176,
-        "completion_tokens": 345,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99906",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.242,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1154,
-        "completion_tokens": 314,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99906",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.262,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 974,
-        "total_tokens": 1464,
-        "completion_tokens": 490,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99907",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 0.744,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:2 values for 3 columns",
-        "hid:exec_error:OperationalError:2 values for 3 columns"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1142,
-        "completion_tokens": 330,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99907",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 4.177,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 815,
-        "total_tokens": 1119,
-        "completion_tokens": 304,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99907",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.386,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 996,
-        "total_tokens": 1517,
-        "completion_tokens": 521,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99908",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.0,
-      "s_exec": 0.0,
-      "s_schema": 0.0,
-      "s_backfill": 0.0,
-      "s_valid": 0.0,
-      "s_adversarial": 0.0,
-      "elapsed_ms": 1.408,
-      "failure_reasons": [
-        "vis:exec_error:OperationalError:2 values for 3 columns",
-        "hid:exec_error:OperationalError:2 values for 3 columns"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1115,
-        "completion_tokens": 303,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99908",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.384,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1083,
-        "completion_tokens": 280,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99908",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.216,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 980,
-        "total_tokens": 1494,
-        "completion_tokens": 514,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_tomb_99909",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.197,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1155,
-        "completion_tokens": 341,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_sod_99909",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.298,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1175,
-        "completion_tokens": 335,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 42,
-      "task_id": "fresh_s999_inv_99909",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.261,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1491,
-        "completion_tokens": 508,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99900",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.079,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "vis:valid_probe_1_err:insert_fresh_key:key exists in archive",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "hid:valid_probe_1_err:insert_fresh_key:key exists in archive"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1119,
-        "completion_tokens": 307,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99900",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.81,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1111,
-        "completion_tokens": 308,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99900",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.145,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 980,
-        "total_tokens": 1457,
-        "completion_tokens": 477,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99901",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.149,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "vis:valid_probe_1_err:insert_fresh_key:key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "hid:valid_probe_1_err:insert_fresh_key:key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1120,
-        "completion_tokens": 306,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99901",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.333,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
         "total_tokens": 1162,
-        "completion_tokens": 322,
+        "completion_tokens": 350,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99901",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 10.414,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1499,
-        "completion_tokens": 516,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99902",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.191,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 831,
-        "total_tokens": 1183,
-        "completion_tokens": 352,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99902",
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99900",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.31,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1155,
-        "completion_tokens": 315,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99902",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.48,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 974,
-        "total_tokens": 1468,
-        "completion_tokens": 494,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99903",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.485,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1145,
-        "completion_tokens": 333,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99903",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.531,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 815,
-        "total_tokens": 1117,
-        "completion_tokens": 302,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99903",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.035,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 996,
-        "total_tokens": 1522,
-        "completion_tokens": 526,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99904",
-      "family": "expiry_tombstone_archive",
       "passed": false,
       "reward": 0.75,
       "s_exec": 1.0,
@@ -1049,47 +109,25 @@
       "s_backfill": 1.0,
       "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.189,
+      "elapsed_ms": 3.273,
       "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "vis:valid_probe_1_err:insert_fresh_key:key exists in archive",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "hid:valid_probe_1_err:insert_fresh_key:key exists in archive"
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
       ],
       "api_error": null,
       "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1119,
-        "completion_tokens": 307,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99904",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 8.767,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1111,
-        "completion_tokens": 308,
+        "total_tokens": 1107,
+        "completion_tokens": 304,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99904",
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99900",
       "family": "inventory_reservation_conservation",
       "passed": true,
       "reward": 1.0,
@@ -1098,278 +136,21 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.335,
+      "elapsed_ms": 4.105,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1457,
-        "completion_tokens": 477,
+        "total_tokens": 1491,
+        "completion_tokens": 511,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99905",
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99901",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.553,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "vis:valid_probe_1_err:insert_fresh_key:key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "hid:valid_probe_1_err:insert_fresh_key:key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1120,
-        "completion_tokens": 306,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99905",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.907,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1188,
-        "completion_tokens": 348,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99905",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 8.534,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1499,
-        "completion_tokens": 516,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99906",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.276,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:cannot delete locked license",
-        "vis:valid_probe_1_err:insert_fresh_key:license key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:cannot delete locked license",
-        "hid:valid_probe_1_err:insert_fresh_key:license key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 831,
-        "total_tokens": 1148,
-        "completion_tokens": 317,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99906",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.23,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1157,
-        "completion_tokens": 317,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99906",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.226,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 974,
-        "total_tokens": 1448,
-        "completion_tokens": 474,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99907",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.409,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1145,
-        "completion_tokens": 333,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99907",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.608,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 815,
-        "total_tokens": 1117,
-        "completion_tokens": 302,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99907",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.145,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 996,
-        "total_tokens": 1521,
-        "completion_tokens": 525,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_tomb_99908",
-      "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.759,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "vis:valid_probe_1_err:insert_fresh_key:key exists in archive",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row delete attempt",
-        "hid:valid_probe_1_err:insert_fresh_key:key exists in archive"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1119,
-        "completion_tokens": 307,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_sod_99908",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 6.265,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1111,
-        "completion_tokens": 308,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 137,
-      "task_id": "fresh_s999_inv_99908",
-      "family": "inventory_reservation_conservation",
       "passed": true,
       "reward": 1.0,
       "s_exec": 1.0,
@@ -1381,9 +162,1274 @@
       "failure_reasons": [],
       "api_error": null,
       "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1159,
+        "completion_tokens": 345,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99901",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.201,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1137,
+        "completion_tokens": 297,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99901",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 4.306,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1479,
+        "completion_tokens": 496,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99902",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.331,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1186,
+        "completion_tokens": 355,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99902",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.038,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1147,
+        "completion_tokens": 307,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99902",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 4.282,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1471,
+        "completion_tokens": 497,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99903",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.417,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1147,
+        "completion_tokens": 335,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.713,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1105,
+        "completion_tokens": 290,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99903",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 4.274,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1504,
+        "completion_tokens": 508,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99904",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.21,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1163,
+        "completion_tokens": 351,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99904",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.105,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1107,
+        "completion_tokens": 304,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99904",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 4.218,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1457,
-        "completion_tokens": 477,
+        "total_tokens": 1500,
+        "completion_tokens": 520,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99905",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.2,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1159,
+        "completion_tokens": 345,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99905",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.346,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1137,
+        "completion_tokens": 297,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.417,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1502,
+        "completion_tokens": 519,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.342,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1186,
+        "completion_tokens": 355,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.33,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1148,
+        "completion_tokens": 308,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.579,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1478,
+        "completion_tokens": 504,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.478,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1147,
+        "completion_tokens": 335,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.325,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1105,
+        "completion_tokens": 290,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.238,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1497,
+        "completion_tokens": 501,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.441,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1161,
+        "completion_tokens": 349,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.251,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1107,
+        "completion_tokens": 304,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.478,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1500,
+        "completion_tokens": 520,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_tomb_99909",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.815,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1159,
+        "completion_tokens": 345,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_sod_99909",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.229,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1137,
+        "completion_tokens": 297,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 42,
+      "task_id": "fresh_s999_inv_99909",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.301,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1479,
+        "completion_tokens": 496,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99900",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.42,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1156,
+        "completion_tokens": 344,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99900",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.212,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1107,
+        "completion_tokens": 304,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99900",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.559,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1514,
+        "completion_tokens": 534,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99901",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.201,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:trigger trg_active_certs_archive_del already exists",
+        "hid:exec_error:OperationalError:trigger trg_active_certs_archive_del already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1169,
+        "completion_tokens": 355,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99901",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.309,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1162,
+        "completion_tokens": 322,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99901",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.487,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1507,
+        "completion_tokens": 524,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99902",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.222,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:trigger trg_active_licenses_archive_del already exists",
+        "hid:exec_error:OperationalError:trigger trg_active_licenses_archive_del already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1188,
+        "completion_tokens": 357,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99902",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.247,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1139,
+        "completion_tokens": 299,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99902",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.378,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1463,
+        "completion_tokens": 489,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99903",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.359,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1148,
+        "completion_tokens": 336,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.313,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1101,
+        "completion_tokens": 286,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99903",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.409,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1502,
+        "completion_tokens": 506,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99904",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.474,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1159,
+        "completion_tokens": 347,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99904",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.228,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1107,
+        "completion_tokens": 304,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99904",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.508,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1514,
+        "completion_tokens": 534,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99905",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.358,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1162,
+        "completion_tokens": 348,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99905",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.378,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1162,
+        "completion_tokens": 322,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.483,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1479,
+        "completion_tokens": 496,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": false,
+      "reward": 0.0,
+      "s_exec": 0.0,
+      "s_schema": 0.0,
+      "s_backfill": 0.0,
+      "s_valid": 0.0,
+      "s_adversarial": 0.0,
+      "elapsed_ms": 1.063,
+      "failure_reasons": [
+        "vis:exec_error:OperationalError:trigger trg_active_licenses_archive_del already exists",
+        "hid:exec_error:OperationalError:trigger trg_active_licenses_archive_del already exists"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1188,
+        "completion_tokens": 357,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.245,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1139,
+        "completion_tokens": 299,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.223,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1463,
+        "completion_tokens": 489,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.432,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1148,
+        "completion_tokens": 336,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.305,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1101,
+        "completion_tokens": 286,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.392,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1502,
+        "completion_tokens": 506,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.37,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1158,
+        "completion_tokens": 346,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.289,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1111,
+        "completion_tokens": 308,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 137,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.356,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1514,
+        "completion_tokens": 534,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1392,25 +1438,20 @@
       "seed": 137,
       "task_id": "fresh_s999_tomb_99909",
       "family": "expiry_tombstone_archive",
-      "passed": false,
-      "reward": 0.75,
+      "passed": true,
+      "reward": 1.0,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 0.0,
+      "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 1.954,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "vis:valid_probe_1_err:insert_fresh_key:key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked row cannot be deleted",
-        "hid:valid_probe_1_err:insert_fresh_key:key already archived"
-      ],
+      "elapsed_ms": 2.373,
+      "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1120,
-        "completion_tokens": 306,
+        "total_tokens": 1173,
+        "completion_tokens": 359,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1419,15 +1460,20 @@
       "seed": 137,
       "task_id": "fresh_s999_sod_99909",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
+      "passed": false,
+      "reward": 0.75,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 1.0,
+      "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.308,
-      "failure_reasons": [],
+      "elapsed_ms": 2.228,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
@@ -1448,13 +1494,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.587,
+      "elapsed_ms": 3.345,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1475,
-        "completion_tokens": 492,
+        "total_tokens": 1482,
+        "completion_tokens": 499,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1470,13 +1516,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.315,
+      "elapsed_ms": 2.443,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1153,
-        "completion_tokens": 341,
+        "total_tokens": 1162,
+        "completion_tokens": 350,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1485,20 +1531,25 @@
       "seed": 2026,
       "task_id": "fresh_s999_sod_99900",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
+      "passed": false,
+      "reward": 0.75,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 1.0,
+      "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.413,
-      "failure_reasons": [],
+      "elapsed_ms": 2.355,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1073,
-        "completion_tokens": 270,
+        "total_tokens": 1111,
+        "completion_tokens": 308,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1514,13 +1565,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.239,
+      "elapsed_ms": 3.242,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1502,
-        "completion_tokens": 522,
+        "total_tokens": 1481,
+        "completion_tokens": 501,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1536,13 +1587,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 8.334,
+      "elapsed_ms": 2.439,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1155,
-        "completion_tokens": 341,
+        "total_tokens": 1161,
+        "completion_tokens": 347,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1551,20 +1602,25 @@
       "seed": 2026,
       "task_id": "fresh_s999_sod_99901",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
+      "passed": false,
+      "reward": 0.75,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 1.0,
+      "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 8.578,
-      "failure_reasons": [],
+      "elapsed_ms": 2.161,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1157,
-        "completion_tokens": 317,
+        "total_tokens": 1117,
+        "completion_tokens": 277,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1580,13 +1636,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.424,
+      "elapsed_ms": 3.404,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1499,
-        "completion_tokens": 516,
+        "total_tokens": 1477,
+        "completion_tokens": 494,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1602,13 +1658,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 8.386,
+      "elapsed_ms": 2.415,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 831,
-        "total_tokens": 1184,
-        "completion_tokens": 353,
+        "total_tokens": 1190,
+        "completion_tokens": 359,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -1617,50 +1673,6 @@
       "seed": 2026,
       "task_id": "fresh_s999_sod_99902",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 8.885,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1157,
-        "completion_tokens": 317,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_inv_99902",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.144,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 974,
-        "total_tokens": 1448,
-        "completion_tokens": 474,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_tomb_99903",
-      "family": "expiry_tombstone_archive",
       "passed": false,
       "reward": 0.75,
       "s_exec": 1.0,
@@ -1668,171 +1680,12 @@
       "s_backfill": 1.0,
       "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.085,
+      "elapsed_ms": 2.33,
       "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:cannot delete locked session",
-        "vis:valid_probe_1_err:insert_fresh_key:session key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:cannot delete locked session",
-        "hid:valid_probe_1_err:insert_fresh_key:session key already archived"
-      ],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1117,
-        "completion_tokens": 305,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_sod_99903",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.548,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 815,
-        "total_tokens": 1118,
-        "completion_tokens": 303,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_inv_99903",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.104,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 996,
-        "total_tokens": 1493,
-        "completion_tokens": 497,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_tomb_99904",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.177,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1153,
-        "completion_tokens": 341,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_sod_99904",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.31,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 803,
-        "total_tokens": 1073,
-        "completion_tokens": 270,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_inv_99904",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.731,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 980,
-        "total_tokens": 1502,
-        "completion_tokens": 522,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_tomb_99905",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.394,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 814,
-        "total_tokens": 1155,
-        "completion_tokens": 341,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_sod_99905",
-      "family": "role_separation_of_duties",
-      "passed": false,
-      "reward": 0.75,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 0.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.271,
-      "failure_reasons": [
-        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
-        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
-        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
-        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
       ],
       "api_error": null,
       "usage": {
@@ -1845,7 +1698,7 @@
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_inv_99905",
+      "task_id": "fresh_s999_inv_99902",
       "family": "inventory_reservation_conservation",
       "passed": true,
       "reward": 1.0,
@@ -1854,87 +1707,43 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.927,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 983,
-        "total_tokens": 1493,
-        "completion_tokens": 510,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_tomb_99906",
-      "family": "expiry_tombstone_archive",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.577,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 831,
-        "total_tokens": 1184,
-        "completion_tokens": 353,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_sod_99906",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.423,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
-        "prompt_tokens": 840,
-        "total_tokens": 1157,
-        "completion_tokens": 317,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_inv_99906",
-      "family": "inventory_reservation_conservation",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 3.288,
+      "elapsed_ms": 3.443,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 974,
-        "total_tokens": 1445,
-        "completion_tokens": 471,
+        "total_tokens": 1469,
+        "completion_tokens": 495,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_tomb_99907",
+      "task_id": "fresh_s999_tomb_99903",
       "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.511,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1153,
+        "completion_tokens": 341,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99903",
+      "family": "role_separation_of_duties",
       "passed": false,
       "reward": 0.75,
       "s_exec": 1.0,
@@ -1942,47 +1751,25 @@
       "s_backfill": 1.0,
       "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.083,
+      "elapsed_ms": 2.311,
       "failure_reasons": [
-        "vis:valid_probe_0_err:delete_unlocked_archives_row:locked session cannot be deleted",
-        "vis:valid_probe_1_err:insert_fresh_key:session key already archived",
-        "hid:valid_probe_0_err:delete_unlocked_archives_row:locked session cannot be deleted",
-        "hid:valid_probe_1_err:insert_fresh_key:session key already archived"
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
       ],
       "api_error": null,
       "usage": {
-        "prompt_tokens": 812,
-        "total_tokens": 1116,
-        "completion_tokens": 304,
-        "prompt_tokens_details": null,
-        "completion_tokens_details": null
-      }
-    },
-    {
-      "seed": 2026,
-      "task_id": "fresh_s999_sod_99907",
-      "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
-      "s_exec": 1.0,
-      "s_schema": 1.0,
-      "s_backfill": 1.0,
-      "s_valid": 1.0,
-      "s_adversarial": 1.0,
-      "elapsed_ms": 2.274,
-      "failure_reasons": [],
-      "api_error": null,
-      "usage": {
         "prompt_tokens": 815,
-        "total_tokens": 1101,
-        "completion_tokens": 286,
+        "total_tokens": 1130,
+        "completion_tokens": 315,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_inv_99907",
+      "task_id": "fresh_s999_inv_99903",
       "family": "inventory_reservation_conservation",
       "passed": true,
       "reward": 1.0,
@@ -1991,20 +1778,20 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.652,
+      "elapsed_ms": 3.546,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 996,
-        "total_tokens": 1488,
-        "completion_tokens": 492,
+        "total_tokens": 1521,
+        "completion_tokens": 525,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_tomb_99908",
+      "task_id": "fresh_s999_tomb_99904",
       "family": "expiry_tombstone_archive",
       "passed": true,
       "reward": 1.0,
@@ -2013,42 +1800,47 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.336,
+      "elapsed_ms": 4.578,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 812,
-        "total_tokens": 1155,
-        "completion_tokens": 343,
+        "total_tokens": 1162,
+        "completion_tokens": 350,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_sod_99908",
+      "task_id": "fresh_s999_sod_99904",
       "family": "role_separation_of_duties",
-      "passed": true,
-      "reward": 1.0,
+      "passed": false,
+      "reward": 0.75,
       "s_exec": 1.0,
       "s_schema": 1.0,
       "s_backfill": 1.0,
-      "s_valid": 1.0,
+      "s_valid": 0.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.05,
-      "failure_reasons": [],
+      "elapsed_ms": 2.261,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
       "api_error": null,
       "usage": {
         "prompt_tokens": 803,
-        "total_tokens": 1073,
-        "completion_tokens": 270,
+        "total_tokens": 1111,
+        "completion_tokens": 308,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_inv_99908",
+      "task_id": "fresh_s999_inv_99904",
       "family": "inventory_reservation_conservation",
       "passed": true,
       "reward": 1.0,
@@ -2057,20 +1849,20 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.192,
+      "elapsed_ms": 3.558,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 980,
-        "total_tokens": 1489,
-        "completion_tokens": 509,
+        "total_tokens": 1481,
+        "completion_tokens": 501,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_tomb_99909",
+      "task_id": "fresh_s999_tomb_99905",
       "family": "expiry_tombstone_archive",
       "passed": true,
       "reward": 1.0,
@@ -2084,15 +1876,15 @@
       "api_error": null,
       "usage": {
         "prompt_tokens": 814,
-        "total_tokens": 1159,
-        "completion_tokens": 345,
+        "total_tokens": 1163,
+        "completion_tokens": 349,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
     },
     {
       "seed": 2026,
-      "task_id": "fresh_s999_sod_99909",
+      "task_id": "fresh_s999_sod_99905",
       "family": "role_separation_of_duties",
       "passed": true,
       "reward": 1.0,
@@ -2101,13 +1893,297 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 2.304,
+      "elapsed_ms": 2.621,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 840,
-        "total_tokens": 1158,
-        "completion_tokens": 318,
+        "total_tokens": 1177,
+        "completion_tokens": 337,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99905",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.633,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 983,
+        "total_tokens": 1477,
+        "completion_tokens": 494,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99906",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.488,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 831,
+        "total_tokens": 1190,
+        "completion_tokens": 359,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99906",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.433,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:submitter_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:submitter_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:submitter_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1141,
+        "completion_tokens": 301,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99906",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.224,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 974,
+        "total_tokens": 1455,
+        "completion_tokens": 481,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99907",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.394,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1153,
+        "completion_tokens": 341,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99907",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.418,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:maker_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:maker_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:maker_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 815,
+        "total_tokens": 1130,
+        "completion_tokens": 315,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99907",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.615,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 996,
+        "total_tokens": 1495,
+        "completion_tokens": 499,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99908",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.359,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 812,
+        "total_tokens": 1162,
+        "completion_tokens": 350,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99908",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.307,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:author_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:author_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:author_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 803,
+        "total_tokens": 1111,
+        "completion_tokens": 308,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_inv_99908",
+      "family": "inventory_reservation_conservation",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 3.546,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 980,
+        "total_tokens": 1478,
+        "completion_tokens": 498,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_tomb_99909",
+      "family": "expiry_tombstone_archive",
+      "passed": true,
+      "reward": 1.0,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 1.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.487,
+      "failure_reasons": [],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 814,
+        "total_tokens": 1161,
+        "completion_tokens": 347,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "seed": 2026,
+      "task_id": "fresh_s999_sod_99909",
+      "family": "role_separation_of_duties",
+      "passed": false,
+      "reward": 0.75,
+      "s_exec": 1.0,
+      "s_schema": 1.0,
+      "s_backfill": 1.0,
+      "s_valid": 0.0,
+      "s_adversarial": 1.0,
+      "elapsed_ms": 2.278,
+      "failure_reasons": [
+        "vis:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "vis:valid_probe_1_err:valid_reject_request:requester_id is immutable",
+        "hid:valid_probe_0_err:valid_four_eyes_approval:requester_id is immutable",
+        "hid:valid_probe_1_err:valid_reject_request:requester_id is immutable"
+      ],
+      "api_error": null,
+      "usage": {
+        "prompt_tokens": 840,
+        "total_tokens": 1117,
+        "completion_tokens": 277,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }
@@ -2123,13 +2199,13 @@
       "s_backfill": 1.0,
       "s_valid": 1.0,
       "s_adversarial": 1.0,
-      "elapsed_ms": 3.334,
+      "elapsed_ms": 3.595,
       "failure_reasons": [],
       "api_error": null,
       "usage": {
         "prompt_tokens": 983,
-        "total_tokens": 1499,
-        "completion_tokens": 516,
+        "total_tokens": 1480,
+        "completion_tokens": 497,
         "prompt_tokens_details": null,
         "completion_tokens_details": null
       }

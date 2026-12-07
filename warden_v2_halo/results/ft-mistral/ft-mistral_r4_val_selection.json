@@ -7,12 +7,12 @@
   "scores": {
     "sft_only": {
       "episodes": 270,
-      "passed": 39,
-      "pass_rate": 0.1444,
-      "mean_reward": 0.3843,
+      "passed": 61,
+      "pass_rate": 0.2259,
+      "mean_reward": 0.3957,
       "val_floor": 0.3,
       "rc": 0
     }
   },
-  "seconds": 48.7
+  "seconds": 48.4
 }

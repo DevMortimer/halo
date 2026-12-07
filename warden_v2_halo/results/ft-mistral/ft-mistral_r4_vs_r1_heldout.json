@@ -10,97 +10,97 @@
   ],
   "n_paired_episodes": 450,
   "base_sqlite_guard_pass_rate": 0.2067,
-  "trained_sqlite_guard_pass_rate": 0.4,
-  "delta_sqlite_guard_pass_rate": 0.1933,
+  "trained_sqlite_guard_pass_rate": 0.5178,
+  "delta_sqlite_guard_pass_rate": 0.3111,
   "base_pass_rate_ci95": [
     0.1718,
     0.2465
   ],
   "trained_pass_rate_ci95": [
-    0.3558,
-    0.4459
+    0.4717,
+    0.5636
   ],
   "base_mean_reward": 0.6992,
-  "trained_mean_reward": 0.7382,
-  "delta_mean_reward": 0.039,
+  "trained_mean_reward": 0.7368,
+  "delta_mean_reward": 0.0376,
   "paired_contingency": {
-    "both_pass": 52,
-    "base_only_pass": 41,
-    "trained_only_pass": 128,
-    "both_fail": 229
+    "both_pass": 45,
+    "base_only_pass": 48,
+    "trained_only_pass": 188,
+    "both_fail": 169
   },
-  "mcnemar_exact_p": 1.2881112229059891e-11,
+  "mcnemar_exact_p": 9.094369437744896e-21,
   "per_seed": {
     "137": {
       "base_pass_rate": 0.1733,
-      "trained_pass_rate": 0.3733,
-      "delta_pass_rate": 0.2,
+      "trained_pass_rate": 0.54,
+      "delta_pass_rate": 0.3667,
       "base_mean_reward": 0.6893,
-      "trained_mean_reward": 0.7308,
-      "delta_mean_reward": 0.0415
+      "trained_mean_reward": 0.7381,
+      "delta_mean_reward": 0.0488
     },
     "2026": {
       "base_pass_rate": 0.2333,
-      "trained_pass_rate": 0.3867,
-      "delta_pass_rate": 0.1534,
+      "trained_pass_rate": 0.52,
+      "delta_pass_rate": 0.2867,
       "base_mean_reward": 0.7082,
-      "trained_mean_reward": 0.7281,
-      "delta_mean_reward": 0.0199
+      "trained_mean_reward": 0.73,
+      "delta_mean_reward": 0.0218
     },
     "42": {
       "base_pass_rate": 0.2133,
-      "trained_pass_rate": 0.44,
-      "delta_pass_rate": 0.2267,
+      "trained_pass_rate": 0.4933,
+      "delta_pass_rate": 0.28,
       "base_mean_reward": 0.7001,
-      "trained_mean_reward": 0.7558,
-      "delta_mean_reward": 0.0557
+      "trained_mean_reward": 0.7422,
+      "delta_mean_reward": 0.0421
     }
   },
   "per_family": {
     "derived_rollup_materialized_sync": {
       "n_episodes": 90,
       "base_pass_rate": 0.1111,
-      "trained_pass_rate": 0.2889,
-      "delta_pass_rate": 0.1778,
+      "trained_pass_rate": 0.7778,
+      "delta_pass_rate": 0.6667,
       "base_mean_reward": 0.7778,
-      "trained_mean_reward": 0.8148,
-      "delta_mean_reward": 0.037
+      "trained_mean_reward": 0.9407,
+      "delta_mean_reward": 0.1629
     },
     "double_entry_ledger_balance": {
       "n_episodes": 90,
       "base_pass_rate": 0.6222,
-      "trained_pass_rate": 0.8444,
-      "delta_pass_rate": 0.2222,
+      "trained_pass_rate": 0.3111,
+      "delta_pass_rate": -0.3111,
       "base_mean_reward": 0.8796,
-      "trained_mean_reward": 0.9597,
-      "delta_mean_reward": 0.0801
+      "trained_mean_reward": 0.8278,
+      "delta_mean_reward": -0.0518
     },
     "hierarchical_dag_acyclic": {
       "n_episodes": 90,
       "base_pass_rate": 0.0,
-      "trained_pass_rate": 0.2111,
-      "delta_pass_rate": 0.2111,
+      "trained_pass_rate": 0.0222,
+      "delta_pass_rate": 0.0222,
       "base_mean_reward": 0.725,
-      "trained_mean_reward": 0.2944,
-      "delta_mean_reward": -0.4306
+      "trained_mean_reward": 0.0556,
+      "delta_mean_reward": -0.6694
     },
     "quota_sliding_bucket_trigger": {
       "n_episodes": 90,
       "base_pass_rate": 0.2333,
-      "trained_pass_rate": 0.0222,
-      "delta_pass_rate": -0.2111,
+      "trained_pass_rate": 0.5667,
+      "delta_pass_rate": 0.3334,
       "base_mean_reward": 0.7977,
-      "trained_mean_reward": 0.7296,
-      "delta_mean_reward": -0.0681
+      "trained_mean_reward": 0.8833,
+      "delta_mean_reward": 0.0856
     },
     "temporal_no_overlap": {
       "n_episodes": 90,
       "base_pass_rate": 0.0667,
-      "trained_pass_rate": 0.6333,
-      "delta_pass_rate": 0.5666,
+      "trained_pass_rate": 0.9111,
+      "delta_pass_rate": 0.8444,
       "base_mean_reward": 0.316,
-      "trained_mean_reward": 0.8926,
-      "delta_mean_reward": 0.5766
+      "trained_mean_reward": 0.9764,
+      "delta_mean_reward": 0.6604
     }
   }
 }
