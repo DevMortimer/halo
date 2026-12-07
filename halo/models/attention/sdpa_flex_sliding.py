@@ -10,8 +10,12 @@ from torch.nn.attention.flex_attention import BlockMask, flex_attention
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
-from halo.env import env_flag
+from halo.env import env_flag, tiled_global_attention_enabled
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
+from halo.kernels.tiled_causal_attention import (
+    tiled_causal_global_attention,
+    warm_tiled_causal_attention_kernels,
+)
 from halo.log import warn_once
 from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
 from halo.models.attention.layout import AttentionCall, attention_call, attention_calls, has_sliding_window_layers
@@ -472,12 +476,19 @@ def flex_sliding_attention(
         and (query.shape[-1] > FLASH_MAX_HEAD_DIM or not torch.backends.cuda.flash_sdp_enabled())
     )
     scale = query.shape[-1] ** -0.5 if scaling is None else scaling
-    if (
-        mem_efficient_only
-        and query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES
-    ):
+    if mem_efficient_only:
         causal = module.is_causal if is_causal is None else is_causal
-        return _matmul_global_attention(query, key, value, attention_mask, scale, causal), None
+        if query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES:
+            return _matmul_global_attention(query, key, value, attention_mask, scale, causal), None
+        if (
+            tiled_global_attention_enabled()
+            and attention_mask is None
+            and causal
+            and query.shape[-2] == key.shape[-2]
+            and query.shape[-2] > 1
+            and query.dtype in (torch.bfloat16, torch.float16)
+        ):
+            return tiled_causal_global_attention(query, key, value, scale), None
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
         block_masks = row_block_masks(attention_mask)
         if block_masks is not None:
@@ -543,11 +554,13 @@ def warm_flex_sliding_kernels(
     global _warmed_deterministic
     if effective_attn_implementation(model.config) != SDPA_FLEX_SLIDING:
         return
+    if device is None:
+        device = torch.device(f"cuda:{torch.cuda.current_device()}")
+    if tiled_global_attention_enabled() and has_head_dim_beyond_flash(model.config):
+        warm_tiled_causal_attention_kernels(dtype=dtype, device=device)
     calls = flex_attention_calls(model)
     if not calls:  # no graph for a later mode to miss
         return
-    if device is None:
-        device = torch.device(f"cuda:{torch.cuda.current_device()}")
     for call in sorted(calls, key=str):
         span = max(call.window or 0, _TILE)
         seq = 2 * span + 3  # past the window and a tile, off the tile edge (the padded path)

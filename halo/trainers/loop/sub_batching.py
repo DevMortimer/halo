@@ -19,6 +19,7 @@ from halo.kernels.gemma4_softcap_flce import _FLCE_TARGET_LOGIT_BYTES
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
 from halo.runtime.ranks import get_global_rank, is_multi_rank_run
+from halo.trainers.selective_uncheckpoint import _loop_multiplier
 from halo.trainers.vram_gc_guard import (
     DYNAMIC_GC_VRAM_THRESHOLD,
     estimate_layer_activation_bytes,
@@ -31,7 +32,7 @@ from halo.trainers.vram_gc_guard import (
 logger = logging.getLogger(__name__)
 
 # Adam's state first exists after step 0, so a step-0 fit can still OOM at step 1; later ``k`` is frozen.
-GROW_WINDOW_STEPS = 3
+GROW_WINDOW_STEPS = 2
 
 
 def split_rows(inputs: dict, parts: int) -> list[dict]:
@@ -235,6 +236,9 @@ class SubBatchRescueMixin:
                 layer_bytes, layer_input = estimate_layer_activation_bytes(
                     model, -(-rows // parts), seq, ep_size=self.parallelism_config.ep_size
                 )
+                loop_mult = _loop_multiplier(model)
+                if loop_mult > 1:
+                    layer_bytes = [val * loop_mult for val in layer_bytes]
                 policy, predicted = select_dynamic_gc_policy(
                     layer_bytes=layer_bytes,
                     live_used_bytes=live_used,

@@ -257,8 +257,20 @@ def selective_uncheckpoint_enabled() -> bool:
     return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
 
 
+def selective_uncheckpoint_multirank_enabled() -> bool:
+    """Opt-in multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
+    default off so distributed EP/FSDP runs keep full checkpointing unless explicitly opted in."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", False)
+
+
 def adamw_fused_step_enabled() -> bool:
     """Whether multi-tensor AdamWBF16 launches on Ampere through Blackwell GPUs and single-rank deferred
     gradient-clipping scale handoff are enabled; ``HALO_ADAMW_FUSED_STEP=0`` falls back to per-tensor launches
     and eager in-place gradient clipping."""
     return env_flag("HALO_ADAMW_FUSED_STEP", True)
+
+
+def tiled_global_attention_enabled() -> bool:
+    """Whether wide-head global causal layers past the full-score budget run Q-tiled TensorCore attention
+    instead of mem-efficient SDPA; ``HALO_TILED_GLOBAL_ATTENTION=0`` restores stock SDPA."""
+    return env_flag("HALO_TILED_GLOBAL_ATTENTION", True)

@@ -393,5 +393,39 @@ def test_policy_gradient_trainer_skips_slice_token_count_sync():
     assert torch.isfinite(loss)
 
 
+def _steady_sync_worker(rank, result_dir):
+    """Verify proactive _agreed_parts runs dist.all_reduce MAX in steps 0..1 and 0 collectives from step 2."""
+    sub_batching.estimate_layer_activation_bytes = _estimate_row_bytes
+    reduce = dist.all_reduce
+
+    def counting_all_reduce(*args, **kwargs):
+        counting_all_reduce.count += 1
+        return reduce(*args, **kwargs)
+
+    counting_all_reduce.count = 0
+    dist.all_reduce = counting_all_reduce
+    trainer = _Trainer(_model(), live_used=BUSY_BYTES if rank == 1 else 0)
+    batch = _batch(rows=ROWS)
+    pre_syncs = []
+    for step in range(5):
+        trainer.state.global_step = step
+        trainer.collectives_before_forward = None
+        before = counting_all_reduce.count
+        _step(trainer, batch)
+        # Subtract the 1 forward collective per slice from total collectives to isolate _agreed_parts votes.
+        votes = (counting_all_reduce.count - before) - trainer._sub_batch_parts
+        pre_syncs.append(votes)
+    with open(f"{result_dir}/{rank}.json", "w") as out:
+        json.dump({"parts": trainer._sub_batch_parts, "pre_syncs": pre_syncs}, out)
+
+
+def test_multirank_agreed_parts_zero_steady_state_syncs_after_step_1(tmp_path):
+    run_gloo_ranks(_steady_sync_worker, 2, str(tmp_path), pg_timeout=PG_TIMEOUT)
+    r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
+    assert GROW_WINDOW_STEPS == 2
+    assert r0["parts"] == r1["parts"] == 4
+    assert r0["pre_syncs"] == r1["pre_syncs"] == [1, 1, 0, 0, 0]
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
