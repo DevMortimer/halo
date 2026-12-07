@@ -146,28 +146,29 @@ def _compile_tile(fn):
 def _triton_forward_tile(
     raw, bias, targets, vocab_start, max_old, sum_exp, sum_exp_z, target_logit, inv_t, logit_scale, softcap
 ):
-    if triton is not None and raw.device.type == "cuda" and targets.dim() == 1 and raw.is_contiguous():
-        inv_t_t = raw.new_zeros(()) + inv_t
-        scale_t = inv_t_t if logit_scale is None else raw.new_zeros(()) + logit_scale
-        cap_t = inv_t_t if softcap is None else raw.new_zeros(()) + softcap
-        sumz_buf = torch.empty(0, device=raw.device, dtype=torch.float32) if sum_exp_z is None else sum_exp_z
-        _triton_head_fwd_kernel[(raw.shape[0],)](raw, raw if bias is None else bias, targets, max_old, sum_exp, sumz_buf, target_logit, inv_t_t, scale_t, cap_t, vocab_start, raw.shape[1], raw.stride(0), HAS_BIAS=bias is not None, HAS_SCALE=logit_scale is not None, HAS_SOFTCAP=softcap is not None, COMPUTE_ENTROPY=sum_exp_z is not None, BLOCK_V=4096, num_warps=8)
-        return max_old, sum_exp, sum_exp_z, target_logit
-    return _forward_tile(raw, bias, targets, vocab_start, max_old, sum_exp, sum_exp_z, target_logit, inv_t, logit_scale, softcap)
+    sumz_buf = torch.empty(0, device=raw.device, dtype=torch.float32) if sum_exp_z is None else sum_exp_z
+    _triton_head_fwd_kernel[(raw.shape[0],)](
+        raw, raw if bias is None else bias, targets, max_old, sum_exp, sumz_buf, target_logit,
+        float(inv_t), 1.0 if logit_scale is None else float(logit_scale), 1.0 if softcap is None else float(softcap),
+        vocab_start, raw.shape[1], raw.stride(0),
+        HAS_BIAS=bias is not None, HAS_SCALE=logit_scale is not None, HAS_SOFTCAP=softcap is not None,
+        COMPUTE_ENTROPY=sum_exp_z is not None, BLOCK_V=4096, num_warps=8,
+    )
+    return max_old, sum_exp, sum_exp_z, target_logit
 
 
 def _triton_backward_tile(raw, bias, targets, vocab_start, log_z, grad, inv_t, logit_scale, softcap, grad_dtype):
-    if triton is not None and raw.device.type == "cuda" and bias is None and targets.dim() == 1 and raw.is_contiguous():
-        inv_t_t = raw.new_zeros(()) + inv_t
-        scale_t = inv_t_t if logit_scale is None else raw.new_zeros(()) + logit_scale
-        cap_t = inv_t_t if softcap is None else raw.new_zeros(()) + softcap
-        grad_logits = torch.empty(raw.shape, device=raw.device, dtype=grad_dtype)
-        _triton_head_bwd_kernel[(raw.shape[0], (raw.shape[1] + 2047) // 2048)](raw, targets, log_z, grad, grad_logits, inv_t_t, scale_t, cap_t, vocab_start, raw.shape[1], raw.stride(0), HAS_SCALE=logit_scale is not None, HAS_SOFTCAP=softcap is not None, BLOCK_V=2048, num_warps=8)
-        return grad_logits, None
-    return _backward_tile(raw, bias, targets, vocab_start, log_z, grad, inv_t, logit_scale, softcap, grad_dtype)
+    grad_logits = torch.empty(raw.shape, device=raw.device, dtype=grad_dtype)
+    _triton_head_bwd_kernel[(raw.shape[0], (raw.shape[1] + 2047) // 2048)](
+        raw, targets, log_z, grad, grad_logits,
+        float(inv_t), 1.0 if logit_scale is None else float(logit_scale), 1.0 if softcap is None else float(softcap),
+        vocab_start, raw.shape[1], raw.stride(0),
+        HAS_SCALE=logit_scale is not None, HAS_SOFTCAP=softcap is not None, BLOCK_V=2048, num_warps=8,
+    )
+    return grad_logits, None
 
 
-_COMPILED_TILES = (_compile_tile(_triton_forward_tile), _compile_tile(_triton_backward_tile))
+_COMPILED_TILES = (_compile_tile(_forward_tile), _compile_tile(_backward_tile))
 
 
 def _head_tile_sizes(n_rows: int, vocab_size: int, device: torch.device) -> tuple[int, int]:
@@ -185,13 +186,10 @@ def _head_tile_sizes(n_rows: int, vocab_size: int, device: torch.device) -> tupl
 
 
 if triton is not None:
-    @triton.jit
-    def _triton_head_fwd_kernel(raw_ptr, bias_ptr, targets_ptr, max_ptr, sum_ptr, sumz_ptr, tlogit_ptr, inv_t_ptr, scale_ptr, cap_ptr, vocab_start, width, stride_r, HAS_BIAS: tl.constexpr, HAS_SCALE: tl.constexpr, HAS_SOFTCAP: tl.constexpr, COMPUTE_ENTROPY: tl.constexpr, BLOCK_V: tl.constexpr):
+    @triton.jit(do_not_specialize=["vocab_start", "width", "stride_r"])
+    def _triton_head_fwd_kernel(raw_ptr, bias_ptr, targets_ptr, max_ptr, sum_ptr, sumz_ptr, tlogit_ptr, inv_t, logit_scale, softcap, vocab_start, width, stride_r, HAS_BIAS: tl.constexpr, HAS_SCALE: tl.constexpr, HAS_SOFTCAP: tl.constexpr, COMPUTE_ENTROPY: tl.constexpr, BLOCK_V: tl.constexpr):
         row = tl.program_id(0).to(tl.int64)
         row_ptr = raw_ptr + row * stride_r
-        inv_t = tl.load(inv_t_ptr)
-        logit_scale = tl.load(scale_ptr) if HAS_SCALE else 1.0
-        softcap = tl.load(cap_ptr) if HAS_SOFTCAP else 1.0
         m, s = tl.load(max_ptr + row), tl.load(sum_ptr + row)
         sz = tl.load(sumz_ptr + row) if COMPUTE_ENTROPY else 0.0
         for start in range(0, width, BLOCK_V):
@@ -229,15 +227,12 @@ if triton is not None:
             tz = tl.extra.cuda.libdevice.tanh(tz / softcap) * softcap
         tl.store(tlogit_ptr + row, tl.load(tlogit_ptr + row) + tl.where(in_t, tz * inv_t, 0.0))
 
-    @triton.jit
-    def _triton_head_bwd_kernel(raw_ptr, targets_ptr, log_z_ptr, grad_ptr, out_ptr, inv_t_ptr, scale_ptr, cap_ptr, vocab_start, width, stride_r, HAS_SCALE: tl.constexpr, HAS_SOFTCAP: tl.constexpr, BLOCK_V: tl.constexpr):
+    @triton.jit(do_not_specialize=["vocab_start", "width", "stride_r"])
+    def _triton_head_bwd_kernel(raw_ptr, targets_ptr, log_z_ptr, grad_ptr, out_ptr, inv_t, logit_scale, softcap, vocab_start, width, stride_r, HAS_SCALE: tl.constexpr, HAS_SOFTCAP: tl.constexpr, BLOCK_V: tl.constexpr):
         row = tl.program_id(0).to(tl.int64)
         offs = tl.program_id(1).to(tl.int64) * BLOCK_V + tl.arange(0, BLOCK_V)
         mask = offs < width
         idx = row * stride_r + offs
-        inv_t = tl.load(inv_t_ptr)
-        logit_scale = tl.load(scale_ptr) if HAS_SCALE else 1.0
-        softcap = tl.load(cap_ptr) if HAS_SOFTCAP else 1.0
         z = tl.load(raw_ptr + idx, mask=mask, other=0.0)
         if HAS_SCALE:
             z = z * logit_scale
@@ -253,12 +248,32 @@ if triton is not None:
         tl.store(out_ptr + idx, dz.to(out_ptr.dtype.element_ty), mask=mask)
 
 
-def _tile_functions(raw: torch.Tensor):
+def _tile_functions(raw: torch.Tensor, *, use_triton_fwd: bool = False, use_triton_bwd: bool = False):
     """Eager on a tile one row or column wide. Dynamo specializes a size of 1, so such a tile, which a ragged batch can
     end on at any step, would compile a graph of its own mid-run, on that rank alone."""
-    if raw.device.type in _COMPILED_DEVICE_TYPES and min(raw.shape) > 1:
-        return _COMPILED_TILES
-    return _forward_tile, _backward_tile
+    compiled = raw.device.type in _COMPILED_DEVICE_TYPES and min(raw.shape) > 1
+    fwd = _triton_forward_tile if use_triton_fwd else (_COMPILED_TILES[0] if compiled else _forward_tile)
+    bwd = _triton_backward_tile if use_triton_bwd else (_COMPILED_TILES[1] if compiled else _backward_tile)
+    return fwd, bwd
+
+
+_PRIMED_TRITON: set[tuple[int, torch.dtype]] = set()
+
+
+def prime_head_logprobs_triton(device: torch.device, grad_dtype: torch.dtype = torch.bfloat16) -> None:
+    if triton is None or device.type != "cuda":
+        return
+    key = (device.index if device.index is not None else 0, grad_dtype)
+    if key in _PRIMED_TRITON:
+        return
+    raw = torch.zeros((2, 64), device=device, dtype=torch.float32)
+    targets = torch.zeros((2,), device=device, dtype=torch.long)
+    m = torch.full((2,), float("-inf"), device=device, dtype=torch.float32)
+    s = torch.zeros((2,), device=device, dtype=torch.float32)
+    tl_buf = torch.zeros((2,), device=device, dtype=torch.float32)
+    _triton_forward_tile(raw, None, targets, 0, m, s, None, tl_buf, 1.0, None, None)
+    _triton_backward_tile(raw, None, targets, 0, s, s, 1.0, None, None, grad_dtype)
+    _PRIMED_TRITON.add(key)
 
 
 def _rows(t: torch.Tensor, start: int, end: int) -> torch.Tensor:
@@ -293,7 +308,8 @@ def _online_softmax_tile(
         vocab_end = min(vocab_start + v_tile, weight.shape[0])
         weight_chunk = weight[vocab_start:vocab_end].to(hidden_chunk.dtype)
         raw = _tile_raw(hidden_chunk, weight_chunk, low_rank, factors, vocab_start, vocab_end)
-        forward_tile, _ = _tile_functions(raw)
+        use_triton = triton is not None and raw.device.type == "cuda" and targets_chunk.dim() == 1 and raw.is_contiguous()
+        forward_tile, _ = _tile_functions(raw, use_triton_fwd=use_triton)
         max_old, sum_exp, sum_exp_z, target_logit = forward_tile(
             raw,
             bias,
@@ -395,7 +411,8 @@ def _logprobs_backward(
             vocab_end = min(vocab_start + vocab_tile, vocab_size)
             weight_chunk = weight[vocab_start:vocab_end].to(hidden_chunk.dtype)
             raw = _tile_raw(hidden_chunk, weight_chunk, low_rank, factors, vocab_start, vocab_end)
-            _, backward_tile = _tile_functions(raw)
+            use_triton = triton is not None and raw.device.type == "cuda" and bias is None and targets_chunk.dim() == 1 and raw.is_contiguous()
+            _, backward_tile = _tile_functions(raw, use_triton_bwd=use_triton)
             grad_logits, grad_bias_tile = backward_tile(
                 raw,
                 bias,

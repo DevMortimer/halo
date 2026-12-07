@@ -11,6 +11,7 @@ import torch
 import torch.distributed as dist
 import torch.nn as nn
 
+from halo.env import dynamic_grpo_gc_enabled
 from halo.models.attention.sdpa_flex_sliding import (
     _SAVED_BYTES_PER_SCORE,
     MATMUL_GLOBAL_BUDGET_BYTES,
@@ -20,7 +21,6 @@ from halo.models.attention.selection import FLASH_MAX_HEAD_DIM, effective_attn_i
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF, plan_layers
 from halo.models.introspection.config_access import get_config_field, text_config
 from halo.models.introspection.unwrapping import base_transformers_model
-from halo.env import dynamic_grpo_gc_enabled
 from halo.runtime.dtensor import local_numel
 from halo.runtime.ranks import is_global_main_process
 
@@ -185,7 +185,7 @@ def is_dense_and_dropout_free(model: nn.Module) -> bool:
     )
 
 
-def dense_grpo_guard(model: nn.Module, args, parallelism_config, *, pipelined: bool) -> "DynamicVRAMGCGuard | None":
+def dense_grpo_guard(model: nn.Module, args, parallelism_config, *, pipelined: bool) -> DynamicVRAMGCGuard | None:
     """The guard for an offline GRPO run that checkpoints every layer of a dense, dropout-free decoder; none where
     another owner sets the policy (an explicit ``every_n_layers``, offload, the plan callback, PP, torch_compile), the
     estimate does not price the layout (EP, CP, TP) or recompute would not replay the forward."""

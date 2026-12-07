@@ -249,3 +249,7 @@ def fused_multi_lora_enabled() -> bool:
     """Whether sibling-grouped multi-projection PEFT LoRA fusion is enabled."""
     return env_flag("HALO_FUSED_MULTI_LORA", True)
 
+
+def qwen3_wave9_enabled() -> bool:
+    return env_flag("HALO_QWEN3_WAVE9", True)
+

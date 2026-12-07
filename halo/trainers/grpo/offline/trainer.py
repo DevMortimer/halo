@@ -44,8 +44,10 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
-from halo.env import env_flag, zero_sync_step_enabled
+from halo.env import env_flag, qwen3_wave9_enabled, zero_sync_step_enabled
+from halo.kernels.head_logprobs import prime_head_logprobs_triton
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit_chunk_rows, loss_token_counts_per_row
+from halo.kernels.qwen3_wave9 import fused_qwen3_selective_log_softmax, prime_qwen3_selective_log_softmax
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
@@ -56,7 +58,9 @@ from halo.models.attention.zero_sync_mask import (
     compute_mask_all_ones,
     propagate_joined_mask_flag,
 )
+from halo.models.families.qwen3 import apply_qwen3_patches
 from halo.models.introspection.context_window import is_bounded_length
+from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.segment_markers import packing_isolation_is_measured, segment_markers_for
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
@@ -375,6 +379,21 @@ class OfflineGRPOTrainer(
         self._configure_distributed_modes()
         self._reject_unreproducible_chunked_head()
         self._verify_full_logits_fit(self._loss_logits_width())
+        if qwen3_wave9_enabled():
+            base_model = base_transformers_model(self.accelerator.unwrap_model(self.model))
+            if getattr(getattr(base_model, "config", None), "model_type", None) == "qwen3":
+                apply_qwen3_patches()
+            if torch.cuda.is_available() and self.accelerator.device.type == "cuda":
+                head_mod = base_model.get_output_embeddings() if hasattr(base_model, "get_output_embeddings") else None
+                if self._use_chunked_grpo_logprobs:
+                    prime_head_logprobs_triton(
+                        self.accelerator.device,
+                        head_mod.weight.dtype if head_mod is not None and hasattr(head_mod, "weight") else torch.bfloat16,
+                    )
+                elif head_mod is not None and hasattr(head_mod, "weight") and head_mod.weight.is_cuda:
+                    prime_qwen3_selective_log_softmax(
+                        self.accelerator.device, head_mod.weight.dtype, int(head_mod.weight.shape[0])
+                    )
         if self._precompute_reference:
             self.train_dataset = self._precompute_reference_logps(self.train_dataset, "training")
             if self.eval_dataset is not None:
@@ -656,15 +675,19 @@ class OfflineGRPOTrainer(
 
         def _score_chunk(h_chunk: torch.Tensor, t_chunk: torch.Tensor) -> torch.Tensor:
             logits = F.linear(h_chunk, head.weight, head.bias)
+            if qwen3_wave9_enabled() and logits.is_cuda and logits.dim() == 2:
+                return fused_qwen3_selective_log_softmax(logits, t_chunk)
             return selective_log_softmax(logits.unsqueeze(0), t_chunk.unsqueeze(0)).squeeze(0)
 
         chunk_rows = logit_chunk_rows(head.width)
-        free_bytes, _ = torch.cuda.mem_get_info(h_in.device)
-        # Keep >= 2x headroom over the ~8 bytes/logit plane + backward before skipping checkpointed chunking.
-        if targets.numel() <= chunk_rows or free_bytes > targets.numel() * head.width * 16:
+        if targets.numel() <= chunk_rows:
             flat_logps = _score_chunk(h_in, targets)
         else:
-            flat_logps = torch.cat(list(checkpointed_chunks(_score_chunk, h_in, targets, chunk_rows=chunk_rows)))
+            free_bytes, _ = torch.cuda.mem_get_info(h_in.device)
+            if free_bytes > targets.numel() * head.width * 16:
+                flat_logps = _score_chunk(h_in, targets)
+            else:
+                flat_logps = torch.cat(list(checkpointed_chunks(_score_chunk, h_in, targets, chunk_rows=chunk_rows)))
         if batch_size == 1 and widths[0] == logits_to_keep:
             return flat_logps.unsqueeze(0)
         return _completion_window(flat_logps.split(widths), logits_to_keep)
