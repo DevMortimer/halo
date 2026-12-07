@@ -4,6 +4,35 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.env import inkling2_wave11_enabled
+
+_FAST_CACHE: dict[tuple, tuple] = {}
+
+
+def _fast_launch(kernel, grid: tuple[int, ...], runtime_args: tuple, **kwargs) -> None:
+    if not inkling2_wave11_enabled():
+        kernel[grid](*runtime_args, **kwargs)
+        return
+    sig = tuple(
+        (a.dtype, (a.data_ptr() & 15) == 0) if isinstance(a, torch.Tensor)
+        else (0 if a == 0 else 1 if a == 1 else 2 if (a & 15) == 0 else 3) if isinstance(a, int)
+        else 4
+        for a in runtime_args
+    )
+    ck_key = (id(kernel), torch.cuda.current_device(), tuple(kwargs.values()), sig)
+    entry = _FAST_CACHE.get(ck_key)
+    if entry is not None:
+        run_fn, fn_h, pm, extra = entry
+        gx = grid[0]
+        gy = grid[1] if len(grid) > 1 else 1
+        gz = grid[2] if len(grid) > 2 else 1
+        run_fn(gx, gy, gz, torch.cuda.current_stream().cuda_stream, fn_h, pm, None, None, None, *runtime_args, *extra)
+        return
+    ck = kernel[grid](*runtime_args, **kwargs)
+    if hasattr(ck, "run") and hasattr(ck, "function") and hasattr(ck, "packed_metadata"):
+        extra = tuple(kwargs[p.name] for p in kernel.params[len(runtime_args) :] if p.name in kwargs)
+        _FAST_CACHE[ck_key] = (ck.run, ck.function, ck.packed_metadata, extra)
+
 
 @triton.jit
 def _cast_out(val, out_ptr, OUT_BF16: tl.constexpr):
@@ -65,21 +94,15 @@ class _FusedInkling2RMSNorm(torch.autograd.Function):
         has_w = weight is not None
         wc = weight.contiguous() if has_w else x2d
         block_n = min(4096, triton.next_power_of_2(N))
-        _inkling2_rmsnorm_fwd_kernel[(x2d.shape[0],)](
-            x2d, wc, y2d, x2d.stride(0), y2d.stride(0), N, 1.0 / N, float(eps),
-            HAS_W=has_w, OUT_BF16=x.dtype == torch.bfloat16, BLOCK_N=block_n,
-            num_warps=4 if block_n <= 1024 else 8,
-        )
+        _fast_launch(_inkling2_rmsnorm_fwd_kernel, (x2d.shape[0],), (x2d, wc, y2d, x2d.stride(0), y2d.stride(0), N, 1.0 / N, float(eps)), HAS_W=has_w, OUT_BF16=x.dtype == torch.bfloat16, BLOCK_N=block_n, num_warps=4 if block_n <= 1024 else 8)
         ctx.save_for_backward(x2d, wc if has_w else None)
-        ctx.eps = float(eps)
-        ctx.x_shape = x.shape
+        ctx.eps, ctx.x_shape = float(eps), x.shape
         return y2d.view(x.shape)
 
     @staticmethod
     def backward(ctx, grad_out: torch.Tensor):
         x2d, wc = ctx.saved_tensors
-        need_dx = ctx.needs_input_grad[0]
-        need_dw = wc is not None and ctx.needs_input_grad[1]
+        need_dx, need_dw = ctx.needs_input_grad[0], wc is not None and ctx.needs_input_grad[1]
         if not (need_dx or need_dw):
             return None, None, None
         N = x2d.shape[-1]
@@ -89,13 +112,7 @@ class _FusedInkling2RMSNorm(torch.autograd.Function):
         dx2d = torch.empty_like(x2d) if need_dx else x2d
         dw = torch.zeros((N,), device=x2d.device, dtype=torch.float32) if need_dw else x2d
         block_n = min(4096, triton.next_power_of_2(N))
-        _inkling2_rmsnorm_bwd_kernel[(x2d.shape[0],)](
-            dy2d, x2d, wc if wc is not None else x2d, dx2d, dw,
-            dy2d.stride(0), x2d.stride(0), dx2d.stride(0), N, 1.0 / N, ctx.eps,
-            HAS_W=wc is not None, NEED_DX=need_dx, NEED_DW=need_dw,
-            OUT_BF16=x2d.dtype == torch.bfloat16, BLOCK_N=block_n,
-            num_warps=4 if block_n <= 1024 else 8,
-        )
+        _fast_launch(_inkling2_rmsnorm_bwd_kernel, (x2d.shape[0],), (dy2d, x2d, wc if wc is not None else x2d, dx2d, dw, dy2d.stride(0), x2d.stride(0), dx2d.stride(0), N, 1.0 / N, ctx.eps), HAS_W=wc is not None, NEED_DX=need_dx, NEED_DW=need_dw, OUT_BF16=x2d.dtype == torch.bfloat16, BLOCK_N=block_n, num_warps=4 if block_n <= 1024 else 8)
         return (dx2d.view(ctx.x_shape) if need_dx else None), (dw.to(wc.dtype) if need_dw else None), None
 
 
@@ -105,27 +122,21 @@ def fused_inkling2_rmsnorm(x: torch.Tensor, weight: torch.Tensor | None, eps: fl
 
 @triton.jit
 def _l2_clip_fwd_kernel(
-    x_ptr, s_ptr, tau_ptr, y_ptr,
-    sx_b, sx_s, sx_h, sx_d, ss_h, ss_d, st_b, st_s, sy_b, sy_s, sy_h, sy_d,
-    S, H, D, threshold,
-    HAS_SCALE: tl.constexpr, HAS_TAU: tl.constexpr, OUT_BF16: tl.constexpr, BLOCK_D: tl.constexpr,
+    x_ptr, s_ptr, tau_ptr, y_ptr, sx_b, sx_s, sx_h, sx_d, ss_h, ss_d, st_b, st_s, sy_b, sy_s, sy_h, sy_d,
+    S, H, D, threshold, HAS_SCALE: tl.constexpr, HAS_TAU: tl.constexpr, OUT_BF16: tl.constexpr, BLOCK_D: tl.constexpr,
 ):
     bs = tl.program_id(0)
-    b = bs // S
-    s = bs % S
+    b, s = bs // S, bs % S
     offs = tl.arange(0, BLOCK_D)
     mask = offs < D
     tau = tl.load(tau_ptr + b * st_b + s * st_s).to(tl.float32) if HAS_TAU else 1.0
-    x_tok = x_ptr + b * sx_b + s * sx_s
-    y_tok = y_ptr + b * sy_b + s * sy_s
+    x_tok, y_tok = x_ptr + b * sx_b + s * sx_s, y_ptr + b * sy_b + s * sy_s
     for h in range(H):
         u = tl.load(x_tok + h * sx_h + offs * sx_d, mask=mask, other=0.0).to(tl.float32)
         if HAS_SCALE:
             u = u * tl.load(s_ptr + h * ss_h + offs * ss_d, mask=mask, other=0.0).to(tl.float32)
-        norm = tl.sqrt_rn(tl.sum(u * u, axis=0))
-        raw_f = tl.div_rn(threshold, norm + 1e-6)
-        clip_f = tl.where(raw_f < 1.0, raw_f, 1.0)
-        out = _cast_out(u * clip_f, y_ptr, OUT_BF16)
+        raw_f = tl.div_rn(threshold, tl.sqrt_rn(tl.sum(u * u, axis=0)) + 1e-6)
+        out = _cast_out(u * tl.where(raw_f < 1.0, raw_f, 1.0), y_ptr, OUT_BF16)
         if HAS_TAU:
             out = _cast_out(out.to(tl.float32) * tau, y_ptr, OUT_BF16)
         tl.store(y_tok + h * sy_h + offs * sy_d, out, mask=mask)
@@ -135,50 +146,35 @@ def _l2_clip_fwd_kernel(
 def _l2_clip_bwd_kernel(
     dy_ptr, x_ptr, s_ptr, tau_ptr, dx_ptr, ds_ptr,
     sdy_b, sdy_s, sdy_h, sdy_d, sx_b, sx_s, sx_h, sx_d, ss_h, ss_d, st_b, st_s, sdx_b, sdx_s, sdx_h, sdx_d,
-    S, H, D, threshold,
-    HAS_SCALE: tl.constexpr, HAS_TAU: tl.constexpr, NEED_DX: tl.constexpr, NEED_DS: tl.constexpr,
+    S, H, D, threshold, HAS_SCALE: tl.constexpr, HAS_TAU: tl.constexpr, NEED_DX: tl.constexpr, NEED_DS: tl.constexpr,
     OUT_BF16: tl.constexpr, BLOCK_D: tl.constexpr,
 ):
     bs = tl.program_id(0)
-    b = bs // S
-    s = bs % S
+    b, s = bs // S, bs % S
     offs = tl.arange(0, BLOCK_D)
     mask = offs < D
     tau = tl.load(tau_ptr + b * st_b + s * st_s).to(tl.float32) if HAS_TAU else 1.0
-    dy_tok = dy_ptr + b * sdy_b + s * sdy_s
-    x_tok = x_ptr + b * sx_b + s * sx_s
-    dx_tok = dx_ptr + b * sdx_b + s * sdx_s
+    dy_tok, x_tok, dx_tok = dy_ptr + b * sdy_b + s * sdy_s, x_ptr + b * sx_b + s * sx_s, dx_ptr + b * sdx_b + s * sdx_s
     for h in range(H):
         dy = tl.load(dy_tok + h * sdy_h + offs * sdy_d, mask=mask, other=0.0).to(tl.float32)
         if HAS_TAU:
             dy = dy * tau
         xf = tl.load(x_tok + h * sx_h + offs * sx_d, mask=mask, other=0.0).to(tl.float32)
-        if HAS_SCALE:
-            sf = tl.load(s_ptr + h * ss_h + offs * ss_d, mask=mask, other=0.0).to(tl.float32)
-            u = xf * sf
-        else:
-            sf = 1.0
-            u = xf
+        sf = tl.load(s_ptr + h * ss_h + offs * ss_d, mask=mask, other=0.0).to(tl.float32) if HAS_SCALE else 1.0
+        u = xf * sf if HAS_SCALE else xf
         norm = tl.sqrt_rn(tl.sum(u * u, axis=0))
         denom = norm + 1e-6
         raw_f = tl.div_rn(threshold, denom)
-        clipped = (raw_f < 1.0) & (norm > 0.0)
-        dot = tl.sum(dy * u, axis=0)
-        safe_nd = tl.where(norm > 0.0, norm * denom, 1.0)
-        du = tl.where(clipped, raw_f * (dy - tl.div_rn(dot, safe_nd) * u), dy)
+        du = tl.where((raw_f < 1.0) & (norm > 0.0), raw_f * (dy - tl.div_rn(tl.sum(dy * u, axis=0), tl.where(norm > 0.0, norm * denom, 1.0)) * u), dy)
         if NEED_DX:
-            dxf = du * sf if HAS_SCALE else du
-            tl.store(dx_tok + h * sdx_h + offs * sdx_d, _cast_out(dxf, dx_ptr, OUT_BF16), mask=mask)
+            tl.store(dx_tok + h * sdx_h + offs * sdx_d, _cast_out(du * sf if HAS_SCALE else du, dx_ptr, OUT_BF16), mask=mask)
         if NEED_DS:
             tl.atomic_add(ds_ptr + h * D + offs, du * xf, mask=mask)
 
 
 class _FusedL2Clip(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, x: torch.Tensor, threshold: float, scale: torch.Tensor | None,
-        log_scale: torch.Tensor | None, transpose_12: bool,
-    ) -> torch.Tensor:
+    def forward(ctx, x: torch.Tensor, threshold: float, scale: torch.Tensor | None, log_scale: torch.Tensor | None, transpose_12: bool) -> torch.Tensor:
         B, S, H, D = x.shape
         y = torch.empty((B, H, S, D), device=x.device, dtype=x.dtype) if transpose_12 else torch.empty_like(x)
         sy_b, sy_s, sy_h, sy_d = (y.stride(0), y.stride(2), y.stride(1), y.stride(3)) if transpose_12 else y.stride()
@@ -187,13 +183,7 @@ class _FusedL2Clip(torch.autograd.Function):
         st_s = log_scale.stride(1) if has_tau else 0
         ss_h, ss_d = (scale.stride(0), scale.stride(1)) if has_scale else (0, 0)
         block_d = triton.next_power_of_2(D)
-        _l2_clip_fwd_kernel[(B * S,)](
-            x, scale if has_scale else x, log_scale if has_tau else x, y,
-            x.stride(0), x.stride(1), x.stride(2), x.stride(3), ss_h, ss_d, st_b, st_s, sy_b, sy_s, sy_h, sy_d,
-            S, H, D, float(threshold),
-            HAS_SCALE=has_scale, HAS_TAU=has_tau, OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d,
-            num_warps=2 if block_d <= 64 else 4,
-        )
+        _fast_launch(_l2_clip_fwd_kernel, (B * S,), (x, scale if has_scale else x, log_scale if has_tau else x, y, x.stride(0), x.stride(1), x.stride(2), x.stride(3), ss_h, ss_d, st_b, st_s, sy_b, sy_s, sy_h, sy_d, S, H, D, float(threshold)), HAS_SCALE=has_scale, HAS_TAU=has_tau, OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
         ctx.save_for_backward(x, scale, log_scale)
         ctx.threshold, ctx.transpose_12 = float(threshold), transpose_12
         return y
@@ -205,10 +195,7 @@ class _FusedL2Clip(torch.autograd.Function):
         if not (need_dx or need_ds):
             return None, None, None, None, None
         B, S, H, D = x.shape
-        if ctx.transpose_12:
-            sdy_b, sdy_s, sdy_h, sdy_d = grad_out.stride(0), grad_out.stride(2), grad_out.stride(1), grad_out.stride(3)
-        else:
-            sdy_b, sdy_s, sdy_h, sdy_d = grad_out.stride()
+        sdy_b, sdy_s, sdy_h, sdy_d = (grad_out.stride(0), grad_out.stride(2), grad_out.stride(1), grad_out.stride(3)) if ctx.transpose_12 else grad_out.stride()
         dx = torch.empty_like(x) if need_dx else x
         ds = torch.zeros((H, D), device=x.device, dtype=torch.float32) if need_ds else x
         has_scale, has_tau = scale is not None, log_scale is not None
@@ -216,14 +203,7 @@ class _FusedL2Clip(torch.autograd.Function):
         st_s = log_scale.stride(1) if has_tau else 0
         ss_h, ss_d = (scale.stride(0), scale.stride(1)) if has_scale else (0, 0)
         block_d = triton.next_power_of_2(D)
-        _l2_clip_bwd_kernel[(B * S,)](
-            grad_out, x, scale if has_scale else x, log_scale if has_tau else x, dx, ds,
-            sdy_b, sdy_s, sdy_h, sdy_d, x.stride(0), x.stride(1), x.stride(2), x.stride(3),
-            ss_h, ss_d, st_b, st_s, dx.stride(0), dx.stride(1), dx.stride(2), dx.stride(3),
-            S, H, D, ctx.threshold,
-            HAS_SCALE=has_scale, HAS_TAU=has_tau, NEED_DX=need_dx, NEED_DS=need_ds,
-            OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4,
-        )
+        _fast_launch(_l2_clip_bwd_kernel, (B * S,), (grad_out, x, scale if has_scale else x, log_scale if has_tau else x, dx, ds, sdy_b, sdy_s, sdy_h, sdy_d, x.stride(0), x.stride(1), x.stride(2), x.stride(3), ss_h, ss_d, st_b, st_s, dx.stride(0), dx.stride(1), dx.stride(2), dx.stride(3), S, H, D, ctx.threshold), HAS_SCALE=has_scale, HAS_TAU=has_tau, NEED_DX=need_dx, NEED_DS=need_ds, OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
         return (dx if need_dx else None), None, (ds.to(scale.dtype) if need_ds else None), None, None
 
 
@@ -252,8 +232,7 @@ def _unweighted_rmsnorm_t12_fwd_kernel(
 
 @triton.jit
 def _unweighted_rmsnorm_t12_bwd_kernel(
-    dy_ptr, x_ptr, dx_ptr,
-    sdy_b, sdy_h, sdy_s, sdy_d, sx_b, sx_s, sx_h, sx_d, sdx_b, sdx_s, sdx_h, sdx_d,
+    dy_ptr, x_ptr, dx_ptr, sdy_b, sdy_h, sdy_s, sdy_d, sx_b, sx_s, sx_h, sx_d, sdx_b, sdx_s, sdx_h, sdx_d,
     S, H, D, inv_d, eps, OUT_BF16: tl.constexpr, BLOCK_D: tl.constexpr,
 ):
     bs = tl.program_id(0)
@@ -266,8 +245,7 @@ def _unweighted_rmsnorm_t12_bwd_kernel(
         dy = tl.load(dy_tok + h * sdy_h + offs * sdy_d, mask=mask, other=0.0).to(tl.float32)
         rstd = tl.div_rn(1.0, tl.sqrt_rn(tl.sum(xf * xf, axis=0) * inv_d + eps))
         yh = xf * rstd
-        dot = tl.sum(dy * yh, axis=0) * inv_d
-        tl.store(dx_tok + h * sdx_h + offs * sdx_d, _cast_out((dy - yh * dot) * rstd, dx_ptr, OUT_BF16), mask=mask)
+        tl.store(dx_tok + h * sdx_h + offs * sdx_d, _cast_out((dy - yh * (tl.sum(dy * yh, axis=0) * inv_d)) * rstd, dx_ptr, OUT_BF16), mask=mask)
 
 
 class _FusedUnweightedRMSNormT12(torch.autograd.Function):
@@ -276,12 +254,7 @@ class _FusedUnweightedRMSNormT12(torch.autograd.Function):
         B, S, H, D = x.shape
         y = torch.empty((B, H, S, D), device=x.device, dtype=x.dtype)
         block_d = triton.next_power_of_2(D)
-        _unweighted_rmsnorm_t12_fwd_kernel[(B * S,)](
-            x, y, x.stride(0), x.stride(1), x.stride(2), x.stride(3),
-            y.stride(0), y.stride(1), y.stride(2), y.stride(3),
-            S, H, D, 1.0 / D, float(eps), OUT_BF16=x.dtype == torch.bfloat16,
-            BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4,
-        )
+        _fast_launch(_unweighted_rmsnorm_t12_fwd_kernel, (B * S,), (x, y, x.stride(0), x.stride(1), x.stride(2), x.stride(3), y.stride(0), y.stride(1), y.stride(2), y.stride(3), S, H, D, 1.0 / D, float(eps)), OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
         ctx.save_for_backward(x)
         ctx.eps = float(eps)
         return y
@@ -292,12 +265,7 @@ class _FusedUnweightedRMSNormT12(torch.autograd.Function):
         B, S, H, D = x.shape
         dx = torch.empty_like(x)
         block_d = triton.next_power_of_2(D)
-        _unweighted_rmsnorm_t12_bwd_kernel[(B * S,)](
-            grad_out, x, dx, grad_out.stride(0), grad_out.stride(1), grad_out.stride(2), grad_out.stride(3),
-            x.stride(0), x.stride(1), x.stride(2), x.stride(3), dx.stride(0), dx.stride(1), dx.stride(2), dx.stride(3),
-            S, H, D, 1.0 / D, ctx.eps, OUT_BF16=x.dtype == torch.bfloat16,
-            BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4,
-        )
+        _fast_launch(_unweighted_rmsnorm_t12_bwd_kernel, (B * S,), (grad_out, x, dx, grad_out.stride(0), grad_out.stride(1), grad_out.stride(2), grad_out.stride(3), x.stride(0), x.stride(1), x.stride(2), x.stride(3), dx.stride(0), dx.stride(1), dx.stride(2), dx.stride(3), S, H, D, 1.0 / D, ctx.eps), OUT_BF16=x.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
         return dx, None
 
 
@@ -322,8 +290,7 @@ def _sigmoid_gate_mul_bwd_kernel(
     offs = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     mask = offs < n_elements
     dy = tl.load(dy_ptr + offs, mask=mask, other=0.0).to(tl.float32)
-    g = tl.load(g_ptr + offs, mask=mask, other=0.0).to(tl.float32)
-    sig = tl.sigmoid(g)
+    sig = tl.sigmoid(tl.load(g_ptr + offs, mask=mask, other=0.0).to(tl.float32))
     if NEED_DX:
         tl.store(dx_ptr + offs, _cast_out(dy * sig, dx_ptr, DX_BF16), mask=mask)
     if NEED_DG:
@@ -337,9 +304,7 @@ class _FusedSigmoidGateMul(torch.autograd.Function):
         xc, gc = x.contiguous(), gate_logits.contiguous()
         y = torch.empty_like(xc)
         n = xc.numel()
-        _sigmoid_gate_mul_fwd_kernel[(triton.cdiv(n, 1024),)](
-            xc, gc, y, n, OUT_BF16=xc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4,
-        )
+        _fast_launch(_sigmoid_gate_mul_fwd_kernel, (triton.cdiv(n, 1024),), (xc, gc, y, n), OUT_BF16=xc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4)
         ctx.save_for_backward(xc, gc)
         return y
 
@@ -353,10 +318,7 @@ class _FusedSigmoidGateMul(torch.autograd.Function):
         dx = torch.empty_like(xc) if need_dx else xc
         dg = torch.empty_like(gc) if need_dg else gc
         n = xc.numel()
-        _sigmoid_gate_mul_bwd_kernel[(triton.cdiv(n, 1024),)](
-            dy, xc, gc, dx, dg, n, NEED_DX=need_dx, NEED_DG=need_dg,
-            DX_BF16=xc.dtype == torch.bfloat16, DG_BF16=gc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4,
-        )
+        _fast_launch(_sigmoid_gate_mul_bwd_kernel, (triton.cdiv(n, 1024),), (dy, xc, gc, dx, dg, n), NEED_DX=need_dx, NEED_DG=need_dg, DX_BF16=xc.dtype == torch.bfloat16, DG_BF16=gc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4)
         return (dx if need_dx else None), (dg if need_dg else None)
 
 
@@ -418,13 +380,7 @@ class _FusedSinkScaleT12(torch.autograd.Function):
         y = torch.empty((B, S, H, D), device=out.device, dtype=out.dtype)
         s3 = sinks.squeeze(-1)
         block_d = triton.next_power_of_2(D)
-        _sink_scale_t12_fwd_kernel[(B * S,)](
-            out, lse, s3, y,
-            out.stride(0), out.stride(1), out.stride(2), out.stride(3),
-            lse.stride(0), lse.stride(1), lse.stride(2), s3.stride(0), s3.stride(1), s3.stride(2),
-            y.stride(0), y.stride(1), y.stride(2), y.stride(3),
-            S, H, D, OUT_BF16=out.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4,
-        )
+        _fast_launch(_sink_scale_t12_fwd_kernel, (B * S,), (out, lse, s3, y, out.stride(0), out.stride(1), out.stride(2), out.stride(3), lse.stride(0), lse.stride(1), lse.stride(2), s3.stride(0), s3.stride(1), s3.stride(2), y.stride(0), y.stride(1), y.stride(2), y.stride(3), S, H, D), OUT_BF16=out.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
         ctx.save_for_backward(out, lse, s3)
         return y
 
@@ -439,21 +395,8 @@ class _FusedSinkScaleT12(torch.autograd.Function):
         dlse = torch.empty((B, H, S), device=out.device, dtype=torch.float32) if need_dlse else lse
         dsink = torch.empty((B, H, S), device=out.device, dtype=s3.dtype) if need_dsink else s3
         block_d = triton.next_power_of_2(D)
-        _sink_scale_t12_bwd_kernel[(B * S,)](
-            grad_out, out, lse, s3, do, dlse, dsink,
-            grad_out.stride(0), grad_out.stride(1), grad_out.stride(2), grad_out.stride(3),
-            out.stride(0), out.stride(1), out.stride(2), out.stride(3),
-            lse.stride(0), lse.stride(1), lse.stride(2), s3.stride(0), s3.stride(1), s3.stride(2),
-            do.stride(0), do.stride(1), do.stride(2), do.stride(3),
-            S, H, D, NEED_DO=need_do, NEED_DLSE=need_dlse, NEED_DSINK=need_dsink,
-            DO_BF16=out.dtype == torch.bfloat16, DS_BF16=s3.dtype == torch.bfloat16,
-            BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4,
-        )
-        return (
-            do if need_do else None,
-            dlse.to(lse.dtype) if need_dlse else None,
-            dsink.unsqueeze(-1) if need_dsink else None,
-        )
+        _fast_launch(_sink_scale_t12_bwd_kernel, (B * S,), (grad_out, out, lse, s3, do, dlse, dsink, grad_out.stride(0), grad_out.stride(1), grad_out.stride(2), grad_out.stride(3), out.stride(0), out.stride(1), out.stride(2), out.stride(3), lse.stride(0), lse.stride(1), lse.stride(2), s3.stride(0), s3.stride(1), s3.stride(2), do.stride(0), do.stride(1), do.stride(2), do.stride(3), S, H, D), NEED_DO=need_do, NEED_DLSE=need_dlse, NEED_DSINK=need_dsink, DO_BF16=out.dtype == torch.bfloat16, DS_BF16=s3.dtype == torch.bfloat16, BLOCK_D=block_d, num_warps=2 if block_d <= 64 else 4)
+        return (do if need_do else None), (dlse.to(lse.dtype) if need_dlse else None), (dsink.unsqueeze(-1) if need_dsink else None)
 
 
 def fused_sink_scale_transpose(out: torch.Tensor, lse: torch.Tensor, sinks: torch.Tensor) -> torch.Tensor:

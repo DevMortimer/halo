@@ -12,7 +12,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from halo.env import fused_lora_enabled, fused_multi_lora_enabled
+from halo.env import fused_lora_enabled, fused_multi_lora_enabled, inkling2_wave11_enabled
+
+_len_dispatch_stack = getattr(torch.utils._python_dispatch, "_len_torch_dispatch_stack", None)
+_STRUCT_CACHE_ATTR = "_halo_lora_struct_cache"
 
 _PATCHED_ATTR = "_halo_fused_peft_lora"
 _GROUP_ATTR = "_halo_multi_lora_group"
@@ -55,92 +58,67 @@ def _has_hooks(module: nn.Module) -> bool:
     )
 
 
+def _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, scaling: float):
+    out = F.linear(x2d, base_weight, base_bias)
+    mid = F.linear(x2d, lora_a)
+    out.addmm_(mid, lora_b.t(), beta=1.0, alpha=scaling)
+    return out, mid
+
+
+def _exec_multi_lora_fwd(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings):
+    a_cat = torch.cat(list(lora_as), dim=0)
+    mid_all = torch.mm(x2d, a_cat.t())
+    outs: list[torch.Tensor] = []
+    off = 0
+    for i in range(len(base_weights)):
+        ri = lora_as[i].shape[0]
+        b_idx = bias_indices[i]
+        out_i = F.linear(x2d, base_weights[i], active_biases[b_idx] if b_idx >= 0 else None)
+        out_i.addmm_(mid_all[:, off : off + ri], lora_bs[i].t(), beta=1.0, alpha=scalings[i])
+        outs.append(out_i)
+        off += ri
+    return outs, a_cat, mid_all
+
+
 def _register_fused_lora_ops():
     if not (hasattr(torch.ops, "halo") and hasattr(torch.ops.halo, "fused_lora_fwd")):
-
         @torch.library.custom_op("halo::fused_lora_fwd", mutates_args=())
-        def _fused_lora_fwd(
-            x2d: torch.Tensor,
-            base_weight: torch.Tensor,
-            base_bias: torch.Tensor | None,
-            lora_a: torch.Tensor,
-            lora_b: torch.Tensor,
-            scaling: float,
-        ) -> tuple[torch.Tensor, torch.Tensor]:
-            out = F.linear(x2d, base_weight, base_bias)
-            mid = F.linear(x2d, lora_a)
-            out.addmm_(mid, lora_b.t(), beta=1.0, alpha=scaling)
-            return out, mid
+        def _fused_lora_fwd(x2d: torch.Tensor, base_weight: torch.Tensor, base_bias: torch.Tensor | None, lora_a: torch.Tensor, lora_b: torch.Tensor, scaling: float) -> tuple[torch.Tensor, torch.Tensor]:
+            return _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, scaling)
         @_fused_lora_fwd.register_fake
         def _fused_lora_fwd_fake(x2d, base_weight, base_bias, lora_a, lora_b, scaling):
-            return (
-                x2d.new_empty((x2d.shape[0], base_weight.shape[0])),
-                x2d.new_empty((x2d.shape[0], lora_a.shape[0])),
-            )
+            return x2d.new_empty((x2d.shape[0], base_weight.shape[0])), x2d.new_empty((x2d.shape[0], lora_a.shape[0]))
     if not (hasattr(torch.ops, "halo") and hasattr(torch.ops.halo, "fused_multi_lora_fwd")):
-
         @torch.library.custom_op("halo::fused_multi_lora_fwd", mutates_args=())
-        def _fused_multi_lora_fwd(
-            x2d: torch.Tensor,
-            base_weights: Sequence[torch.Tensor],
-            active_biases: Sequence[torch.Tensor],
-            bias_indices: Sequence[int],
-            lora_as: Sequence[torch.Tensor],
-            lora_bs: Sequence[torch.Tensor],
-            scalings: Sequence[float],
-        ) -> list[torch.Tensor]:
-            a_cat = torch.cat(list(lora_as), dim=0)
-            mid_all = torch.mm(x2d, a_cat.t())
-            outs: list[torch.Tensor] = [a_cat, mid_all]
-            off = 0
-            for i in range(len(base_weights)):
-                ri = lora_as[i].shape[0]
-                b_idx = bias_indices[i]
-                bias = active_biases[b_idx] if b_idx >= 0 else None
-                out_i = F.linear(x2d, base_weights[i], bias)
-                out_i.addmm_(mid_all[:, off : off + ri], lora_bs[i].t(), beta=1.0, alpha=scalings[i])
-                outs.append(out_i)
-                off += ri
-            return outs
+        def _fused_multi_lora_fwd(x2d: torch.Tensor, base_weights: Sequence[torch.Tensor], active_biases: Sequence[torch.Tensor], bias_indices: Sequence[int], lora_as: Sequence[torch.Tensor], lora_bs: Sequence[torch.Tensor], scalings: Sequence[float]) -> list[torch.Tensor]:
+            outs, a_cat, mid_all = _exec_multi_lora_fwd(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings)
+            return [a_cat, mid_all, *outs]
         @_fused_multi_lora_fwd.register_fake
         def _fused_multi_lora_fwd_fake(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings):
             sum_r = sum(a.shape[0] for a in lora_as)
-            return [
-                x2d.new_empty((sum_r, x2d.shape[1])),
-                x2d.new_empty((x2d.shape[0], sum_r)),
-                *[x2d.new_empty((x2d.shape[0], w.shape[0])) for w in base_weights],
-            ]
+            return [x2d.new_empty((sum_r, x2d.shape[1])), x2d.new_empty((x2d.shape[0], sum_r)), *[x2d.new_empty((x2d.shape[0], w.shape[0])) for w in base_weights]]
     return torch.ops.halo.fused_lora_fwd.default, torch.ops.halo.fused_multi_lora_fwd.default
 
 
 _FUSED_LORA_FWD_OP, _FUSED_MULTI_LORA_FWD_OP = _register_fused_lora_ops()
 
 
-def fused_lora_forward_op(
-    x2d: torch.Tensor,
-    base_weight: torch.Tensor,
-    base_bias: torch.Tensor | None,
-    lora_a: torch.Tensor,
-    lora_b: torch.Tensor,
-    scaling: float,
-) -> tuple[torch.Tensor, torch.Tensor]:
+def _direct_dispatch_safe() -> bool:
+    return inkling2_wave11_enabled() and _len_dispatch_stack is not None and _len_dispatch_stack() == 0
+
+
+def fused_lora_forward_op(x2d: torch.Tensor, base_weight: torch.Tensor, base_bias: torch.Tensor | None, lora_a: torch.Tensor, lora_b: torch.Tensor, scaling: float) -> tuple[torch.Tensor, torch.Tensor]:
     """Execute fused base + scaling * (x @ A.T) @ B.T as an atomic SAC-safe custom op."""
+    if _direct_dispatch_safe():
+        return _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, float(scaling))
     return _FUSED_LORA_FWD_OP(x2d, base_weight, base_bias, lora_a, lora_b, float(scaling))
 
 
-def fused_multi_lora_forward_op(
-    x2d: torch.Tensor,
-    base_weights: Sequence[torch.Tensor],
-    active_biases: Sequence[torch.Tensor],
-    bias_indices: Sequence[int],
-    lora_as: Sequence[torch.Tensor],
-    lora_bs: Sequence[torch.Tensor],
-    scalings: Sequence[float],
-) -> tuple[list[torch.Tensor], torch.Tensor, torch.Tensor]:
+def fused_multi_lora_forward_op(x2d: torch.Tensor, base_weights: Sequence[torch.Tensor], active_biases: Sequence[torch.Tensor], bias_indices: Sequence[int], lora_as: Sequence[torch.Tensor], lora_bs: Sequence[torch.Tensor], scalings: Sequence[float]) -> tuple[list[torch.Tensor], torch.Tensor, torch.Tensor]:
     """Execute grouped sibling base + scaling * (x @ A_cat.T) @ B_i.T as one SAC-safe custom op."""
-    res = _FUSED_MULTI_LORA_FWD_OP(
-        x2d, list(base_weights), list(active_biases), list(bias_indices), list(lora_as), list(lora_bs), list(scalings)
-    )
+    if _direct_dispatch_safe():
+        return _exec_multi_lora_fwd(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings)
+    res = _FUSED_MULTI_LORA_FWD_OP(x2d, list(base_weights), list(active_biases), list(bias_indices), list(lora_as), list(lora_bs), list(scalings))
     return res[2:], res[0], res[1]
 
 
@@ -282,8 +260,8 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
         return (dx, None, None, None, *dbws, *dAs, *dBs, *dbbs)
 
 
-def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = False):
-    if not (fused_lora_enabled() and (x.is_cuda or allow_cpu) and x.numel() > 0):
+def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = False, check_env: bool = True):
+    if (check_env and not fused_lora_enabled()) or not ((x.is_cuda or allow_cpu) and x.numel() > 0):
         return None
     if layer.disable_adapters or layer.merged:
         return None
@@ -291,41 +269,49 @@ def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = F
     if len(active) != 1:
         return None
     adapter = active[0]
-    if adapter not in layer.lora_A or adapter not in layer.lora_B:
-        return None
-    if adapter in getattr(layer, "lora_variant", ()):
-        return None
-    dropout = layer.lora_dropout[adapter]
-    if not (
-        isinstance(dropout, nn.Identity)
-        or (isinstance(dropout, nn.Dropout) and (dropout.p == 0.0 or not layer.training))
-    ):
-        return None
-    scaling = layer.scaling[adapter]
-    if not isinstance(scaling, (int, float)):
-        return None
-    base = layer.base_layer
-    if not _is_plain_linear_head(base) or _has_hooks(base):
-        return None
-    lora_a = layer.lora_A[adapter]
-    lora_b = layer.lora_B[adapter]
-    if not (isinstance(lora_a, nn.Linear) and isinstance(lora_b, nn.Linear)):
-        return None
-    if _has_hooks(lora_a) or _has_hooks(lora_b):
-        return None
-    if lora_a.bias is not None or lora_b.bias is not None or lora_a.weight.shape[0] <= 0:
-        return None
+    cached = getattr(layer, _STRUCT_CACHE_ATTR, None)
     if (
-        getattr(lora_a.weight, "_local_tensor", None) is not None
-        or getattr(lora_b.weight, "_local_tensor", None) is not None
+        cached is not None and cached[0] == adapter and cached[1] is layer.base_layer and cached[2] == layer.training
+        and layer.lora_A._modules.get(adapter) is cached[4] and layer.lora_B._modules.get(adapter) is cached[5]
+        and layer.scaling.get(adapter) == cached[6]
     ):
-        return None
+        base, lora_a, lora_b, scaling_f = cached[3], cached[4], cached[5], cached[6]
+        if _has_hooks(base) or _has_hooks(lora_a) or _has_hooks(lora_b):
+            return None
+        bw, bb, aw, bw_l = base.weight, base.bias, lora_a.weight, lora_b.weight
+        if (
+            getattr(bw, "_local_tensor", None) is not None or getattr(aw, "_local_tensor", None) is not None
+            or getattr(bw_l, "_local_tensor", None) is not None or (bb is not None and getattr(bb, "_local_tensor", None) is not None)
+        ):
+            return None
+    else:
+        if adapter not in layer.lora_A or adapter not in layer.lora_B or adapter in getattr(layer, "lora_variant", ()):
+            return None
+        dropout = layer.lora_dropout[adapter]
+        if not (isinstance(dropout, nn.Identity) or (isinstance(dropout, nn.Dropout) and (dropout.p == 0.0 or not layer.training))):
+            return None
+        scaling = layer.scaling[adapter]
+        if not isinstance(scaling, (int, float)):
+            return None
+        base = layer.base_layer
+        if not _is_plain_linear_head(base) or _has_hooks(base):
+            return None
+        lora_a, lora_b = layer.lora_A[adapter], layer.lora_B[adapter]
+        if not (isinstance(lora_a, nn.Linear) and isinstance(lora_b, nn.Linear)) or _has_hooks(lora_a) or _has_hooks(lora_b):
+            return None
+        if lora_a.bias is not None or lora_b.bias is not None or lora_a.weight.shape[0] <= 0:
+            return None
+        bw, bb, aw, bw_l = base.weight, base.bias, lora_a.weight, lora_b.weight
+        if getattr(aw, "_local_tensor", None) is not None or getattr(bw_l, "_local_tensor", None) is not None:
+            return None
+        scaling_f = float(scaling)
+        setattr(layer, _STRUCT_CACHE_ATTR, (adapter, base, layer.training, base, lora_a, lora_b, scaling_f))
     compute_dtype = torch.get_autocast_dtype("cuda") if (x.is_cuda and torch.is_autocast_enabled("cuda")) else x.dtype
-    if not (x.dtype == base.weight.dtype == lora_a.weight.dtype == lora_b.weight.dtype == compute_dtype):
+    if not (x.dtype == bw.dtype == aw.dtype == bw_l.dtype == compute_dtype):
         return None
-    if base.bias is not None and base.bias.dtype != compute_dtype:
+    if bb is not None and bb.dtype != compute_dtype:
         return None
-    return base.weight, base.bias, lora_a.weight, lora_b.weight, float(scaling)
+    return bw, bb, aw, bw_l, scaling_f
 
 
 class _SiblingLoraGroup:
@@ -467,7 +453,10 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
                                 pending_map.pop(group.key, None)
                             return out
                 else:
-                    resolved = [_resolve_vanilla_lora_tensors(m, x) for m in group.members]
+                    if fused_lora_enabled():
+                        resolved = [_resolve_vanilla_lora_tensors(m, x, check_env=False) for m in group.members]
+                    else:
+                        resolved = [None]
                     if all(r is not None for r in resolved):
                         base_weights = [r[0] for r in resolved]
                         active_biases: list[torch.Tensor] = []

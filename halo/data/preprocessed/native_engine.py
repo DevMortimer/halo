@@ -501,27 +501,13 @@ def encode_text_column_native(
     )
     if rc != 0:
         return None
-    # Exact NFC fallback if any flagged window is actually not in NFC
     if res.nfc_count > 0 and res.nfc_rows_ptr:
-        wins = np.ctypeslib.as_array(
-            ctypes.cast(res.nfc_rows_ptr, ctypes.POINTER(ctypes.c_int64)), shape=(res.nfc_count, 3)
-        ).tolist()
-        needs_norm = False
-        row, row_bytes = -1, b""
-        for r, a, b in wins:
-            if r != row:
-                row = r
-                row_bytes = text_col[r].as_buffer().to_pybytes()
-                try:
-                    row_bytes.decode("utf-8")
-                except UnicodeDecodeError:  # not text at all: the reference path decides what happens to it
-                    needs_norm = True
-                    break
-            if not unicodedata.is_normalized("NFC", row_bytes[a:b].decode("utf-8")):
-                needs_norm = True
-                break
+        raw_nfc = ctypes.string_at(res.nfc_rows_ptr, int(res.nfc_count))
+        try:
+            needs_norm = not unicodedata.is_normalized("NFC", raw_nfc.decode("utf-8"))
+        except UnicodeDecodeError:
+            needs_norm = True
         if needs_norm:
-            # Free current result and fall back cleanly to NFC-normalized input
             for s in range(res.num_slabs):
                 sl = res.slabs[s]
                 lib.halo_free_huge(sl.ptr, sl.bytes, sl.is_mmap)

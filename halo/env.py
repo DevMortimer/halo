@@ -279,3 +279,9 @@ def fused_multi_lora_enabled() -> bool:
     """Whether sibling-grouped multi-projection PEFT LoRA fusion is enabled."""
     return env_flag("HALO_FUSED_MULTI_LORA", True)
 
+
+def inkling2_wave11_enabled() -> bool:
+    """Whether Wave 11 Inkling 2 direct Triton launch, single-pass attention residual, and direct LoRA dispatch are enabled."""
+    return env_flag("HALO_INKLING2_WAVE11", True)
+
+

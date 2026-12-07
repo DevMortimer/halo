@@ -19,9 +19,11 @@ from halo.env import (
     inkling2_fused_head_enabled,
     inkling2_fused_message_gate_enabled,
     inkling2_fused_short_conv_enabled,
+    inkling2_wave11_enabled,
 )
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.fused_lora import install_fused_peft_lora as _unified_install_fused_peft_lora
+from halo.kernels.inkling2_wave7 import _fast_launch
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 _FUSED_ATTN_RES_ENABLED = inkling2_fused_attn_res_enabled()
@@ -120,7 +122,7 @@ def _scale_tensor_fp32(
     out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     block = 1024
-    _scale_fp32_kernel[((n + block - 1) // block,)](xc, sc, out, n, BLOCK=block)
+    _fast_launch(_scale_fp32_kernel, ((n + block - 1) // block,), (xc, sc, out, n), BLOCK=block)
     return out
 
 
@@ -144,6 +146,40 @@ def _store_softmax_row(dot, scale, m_mask, scores_ptr, weights_ptr, base, m_offs
     w = exp_s / tl.sum(exp_s, axis=0)
     tl.store(scores_ptr + base + m_offs, s, mask=m_mask)
     tl.store(weights_ptr + base + m_offs, w, mask=m_mask)
+    return w
+
+
+@triton.jit
+def _attn_res_single_fwd(
+    block_ptr, partial_ptr, q_ptr, rstd_ptr, scores_ptr, weights_ptr, out_ptr, K, M, H, stride_bn, stride_bm, stride_pn,
+    inv_h, inv_sqrt_h, eps, Q: tl.constexpr, M_PAD: tl.constexpr, BLOCK_H: tl.constexpr
+):
+    n = tl.program_id(0).to(tl.int64)
+    m_offs = tl.arange(0, M_PAD)
+    h_offs = tl.arange(0, BLOCK_H)
+    m_mask, h_mask = m_offs < M, h_offs < H
+    x_blk = tl.load(block_ptr + n * stride_bn + m_offs[:, None] * stride_bm + h_offs[None, :], mask=(m_offs < K)[:, None] & h_mask[None, :], other=0.0).to(tl.float32)
+    x_part = tl.load(partial_ptr + n * stride_pn + h_offs, mask=h_mask, other=0.0).to(tl.float32)
+    x = tl.where((m_offs == K)[:, None], x_part[None, :], x_blk)
+    rstd = tl.div_rn(1.0, tl.sqrt_rn(tl.sum(x * x, axis=1) * inv_h + eps))
+    tl.store(rstd_ptr + n * M + m_offs, rstd, mask=m_mask)
+    scale = rstd * inv_sqrt_h
+    row_base, out_base = n * Q * M, out_ptr + n * Q * H
+    q0 = tl.load(q_ptr + h_offs, mask=h_mask, other=0.0).to(tl.float32)
+    w0 = _store_softmax_row(tl.sum(x * q0[None, :], axis=1), scale, m_mask, scores_ptr, weights_ptr, row_base, m_offs)
+    tl.store(out_base + h_offs, tl.sum((w0 * rstd)[:, None] * x, axis=0), mask=h_mask)
+    if Q > 1:
+        q1 = tl.load(q_ptr + H + h_offs, mask=h_mask, other=0.0).to(tl.float32)
+        w1 = _store_softmax_row(tl.sum(x * q1[None, :], axis=1), scale, m_mask, scores_ptr, weights_ptr, row_base + M, m_offs)
+        tl.store(out_base + H + h_offs, tl.sum((w1 * rstd)[:, None] * x, axis=0), mask=h_mask)
+    if Q > 2:
+        q2 = tl.load(q_ptr + 2 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32)
+        w2 = _store_softmax_row(tl.sum(x * q2[None, :], axis=1), scale, m_mask, scores_ptr, weights_ptr, row_base + 2 * M, m_offs)
+        tl.store(out_base + 2 * H + h_offs, tl.sum((w2 * rstd)[:, None] * x, axis=0), mask=h_mask)
+    if Q > 3:
+        q3 = tl.load(q_ptr + 3 * H + h_offs, mask=h_mask, other=0.0).to(tl.float32)
+        w3 = _store_softmax_row(tl.sum(x * q3[None, :], axis=1), scale, m_mask, scores_ptr, weights_ptr, row_base + 3 * M, m_offs)
+        tl.store(out_base + 3 * H + h_offs, tl.sum((w3 * rstd)[:, None] * x, axis=0), mask=h_mask)
 
 
 @triton.jit
@@ -432,14 +468,24 @@ class _FusedAttentionResidual(torch.autograd.Function):
         out = torch.empty((N, Q, H), device=p.device, dtype=torch.float32)
         inv_h = 1.0 / H
         inv_sqrt_h = 1.0 / math.sqrt(H)
-        _attn_res_stats_weights_fwd[(N,)](
-            b, p, q, rstd, scores, weights, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps, Q=Q,
-            M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4
-        )
-        _attn_res_out_fwd[(N, triton.cdiv(H, block_h_out))](
-            b, p, rstd, weights, out, K, M, H, stride_bn, stride_bm, stride_pn, Q=Q, BLOCK_H=block_h_out,
-            num_warps=4
-        )
+        if inkling2_wave11_enabled() and H <= 1024 and m_pad <= 8:
+            block_h_single = max(16, triton.next_power_of_2(H))
+            _fast_launch(
+                _attn_res_single_fwd, (N,),
+                (b, p, q, rstd, scores, weights, out, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps),
+                Q=Q, M_PAD=m_pad, BLOCK_H=block_h_single, num_warps=4,
+            )
+        else:
+            _fast_launch(
+                _attn_res_stats_weights_fwd, (N,),
+                (b, p, q, rstd, scores, weights, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps),
+                Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4,
+            )
+            _fast_launch(
+                _attn_res_out_fwd, (N, triton.cdiv(H, block_h_out)),
+                (b, p, rstd, weights, out, K, M, H, stride_bn, stride_bm, stride_pn),
+                Q=Q, BLOCK_H=block_h_out, num_warps=4,
+            )
         ctx.save_for_backward(b, p, q, rstd, scores, weights)
         ctx.meta = (prefix, N, K, M, H, Q, block_states.shape, partial_block_states.shape, queries.dtype)
         return out.view(*prefix, Q, H)
@@ -460,9 +506,10 @@ class _FusedAttentionResidual(torch.autograd.Function):
         c = torch.empty((N, M), device=p.device, dtype=torch.float32)
         inv_h = 1.0 / H
         inv_sqrt_h = 1.0 / math.sqrt(H)
-        _attn_res_bwd_prep[(N,)](
-            b, p, dy, rstd, scores, weights, alpha, beta, c, K, M, H, stride_bn, stride_bm, stride_pn, inv_h,
-            inv_sqrt_h, Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4
+        _fast_launch(
+            _attn_res_bwd_prep, (N,),
+            (b, p, dy, rstd, scores, weights, alpha, beta, c, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h),
+            Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4,
         )
         db = torch.empty((N, K, H), device=b.device, dtype=b.dtype) if need_db else b
         dp = torch.empty((N, H), device=p.device, dtype=p.dtype) if need_dp else p
@@ -471,10 +518,11 @@ class _FusedAttentionResidual(torch.autograd.Function):
         dq_partial = torch.empty((num_groups, Q, H), device=p.device, dtype=torch.float32) if need_dq else q
         stride_dbn, stride_dbm = (db.stride(0), db.stride(1)) if (need_db and K > 0) else (0, 0)
         stride_dpn = dp.stride(0) if need_dp else 0
-        _attn_res_bwd_dx_dq[(num_groups, triton.cdiv(H, block_h_bwd))](
-            b, p, q, dy, rstd, weights, alpha, beta, c, db, dp, dq_partial, N, K, M, H, rows_per_group, stride_bn,
-            stride_bm, stride_pn, stride_dbn, stride_dbm, stride_dpn, Q=Q, BLOCK_H=block_h_bwd,
-            NEED_DB=need_db and K > 0, NEED_DP=need_dp, NEED_DQ=need_dq, num_warps=4
+        _fast_launch(
+            _attn_res_bwd_dx_dq, (num_groups, triton.cdiv(H, block_h_bwd)),
+            (b, p, q, dy, rstd, weights, alpha, beta, c, db, dp, dq_partial, N, K, M, H, rows_per_group, stride_bn,
+             stride_bm, stride_pn, stride_dbn, stride_dbm, stride_dpn),
+            Q=Q, BLOCK_H=block_h_bwd, NEED_DB=need_db and K > 0, NEED_DP=need_dp, NEED_DQ=need_dq, num_warps=4,
         )
         grad_b = db.view(b_shape) if need_db else None
         grad_p = dp.view(p_shape) if need_dp else None
@@ -621,10 +669,10 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
             torch.mm(h_chunk, w_t, out=logits_chunk)
             if b_work is not None:
                 logits_chunk.add_(b_work)
-            _softcap_ce_fwd_bwd_kernel[(c,)](
-                logits_chunk, t_chunk, loss_buf, corr_buf, V, logits_chunk.stride(0), softcap_f, inv_softcap_f,
-                ignore_index, HAS_SOFTCAP=has_softcap, COMPUTE_GRAD=compute_grad,
-                RETURN_ACC=return_token_accuracy, BLOCK_V=block_v, num_warps=num_warps
+            _fast_launch(
+                _softcap_ce_fwd_bwd_kernel, (c,),
+                (logits_chunk, t_chunk, loss_buf, corr_buf, V, logits_chunk.stride(0), softcap_f, inv_softcap_f, ignore_index),
+                HAS_SOFTCAP=has_softcap, COMPUTE_GRAD=compute_grad, RETURN_ACC=return_token_accuracy, BLOCK_V=block_v, num_warps=num_warps,
             )
             total_loss = total_loss + loss_buf[:c].sum()
             if return_token_accuracy:
@@ -961,9 +1009,10 @@ class _FusedDualRMSNormConcat(torch.autograd.Function):
         single_pass = H <= 4096
         block_h = max(16, triton.next_power_of_2(H)) if single_pass else 1024
         num_warps = 8 if block_h >= 2048 else 4
-        _dual_rmsnorm_concat_fwd_kernel[(N, 2)](
-            h2, m2, out, rstd, N, H, h2.stride(0), m2.stride(0), out.stride(0), 1.0 / H, float(eps),
-            SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps
+        _fast_launch(
+            _dual_rmsnorm_concat_fwd_kernel, (N, 2),
+            (h2, m2, out, rstd, N, H, h2.stride(0), m2.stride(0), out.stride(0), 1.0 / H, float(eps)),
+            SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps,
         )
         ctx.save_for_backward(h2, m2, rstd)
         ctx.meta = (hidden_states.shape, message.shape, N, H, single_pass, block_h, num_warps)
@@ -979,10 +1028,11 @@ class _FusedDualRMSNormConcat(torch.autograd.Function):
         do2 = _as_2d_row_major(grad_out)
         dh = torch.empty((N, H), device=h2.device, dtype=h2.dtype) if need_dh else h2
         dm = torch.empty((N, H), device=m2.device, dtype=m2.dtype) if need_dm else m2
-        _dual_rmsnorm_concat_bwd_kernel[(N, 2)](
-            h2, m2, do2, rstd, dh, dm, N, H, h2.stride(0), m2.stride(0), do2.stride(0),
-            dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0, 1.0 / H, NEED_DH=need_dh,
-            NEED_DM=need_dm, SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps
+        _fast_launch(
+            _dual_rmsnorm_concat_bwd_kernel, (N, 2),
+            (h2, m2, do2, rstd, dh, dm, N, H, h2.stride(0), m2.stride(0), do2.stride(0),
+             dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0, 1.0 / H),
+            NEED_DH=need_dh, NEED_DM=need_dm, SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps,
         )
         return (dh.view(h_shape) if need_dh else None), (dm.view(m_shape) if need_dm else None), None, None
 
@@ -1002,9 +1052,10 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
         N = h2.shape[0]
         out = torch.empty((N, H), device=h2.device, dtype=torch.float32)
         block_h = 256
-        _tanh_message_blend_fwd_kernel[(N, triton.cdiv(H, block_h))](
-            h2, m2, f2, g2, out, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0), out.stride(0),
-            BLOCK_H=block_h, num_warps=4
+        _fast_launch(
+            _tanh_message_blend_fwd_kernel, (N, triton.cdiv(H, block_h)),
+            (h2, m2, f2, g2, out, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0), out.stride(0)),
+            BLOCK_H=block_h, num_warps=4,
         )
         ctx.save_for_backward(h2, m2, f2, g2)
         ctx.meta = (hidden_states.shape, message.shape, forget_logits.shape, message_logits.shape, N, H, block_h)
@@ -1022,11 +1073,12 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
         dm = torch.empty((N, H), device=m2.device, dtype=m2.dtype) if need_dm else m2
         df = torch.empty((N, H), device=f2.device, dtype=f2.dtype) if need_df else f2
         dg = torch.empty((N, H), device=g2.device, dtype=g2.dtype) if need_dg else g2
-        _tanh_message_blend_bwd_kernel[(N, triton.cdiv(H, block_h))](
-            h2, m2, f2, g2, do2, dh, dm, df, dg, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0),
-            do2.stride(0), dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0,
-            df.stride(0) if need_df else 0, dg.stride(0) if need_dg else 0, NEED_DH=need_dh, NEED_DM=need_dm,
-            NEED_DF=need_df, NEED_DG=need_dg, BLOCK_H=block_h, num_warps=4
+        _fast_launch(
+            _tanh_message_blend_bwd_kernel, (N, triton.cdiv(H, block_h)),
+            (h2, m2, f2, g2, do2, dh, dm, df, dg, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0),
+             do2.stride(0), dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0,
+             df.stride(0) if need_df else 0, dg.stride(0) if need_dg else 0),
+            NEED_DH=need_dh, NEED_DM=need_dm, NEED_DF=need_df, NEED_DG=need_dg, BLOCK_H=block_h, num_warps=4,
         )
         return (
             dh.view(h_shape) if need_dh else None,
@@ -1244,12 +1296,14 @@ class _FusedStaticShortConv(torch.autograd.Function):
         block_c = 128 if C >= 128 else triton.next_power_of_2(max(16, C))
         n_t = triton.cdiv(S, block_t)
         grid = (B * n_t, triton.cdiv(C, block_c))
-        _static_sconv_fwd_kernel[grid](
-            xc, wc, bc if bc is not None else wc, pos_c if pos_c is not None else xc,
-            mask_c if mask_c is not None else xc, y, B, S, C, xc.stride(0), xc.stride(1),
-            pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-            mask_c.stride(0) if mask_c is not None else 0, inv_scale, K=K, HAS_BIAS=bc is not None,
-            HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4
+        _fast_launch(
+            _static_sconv_fwd_kernel, grid,
+            (xc, wc, bc if bc is not None else wc, pos_c if pos_c is not None else xc,
+             mask_c if mask_c is not None else xc, y, B, S, C, xc.stride(0), xc.stride(1),
+             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
+             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
+            K=K, HAS_BIAS=bc is not None, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None,
+            BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4,
         )
         ctx.save_for_backward(xc, wc, pos_c, mask_c)
         ctx.inv_scale = inv_scale
@@ -1276,13 +1330,14 @@ class _FusedStaticShortConv(torch.autograd.Function):
         dw_part = torch.empty((n_bt, C, K), device=xc.device, dtype=torch.float32) if need_dw else wc
         db_part = torch.empty((n_bt, C), device=xc.device, dtype=torch.float32) if need_db else wc
         grid = (n_bt, triton.cdiv(C, block_c))
-        _static_sconv_bwd_kernel[grid](
-            dy, xc, wc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx, dw_part,
-            db_part, B, S, C, xc.stride(0), xc.stride(1),
-            pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-            mask_c.stride(0) if mask_c is not None else 0, ctx.inv_scale, K=K, HAS_POS=pos_c is not None,
-            HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DW=need_dw, NEED_DB=need_db, BLOCK_T=block_t,
-            BLOCK_C=block_c, num_warps=4
+        _fast_launch(
+            _static_sconv_bwd_kernel, grid,
+            (dy, xc, wc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx, dw_part,
+             db_part, B, S, C, xc.stride(0), xc.stride(1),
+             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
+             mask_c.stride(0) if mask_c is not None else 0, ctx.inv_scale),
+            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DW=need_dw,
+            NEED_DB=need_db, BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4,
         )
         dw = dw_part.sum(dim=0).to(ctx.weight_dtype) if need_dw else None
         db = db_part.sum(dim=0).to(ctx.bias_dtype) if need_db else None
@@ -1483,12 +1538,13 @@ class _FusedDynamicShortConv(torch.autograd.Function):
         n_t = triton.cdiv(S, block_t)
         n_d = triton.cdiv(head_dim, block_d)
         grid = (B * n_t, num_heads * n_d)
-        _dyn_sconv_fwd_kernel[grid](
-            xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, y, B, S, C,
-            num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0), dwc.stride(1),
-            pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-            mask_c.stride(0) if mask_c is not None else 0, inv_scale, K=K, HAS_POS=pos_c is not None,
-            HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4
+        _fast_launch(
+            _dyn_sconv_fwd_kernel, grid,
+            (xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, y, B, S, C,
+             num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0), dwc.stride(1),
+             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
+             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
+            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4,
         )
         ctx.save_for_backward(xc, swc, dwc, pos_c, mask_c)
         ctx.meta = (num_heads, head_dim, inv_scale, static_weight.dtype, dynamic_weights.dtype)
@@ -1520,15 +1576,16 @@ class _FusedDynamicShortConv(torch.autograd.Function):
         else:
             ddw_buf = dwc
         grid = (n_bt, num_heads * n_d)
-        _dyn_sconv_bwd_kernel[grid](
-            dy, xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx,
-            dsw_part, ddw_buf, B, S, C, num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0),
-            dwc.stride(1), ddw_buf.stride(0) if need_ddw else 0, ddw_buf.stride(1) if need_ddw else 0,
-            ddw_buf.stride(2) if need_ddw else 0, ddw_buf.stride(3) if need_ddw else 0,
-            pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-            mask_c.stride(0) if mask_c is not None else 0, inv_scale, K=K, HAS_POS=pos_c is not None,
-            HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DSW=need_dsw, NEED_DDW=need_ddw, MULTI_D=multi_d,
-            BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4
+        _fast_launch(
+            _dyn_sconv_bwd_kernel, grid,
+            (dy, xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx,
+             dsw_part, ddw_buf, B, S, C, num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0),
+             dwc.stride(1), ddw_buf.stride(0) if need_ddw else 0, ddw_buf.stride(1) if need_ddw else 0,
+             ddw_buf.stride(2) if need_ddw else 0, ddw_buf.stride(3) if need_ddw else 0,
+             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
+             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
+            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DSW=need_dsw,
+            NEED_DDW=need_ddw, MULTI_D=multi_d, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4,
         )
         dsw = dsw_part.sum(dim=0).to(sw_dtype) if need_dsw else None
         ddw = (ddw_buf.sum(dim=-1).to(dw_dtype) if multi_d else ddw_buf) if need_ddw else None
