@@ -37,7 +37,7 @@ finetune:
   generated_with:
   - 'openrouter: mistralai/ministral-8b-2512'
   - 'openrouter: google/gemma-4-26b-a4b-it'
-  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision a795304a9a83d6ed71e743dadb623f9474f4b6c6 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -77,3 +77,5 @@ extra:
   model: thinkingmachines/Inkling-2-Mini
   method: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention
   hardware_cost_usd: 3.66 USD (1x Modal H200)
+  adapter_revision: a795304a9a83d6ed71e743dadb623f9474f4b6c6
+  adapter_sha256: d929486b5562ccdf55b085fee39edde51d533110dc0f3d1f43b0fdd33e23562c
