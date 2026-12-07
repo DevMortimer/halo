@@ -7,9 +7,13 @@ from collections.abc import Callable
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import transformers.models.nemotron_h.modeling_nemotron_h as nemotron_modeling
 
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
+from halo.kernels.nemotron_fused import fused_relu2, wave9_kernels_enabled
 from halo.models.moe.family_specs import NEMOTRON_H
+
+_RELU2_CLS = type(nemotron_modeling.ACT2FN["relu2"])
 
 
 class EPNemotronHMoELayer(EPGroupLimitedMoELayerBase):
@@ -47,6 +51,8 @@ class EPNemotronHMoELayer(EPGroupLimitedMoELayerBase):
 
     def _expert_activation(self, tokens: torch.Tensor) -> torch.Tensor:
         """Autocast off: its relu2 squares, which autocast returns in fp32, and ``grouped_mm`` casts nothing back."""
+        if wave9_kernels_enabled() and tokens.is_cuda and type(self.act_fn) is _RELU2_CLS:
+            return fused_relu2(tokens)
         with torch.amp.autocast("cuda", enabled=False):
             return self.act_fn(tokens)
 

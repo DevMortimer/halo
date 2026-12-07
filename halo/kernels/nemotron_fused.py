@@ -1,14 +1,20 @@
-"""Fused Triton kernels for Nemotron-H: IEEE-754 gated group RMSNorm and ReLU2."""
+"""Fused Triton kernels for Nemotron-H: IEEE-754 RMSNorm, gated group RMSNorm, and ReLU2."""
 
 from __future__ import annotations
 
 import functools
-import importlib
 
 import torch
 import torch.nn.functional as F
 
-from halo.env import nemotron_gated_norm_triton_enabled, nemotron_relu2_triton_enabled
+try:
+    import triton
+    import triton.language as tl
+except ImportError:
+    triton = None
+    tl = None
+
+from halo.env import nemotron_gated_norm_triton_enabled, nemotron_relu2_triton_enabled, nemotron_wave9_enabled
 
 _SUPPORTED_DTYPES = (torch.bfloat16, torch.float16, torch.float32)
 
@@ -21,6 +27,10 @@ def relu2_triton_enabled() -> bool:
     return nemotron_relu2_triton_enabled()
 
 
+def wave9_kernels_enabled() -> bool:
+    return nemotron_wave9_enabled()
+
+
 @functools.lru_cache(maxsize=16)
 def _sm_count(device_index: int) -> int:
     return int(torch.cuda.get_device_properties(device_index).multi_processor_count)
@@ -28,26 +38,27 @@ def _sm_count(device_index: int) -> int:
 
 @functools.lru_cache(maxsize=1)
 def _get_triton_kernels():
-    triton = importlib.import_module("triton")
-    tl = importlib.import_module("triton.language")
+    if triton is None or tl is None:
+        raise RuntimeError("Triton is required for Nemotron CUDA kernels")
 
     @triton.jit
+    def _to_bf16_rn(x):
+        return tl.inline_asm_elementwise(
+            "cvt.rn.bf16.f32 $0, $1;", "=h,f", [x], dtype=tl.bfloat16, is_pure=True, pack=1
+        )
+
+    @triton.jit
+    def _cast_out(val, out_ptr, OUT_BF16: tl.constexpr):
+        if OUT_BF16:
+            return _to_bf16_rn(val)
+        return val.to(out_ptr.dtype.element_ty)
+
+    @triton.jit(do_not_specialize=["stride_x_row", "stride_g_row", "stride_o_row", "stride_r_row"])
     def _gated_group_rmsnorm_fwd_kernel(
-        x_ptr,
-        gate_ptr,
-        w_ptr,
-        out_ptr,
-        rstd_ptr,
-        group_size,
-        eps,
-        stride_x_row,
-        stride_g_row,
-        stride_o_row,
-        stride_r_row,
-        HAS_GATE: tl.constexpr,
-        ROUND_YHAT_BF16: tl.constexpr,
-        ROUND_YHAT_FP16: tl.constexpr,
-        BLOCK_G: tl.constexpr,
+        x_ptr, gate_ptr, w_ptr, out_ptr, rstd_ptr, group_size, eps,
+        stride_x_row, stride_g_row, stride_o_row, stride_r_row,
+        HAS_GATE: tl.constexpr, ROUND_YHAT_BF16: tl.constexpr, ROUND_YHAT_FP16: tl.constexpr,
+        OUT_BF16: tl.constexpr, BLOCK_G: tl.constexpr,
     ):
         pid_r = tl.program_id(0).to(tl.int64)
         pid_g = tl.program_id(1).to(tl.int64)
@@ -69,39 +80,20 @@ def _get_triton_kernels():
 
         y_hat = u * rstd
         if ROUND_YHAT_BF16:
-            y_hat = y_hat.to(tl.bfloat16).to(tl.float32)
+            y_hat = _to_bf16_rn(y_hat).to(tl.float32)
         elif ROUND_YHAT_FP16:
             y_hat = y_hat.to(tl.float16).to(tl.float32)
         w = tl.load(w_ptr + g_off, mask=mask, other=0.0).to(tl.float32)
-        tl.store(out_ptr + pid_r * stride_o_row + g_off, y_hat * w, mask=mask)
+        tl.store(out_ptr + pid_r * stride_o_row + g_off, _cast_out(y_hat * w, out_ptr, OUT_BF16), mask=mask)
 
-    @triton.jit
+    @triton.jit(do_not_specialize=["n_rows", "rows_per_chunk"])
     def _gated_group_rmsnorm_bwd_kernel(
-        dy_ptr,
-        x_ptr,
-        gate_ptr,
-        w_ptr,
-        rstd_ptr,
-        dx_ptr,
-        dgate_ptr,
-        dw_partial_ptr,
-        n_rows,
-        group_size,
-        rows_per_chunk,
-        stride_dy_row,
-        stride_x_row,
-        stride_g_row,
-        stride_r_row,
-        stride_dx_row,
-        stride_dg_row,
-        stride_dwp_chunk,
-        HAS_GATE: tl.constexpr,
-        NEED_DX: tl.constexpr,
-        NEED_DGATE: tl.constexpr,
-        NEED_DW: tl.constexpr,
-        ROUND_YHAT_BF16: tl.constexpr,
-        ROUND_YHAT_FP16: tl.constexpr,
-        BLOCK_G: tl.constexpr,
+        dy_ptr, x_ptr, gate_ptr, w_ptr, rstd_ptr, dx_ptr, dgate_ptr, dw_partial_ptr,
+        n_rows, group_size, rows_per_chunk,
+        stride_dy_row, stride_x_row, stride_g_row, stride_r_row, stride_dx_row, stride_dg_row, stride_dwp_chunk,
+        HAS_GATE: tl.constexpr, NEED_DX: tl.constexpr, NEED_DGATE: tl.constexpr, NEED_DW: tl.constexpr,
+        ROUND_YHAT_BF16: tl.constexpr, ROUND_YHAT_FP16: tl.constexpr,
+        DX_BF16: tl.constexpr, DG_BF16: tl.constexpr, BLOCK_G: tl.constexpr,
     ):
         pid_c = tl.program_id(0).to(tl.int64)
         pid_g = tl.program_id(1).to(tl.int64)
@@ -132,7 +124,7 @@ def _get_triton_kernels():
             if NEED_DW:
                 y_hat_dw = y_hat
                 if ROUND_YHAT_BF16:
-                    y_hat_dw = y_hat.to(tl.bfloat16).to(tl.float32)
+                    y_hat_dw = _to_bf16_rn(y_hat).to(tl.float32)
                 elif ROUND_YHAT_FP16:
                     y_hat_dw = y_hat.to(tl.float16).to(tl.float32)
                 dw_acc += dy * y_hat_dw
@@ -143,34 +135,38 @@ def _get_triton_kernels():
                 du = (w_dy - y_hat * c) * rstd
                 if HAS_GATE:
                     if NEED_DX:
-                        tl.store(dx_ptr + r * stride_dx_row + g_off, du * sg, mask=mask)
+                        tl.store(dx_ptr + r * stride_dx_row + g_off, _cast_out(du * sg, dx_ptr, DX_BF16), mask=mask)
                     if NEED_DGATE:
                         dsig = sig * (1.0 + g * (1.0 - sig))
-                        tl.store(dgate_ptr + r * stride_dg_row + g_off, du * x * dsig, mask=mask)
+                        tl.store(
+                            dgate_ptr + r * stride_dg_row + g_off,
+                            _cast_out(du * x * dsig, dgate_ptr, DG_BF16),
+                            mask=mask,
+                        )
                 elif NEED_DX:
-                    tl.store(dx_ptr + r * stride_dx_row + g_off, du, mask=mask)
+                    tl.store(dx_ptr + r * stride_dx_row + g_off, _cast_out(du, dx_ptr, DX_BF16), mask=mask)
 
         if NEED_DW:
             tl.store(dw_partial_ptr + pid_c * stride_dwp_chunk + g_off, dw_acc, mask=mask)
 
-    @triton.jit
-    def _relu2_fwd_kernel(x_ptr, y_ptr, n_elements, BLOCK: tl.constexpr):
+    @triton.jit(do_not_specialize=["n_elements"])
+    def _relu2_fwd_kernel(x_ptr, y_ptr, n_elements, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr):
         pid = tl.program_id(0).to(tl.int64)
         offs = pid * BLOCK + tl.arange(0, BLOCK).to(tl.int64)
         mask = offs < n_elements
         x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
         r = tl.maximum(x, 0.0)
-        tl.store(y_ptr + offs, r * r, mask=mask)
+        tl.store(y_ptr + offs, _cast_out(r * r, y_ptr, OUT_BF16), mask=mask)
 
-    @triton.jit
-    def _relu2_bwd_kernel(x_ptr, dy_ptr, dx_ptr, n_elements, BLOCK: tl.constexpr):
+    @triton.jit(do_not_specialize=["n_elements"])
+    def _relu2_bwd_kernel(x_ptr, dy_ptr, dx_ptr, n_elements, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr):
         pid = tl.program_id(0).to(tl.int64)
         offs = pid * BLOCK + tl.arange(0, BLOCK).to(tl.int64)
         mask = offs < n_elements
         x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
         dy = tl.load(dy_ptr + offs, mask=mask, other=0.0).to(tl.float32)
         dx = tl.where(x > 0.0, 2.0 * x * dy, 0.0)
-        tl.store(dx_ptr + offs, dx, mask=mask)
+        tl.store(dx_ptr + offs, _cast_out(dx, dx_ptr, OUT_BF16), mask=mask)
 
     return (
         triton,
@@ -217,36 +213,20 @@ class _FusedGatedGroupRMSNorm(torch.autograd.Function):
         block_g = max(16, triton.next_power_of_2(group_size))
         num_warps = 4 if block_g <= 1024 else (8 if block_g <= 4096 else 16)
         fwd_kernel[(n_rows, n_groups)](
-            x2d,
-            g2d,
-            w_c,
-            out,
-            rstd,
-            group_size,
-            float(eps),
-            x2d.stride(0),
-            g2d.stride(0),
-            out.stride(0),
-            rstd.stride(0),
-            HAS_GATE=has_gate,
-            ROUND_YHAT_BF16=(x.dtype == torch.bfloat16),
-            ROUND_YHAT_FP16=(x.dtype == torch.float16),
-            BLOCK_G=block_g,
-            num_warps=num_warps,
+            x2d, g2d, w_c, out, rstd, group_size, float(eps),
+            x2d.stride(0), g2d.stride(0), out.stride(0), rstd.stride(0),
+            HAS_GATE=has_gate, ROUND_YHAT_BF16=(x.dtype == torch.bfloat16),
+            ROUND_YHAT_FP16=(x.dtype == torch.float16), OUT_BF16=(out_dtype == torch.bfloat16),
+            BLOCK_G=block_g, num_warps=num_warps,
         )
         ctx.save_for_backward(x2d, g2d if has_gate else x2d.new_empty(0), w_c, rstd)
-        ctx.has_gate = has_gate
-        ctx.orig_shape = orig_shape
-        ctx.group_size = group_size
-        ctx.x_dtype = x.dtype
-        ctx.g_dtype = gate.dtype if has_gate else x.dtype
-        ctx.w_dtype = weight.dtype
+        ctx.meta = (has_gate, orig_shape, group_size, x.dtype, gate.dtype if has_gate else x.dtype, weight.dtype)
         return out.view(orig_shape)
 
     @staticmethod
     def backward(ctx, dy: torch.Tensor):
         x2d, g2d_saved, w_c, rstd = ctx.saved_tensors
-        has_gate = ctx.has_gate
+        has_gate, orig_shape, group_size, x_dtype, g_dtype, w_dtype = ctx.meta
         need_dx = ctx.needs_input_grad[0]
         need_dg = has_gate and ctx.needs_input_grad[1]
         need_dw = ctx.needs_input_grad[2]
@@ -255,20 +235,13 @@ class _FusedGatedGroupRMSNorm(torch.autograd.Function):
 
         triton, _, bwd_kernel, _, _ = _get_triton_kernels()
         n_rows, last_dim = x2d.shape
-        group_size = ctx.group_size
         n_groups = last_dim // group_size
         dy2d = _view_2d_last_contig(dy)
-
-        dx = (
-            torch.empty((n_rows, last_dim), device=x2d.device, dtype=ctx.x_dtype) if need_dx else x2d.new_empty((1, 1))
-        )
-        dg = (
-            torch.empty((n_rows, last_dim), device=x2d.device, dtype=ctx.g_dtype) if need_dg else x2d.new_empty((1, 1))
-        )
+        dx = torch.empty((n_rows, last_dim), device=x2d.device, dtype=x_dtype) if need_dx else x2d.new_empty((1, 1))
+        dg = torch.empty((n_rows, last_dim), device=x2d.device, dtype=g_dtype) if need_dg else x2d.new_empty((1, 1))
 
         block_g = max(16, triton.next_power_of_2(group_size))
         num_warps = 4 if block_g <= 1024 else (8 if block_g <= 4096 else 16)
-
         if need_dw:
             dev_idx = x2d.device.index if x2d.device.index is not None else 0
             target_ctas = max(_sm_count(dev_idx) * 4, 128)
@@ -277,54 +250,25 @@ class _FusedGatedGroupRMSNorm(torch.autograd.Function):
             n_chunks = (n_rows + rows_per_chunk - 1) // rows_per_chunk
             dw_partial = torch.empty((n_chunks, last_dim), device=x2d.device, dtype=torch.float32)
         else:
-            rows_per_chunk = 1
-            n_chunks = n_rows
+            rows_per_chunk, n_chunks = 1, n_rows
             dw_partial = x2d.new_empty((1, 1), dtype=torch.float32)
 
         bwd_kernel[(n_chunks, n_groups)](
-            dy2d,
-            x2d,
-            g2d_saved if has_gate else x2d,
-            w_c,
-            rstd,
-            dx,
-            dg,
-            dw_partial,
-            n_rows,
-            group_size,
-            rows_per_chunk,
-            dy2d.stride(0),
-            x2d.stride(0),
-            g2d_saved.stride(0) if has_gate else 0,
-            rstd.stride(0),
-            dx.stride(0) if need_dx else 0,
-            dg.stride(0) if need_dg else 0,
-            dw_partial.stride(0) if need_dw else 0,
-            HAS_GATE=has_gate,
-            NEED_DX=need_dx,
-            NEED_DGATE=need_dg,
-            NEED_DW=need_dw,
-            ROUND_YHAT_BF16=(ctx.x_dtype == torch.bfloat16),
-            ROUND_YHAT_FP16=(ctx.x_dtype == torch.float16),
-            BLOCK_G=block_g,
-            num_warps=num_warps,
+            dy2d, x2d, g2d_saved if has_gate else x2d, w_c, rstd, dx, dg, dw_partial,
+            n_rows, group_size, rows_per_chunk,
+            dy2d.stride(0), x2d.stride(0), g2d_saved.stride(0) if has_gate else 0, rstd.stride(0),
+            dx.stride(0) if need_dx else 0, dg.stride(0) if need_dg else 0, dw_partial.stride(0) if need_dw else 0,
+            HAS_GATE=has_gate, NEED_DX=need_dx, NEED_DGATE=need_dg, NEED_DW=need_dw,
+            ROUND_YHAT_BF16=(x_dtype == torch.bfloat16), ROUND_YHAT_FP16=(x_dtype == torch.float16),
+            DX_BF16=(x_dtype == torch.bfloat16), DG_BF16=(g_dtype == torch.bfloat16),
+            BLOCK_G=block_g, num_warps=num_warps,
         )
-        dw = dw_partial.sum(dim=0).to(ctx.w_dtype) if need_dw else None
-        return (
-            dx.view(ctx.orig_shape) if need_dx else None,
-            dg.view(ctx.orig_shape) if need_dg else None,
-            dw,
-            None,
-            None,
-        )
+        dw = dw_partial.sum(dim=0).to(w_dtype) if need_dw else None
+        return (dx.view(orig_shape) if need_dx else None, dg.view(orig_shape) if need_dg else None, dw, None, None)
 
 
 def fused_gated_group_rmsnorm(
-    hidden_states: torch.Tensor,
-    gate: torch.Tensor | None,
-    weight: torch.Tensor,
-    group_size: int,
-    eps: float,
+    hidden_states: torch.Tensor, gate: torch.Tensor | None, weight: torch.Tensor, group_size: int, eps: float
 ) -> torch.Tensor:
     if (
         not hidden_states.is_cuda
@@ -357,7 +301,9 @@ class _FusedRelu2(torch.autograd.Function):
         if n > 0:
             _, _, _, fwd_kernel, _ = _get_triton_kernels()
             block = 1024
-            fwd_kernel[((n + block - 1) // block,)](xc, y, n, BLOCK=block, num_warps=4)
+            fwd_kernel[((n + block - 1) // block,)](
+                xc, y, n, OUT_BF16=(xc.dtype == torch.bfloat16), BLOCK=block, num_warps=4
+            )
         ctx.save_for_backward(xc)
         return y
 
@@ -372,7 +318,9 @@ class _FusedRelu2(torch.autograd.Function):
         if n > 0:
             _, _, _, _, bwd_kernel = _get_triton_kernels()
             block = 1024
-            bwd_kernel[((n + block - 1) // block,)](xc, dyc, dx, n, BLOCK=block, num_warps=4)
+            bwd_kernel[((n + block - 1) // block,)](
+                xc, dyc, dx, n, OUT_BF16=(xc.dtype == torch.bfloat16), BLOCK=block, num_warps=4
+            )
         return dx
 
 
