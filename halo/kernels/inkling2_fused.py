@@ -29,6 +29,33 @@ _FUSED_HEAD_ENABLED = inkling2_fused_head_enabled()
 _FUSED_MESSAGE_GATE_ENABLED = inkling2_fused_message_gate_enabled()
 _FUSED_SHORT_CONV_ENABLED = inkling2_fused_short_conv_enabled()
 _FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
+_LARGE_GPU_VRAM_BYTES = 24 * 1024 * 1024 * 1024
+
+
+def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
+    if device is None or device.type != "cuda" or not torch.cuda.is_available():
+        return _FLCE_TARGET_LOGIT_BYTES
+    total = int(torch.cuda.get_device_properties(device).total_memory)
+    avail = max(0, total - int(torch.cuda.memory_allocated(device)))
+    reserve, cap = (
+        (max(2 * 1024**3, total // 8), _FLCE_MAX_LOGIT_BYTES_LARGE)
+        if total >= _LARGE_GPU_VRAM_BYTES
+        else (max(1 * 1024**3, total // 4), _FLCE_MAX_LOGIT_BYTES_SMALL)
+    )
+    return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, (avail - reserve) // 2))
+
+
+def _flce_chunk_size(num_tokens: int, vocab_size: int, elem_bytes: int, device: torch.device | None = None) -> int:
+    raw = _flce_logit_budget_bytes(device) // max(vocab_size * max(elem_bytes, 1), 1)
+    aligned = (raw // 128) * 128
+    max_rows = max(1, aligned if aligned >= 128 else max(64, (raw // 64) * 64))
+    if num_tokens <= max_rows:
+        return max(1, num_tokens)
+    num_chunks = (num_tokens + max_rows - 1) // max_rows
+    balanced = ((num_tokens + num_chunks - 1) // num_chunks + 127) // 128 * 128
+    return min(num_tokens, max(1, min(max_rows, balanced)))
 
 
 def fused_attn_res_enabled() -> bool:
@@ -81,13 +108,16 @@ def _scale_fp32_kernel(x_ptr, s_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
     tl.store(out_ptr + offs, x * s, mask=mask)
 
 
-def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None) -> torch.Tensor:
+def _scale_tensor_fp32(
+    x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None, inplace: bool = False
+) -> torch.Tensor:
     target_dtype = x.dtype if out_dtype is None else out_dtype
     if not x.is_cuda or x.numel() == 0:
-        return (x.float() * scale.float()).to(target_dtype)
+        out = (x.float() * scale.float()).to(target_dtype)
+        return x.copy_(out) if (inplace and target_dtype == x.dtype) else out
     xc = x.contiguous()
     sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
-    out = torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
+    out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     block = 1024
     _scale_fp32_kernel[((n + block - 1) // block,)](xc, sc, out, n, BLOCK=block)
@@ -769,7 +799,9 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
         num_warps = 8 if block_v >= 2048 else 4
 
         num_chunks = (N + chunk_rows - 1) // chunk_rows
-        use_fp32_accum = need_dw and (weight.dtype == torch.float32 or num_chunks > 1)
+        use_fp32_accum = need_dw and (
+            weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1)
+        )
         use_fp32_addmm = (
             use_fp32_accum
             and compute_dtype in (torch.bfloat16, torch.float16)
@@ -866,9 +898,15 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
         gl_f32 = grad_loss.to(torch.float32)
         scale = gl_f32 * inv_denom
         dw_scale = gl_f32 if ctx.dw_prescaled else scale
-        dh = None if d_hidden is None else _scale_tensor_fp32(d_hidden, scale, out_dtype=ctx.hidden_dtype)
-        dw = None if d_weight is None else _scale_tensor_fp32(d_weight, dw_scale, out_dtype=ctx.weight_dtype)
-        db = None if d_bias is None else _scale_tensor_fp32(d_bias, scale, out_dtype=ctx.bias_dtype)
+        dh = (
+            None if d_hidden is None else _scale_tensor_fp32(d_hidden, scale, out_dtype=ctx.hidden_dtype, inplace=True)
+        )
+        dw = (
+            None
+            if d_weight is None
+            else _scale_tensor_fp32(d_weight, dw_scale, out_dtype=ctx.weight_dtype, inplace=True)
+        )
+        db = None if d_bias is None else _scale_tensor_fp32(d_bias, scale, out_dtype=ctx.bias_dtype, inplace=True)
         return dh, dw, db, None, None, None, None, None, None
 
 
@@ -973,8 +1011,7 @@ def fused_chunked_softcapped_ce(
             else weight.dtype
         )
         elem_bytes = max(compute_dtype.itemsize, 1)
-        est = max(64, (_FLCE_TARGET_LOGIT_BYTES // max(V * elem_bytes, 1)) // 64 * 64)
-        chunk_rows = min(est, N)
+        chunk_rows = _flce_chunk_size(N, V, elem_bytes, device=shift_hidden.device)
     else:
         chunk_rows = max(1, min(chunk_rows, N))
 
