@@ -19,7 +19,7 @@ from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unp
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
-from halo.env import env_flag
+from halo.env import exact_step_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
@@ -67,7 +67,7 @@ def flce_chunk_kwargs(tokens: int, hidden: int, vocab: int) -> dict:
     ``chunk_mem_const`` lifts the chunk to the largest one of at most ``flce_chunk_rows_cap()`` rows, never below
     Liger's own; each row's maths is unchanged. ``HALO_EXACT_STEP=0`` restores Liger's sizing; a Liger without the knob
     takes :class:`_ChunkedFusedLinearCrossEntropy` instead."""
-    if not env_flag("HALO_EXACT_STEP", True) or not _flce_takes_chunk_mem_const():
+    if not exact_step_enabled() or not _flce_takes_chunk_mem_const():
         return {}
     # Past ceil(vocab / hidden) the chunk is already every token, so the search ends there.
     last = -(-vocab // hidden)
@@ -162,7 +162,7 @@ def _fallback_chunk_rows(hidden: torch.Tensor, weight: torch.Tensor, bias, softc
     """Rows per chunk for :class:`_ChunkedFusedLinearCrossEntropy`, 0 where Liger scores the head itself: a Liger that
     takes ``chunk_mem_const``, a batch whose Liger chunk already reaches the cap, or a head the fallback cannot."""
     if (
-        not env_flag("HALO_EXACT_STEP", True)
+        not exact_step_enabled()
         or _flce_takes_chunk_mem_const()
         or bias is not None
         or softcap is not None
