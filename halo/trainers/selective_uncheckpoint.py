@@ -13,16 +13,16 @@ from itertools import chain
 from typing import Any
 
 import torch
-import torch.distributed as dist
 import torch.nn as nn
 
-from halo.env import selective_uncheckpoint_enabled
+from halo.env import selective_uncheckpoint_enabled, selective_uncheckpoint_multirank_enabled
 from halo.models.gradient_checkpointing import RecomputeScope
 from halo.models.gradient_checkpointing_plan import plan_layers
 from halo.models.introspection.config_access import get_config_field, text_config
 from halo.models.introspection.module_tree import backbone_with_layers
 from halo.models.introspection.unwrapping import base_transformers_model
-from halo.runtime.ranks import is_global_main_process
+from halo.runtime.consensus import rank_max
+from halo.runtime.ranks import is_global_main_process, is_multi_rank_run
 from halo.trainers.vram_gc_guard import (
     estimate_layer_activation_bytes,
     estimate_pending_gradient_bytes,
@@ -54,7 +54,10 @@ def has_active_dropout(model: nn.Module) -> bool:
 
 def _loop_multiplier(model: nn.Module) -> int:
     """Activation multiplier for looped-layer models (such as Inkling-2-Mini) that replay decoder layers per step."""
-    cfg = text_config(base_transformers_model(model).config)
+    raw_cfg = getattr(base_transformers_model(model), "config", None)
+    if raw_cfg is None:
+        return 1
+    cfg = text_config(raw_cfg)
     for field in ("num_loops", "loop_count", "num_recurrent_steps"):
         val = int(get_config_field(cfg, field, 0) or 0)
         if val > 1:
@@ -281,6 +284,7 @@ def build_selective_uncheckpoint_guard(
         or getattr(args, "torch_compile", False)
         or not plan_layers(model)
         or has_active_dropout(model)
+        or (is_multi_rank_run() and not selective_uncheckpoint_multirank_enabled())
     ):
         return None
     return SelectiveUncheckpointGuard(
@@ -382,10 +386,6 @@ class SelectiveUncheckpointGuard:
             anal_layers = [val * loop_mult for val in anal_layers]
         anal_safe = [int(val * _ANALYTICAL_FALLBACK_MARGIN) for val in anal_layers]
 
-        if not self._enable_synthetic_probe or distributed or unsharded > 0:
-            return "analytical", anal_safe, anal_input
-
-        # Avoid running a synthetic forward when analytical memory already nears full device capacity.
         min_needed = (
             live_used
             + pending_opt
@@ -394,6 +394,28 @@ class SelectiveUncheckpointGuard:
             + len(layers) * anal_input
             + max(anal_layers, default=0)
         )
+        if distributed:
+            local_skip = int(not self._enable_synthetic_probe or min_needed > int(total_bytes * 0.90))
+            if rank_max([local_skip])[0]:
+                return "multirank_tight", [total_bytes] * len(layers), anal_input
+            status, probed_layers, probed_input = _probe_worst_case_layer_bytes(
+                model, layers, worst_rows, worst_seq, device
+            )
+            local_fail = (
+                0 if (status == "ok" and probed_layers is not None and len(probed_layers) == len(layers)) else 1
+            )
+            payload = [local_fail, int(probed_input), *(probed_layers if local_fail == 0 else [0] * len(layers))]
+            reduced = rank_max(payload)
+            any_fail, global_input, global_layers = reduced[0], reduced[1], reduced[2:]
+            if any_fail:
+                return "multirank_probe_failed", [total_bytes] * len(layers), max(anal_input, global_input)
+            merged = [max(a, p) for a, p in zip(anal_layers, global_layers, strict=True)]
+            return "multirank_synthetic_probe", merged, max(anal_input, global_input)
+
+        if not self._enable_synthetic_probe or unsharded > 0:
+            return "analytical", anal_safe, anal_input
+
+        # Avoid running a synthetic forward when analytical memory already nears full device capacity.
         if min_needed > int(total_bytes * 0.90):
             return "analytical_tight", anal_safe, anal_input
 
@@ -452,11 +474,21 @@ class SelectiveUncheckpointGuard:
         if self.checkpointed_count is None:
             self.checkpointed_count = self.num_layers
 
-        distributed = dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1
+        distributed = is_multi_rank_run()
+        if distributed and not selective_uncheckpoint_multirank_enabled():
+            self.probe_source = "multirank_disabled"
+            self._calibrated_steady = True
+            for layer in layers:
+                layer.gradient_checkpointing = True
+            self.checkpointed_count = self.num_layers
+            return self.num_layers
+
         if self._calibrated_steady and step >= 2 and distributed:
             return self.checkpointed_count
 
         worst_rows, worst_seq = resolve_worst_case_shape(model, self._args, rows, seq)
+        if distributed:
+            worst_rows, worst_seq = rank_max([worst_rows, worst_seq])
         worst_tokens = worst_rows * worst_seq
 
         free_bytes, total_bytes = torch.cuda.mem_get_info(device)
@@ -504,9 +536,7 @@ class SelectiveUncheckpointGuard:
             checkpointed = max(checkpointed, self.checkpointed_count)
 
         if distributed:
-            agreed = torch.tensor([checkpointed], device=device, dtype=torch.int64)
-            dist.all_reduce(agreed, op=dist.ReduceOp.MAX)
-            checkpointed = int(agreed.item())
+            checkpointed = int(rank_max([checkpointed])[0])
 
         if step >= 1:
             self._calibrated_steady = True
