@@ -10,12 +10,16 @@ import liger_kernel.transformers.model.loss_utils as liger_loss_utils
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import triton
+import triton.language as tl
+from liger_kernel.ops.cross_entropy import liger_cross_entropy_kernel
 from liger_kernel.transformers import LigerCrossEntropyLoss
 from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.env import zero_sync_step_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
@@ -25,6 +29,135 @@ from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy
 
 # Captured before any patch so the CPU / unsupported-kwarg fallback below cannot recurse.
 _TORCH_CROSS_ENTROPY = F.cross_entropy
+_FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
+_FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
+_LARGE_GPU_VRAM_BYTES = 24 * 1024 * 1024 * 1024
+_CE_MAX_BLOCK = 65536 // 2
+_UNSCORED_FLCE_KWARGS = ("use_token_scaling", "ce_weight", "label_smoothing", "lse_square_scale", "return_z_loss")
+
+
+@triton.jit
+def _scale_inplace_if_not_one_kernel(x_ptr, s_ptr, n_elements, BLOCK: tl.constexpr):
+    s = tl.load(s_ptr).to(tl.float32)
+    if s == 1.0:
+        return
+    pid = tl.program_id(0).to(tl.int64)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n_elements
+    x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    tl.store(x_ptr + offs, x * s, mask=mask)
+
+
+def _scale_inplace_if_not_one(tensor: torch.Tensor | None, grad_output: torch.Tensor) -> None:
+    if tensor is None or tensor.numel() == 0:
+        return
+    if tensor.is_cuda and grad_output.is_cuda and tensor.is_contiguous():
+        n = tensor.numel()
+        _scale_inplace_if_not_one_kernel[(triton.cdiv(n, 1024),)](tensor, grad_output.reshape(-1), n, BLOCK=1024)
+    else:
+        tensor.mul_(grad_output)
+
+
+def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
+    if device is None or device.type != "cuda" or not torch.cuda.is_available():
+        return _FLCE_TARGET_LOGIT_BYTES
+    total = int(torch.cuda.get_device_properties(device).total_memory)
+    avail = max(0, total - int(torch.cuda.memory_allocated(device)))
+    reserve, cap = (
+        (max(2 * 1024**3, total // 8), _FLCE_MAX_LOGIT_BYTES_LARGE)
+        if total >= _LARGE_GPU_VRAM_BYTES
+        else (max(1 * 1024**3, total // 4), _FLCE_MAX_LOGIT_BYTES_SMALL)
+    )
+    return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, (avail - reserve) // 2))
+
+
+def _flce_vram_chunk_rows(
+    num_tokens: int, vocab_size: int, elem_bytes: int, device: torch.device | None = None
+) -> int:
+    raw = _flce_logit_budget_bytes(device) // max(1, vocab_size * max(1, elem_bytes))
+    aligned = (raw // 128) * 128
+    max_rows = max(1, aligned if aligned >= 128 else max(64, (raw // 64) * 64))
+    if num_tokens <= max_rows:
+        return max(1, num_tokens)
+    num_chunks = (num_tokens + max_rows - 1) // max_rows
+    balanced = ((num_tokens + num_chunks - 1) // num_chunks + 127) // 128 * 128
+    return min(num_tokens, max(1, min(max_rows, balanced)))
+
+
+class _ChunkedFusedLinearCrossEntropy(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, hidden, weight, targets, chunk_rows, accum_dtype, reduction="sum", active_count=None):
+        rows, vocab = hidden.shape[0], weight.shape[0]
+        if rows == 0:
+            grad_hidden = torch.zeros_like(hidden)
+            grad_weight = torch.zeros_like(weight) if weight.requires_grad else None
+            predicted = torch.empty((0,), dtype=torch.int64, device=hidden.device)
+            ctx.save_for_backward(grad_hidden, grad_weight)
+            ctx.mark_non_differentiable(predicted)
+            return hidden.new_zeros((), dtype=torch.float32), predicted
+        num_chunks = (rows + chunk_rows - 1) // chunk_rows
+        use_fp32_accum = weight.requires_grad and (
+            weight.dtype == torch.float32
+            or (weight.dtype == torch.float16 and (num_chunks > 1 or accum_dtype == torch.float32))
+        )
+        dw_dtype = torch.float32 if use_fp32_accum else weight.dtype
+        grad_hidden = torch.empty_like(hidden)
+        grad_weight = torch.empty(weight.shape, dtype=dw_dtype, device=weight.device) if weight.requires_grad else None
+        loss_1d = torch.zeros(rows, dtype=torch.float32, device=hidden.device)
+        predicted = torch.full((rows,), -1, dtype=torch.int64, device=hidden.device)
+        kept = (
+            1
+            if reduction == "sum"
+            else (
+                max(int(active_count), 1) if active_count is not None else int((targets != LABEL_IGNORE_INDEX).sum())
+            )
+        )
+        logits_buf = torch.empty((min(chunk_rows, rows), vocab), dtype=hidden.dtype, device=hidden.device)
+        w_t = weight.t()
+        for ci, start in enumerate(range(0, rows, chunk_rows)):
+            stop = min(start + chunk_rows, rows)
+            chunk = hidden[start:stop]
+            logits = logits_buf[: stop - start]
+            torch.mm(chunk, w_t, out=logits)
+            liger_cross_entropy_kernel[(stop - start,)](
+                X_ptr=logits, X_stride=logits.stride(-2), Y_ptr=targets[start:stop], Y_stride=1,
+                weight_ptr=None, loss_ptr=loss_1d[start:stop], z_loss_ptr=None, loss_stride=1,
+                token_accuracy_ptr=None, token_accuracy_stride=0, predicted_tokens_ptr=predicted[start:stop],
+                predicted_tokens_stride=1, n_cols=vocab, n_non_ignore=kept, sum_non_ignore_weight=kept,
+                weight_sum=0.0, ignore_index=LABEL_IGNORE_INDEX, lse_square_scale=0.0, label_smoothing=0.0,
+                reduction=reduction, softcap=None, RETURN_Z_LOSS=False, RETURN_TOKEN_ACCURACY=False,
+                RETURN_PREDICTED_TOKENS=True, BLOCK_SIZE=min(_CE_MAX_BLOCK, triton.next_power_of_2(vocab)),
+                HAS_WEIGHT=False, HAS_SOFTCAPPING=False, HAS_GRADIENTS=True, num_warps=32,
+            )  # fmt: skip
+            torch.mm(logits, weight, out=grad_hidden[start:stop])
+            if grad_weight is not None:
+                if grad_weight.dtype == logits.dtype:
+                    if ci == 0:
+                        torch.mm(logits.t(), chunk, out=grad_weight)
+                    else:
+                        torch.addmm(grad_weight, logits.t(), chunk, out=grad_weight)
+                else:
+                    torch.addmm(
+                        grad_weight, logits.t(), chunk, beta=0.0 if ci == 0 else 1.0,
+                        out_dtype=grad_weight.dtype, out=grad_weight,
+                    )  # fmt: skip
+        del logits_buf
+        if grad_weight is not None and grad_weight.dtype != weight.dtype:
+            grad_weight = grad_weight.to(weight.dtype)
+        ctx.save_for_backward(grad_hidden, grad_weight)
+        ctx.mark_non_differentiable(predicted)
+        return loss_1d.sum(), predicted
+
+    @staticmethod
+    def backward(ctx, grad_loss, _grad_predicted):
+        grad_hidden, grad_weight = ctx.saved_tensors
+        if zero_sync_step_enabled() and grad_loss.is_cuda and grad_loss.numel() == 1:
+            _scale_inplace_if_not_one(grad_hidden, grad_loss)
+            _scale_inplace_if_not_one(grad_weight, grad_loss)
+            return grad_hidden, grad_weight, None, None, None, None, None
+        grad_weight = None if grad_weight is None else grad_weight.mul_(grad_loss)
+        return grad_hidden.mul_(grad_loss), grad_weight, None, None, None, None, None
 
 
 @functools.lru_cache(maxsize=1)
@@ -101,7 +234,7 @@ def _active_token_fused_linear_cross_entropy(input, weight, target, bias=None, *
     want_accuracy = kwargs.get("return_token_accuracy")
     want_tokens = kwargs.get("return_predicted_tokens")
     orig_n = target.numel()
-    active_idx, _active_count, is_empty = (
+    active_idx, active_count, is_empty = (
         resolve_active_token_slice(orig_n, target, ignore_index, device=input.device)
         if reduction in ("sum", "mean") and not input.is_meta and not target.is_meta
         else (None, None, False)
@@ -116,6 +249,33 @@ def _active_token_fused_linear_cross_entropy(input, weight, target, bias=None, *
     if active_idx is not None:
         input = input.index_select(0, active_idx)
         target = target.index_select(0, active_idx)
+    if (
+        "chunk_mem_const" not in kwargs
+        and (zero_sync_step_enabled() or active_count is not None)
+        and reduction in ("sum", "mean")
+        and not any(kwargs.get(name) for name in _UNSCORED_FLCE_KWARGS)
+        and ignore_index == LABEL_IGNORE_INDEX
+        and bias is None
+        and kwargs.get("softcap") is None
+        and input.is_cuda
+        and not input.is_meta
+        and input.dtype == weight.dtype
+    ):
+        chunk_rows = _flce_vram_chunk_rows(input.size(0), weight.size(0), input.element_size(), device=input.device)
+        loss, predicted = _ChunkedFusedLinearCrossEntropy.apply(
+            input, weight, target, chunk_rows, kwargs.get("accum_dtype"), reduction, active_count
+        )
+        if not (want_accuracy or want_tokens):
+            return loss
+        kept = target != ignore_index
+        accuracy = ((predicted == target) & kept).sum() / kept.sum().clamp(min=1) if want_accuracy else None
+        if want_tokens and active_idx is not None:
+            full_pred = torch.full((orig_n,), -1, dtype=predicted.dtype, device=predicted.device)
+            full_pred.index_copy_(0, active_idx, predicted)
+            predicted = full_pred
+        return CrossEntropyOutput(
+            loss=loss, z_loss=None, token_accuracy=accuracy, predicted_tokens=predicted if want_tokens else None
+        )
     result = liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
     if active_idx is not None and want_tokens and getattr(result, "predicted_tokens", None) is not None:
         pred = result.predicted_tokens
