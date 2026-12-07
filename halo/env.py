@@ -230,9 +230,9 @@ def selective_uncheckpoint_enabled() -> bool:
 
 
 def selective_uncheckpoint_multirank_enabled() -> bool:
-    """Opt-in multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
-    default off so distributed EP/FSDP runs keep full checkpointing unless explicitly opted in."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", False)
+    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
+    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
 
 
 def adamw_fused_step_enabled() -> bool:
@@ -253,3 +253,17 @@ def fused_multi_lora_enabled() -> bool:
 def qwen3_wave9_enabled() -> bool:
     return env_flag("HALO_QWEN3_WAVE9", True)
 
+
+def exact_step_enabled() -> bool:
+    """Whether exact-step Liger FLCE chunk sizing is enabled; ``HALO_EXACT_STEP=0`` restores Liger defaults."""
+    return env_flag("HALO_EXACT_STEP", True)
+
+
+def fast_offline_grpo_enabled() -> bool:
+    """Whether fast packed offline GRPO logprob scoring is enabled; ``HALO_FAST_OFFLINE_GRPO=0`` uses the stock forward."""
+    return env_flag("HALO_FAST_OFFLINE_GRPO", True)
+
+
+def grpo_shared_prefix_kv_enabled() -> bool:
+    """Whether offline GRPO scores shared prompt prefixes once; ``HALO_GRPO_SHARED_PREFIX_KV=0`` disables."""
+    return env_flag("HALO_GRPO_SHARED_PREFIX_KV", True)

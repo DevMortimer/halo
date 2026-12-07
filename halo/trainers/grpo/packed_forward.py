@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 import torch
 
-from halo.env import env_flag
+from halo.env import grpo_shared_prefix_kv_enabled
 from halo.models.attention.packed_sdpa import attach_document_bounds
 from halo.models.segment_markers import SegmentMarkers, packed_row_segment_kwargs
 
@@ -55,7 +55,7 @@ def shared_prompt_groups(
     """Rows, two or more per group, whose real prompt tokens are the same and that score a completion. ``prompt_ids``
     is the host ``[B, P]`` left-padded prompt block; a row's prompt is ``prompt_ids[row, lo:]``. Empty with
     ``HALO_GRPO_SHARED_PREFIX_KV=0``."""
-    if not env_flag("HALO_GRPO_SHARED_PREFIX_KV", True):
+    if not grpo_shared_prefix_kv_enabled():
         return []
     groups: dict[tuple[int, ...], list[int]] = {}
     for row, ((lo, _), n_comp) in enumerate(zip(spans, n_comps, strict=True)):

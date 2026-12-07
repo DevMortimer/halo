@@ -44,7 +44,7 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
-from halo.env import env_flag, qwen3_wave9_enabled, zero_sync_step_enabled
+from halo.env import fast_offline_grpo_enabled, qwen3_wave9_enabled, zero_sync_step_enabled
 from halo.kernels.head_logprobs import prime_head_logprobs_triton
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, checkpointed_chunks, logit_chunk_rows, loss_token_counts_per_row
 from halo.kernels.qwen3_wave9 import fused_qwen3_selective_log_softmax, prime_qwen3_selective_log_softmax
@@ -621,7 +621,7 @@ class OfflineGRPOTrainer(
         if (
             not input_ids.is_cuda
             or logits_to_keep <= 0
-            or not env_flag("HALO_FAST_OFFLINE_GRPO", True)
+            or not fast_offline_grpo_enabled()
             or self._armed_completion_term is not None
             or self._armed_candidate_ids is not None
             or self.parallelism_config.is_tp_mode
