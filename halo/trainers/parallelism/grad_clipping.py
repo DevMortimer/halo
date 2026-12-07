@@ -12,6 +12,7 @@ import torch.nn as nn
 from torch.distributed.tensor import DTensor
 
 from halo.distributed.mesh import MeshDim, dp_group, mesh_dim_names, tp_group
+from halo.env import adamw_fused_step_enabled
 from halo.hardware import current_device
 from halo.trainers.parallelism.ep_layers import require_ep_config
 
@@ -121,6 +122,26 @@ class GradientClippingMixin:
             return base_clip(parameters, max_norm, norm_type)
 
         self.accelerator.clip_grad_norm_ = qlora_clip_grad_norm_
+
+    def _install_deferred_local_clip(self) -> None:
+        """Hand the single-rank L2 clip coefficient to AdamWBF16 via ``defer_grad_scale``, avoiding
+        ``_foreach_mul_``'s per-parameter unvectorized bf16-by-fp32 pass over every gradient."""
+        base_clip = self.accelerator.clip_grad_norm_
+
+        def deferred_local_clip_grad_norm_(parameters, max_norm, norm_type=2) -> torch.Tensor:
+            if norm_type != 2 or not adamw_fused_step_enabled():
+                return base_clip(parameters, max_norm, norm_type)
+            params = trainable_clip_params(parameters)
+            deferred = self._grad_scale_deferring_optimizer(params)
+            if deferred is None:
+                return base_clip(params, max_norm, norm_type)
+            shards = local_grad_shards(params)
+            total_norm = local_grad_norm_sq(shards, device=current_device()).sqrt()
+            if is_clipping_enabled(max_norm):
+                deferred.defer_grad_scale(clip_coefficient(float(max_norm), total_norm))
+            return total_norm
+
+        self.accelerator.clip_grad_norm_ = deferred_local_clip_grad_norm_
 
     def _global_norm_clip(self, path: str, sync: Callable[[list], None], *, defer_to_optimizer: bool):
         """A ``clip_grad_norm_`` that runs ``sync``, then clips to the global L2 norm; with ``defer_to_optimizer`` the
