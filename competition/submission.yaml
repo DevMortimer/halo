@@ -25,7 +25,7 @@ result:
     baseline: 4.98
     value: 8.1
 optimization:
-  category: other
+  category: async-rl
   dataset: openbmb/UltraFeedback
   subset: train
   dataset_reason: Reference row nemotron-3.5-lightning-offline-grpo-ep8 pins openbmb/UltraFeedback (train).
