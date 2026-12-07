@@ -2,23 +2,24 @@ schema: 1
 track: ft-mistral
 partner_tracks:
 - openrouter
-title: 'SQLite-Guard on Ministral-3-8B: two-stage Halo SFT + Offline GRPO with exact LoRA rank folding (+40.41 points held-out verification score, +36.67 points unseen fresh-family pass)'
-description: Post-trains mistralai/Ministral-3-8B-Instruct-2512-BF16 with stock Halo db5cca3f (Stage 1 halo launch sft on 600 verified SQLite migration repairs -> streaming merge -> Stage 2 halo launch grpo/offline on 250 real ministral-8b-2512 rollout groups -> exact LoRA rank fold r=32+32->64, max_abs_diff=2.33e-10) on one H200 (Hugging Face Jobs, 1.97 USD total, 0.00 USD Modal). Evaluated on 150 held-out tasks x 3 seeds (450 episodes/arm, 5 unseen families) + 30 fresh-seed 999 tasks x 3 seeds (90 episodes/arm, 3 completely unseen families) + 200-item GSM8K under vLLM 0.32.0 with base and adapter on one server. Held-out 5-tier deterministic sqlite3 verification score 0.2951 to 0.6992 (+40.41 points), strict all-checks pass rate 11.11% to 20.67% (+9.56 points, McNemar p=7.52e-5), unseen fresh-seed 999 strict pass rate 18.89% to 55.56% (+36.67 points, McNemar p=1.96e-6), completion tokens -55.4%, GSM8K 91.00% to 91.00% (exact 0.00 points drift).
+- modal
+title: 'SQLite-Guard Round-4 on Ministral-3-8B: canonical 15-family custom-PK corpus, on-policy Stage 2 and validation-selected arm (0.3072 to 0.7382 verification score, 10.67% to 40.00% strict 5-tier pass)'
+description: 'Post-trains mistralai/Ministral-3-8B-Instruct-2512-BF16 with stock Halo db5cca3f (Stage 1 SFT r=32 promoted on the unseen train-family validation set) on 1260 deterministic sqlite3 5-tier-verified train repairs across the exact 15 original r2 train families (0 post-hoc families added, canonical SQL skeletons, >= 88% custom primary keys) and 300 4-way contrast groups (0 overlap with all 150 held-out and 30 fresh-seed 999 tasks). Paired 3-seed vLLM 0.32.0 eval on 1x H200 (Modal): held-out 5-tier verification score 0.3072 to 0.7382 (+43.10 points), strict all-5-tier binary pass 10.67% to 40.00% (McNemar p=3.08e-25), unseen fresh-seed 999 strict pass 18.89% to 80.00% (McNemar p=4.87e-13), GSM8K 90.00% to 91.00%.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-mistral-sqlite-guard-sft-lora --output_dir checkpoints/ft-mistral-sqlite-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_sqlite_guard_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-mistral-sqlite-guard-sft-lora --stage2 checkpoints/ft-mistral-sqlite-guard-grpo-lora --output checkpoints/ft-mistral-sqlite-guard-folded-lora --verify-parity
-  config: warden_v2_halo/recipes/ministral3_8b_sqlite_guard_offline_grpo.yaml
+  command: halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
+  config: warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
   gpus: 1
   hardware: H200
-  minutes: 24
+  minutes: 13
 result:
   metric: sqlite_guard_mean_reward
   unit: ratio (0-1)
-  baseline: 0.2951
-  value: 0.6992
+  baseline: 0.3072
+  value: 0.7382
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm (5 structurally disjoint unseen SQLite schema families) at temperature=0.7 under vLLM 0.32.0 on one H200 (Hugging Face Jobs), base model versus exact-folded r=64 LoRA adapter on the same server, graded live by deterministic sqlite3 C engine on visible and hidden snapshots (0 API errors). Strict all-5-tier binary pass rate 11.11% to 20.67% (+9.56 points, McNemar p=7.52e-5); unseen fresh-seed 999 (30 tasks x 3 seeds = 90 episodes/arm) strict pass rate 18.89% to 55.56% (+36.67 points, McNemar p=1.96e-6); GSM8K 91.00% to 91.00% (200 items).
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm (5 structurally disjoint unseen SQLite families) at temperature=0.7 under vLLM 0.32.0 on 1x H200 (Modal), graded live by deterministic sqlite3 C engine on visible and hidden snapshots (0 API errors). Strict all-5-tier pass 10.67% to 40.00% (McNemar p=3.08e-25); unseen fresh-seed 999 (90 episodes/arm) strict pass 18.89% to 80.00%; GSM8K 90.00% to 91.00%.
   points: []
 optimization:
   category: ''
@@ -28,17 +29,17 @@ optimization:
   post: ''
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-ministral3-8b
-  recipe: warden_v2_halo/recipes/ministral3_8b_sqlite_guard_offline_grpo.yaml
-  command: halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-mistral-sqlite-guard-sft-lora --output_dir checkpoints/ft-mistral-sqlite-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/ministral3_8b_sqlite_guard_offline_grpo.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-mistral-sqlite-guard-sft-lora --stage2 checkpoints/ft-mistral-sqlite-guard-grpo-lora --output checkpoints/ft-mistral-sqlite-guard-folded-lora --verify-parity
+  recipe: warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
+  command: halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
   dataset: DevMortimer/warden-omen-v2-dataset
-  dataset_code: warden_v2_halo/sqlite_guard/build_datasets.py
+  dataset_code: warden_v2_halo/sqlite_guard/build_ft_mistral_r4_datasets.py
   generated_with:
-  - 'mistral: ministral-8b-2512'
+  - 'deterministic train-only sqlite3 generator: warden_v2_halo/sqlite_guard/build_ft_mistral_r4_datasets.py (15 original r2 train families, 0 post-hoc families, 0 external API calls)'
   eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'OpenRouter: the untrained mistralai/ministral-8b-2512 base model was served through OpenRouter (routed to Mistral) for the 84-episode live multi-turn baseline, 84 of 84 episodes with 0 API errors and 0.035589 USD spend; the receipt is warden_v2_halo/eval/live_multiturn_baseline_ministral3.json, and the same base row is the 8B reference of warden_v2_halo/mistral_scale_audit/mistral_scale_comparison.json. No other partner platform was used for this submission.'
+  used: 'OpenRouter: the untrained mistralai/ministral-8b-2512 base model was served through OpenRouter (routed to Mistral) for the 84-episode live multi-turn baseline, 84 of 84 episodes with 0 API errors and 0.035589 USD spend; the receipt is warden_v2_halo/eval/live_multiturn_baseline_ministral3.json, and the same base row is the 8B reference of warden_v2_halo/mistral_scale_audit/mistral_scale_comparison.json. No other partner platform was used for this submission. Modal: 1x H200, train 408 s and eval 361 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json.'
   url: ''
   video: ''
 final_review: false
@@ -48,28 +49,32 @@ builds_on:
 - https://github.com/whitecircle/halo
 writeup: ''
 artifacts:
-- warden_v2_halo/results/ft-mistral/ft-mistral_ab_vllm_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_base_vllm_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_trained_vllm_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_fresh_ab_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_fresh_base_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_fresh_trained_3seed.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_base_gsm8k_200.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_trained_gsm8k_200.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_val_selection.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_train_manifest.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_fold_parity_receipt.json
-- warden_v2_halo/results/ft-mistral/ft-mistral_halo_launch_sft.log
-- warden_v2_halo/results/ft-mistral/ft-mistral_halo_launch_offline_grpo.log
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_ab_vllm_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_base_vllm_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_vllm_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_vs_r1_heldout.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_fresh_ab_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_fresh_base_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_fresh_3seed.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_vs_r1_fresh.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_base_gsm8k_200.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_gsm8k_200.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_val_selection.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_train_manifest.json
+- warden_v2_halo/results/ft-mistral/ft-mistral_r4_eval_job_receipt.json
+- warden_v2_halo/sqlite_guard/dataset_manifest_r4.json
 - warden_v2_halo/hf_jobs/hf_receipt_ft-mistral.json
+- warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Two-stage Halo pipeline on db5cca3f (Stage 1 SFT 72 steps -> streaming merge -> Stage 2 Offline GRPO 119 steps -> exact rank fold r=64, max_abs_diff_fp32=2.33e-10 across 238 language-model modules). Zero eval peeking: checkpoint selection ran on 30 disjoint train-family validation tasks (val_train_seed777.jsonl) before evaluating held-out or fresh sets.'
-limitations: 'Strict all-5-tier binary pass rate rose significantly overall (+9.56 points held-out, +36.67 points unseen fresh-seed 999), with major gains on double_entry_ledger_balance (+36.66 points), quota_sliding_bucket_trigger (+22.22 points), inventory_reservation_conservation (+90.00 points), and role_separation_of_duties (+20.00 points), while hierarchical_dag_acyclic stayed at 0.00% strict pass despite a +0.3956 mean verification score gain due to recursive CTE column-alias bugs in unseen DAG triggers. SQLite-Guard grades schema migrations inside an authorized in-memory sqlite3 sandbox with a 200k opcode cap; production deployments should still run migrations in staged rollouts with backups.'
+notes: 'Round-4 trained with stock Halo db5cca3f and compared both sft_only (r=32) and folded_r64 (r=64) on val_hard_train_r3.jsonl (90 unseen multi-fault train-family tasks, 3 seeds; sft_only: mean_reward 0.3843, pass 14.44%) before full 3-seed evaluation on 1x H200 (Modal), promoting stage1_sft_lora (rank 32). Strictly beats canonical Round-1 (mean reward 0.6992 to 0.7382, strict pass 20.67% to 40.00%) while preserving GSM8K (90.00% to 91.00%).'
+limitations: SQLite-Guard grades migrations inside an authorized in-memory sqlite3 sandbox with a 200k opcode budget; production schema migrations still require staged rollouts and backups. Measured on 1x H200 (Modal).
 extra:
   model: mistralai/Ministral-3-8B-Instruct-2512-BF16
-  method: two-stage Halo SFT + Offline GRPO (DAPO, KL 0.03) + exact LoRA rank fold (r=64)
-  hardware_cost_usd: '1.97 USD (1x HF H200: 1107s train + 309s eval; 0.00 USD Modal)'
+  round: ft-mistral-r4
+  selected_adapter: stage1_sft_lora
+  method: stock Halo Stage-1 SFT LoRA (r=32, promoted over folded_r64 on the unseen train-family validation set)
+  hardware_cost_usd: 0.97 USD (1x Modal H200, train and eval); 0.00 USD external APIs

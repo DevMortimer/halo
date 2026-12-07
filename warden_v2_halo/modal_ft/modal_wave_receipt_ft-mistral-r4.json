@@ -1,0 +1,22 @@
+{
+  "track": "ft-mistral-r4",
+  "platform": "Modal",
+  "gpu_name": "NVIDIA H200",
+  "gpu_count": 1,
+  "stages": {
+    "train": {
+      "seconds": 407.5,
+      "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+      "task_id": "ta-01M97Y7A5R3KST84AX9C4SCK8R",
+      "rc": 0
+    },
+    "eval": {
+      "seconds": 361.1,
+      "image": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+      "task_id": "ta-01M97YKYRMANVQHAN2RXNK2JDR",
+      "rc": 0
+    }
+  },
+  "prefetch_seconds": 198.9,
+  "wave4_delta_usd_after": 3.042063
+}

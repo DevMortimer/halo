@@ -1,0 +1,65 @@
+# Stage 2 Offline GRPO: SQLite-Guard Round-4 on Ministral-3-8B-Instruct-2512-BF16 (stock Halo db5cca3f)
+# Trains the Stage-1 policy's own rollouts: onpolicy_grpo_r4.py samples K=4 per unseen train prompt on the training box,
+# grades each with the sqlite3 verifier and writes the contrast groups to the dataset below. Without a rollout server
+# the same path holds the deterministic offline_grpo_r4.jsonl groups (rehearsal only).
+# Keeps stock Halo trainer (never enables keep_groups_together on scored ft-* runs).
+
+# --- Model (merged Stage 1 SFT checkpoint produced by halo run after-training/merge-peft-adapters) ---
+model_name_or_path: checkpoints/ft-mistral-r4/stage1_sft_merged
+use_liger_kernel: false
+
+# --- Dataset (verified contrast groups; prompt / completions / rewards) ---
+dataset:
+  - warden_v2_halo/sqlite_guard/grpo_r4_groups.jsonl
+test_size: 0.05
+
+# --- LoRA (language model layers only; excludes Pixtral vision tower and projector) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Offline GRPO Hyperparameters (gentle lr and kl_beta to keep DDL precision) ---
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+kl_beta: 0.04
+advantage_method: quantile_norm
+drop_degenerate_groups: true
+min_log_prob: -3.0
+initial_min_log_prob: -0.5
+
+# --- Sequence Lengths (longest prompt 1,805 tokens, longest gold 852) ---
+max_prompt_length: 2048
+max_completion_length: 2048
+
+# --- Training (one full pass over the groups; r2 stopped at max_steps 80, a truncation of the data) ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 3.0e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 4
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+remove_unused_columns: false
+dataloader_drop_last: true
+
+# --- Output ---
+output_dir: checkpoints/ft-mistral-r4/stage2_grpo_lora
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 20
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 2

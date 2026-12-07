@@ -1,0 +1,88 @@
+{
+  "suite": "sqlite_guard",
+  "metric": "sqlite_guard_pass_rate",
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "trained_model": "sft_only",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_paired_episodes": 90,
+  "base_sqlite_guard_pass_rate": 0.1889,
+  "trained_sqlite_guard_pass_rate": 0.8,
+  "delta_sqlite_guard_pass_rate": 0.6111,
+  "base_pass_rate_ci95": [
+    0.1214,
+    0.2818
+  ],
+  "trained_pass_rate_ci95": [
+    0.7059,
+    0.8696
+  ],
+  "base_mean_reward": 0.3079,
+  "trained_mean_reward": 0.9,
+  "delta_mean_reward": 0.5921,
+  "paired_contingency": {
+    "both_pass": 12,
+    "base_only_pass": 5,
+    "trained_only_pass": 60,
+    "both_fail": 13
+  },
+  "mcnemar_exact_p": 4.869560700851427e-13,
+  "per_seed": {
+    "137": {
+      "base_pass_rate": 0.1,
+      "trained_pass_rate": 0.7667,
+      "delta_pass_rate": 0.6667,
+      "base_mean_reward": 0.2167,
+      "trained_mean_reward": 0.9417,
+      "delta_mean_reward": 0.725
+    },
+    "2026": {
+      "base_pass_rate": 0.2,
+      "trained_pass_rate": 0.9,
+      "delta_pass_rate": 0.7,
+      "base_mean_reward": 0.3819,
+      "trained_mean_reward": 0.975,
+      "delta_mean_reward": 0.5931
+    },
+    "42": {
+      "base_pass_rate": 0.2667,
+      "trained_pass_rate": 0.7333,
+      "delta_pass_rate": 0.4666,
+      "base_mean_reward": 0.325,
+      "trained_mean_reward": 0.7833,
+      "delta_mean_reward": 0.4583
+    }
+  },
+  "per_family": {
+    "expiry_tombstone_archive": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.2333,
+      "trained_pass_rate": 0.4667,
+      "delta_pass_rate": 0.2334,
+      "base_mean_reward": 0.4875,
+      "trained_mean_reward": 0.7417,
+      "delta_mean_reward": 0.2542
+    },
+    "inventory_reservation_conservation": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.1,
+      "trained_pass_rate": 0.9667,
+      "delta_pass_rate": 0.8667,
+      "base_mean_reward": 0.1194,
+      "trained_mean_reward": 0.9667,
+      "delta_mean_reward": 0.8473
+    },
+    "role_separation_of_duties": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.2333,
+      "trained_pass_rate": 0.9667,
+      "delta_pass_rate": 0.7334,
+      "base_mean_reward": 0.3167,
+      "trained_mean_reward": 0.9917,
+      "delta_mean_reward": 0.675
+    }
+  }
+}

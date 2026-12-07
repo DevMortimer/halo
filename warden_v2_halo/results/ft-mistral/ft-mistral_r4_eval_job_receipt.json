@@ -1,0 +1,54 @@
+{
+  "track": "ft-mistral-r4",
+  "round": "r4",
+  "serve_command": "vllm serve mistralai/Ministral-3-8B-Instruct-2512-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 1 --lora-modules sft_only=stage1_sft_lora --max-model-len 8192 --gpu-memory-utilization 0.85",
+  "candidates": [
+    "sft_only"
+  ],
+  "selection_data": "val_hard_train_r3.jsonl",
+  "selection_inputs": [
+    "val_hard_train_r3.jsonl"
+  ],
+  "adapter_used": "stage1_sft_lora",
+  "winner": "sft_only",
+  "adapter_rank": 32,
+  "adapter_sha256_prefix": "09cf293a8700c0c8",
+  "arm_rc": {
+    "val_gate": 0,
+    "base_heldout": 0,
+    "r4_heldout": 0,
+    "base_fresh": 0,
+    "r4_fresh": 0,
+    "base_gsm8k": 0,
+    "r4_gsm8k": 0,
+    "ab_r4_vs_base_heldout": 0,
+    "ab_r4_vs_base_fresh": 0,
+    "ab_r4_vs_r1_heldout": 0,
+    "ab_r4_vs_r1_fresh": 0
+  },
+  "server_healthy_seconds": 144.1,
+  "served_models": [
+    "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "sft_only"
+  ],
+  "val_selection": {
+    "source": "val_hard_train_r3.jsonl",
+    "n_tasks": 90,
+    "seeds": "42,137,2026",
+    "temperature": 0.7,
+    "winner": "sft_only",
+    "scores": {
+      "sft_only": {
+        "episodes": 270,
+        "passed": 39,
+        "pass_rate": 0.1444,
+        "mean_reward": 0.3843,
+        "val_floor": 0.3,
+        "rc": 0
+      }
+    },
+    "seconds": 48.7
+  },
+  "arms_seconds": 158.2,
+  "eval_wall_seconds": 354.3
+}

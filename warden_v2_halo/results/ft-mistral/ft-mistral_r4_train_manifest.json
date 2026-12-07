@@ -1,0 +1,47 @@
+{
+  "track": "ft-mistral-r4",
+  "round": "r4",
+  "suite": "sqlite_guard",
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "stock_halo_trainer": true,
+  "sft_recipe": "warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml",
+  "grpo_recipe": "warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_offline_grpo.yaml",
+  "sft": {
+    "learning_rate": 2.5e-05,
+    "num_train_epochs": 1.0,
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "wall_seconds": 397.8
+  },
+  "grpo": {
+    "learning_rate": 3e-06,
+    "kl_beta": 0.04,
+    "num_train_epochs": 1.0,
+    "stage2_ran": false,
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "drop_degenerate_groups": true,
+    "wall_seconds": 0.0
+  },
+  "onpolicy": null,
+  "commands_executed": [
+    "halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml"
+  ],
+  "timings_seconds": {
+    "sft_seconds": 397.8
+  },
+  "total_wall_seconds": 401.9,
+  "adapters": {
+    "stage1_sft_lora": {
+      "r": 32,
+      "lora_alpha": 64,
+      "sha256": "09cf293a8700c0c892713e42e5f0ba6168b4475e5921be77acae628706e2c6fb",
+      "size_mb": 170.07
+    }
+  },
+  "parity": null,
+  "saved_adapters": [
+    "stage1_sft_lora"
+  ]
+}

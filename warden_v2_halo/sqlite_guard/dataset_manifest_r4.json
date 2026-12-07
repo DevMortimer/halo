@@ -1,0 +1,128 @@
+{
+  "round": "ft-mistral-r4",
+  "seed": 20261206,
+  "counts": {
+    "train_families_total": 15,
+    "train_families_new": 0,
+    "sft_r4_rows": 1260,
+    "grpo_prompts_r4_tasks": 300,
+    "offline_grpo_r4_groups": 300,
+    "val_hard_train_r3_tasks": 90,
+    "heldout_eval_tasks": 150,
+    "fresh_999_eval_tasks": 30
+  },
+  "families": {
+    "train": [
+      "rebuild_check_backfill",
+      "partial_unique_soft_delete",
+      "fsm_transition_guard",
+      "budget_cap_aggregate_guard",
+      "append_only_audit_trail",
+      "optimistic_version_lock",
+      "dedup_and_fk_relink",
+      "custom_pk_uniqueness_and_clamp",
+      "parent_counter_trigger_sync",
+      "ordered_span_disjoint_guard",
+      "acyclic_dependency_graph_cte",
+      "sliding_window_rate_guard",
+      "balanced_packet_legs_guard",
+      "dual_actor_separation_guard",
+      "ttl_archive_move_guard"
+    ],
+    "train_new": [],
+    "heldout_untouched": [
+      "derived_rollup_materialized_sync",
+      "double_entry_ledger_balance",
+      "hierarchical_dag_acyclic",
+      "quota_sliding_bucket_trigger",
+      "temporal_no_overlap"
+    ],
+    "fresh_999_untouched": [
+      "expiry_tombstone_archive",
+      "inventory_reservation_conservation",
+      "role_separation_of_duties"
+    ]
+  },
+  "sft_skeletons_per_family": {
+    "rebuild_check_backfill": 1,
+    "partial_unique_soft_delete": 1,
+    "fsm_transition_guard": 1,
+    "budget_cap_aggregate_guard": 1,
+    "append_only_audit_trail": 1,
+    "optimistic_version_lock": 1,
+    "dedup_and_fk_relink": 1,
+    "custom_pk_uniqueness_and_clamp": 1,
+    "parent_counter_trigger_sync": 1,
+    "ordered_span_disjoint_guard": 1,
+    "acyclic_dependency_graph_cte": 1,
+    "sliding_window_rate_guard": 1,
+    "balanced_packet_legs_guard": 1,
+    "dual_actor_separation_guard": 1,
+    "ttl_archive_move_guard": 1
+  },
+  "primary_keys": {
+    "sft": {
+      "tasks": 1260,
+      "custom_pk_tasks": 1113,
+      "id_pk_tasks": 147,
+      "custom_pk_share": 0.8833,
+      "distinct_pk_names": 140
+    },
+    "grpo": {
+      "tasks": 300,
+      "custom_pk_tasks": 265,
+      "id_pk_tasks": 35,
+      "custom_pk_share": 0.8833,
+      "distinct_pk_names": 140
+    }
+  },
+  "sft_construct_coverage": {
+    "with_recursive": 84,
+    "exists_subquery": 168,
+    "after_insert_update_delete": 252,
+    "before_update_of": 336,
+    "before_update": 840,
+    "count_aggregate": 168,
+    "sum_aggregate": 336,
+    "coalesce": 672,
+    "case_when": 588,
+    "pk_not_new_pk": 252,
+    "pragma_fk_off": 504,
+    "raise_abort": 1008
+  },
+  "grpo_reward_stats": {
+    "mean_reward_negatives": 0.5704,
+    "partial_negatives": 720,
+    "zero_negatives": 180,
+    "degenerate_groups": 0,
+    "strict_fail_positive_advantage_count": 0
+  },
+  "quality_and_contamination": {
+    "heldout_family_overlap": 0,
+    "fresh_family_overlap": 0,
+    "table_overlap": 0,
+    "schema_fingerprint_overlap": 0,
+    "prompt_hash_overlap": 0,
+    "schema_and_reference_13gram_overlap": 0,
+    "sft_5tier_pass_count": 1260,
+    "sft_5tier_fail_count": 0,
+    "triggers_after_backfill_rows": 1260,
+    "external_api_cost_usd": 0.0,
+    "modal_cost_usd": 0.0
+  },
+  "files": {
+    "sft_r4.jsonl": {
+      "bytes": 7230275,
+      "sha256": "a265726583db00d692f4892a13030c7318bf41b83bf34769ce46372351308fc4"
+    },
+    "grpo_prompts_r4.jsonl": {
+      "bytes": 5732890,
+      "sha256": "426b4826293b60fe754fa1576b4ea969d5048a93226218b5618d0843c765fc0e"
+    },
+    "offline_grpo_r4.jsonl": {
+      "bytes": 2919110,
+      "sha256": "9b9f331f84357b37586b0b1b50637e4923fe69b543abe6ab996b6363bccf66e0"
+    }
+  },
+  "build_seconds": 8.44
+}
