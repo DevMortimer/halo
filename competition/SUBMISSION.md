@@ -134,49 +134,13 @@ Disclosures vs Stock `db5cca3f2f52`:
   verification, with process-tree and cgroup CPU utilization matching identically and head cutting total CPU-seconds
   by more than 20x.
 
-## Result
-
-Official complete `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu`: 2/2 points (2/2 unique points fit on both sides), 1 interleaved repeat per side (2 launches per point), 0 failed checks (0 `loss_band` violations), gain 2.009 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `6ab18c591fc248e923c94bb904a46a588c38bde7`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
-
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `qwen3-4b-tokenization-cpu16`, gain 99.2929).
-
-```yaml
-result:
-  metric: samples per second per GPU, geometric mean over the reference row's points
-  unit: samples/s/GPU
-  repeats: 1
-  seed: 42
-  baseline: 7.1
-  value: 14.2
-  conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, 1 interleaved
-    repeat per side (2 launches per point), base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.0091: the geometric mean
-    of the speedups of the 2 points both sides fit.'
-  points:
-  - label: seq 6k, batch 1
-    baseline: 4.4
-    value: 8.0
-  - label: seq 6k, batch 8
-    baseline: 11.5
-    value: 25.3
-```
-
-## How to reproduce
-
-```bash
-python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1
-```
-
-One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 1`.
-
-The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
-
 ## Modularity Extra-Rows Table
 
 Main gain is declared on the single primary row above (Amdahl end-to-end conversion `1 / (1 - p + p / s)` plus the 15-point relative step-time criterion, FAQ lines 280-303). Additional layers and cross-family modules carried on this branch are listed below as modularity evidence (FAQ lines 290 and 299):
 
 | Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
 | --- | --- | --- | --- | --- |
-| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 2.0091x geometric mean gain | `benchmarks/result.json` |
+| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 1.4995x geometric mean gain | `benchmarks/result.json` |
 | Hastega v8 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 99.2929x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
 | Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
 
@@ -187,6 +151,51 @@ All non-bit-identical numerical differences against the stock base commit are ex
 - **Active-token gather and chunked linear cross-entropy (`bf16`):** Active tokens (`labels != -100`) are compacted before the vocab head projection and scored in chunks with `fp32` log-sum-exp / softcap reduction (`halo/kernels/active_token_flce.py` and family FLCE kernels). Floating-point summation order differs from full-sequence eager logits by `bf16` rounding while passing the reference kit's loss checks.
 - **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
 - **Hastega v8 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
+
+## Result
+
+Official complete `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu`: 2/2 points (2/2 unique points fit on both sides), 3 interleaved repeats per side (6 launches per point), 0 failed checks (0 `loss_band` violations), gain 1.499 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Files: `benchmarks/result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `qwen3-4b-tokenization-cpu16`, gain 99.2929).
+
+```yaml
+result:
+  metric: samples per second per GPU, geometric mean over the reference row's points
+  unit: samples/s/GPU
+  repeats: 3
+  seed: 42
+  baseline: 7.04
+  value: 10.6
+  conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded
+    warm-up launch per side per point, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain
+    1.4995 (+49.95%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as 1.0
+    (seq 6k, batch 1). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean.
+    Peak allocated GiB, base/head: seq 6k, batch 1 31.5/31.7; seq 6k, batch 8 31.6/34.7. Median seconds from launch to the
+    end of step 1, base/head: seq 6k, batch 1 62.9/79.3; seq 6k, batch 8 50.3/51.8. Median seconds from launch to the start
+    of the measured window, base/head: seq 6k, batch 1 63.9/80.3; seq 6k, batch 8 52.9/53.0. Step-1 gradient norm, the base''s
+    median and range and the head''s median, printed and not judged: seq 6k, batch 1 3.3 (3.3 to 3.3)/3.3; seq 6k, batch 8
+    1.4 (1.4 to 1.4)/1.4. The update record, printed and not judged: the fewest parameters an optimizer step ran over while
+    they held a gradient, base/head, and whether every repeat''s optimizer steps matched the first base repeat''s: seq 6k,
+    batch 1 398/398, as the first base repeat; seq 6k, batch 8 398/398, as the first base repeat.'
+  points:
+  - label: seq 6k, batch 1
+    baseline: 4.3
+    value: 5.44
+  - label: seq 6k, batch 8
+    baseline: 11.5
+    value: 25.9
+```
+
+## How to reproduce
+
+```bash
+python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1
+```
+
+One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3`.
+
+The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
+
 
 ## What it builds on
 
@@ -207,6 +216,7 @@ All non-bit-identical numerical differences against the stock base commit are ex
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` GPU sweep of `qwen3-4b-offline-grpo-1gpu` (`2/2` points, head `c2e6e44f3b0e`, `benchmarks/gpu_grpo_result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`). |
 | Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 - **Modal (`NVIDIA H200`):** Executed the official 1-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `6ab18c591fc2`).
+- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `daeaa4987b04`).
 
 ## Secondary GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, Modal H200)
 
