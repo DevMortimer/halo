@@ -21,8 +21,10 @@ from halo.env import (
     active_token_flce_enabled,
     adamw_fused_step_enabled,
     fs_probe_timeout,
+    inkling_batched_flex_enabled,
     nccl_timeout,
     selective_uncheckpoint_enabled,
+    selective_uncheckpoint_multirank_enabled,
     store_timeout,
     sub_batch_rescue_enabled,
     weight_sync_gather_ahead,
@@ -64,6 +66,8 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
         "HALO_ADAMW_FUSED_STEP": adamw_fused_step_enabled(),
         "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
+        "HALO_INKLING_BATCHED_FLEX": inkling_batched_flex_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
     }
 
@@ -91,7 +95,7 @@ def agree_rank_uniform_env() -> None:
         "HALO_FP32_MATMUL_PRECISION whether a rank's fp32 matmuls round through TF32, "
         "HALO_WEIGHT_SYNC_GATHER_AHEAD the order in which the RL weight sync issues its expert gathers, "
         "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, "
-        "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
+        "HALO_INKLING_BATCHED_FLEX whether ranks launch uniform-mask Inkling 2 FlexAttention batched, HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
         "HALO_SELECTIVE_UNCHECKPOINT whether ranks selectively uncheckpoint decoder layers, HALO_ADAMW_FUSED_STEP whether ranks use multi-tensor AdamWBF16 launches and deferred gradient clipping, and the rest are wire "
         "parameters shared by both ends of the all-to-all.",
     )
