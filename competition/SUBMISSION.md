@@ -141,7 +141,7 @@ Main gain is declared on the single primary row above (Amdahl end-to-end convers
 | Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
 | --- | --- | --- | --- | --- |
 | Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 1.4995x geometric mean gain | `benchmarks/result.json` |
-| Hastega v8 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 99.2929x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
+| Hastega v8 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.0763x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
 | Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
 
 ## Numerical Differences Disclosure
@@ -196,6 +196,11 @@ One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `pytho
 
 The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
+## Stacked CPU Layer (Hastega v8)
+
+Official Hastega v8 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt` beside the primary GPU result: row `qwen3-4b-tokenization-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 132.0763 (2506553.2 to 331056259.7 text-tokens/s), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
 ## What it builds on
 
@@ -217,6 +222,7 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 | Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 - **Modal (`NVIDIA H200`):** Executed the official 1-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `6ab18c591fc2`).
 - **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `daeaa4987b04`).
+- **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `qwen3-4b-tokenization-cpu16` (16 pinned CPUs, gain 132.0763x, head `daeaa4987b04`).
 
 ## Secondary GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, Modal H200)
 
