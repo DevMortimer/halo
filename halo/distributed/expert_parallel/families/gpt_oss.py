@@ -7,8 +7,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
+from halo.env import gpt_oss_wave8_enabled
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
-from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute
+from halo.kernels.gpt_oss_wave8 import fused_gptoss_bias_clamped_glu, fused_gptoss_down_bias_weighted_unpermute
+from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute, MoEWeightedUnpermute
 from halo.kernels.triton_grouped_mm import (
     triton_dual_grouped_mm,
     triton_grouped_mm_enabled,
@@ -195,6 +197,38 @@ class EPGptOssMoELayer(EPMoELayerBase):
                 offs,
             )
         return MoEUnpermute.apply(down_out.to(output_dtype).contiguous(), sorted_token_idx, inv_map)
+
+    def _compute_experts_grouped(
+        self,
+        tokens: torch.Tensor,
+        experts: torch.Tensor,
+        weights: torch.Tensor,
+        output_dtype: torch.dtype,
+        *,
+        recv_counts: tuple[int, ...] | None,
+    ) -> torch.Tensor:
+        if not (tokens.is_cuda and gpt_oss_wave8_enabled() and fused_glu_enabled()):
+            return super()._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
+        sorted_tokens, offs, sorted_token_idx, sorted_weights, sorted_expert_ids, inv_map = (
+            self._sort_tokens_for_grouped_mm(tokens, experts, weights, recv_counts=recv_counts)
+        )
+        gate_attr, up_attr = self._deinterleaved_gate_up_attrs()
+        gate_bias = getattr(self, f"{gate_attr}_bias", None)
+        up_bias = getattr(self, f"{up_attr}_bias", None)
+        down_bias = getattr(self, "down_proj_bias", None)
+        with torch.amp.autocast("cuda", dtype=output_dtype):
+            gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
+            up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
+            gated = fused_gptoss_bias_clamped_glu(
+                gate, up, gate_bias, up_bias, sorted_expert_ids, offs, self._gptoss_glu.alpha, self._gptoss_glu.limit
+            )
+            down_out = self._expert_proj(gated.to(output_dtype), "down_proj", offs, output_dtype)
+        w_cast = sorted_weights.to(output_dtype)
+        if down_bias is not None:
+            return fused_gptoss_down_bias_weighted_unpermute(
+                down_out.to(output_dtype).contiguous(), down_bias, w_cast, sorted_token_idx, sorted_expert_ids, inv_map, offs
+            )
+        return MoEWeightedUnpermute.apply(down_out.to(output_dtype).contiguous(), w_cast, sorted_token_idx, inv_map)
 
     def _grouped_expert_ffn(
         self,

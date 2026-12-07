@@ -12,7 +12,9 @@ from fla.modules import FusedRMSNormGated
 from liger_kernel.transformers import LigerRMSNorm
 from liger_kernel.transformers.rope import liger_rotary_pos_emb
 
+from halo.env import gpt_oss_wave8_enabled
 from halo.kernels.fused_glu import resolve_fused_glu_mul
+from halo.kernels.gpt_oss_wave8 import fused_gptoss_rotary_pos_emb
 from halo.model_loading.liger.cross_entropy import build_lce_forward
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.models.gradient_checkpointing import patch_layer_forward
@@ -212,6 +214,9 @@ def apply_fused_modules(module: ModuleType, spec: LigerFamilySpec, flags: dict) 
     if flags.get("rope") and spec.rope:
         module.apply_rotary_pos_emb = liger_rotary_pos_emb
         patched.append("RoPE")
+    elif "gpt_oss" in spec.model_types and gpt_oss_wave8_enabled() and hasattr(module, "apply_rotary_pos_emb"):
+        module.apply_rotary_pos_emb = fused_gptoss_rotary_pos_emb
+        patched.append("GptOssRoPE")
 
     if flags.get("fused_linear_cross_entropy") and spec.causal_lm:
         lce_forward = build_lce_forward(spec.router_aux_loss_in_head, spec.fp32_logits)

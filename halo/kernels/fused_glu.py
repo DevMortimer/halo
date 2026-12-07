@@ -301,26 +301,9 @@ class _FusedPackedGLU(torch.autograd.Function):
 
 @triton.jit(do_not_specialize=["n_rows"])
 def _weighted_glu_fwd_kernel(
-    gate_ptr,
-    up_ptr,
-    weight_ptr,
-    gbias_ptr,
-    ubias_ptr,
-    eids_ptr,
-    out_ptr,
-    n_rows,
-    width,
-    stride_gate,
-    stride_up,
-    alpha,
-    limit,
-    ACTIVATION: tl.constexpr,
-    CLAMP_ACTIVATED: tl.constexpr,
-    UP_PLUS_ONE: tl.constexpr,
-    HAS_WEIGHT: tl.constexpr,
-    HAS_BIAS: tl.constexpr,
-    BLOCK_M: tl.constexpr,
-    ROWS: tl.constexpr,
+    gate_ptr, up_ptr, weight_ptr, gbias_ptr, ubias_ptr, eids_ptr, out_ptr, n_rows, width, stride_gate, stride_up,
+    alpha, limit, ACTIVATION: tl.constexpr, CLAMP_ACTIVATED: tl.constexpr, UP_PLUS_ONE: tl.constexpr,
+    HAS_WEIGHT: tl.constexpr, HAS_BIAS: tl.constexpr, BLOCK_M: tl.constexpr, ROWS: tl.constexpr,
 ):
     row0 = tl.program_id(0).to(tl.int64) * ROWS
     cols = tl.program_id(1) * BLOCK_M + tl.arange(0, BLOCK_M)
@@ -351,31 +334,10 @@ def _weighted_glu_fwd_kernel(
 
 @triton.jit(do_not_specialize=["n_rows", "weight_grad"])
 def _weighted_glu_bwd_kernel(
-    gate_ptr,
-    up_ptr,
-    dout_ptr,
-    weight_ptr,
-    gbias_ptr,
-    ubias_ptr,
-    eids_ptr,
-    dgate_ptr,
-    dup_ptr,
-    dweight_ptr,
-    n_rows,
-    width,
-    stride_gate,
-    stride_up,
-    stride_dgate,
-    stride_dup,
-    alpha,
-    limit,
-    weight_grad,
-    ACTIVATION: tl.constexpr,
-    CLAMP_ACTIVATED: tl.constexpr,
-    UP_PLUS_ONE: tl.constexpr,
-    HAS_WEIGHT: tl.constexpr,
-    HAS_BIAS: tl.constexpr,
-    BLOCK_M: tl.constexpr,
+    gate_ptr, up_ptr, dout_ptr, weight_ptr, gbias_ptr, ubias_ptr, eids_ptr, dgate_ptr, dup_ptr, dweight_ptr,
+    n_rows, width, stride_gate, stride_up, stride_dgate, stride_dup, alpha, limit, weight_grad,
+    ACTIVATION: tl.constexpr, CLAMP_ACTIVATED: tl.constexpr, UP_PLUS_ONE: tl.constexpr,
+    HAS_WEIGHT: tl.constexpr, HAS_BIAS: tl.constexpr, BLOCK_M: tl.constexpr,
 ):
     row = tl.program_id(0).to(tl.int64)
     w = tl.load(weight_ptr + row).to(tl.float32) if HAS_WEIGHT else 1.0
@@ -412,27 +374,19 @@ def _weighted_glu_bwd_kernel(
             gate_in = tl.where(glu <= limit, 1.0, 0.0) if CLAMP_ACTIVATED else tl.where(gate <= limit, 1.0, 0.0)
             dgate = dout_w * up_g * dglu * gate_in
             dup = dout_w * activated * up_in
-        if HAS_WEIGHT:
+        if HAS_WEIGHT:  # noqa: SIM102
             if weight_grad:
                 dot += tl.where(mask, dout * act_out, 0.0)
         tl.store(dgate_ptr + row * stride_dgate + cols, dgate, mask=mask)
         tl.store(dup_ptr + row * stride_dup + cols, dup, mask=mask)
-    if HAS_WEIGHT:
+    if HAS_WEIGHT:  # noqa: SIM102
         if weight_grad:
             tl.store(dweight_ptr + row, tl.sum(dot, axis=0))
 
 
 @triton.jit
 def _segment_bias_grad_2_kernel(
-    dgate_ptr,
-    dup_ptr,
-    offs_ptr,
-    dgbias_ptr,
-    dubias_ptr,
-    width,
-    stride_dgate,
-    stride_dup,
-    BLOCK_M: tl.constexpr,
+    dgate_ptr, dup_ptr, offs_ptr, dgbias_ptr, dubias_ptr, width, stride_dgate, stride_dup, BLOCK_M: tl.constexpr,
 ):
     col_block = tl.program_id(0)
     e = tl.program_id(1)
@@ -452,13 +406,8 @@ def _segment_bias_grad_2_kernel(
 
 
 def _weighted_glu_forward(
-    gate: torch.Tensor,
-    up: torch.Tensor,
-    weights: torch.Tensor | None,
-    gate_bias: torch.Tensor | None,
-    up_bias: torch.Tensor | None,
-    eids: torch.Tensor | None,
-    combine: GluCombine,
+    gate: torch.Tensor, up: torch.Tensor, weights: torch.Tensor | None, gate_bias: torch.Tensor | None,
+    up_bias: torch.Tensor | None, eids: torch.Tensor | None, combine: GluCombine,
 ) -> torch.Tensor:
     n_rows, width = gate.shape
     out = torch.empty((n_rows, width), device=gate.device, dtype=gate.dtype)
@@ -471,38 +420,16 @@ def _weighted_glu_forward(
     ub_arg = up_bias.contiguous() if has_bias else gate
     eid_arg = eids.contiguous() if has_bias else gate
     _weighted_glu_fwd_kernel[grid](
-        gate,
-        up,
-        w_arg,
-        gb_arg,
-        ub_arg,
-        eid_arg,
-        out,
-        n_rows,
-        width,
-        gate.stride(0),
-        up.stride(0),
-        HAS_WEIGHT=weights is not None,
-        HAS_BIAS=has_bias,
-        **_kernel_args(combine),
-        **tile,
+        gate, up, w_arg, gb_arg, ub_arg, eid_arg, out, n_rows, width, gate.stride(0), up.stride(0),
+        HAS_WEIGHT=weights is not None, HAS_BIAS=has_bias, **_kernel_args(combine), **tile,
     )
     return out
 
 
 def _weighted_glu_backward(
-    gate: torch.Tensor,
-    up: torch.Tensor,
-    grad_out: torch.Tensor,
-    weights: torch.Tensor | None,
-    gate_bias: torch.Tensor | None,
-    up_bias: torch.Tensor | None,
-    eids: torch.Tensor | None,
-    dgate: torch.Tensor,
-    dup: torch.Tensor,
-    combine: GluCombine,
-    *,
-    need_weight_grad: bool,
+    gate: torch.Tensor, up: torch.Tensor, grad_out: torch.Tensor, weights: torch.Tensor | None,
+    gate_bias: torch.Tensor | None, up_bias: torch.Tensor | None, eids: torch.Tensor | None,
+    dgate: torch.Tensor, dup: torch.Tensor, combine: GluCombine, *, need_weight_grad: bool,
 ) -> torch.Tensor | None:
     n_rows, width = gate.shape
     dweight = (
@@ -520,42 +447,17 @@ def _weighted_glu_backward(
     dw_arg = dweight if dweight is not None else gate
     block_m = 1024 if width > 512 else 512
     _weighted_glu_bwd_kernel[(n_rows,)](
-        gate,
-        up,
-        grad_out.contiguous().view(n_rows, width),
-        w_arg,
-        gb_arg,
-        ub_arg,
-        eid_arg,
-        dgate,
-        dup,
-        dw_arg,
-        n_rows,
-        width,
-        gate.stride(0),
-        up.stride(0),
-        dgate.stride(0),
-        dup.stride(0),
-        combine.alpha,
-        combine.limit,
-        int(need_weight_grad),
-        ACTIVATION=combine.activation,
-        CLAMP_ACTIVATED=combine.clamp_activated,
-        UP_PLUS_ONE=combine.up_plus_one,
-        HAS_WEIGHT=weights is not None,
-        HAS_BIAS=has_bias,
-        BLOCK_M=block_m,
-        num_warps=8 if block_m == 1024 else 4,
+        gate, up, grad_out.contiguous().view(n_rows, width), w_arg, gb_arg, ub_arg, eid_arg, dgate, dup, dw_arg,
+        n_rows, width, gate.stride(0), up.stride(0), dgate.stride(0), dup.stride(0), combine.alpha, combine.limit,
+        int(need_weight_grad), ACTIVATION=combine.activation, CLAMP_ACTIVATED=combine.clamp_activated,
+        UP_PLUS_ONE=combine.up_plus_one, HAS_WEIGHT=weights is not None, HAS_BIAS=has_bias,
+        BLOCK_M=block_m, num_warps=8 if block_m == 1024 else 4,
     )
     return dweight.to(weights.dtype) if dweight is not None else None
 
 
 def _segment_bias_grad_2(
-    dgate: torch.Tensor,
-    dup: torch.Tensor,
-    offs: torch.Tensor,
-    num_experts: int,
-    bias_dtype: torch.dtype,
+    dgate: torch.Tensor, dup: torch.Tensor, offs: torch.Tensor, num_experts: int, bias_dtype: torch.dtype,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     width = dgate.shape[-1]
     if dgate.shape[0] == 0:
@@ -566,16 +468,8 @@ def _segment_bias_grad_2(
     block_m = 256
     grid = (triton.cdiv(width, block_m), num_experts)
     _segment_bias_grad_2_kernel[grid](
-        dgate,
-        dup,
-        offs.to(torch.int32) if offs.dtype != torch.int32 else offs,
-        dgb,
-        dub,
-        width,
-        dgate.stride(0),
-        dup.stride(0),
-        BLOCK_M=block_m,
-        num_warps=4,
+        dgate, dup, offs.to(torch.int32) if offs.dtype != torch.int32 else offs, dgb, dub, width,
+        dgate.stride(0), dup.stride(0), BLOCK_M=block_m, num_warps=4,
     )
     return dgb, dub
 
@@ -600,17 +494,8 @@ class _FusedPackedWeightedGLU(torch.autograd.Function):
         width = rows2d.shape[-1] // 2
         grad = torch.empty(rows2d.shape, device=rows2d.device, dtype=rows2d.dtype)
         dw = _weighted_glu_backward(
-            rows2d[:, :width],
-            rows2d[:, width:],
-            grad_out,
-            w1d,
-            None,
-            None,
-            None,
-            grad[:, :width],
-            grad[:, width:],
-            ctx.combine,
-            need_weight_grad=ctx.needs_input_grad[1],
+            rows2d[:, :width], rows2d[:, width:], grad_out, w1d, None, None, None,
+            grad[:, :width], grad[:, width:], ctx.combine, need_weight_grad=ctx.needs_input_grad[1],
         )
         return grad.view(ctx.shape), (dw.view(ctx.w_shape) if dw is not None else None), None
 
@@ -638,13 +523,8 @@ class _FusedBiasWeightedGLU(torch.autograd.Function):
         ctx.num_experts = gate_bias.shape[0] if ctx.has_bias else 0
         ctx.bias_dtype = gate_bias.dtype if ctx.has_bias else gate.dtype
         ctx.save_for_backward(
-            gate2d,
-            up2d,
-            w1d,
-            gate_bias if ctx.has_bias else None,
-            up_bias if ctx.has_bias else None,
-            eids if ctx.has_bias else None,
-            offs if ctx.has_bias else None,
+            gate2d, up2d, w1d, gate_bias if ctx.has_bias else None, up_bias if ctx.has_bias else None,
+            eids if ctx.has_bias else None, offs if ctx.has_bias else None,
         )
         out = _weighted_glu_forward(gate2d, up2d, w1d, gate_bias, up_bias, eids, combine)
         return out.view(shape)
@@ -655,17 +535,8 @@ class _FusedBiasWeightedGLU(torch.autograd.Function):
         dgate = torch.empty_like(gate2d, memory_format=torch.contiguous_format)
         dup = torch.empty_like(up2d, memory_format=torch.contiguous_format)
         dw = _weighted_glu_backward(
-            gate2d,
-            up2d,
-            grad_out,
-            w1d,
-            gate_bias,
-            up_bias,
-            eids,
-            dgate,
-            dup,
-            ctx.combine,
-            need_weight_grad=ctx.needs_input_grad[4],
+            gate2d, up2d, grad_out, w1d, gate_bias, up_bias, eids, dgate, dup,
+            ctx.combine, need_weight_grad=ctx.needs_input_grad[4],
         )
         dgb = dub = None
         if ctx.has_bias and (ctx.needs_input_grad[2] or ctx.needs_input_grad[3]):
@@ -709,12 +580,8 @@ class _FusedPackedBiasWeightedGLU(torch.autograd.Function):
         ctx.num_experts = gate_bias.shape[0] if ctx.has_bias else 0
         ctx.bias_dtype = gate_bias.dtype if ctx.has_bias else gate_up.dtype
         ctx.save_for_backward(
-            rows2d,
-            w1d,
-            gate_bias if ctx.has_bias else None,
-            up_bias if ctx.has_bias else None,
-            eids if ctx.has_bias else None,
-            offs if ctx.has_bias else None,
+            rows2d, w1d, gate_bias if ctx.has_bias else None, up_bias if ctx.has_bias else None,
+            eids if ctx.has_bias else None, offs if ctx.has_bias else None,
         )
         out = _weighted_glu_forward(rows2d[:, :width], rows2d[:, width:], w1d, gate_bias, up_bias, eids, combine)
         return out.view(*shape[:-1], width)
@@ -726,17 +593,8 @@ class _FusedPackedBiasWeightedGLU(torch.autograd.Function):
         grad = torch.empty(rows2d.shape, device=rows2d.device, dtype=rows2d.dtype)
         dgate, dup = grad[:, :width], grad[:, width:]
         dw = _weighted_glu_backward(
-            rows2d[:, :width],
-            rows2d[:, width:],
-            grad_out,
-            w1d,
-            gate_bias,
-            up_bias,
-            eids,
-            dgate,
-            dup,
-            ctx.combine,
-            need_weight_grad=ctx.needs_input_grad[3],
+            rows2d[:, :width], rows2d[:, width:], grad_out, w1d, gate_bias, up_bias, eids,
+            dgate, dup, ctx.combine, need_weight_grad=ctx.needs_input_grad[3],
         )
         dgb = dub = None
         if ctx.has_bias and (ctx.needs_input_grad[1] or ctx.needs_input_grad[2]):

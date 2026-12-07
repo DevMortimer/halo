@@ -60,6 +60,7 @@ _INTERVAL_ROWS = 256
 
 # On the dense mask (empty for a mask SDPA serves), so every layer of a forward shares them and they are freed with it.
 _BLOCK_MASKS_ATTR = "_flex_sliding_block_masks"
+_UNIFORM_MASK_ATTR = "_flex_sliding_uniform_mask"
 _DOCUMENTS_ATTR = "_flex_sliding_documents"
 # ``custom_mask_type`` of the mem-efficient kernel: causal from each document's first query and key.
 _CAUSAL_FROM_TOP_LEFT = 1
@@ -67,6 +68,7 @@ _CAUSAL_FROM_TOP_LEFT = 1
 # Every call has one shape family per attention signature (one padded row, a block mask, autocast off, all
 # inputs requiring grad or none), so it compiles twice, a training and a forward-only graph, both at warm-up.
 _compiled_flex = torch.compile(flex_attention, dynamic=True)
+_compiled_flex_batched = torch.compile(flex_attention, dynamic=True)
 
 # The deterministic-algorithms mode the warm-up compiled under, ``None`` in a process that ran none.
 _warmed_deterministic: bool | None = None
@@ -132,14 +134,26 @@ def row_block_masks(attention_mask: torch.Tensor) -> list[BlockMask] | None:
     if masks is not None:
         return masks or None
     kv_len = attention_mask.shape[-1]
-    masks = []
-    for row in attention_mask.to(torch.bool):
-        intervals = key_intervals(row[0])
+    bool_mask = attention_mask.to(torch.bool)
+    batch = bool_mask.shape[0]
+    uniform_mask: BlockMask | None = None
+    if batch > 1 and bool((bool_mask == bool_mask[:1]).all().item()):
+        intervals = key_intervals(bool_mask[0, 0])
         if intervals is None:
             masks = []
-            break
-        masks.append(interval_block_mask(*intervals, kv_len))
+        else:
+            uniform_mask = interval_block_mask(*intervals, kv_len)
+            masks = [uniform_mask] * batch
+    else:
+        masks = []
+        for row in bool_mask:
+            intervals = key_intervals(row[0])
+            if intervals is None:
+                masks = []
+                break
+            masks.append(interval_block_mask(*intervals, kv_len))
     setattr(attention_mask, _BLOCK_MASKS_ATTR, masks)
+    setattr(attention_mask, _UNIFORM_MASK_ATTR, uniform_mask)
     return masks or None
 
 
@@ -183,6 +197,7 @@ def _block_sparse_attention(
     value: torch.Tensor,
     block_masks: list[BlockMask],
     scaling: float | None,
+    uniform_mask: BlockMask | None = None,
 ) -> torch.Tensor:
     """Returns ``[B, S, H, D]``."""
     q_len = query.shape[-2]
@@ -196,6 +211,18 @@ def _block_sparse_attention(
         query.dtype in (torch.bfloat16, torch.float16) and query.shape[-1] == _TUNED_HEAD_DIM and is_blackwell_gpu()
     )
     kernel_options = _SM100_SLIDING_KERNEL_OPTIONS if tuned else None
+    if uniform_mask is not None and query.shape[0] > 1:
+        q_pad = _pad_to_tile(q_len)
+        kv_pad = _pad_to_tile(key.shape[-2])
+        q_in = torch.nn.functional.pad(query, (0, 0, 0, q_pad)) if q_pad else query.contiguous()
+        k_in = torch.nn.functional.pad(key, (0, 0, 0, kv_pad)) if kv_pad else key.contiguous()
+        v_in = torch.nn.functional.pad(value, (0, 0, 0, kv_pad)) if kv_pad else value.contiguous()
+        with torch.set_grad_enabled(records_grad), torch.autocast(query.device.type, enabled=False):
+            out = _compiled_flex_batched(
+                q_in, k_in, v_in, block_mask=uniform_mask, scale=scaling,
+                enable_gqa=query.shape[1] != key.shape[1], kernel_options=kernel_options,
+            )
+        return out[:, :, :q_len].transpose(1, 2).contiguous()
     rows = zip(_padded_rows(query), _padded_rows(key), _padded_rows(value), block_masks, strict=True)
     with torch.set_grad_enabled(records_grad), torch.autocast(query.device.type, enabled=False):
         out = torch.cat(
@@ -447,7 +474,8 @@ def flex_sliding_attention(
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
         block_masks = row_block_masks(attention_mask)
         if block_masks is not None:
-            return _block_sparse_attention(query, key, value, block_masks, scaling), None
+            uniform_mask = getattr(attention_mask, _UNIFORM_MASK_ATTR, None)
+            return _block_sparse_attention(query, key, value, block_masks, scaling, uniform_mask=uniform_mask), None
     if mem_efficient_only and _varlen_serves(query, key, attention_mask):
         documents = causal_documents(attention_mask)
         if documents is not None:
@@ -523,15 +551,19 @@ def warm_flex_sliding_kernels(
         if call.window:
             mask &= positions[:, None] - positions[None] < call.window
         block_masks = row_block_masks(mask[None, None])
-        q_shape, k_shape = (1, call.heads, seq, call.head_dim), (1, call.kv_heads, seq, call.head_dim)
-        v_shape = (1, call.kv_heads, seq, call.v_head_dim)
-        for records_grad in (True, False):
-            q = torch.zeros(q_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            k = torch.zeros(k_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            v = torch.zeros(v_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            out = _block_sparse_attention(q, k, v, block_masks, call.scaling)
-            if records_grad:
-                out.sum().backward()
+        for warm_b in (1, 2):
+            q_shape = (warm_b, call.heads, seq, call.head_dim)
+            k_shape = (warm_b, call.kv_heads, seq, call.head_dim)
+            v_shape = (warm_b, call.kv_heads, seq, call.v_head_dim)
+            for records_grad in (True, False):
+                q = torch.zeros(q_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                k = torch.zeros(k_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                v = torch.zeros(v_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                out = _block_sparse_attention(
+                    q, k, v, block_masks * warm_b, call.scaling, uniform_mask=block_masks[0] if warm_b > 1 else None
+                )
+                if records_grad:
+                    out.sum().backward()
     _warmed_deterministic = torch.are_deterministic_algorithms_enabled()
     logger.info(
         f"Compiled the {SDPA_FLEX_SLIDING} FlexAttention kernels of {len(calls)} call(s) (training and forward-only)"

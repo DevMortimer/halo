@@ -267,12 +267,13 @@ def build_selective_uncheckpoint_guard(
     *,
     pipelined: bool,
     callbacks: Sequence[Any] = (),
+    ep_gradient_checkpointing: bool = False,
 ) -> SelectiveUncheckpointGuard | None:
     """Build the worst-case-guarded selective uncheckpoint guard when full checkpointing is active and no explicit
     policy owner (``every_n_layers``, offload, ``gradient_checkpointing_plan``, pipeline/CP/TP, ``torch_compile``,
     or active dropout) governs the layers."""
     if (
-        not getattr(args, "gradient_checkpointing", False)
+        not (getattr(args, "gradient_checkpointing", False) or ep_gradient_checkpointing)
         or not selective_uncheckpoint_enabled()
         or {"every_n_layers", "offload"} & (getattr(args, "gradient_checkpointing_kwargs", None) or {}).keys()
         or getattr(args, "gradient_checkpointing_plan", "off") == "auto"
