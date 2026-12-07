@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import datetime
+import json
+import os
 from types import SimpleNamespace
 
 import pytest
 import torch
+import torch.distributed as dist
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
 from halo.models.gradient_checkpointing_plan import plan_layers
 from halo.trainers import selective_uncheckpoint as su
+from tests.common.gloo import run_gloo_ranks
+
+PG_TIMEOUT = datetime.timedelta(seconds=10)
 
 cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
 
@@ -193,6 +200,107 @@ def test_cuda_tight_vram_checkpoints_prefix_and_keeps_suffix_unchecked(monkeypat
     ckpt = guard.before_forward(model, {"input_ids": torch.ones(2, 128, dtype=torch.long, device="cuda")}, 0)
     assert ckpt == 2
     assert _flags(model) == [True, True, False, False]
+
+
+class _FakeCudaDevice:
+    type = "cuda"
+
+
+def _multirank_selective_worker(rank, result_dir, mode):
+    """Real 2-rank Gloo worker testing default-off, opt-in synchronized probing, and single-rank probe failure."""
+    gib = 2**30
+    total = 16 * gib
+    if mode == "default_off":
+        os.environ.pop("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", None)
+    else:
+        os.environ["HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK"] = "1"
+
+    model = _tiny_qwen(num_layers=4)
+    args, layout = _run_args(per_device_train_batch_size=2, max_length=128)
+    builder_guard = su.build_selective_uncheckpoint_guard(model, args, layout, pipelined=False)
+
+    reduce = dist.all_reduce
+
+    def counting_all_reduce(*a, **kw):
+        counting_all_reduce.count += 1
+        return reduce(*a, **kw)
+
+    counting_all_reduce.count = 0
+    dist.all_reduce = counting_all_reduce
+
+    su.SelectiveUncheckpointGuard._extract_batch_shape = staticmethod(
+        lambda _inp: (2, 64 if rank == 0 else 128, _FakeCudaDevice())
+    )
+    torch.cuda.mem_get_info = lambda _d=None: (15 * gib if rank == 0 else 11 * gib, total)
+    torch.cuda.memory_reserved = lambda _d=None: 0
+    torch.cuda.memory_allocated = lambda _d=None: 0
+
+    def fake_probe(_model, layers, worst_rows, worst_seq, _device):
+        if mode == "probe_fail" and rank == 1:
+            return "oom", None, 0
+        # Rank 1 measures a much larger per-layer activation footprint (2 GiB vs 0.25 GiB).
+        per_layer = [2 * gib if rank == 1 else gib // 4 for _ in layers]
+        return "ok", per_layer, 0
+
+    su._probe_worst_case_layer_bytes = fake_probe
+    guard = su.SelectiveUncheckpointGuard(args=args, ep_size=2, enable_synthetic_probe=True)
+    batch = {"input_ids": torch.ones(2, 64, dtype=torch.long)}
+
+    ckpt0 = guard.before_forward(model, batch, 0)
+    ckpt1 = guard.before_forward(model, batch, 1)
+    syncs_after_step1 = counting_all_reduce.count
+    steady_ckpts = [guard.before_forward(model, batch, step) for step in range(2, 6)]
+    steady_syncs = counting_all_reduce.count - syncs_after_step1
+
+    out = {
+        "builder_is_none": builder_guard is None,
+        "probe_source": guard.probe_source,
+        "ckpt0": ckpt0,
+        "ckpt1": ckpt1,
+        "steady_ckpts": steady_ckpts,
+        "flags": _flags(model),
+        "syncs_after_step1": syncs_after_step1,
+        "steady_syncs": steady_syncs,
+        "probed_shape": list(guard._probed_shape),
+    }
+    with open(f"{result_dir}/{rank}.json", "w") as fh:
+        json.dump(out, fh)
+
+
+def test_multirank_default_keeps_full_checkpointing_and_zero_collectives(tmp_path):
+    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "default_off", pg_timeout=PG_TIMEOUT)
+    r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
+    for res in (r0, r1):
+        assert res["builder_is_none"] is True
+        assert res["probe_source"] == "multirank_disabled"
+        assert res["ckpt0"] == 4
+        assert res["ckpt1"] == 4
+        assert res["steady_ckpts"] == [4, 4, 4, 4]
+        assert res["flags"] == [True, True, True, True]
+        assert res["syncs_after_step1"] == 0
+        assert res["steady_syncs"] == 0
+
+
+def test_multirank_opt_in_probing_synchronizes_max_bytes_and_zero_steady_syncs(tmp_path):
+    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "opt_in", pg_timeout=PG_TIMEOUT)
+    r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
+    assert r0["builder_is_none"] is False and r1["builder_is_none"] is False
+    assert r0["probe_source"] == r1["probe_source"] == "multirank_synthetic_probe"
+    assert r0["probed_shape"] == r1["probed_shape"] == [2, 128]
+    # Rank 1 has 5 GiB live + 2 GiB/layer under 12.8 GiB budget -> at most 3 layers uncheckpointed -> ckpt >= 1.
+    assert r0["ckpt0"] == r1["ckpt0"] >= 1
+    assert r0["ckpt1"] == r1["ckpt1"] == r0["ckpt0"]
+    assert r0["flags"] == r1["flags"]
+    assert r0["steady_syncs"] == 0 and r1["steady_syncs"] == 0
+
+
+def test_multirank_opt_in_single_rank_probe_failure_forces_full_checkpointing_everywhere(tmp_path):
+    run_gloo_ranks(_multirank_selective_worker, 2, str(tmp_path), "probe_fail", pg_timeout=PG_TIMEOUT)
+    r0, r1 = [json.loads((tmp_path / f"{r}.json").read_text()) for r in range(2)]
+    assert r0["probe_source"] == r1["probe_source"] == "multirank_probe_failed"
+    assert r0["ckpt0"] == r1["ckpt0"] == 4
+    assert r0["flags"] == r1["flags"] == [True, True, True, True]
+    assert r0["steady_syncs"] == 0 and r1["steady_syncs"] == 0
 
 
 if __name__ == "__main__":
