@@ -25,6 +25,7 @@ from halo.env import (
     moe_triton_grouped_mm_mode,
     nccl_timeout,
     selective_uncheckpoint_enabled,
+    selective_uncheckpoint_multirank_enabled,
     store_timeout,
     sub_batch_rescue_enabled,
     weight_sync_gather_ahead,
@@ -66,6 +67,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
         "HALO_ADAMW_FUSED_STEP": adamw_fused_step_enabled(),
         "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
         "HALO_MOE_POST_ROUTER_FUSION": moe_post_router_fusion_enabled(),
         "HALO_MOE_TRITON_GROUPED_MM": moe_triton_grouped_mm_mode(),
@@ -96,7 +98,7 @@ def agree_rank_uniform_env() -> None:
         "HALO_WEIGHT_SYNC_GATHER_AHEAD the order in which the RL weight sync issues its expert gathers, "
         "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, "
         "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
-        "HALO_SELECTIVE_UNCHECKPOINT whether ranks selectively uncheckpoint decoder layers, "
+        "HALO_SELECTIVE_UNCHECKPOINT and HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK whether ranks selectively uncheckpoint decoder layers, "
         "HALO_ADAMW_FUSED_STEP whether ranks use multi-tensor AdamWBF16 launches and deferred gradient clipping, "
         "HALO_MOE_POST_ROUTER_FUSION and HALO_MOE_TRITON_GROUPED_MM which MoE expert fusion and "
         "grouped-GEMM kernels every rank launches, and the rest are wire "
