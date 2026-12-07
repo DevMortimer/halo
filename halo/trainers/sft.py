@@ -163,6 +163,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             self.parallelism_config,
             pipelined=self._pp_runner is not None,
             callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
         )
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
 

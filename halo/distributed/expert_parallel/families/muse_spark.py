@@ -11,6 +11,7 @@ import torch.nn.functional as F
 
 from halo.distributed.expert_parallel.moe_layer.frozen_banks import EPFrozenBankMixin
 from halo.distributed.expert_parallel.moe_layer.shared_experts_layer import EPGroupLimitedMoELayerBase
+from halo.models.families.muse_spark import apply_muse_spark_patches
 from halo.models.moe.family_specs import MUSE_SPARK
 
 
@@ -41,6 +42,7 @@ class EPMuseSparkMoELayer(EPFrozenBankMixin, EPGroupLimitedMoELayerBase):
 
     def _adopt_expert_compute(self, original_layer: nn.Module, experts: nn.Module) -> None:
         super()._adopt_expert_compute(original_layer, experts)
+        apply_muse_spark_patches()
         self.pre_expert_proj = original_layer.pre_expert_proj
         self.pre_expert_norm = original_layer.pre_expert_norm
         self.post_expert_proj = original_layer.post_expert_proj

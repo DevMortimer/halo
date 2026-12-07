@@ -2,7 +2,6 @@ schema: 1
 track: opt-meta
 partner_tracks:
 - modal
-- lovable
 title: Chunked Scaled Softcapped FLCE, Fused Triton Glimmer Kernels, Fused LoRA, Sub-Batch OOM Rescue, Hastega v8 Native Data Prep and Threaded Checkpoint Reads for Muse-Glimmer-30B
 description: 'Surgical GPU SFT optimization branch for Meta Muse-Glimmer-30B on db5cca3f combining chunked scaled softcapped linear cross-entropy for the 202k vocabulary, fused Triton pre-transpose QK-norm, attention gate, centered RMSNorm, SwiGLU, and SAC-safe fused addmm PEFT LoRA, with an on-by-default sub-batch rescue for a micro-batch that will not fit. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff and sharded Arrow output, plus HALO_LAZY_LOAD_THREADS threaded lazy safetensors reads.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -71,8 +70,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: 'Hugging Face Jobs (H200, 1 GPU) for the 3-repeat reference sweep; cpu-xl for ruff and conventions tests and for the official 3-repeat compare.py CPU benchmark of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 78.7557). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of muse-glimmer-30b-sft-lora-1gpu (12/12 points, head bd0b1877ede0). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.'
-  url: https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6
+  used: 'Hugging Face Jobs (H200, 1 GPU) for the 3-repeat reference sweep; cpu-xl for ruff and conventions tests and for the official 3-repeat compare.py CPU benchmark of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 78.7557). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of muse-glimmer-30b-sft-lora-1gpu (12/12 points, head bd0b1877ede0).'
+  url: ''
   video: ''
 final_review: false
 trajectories:

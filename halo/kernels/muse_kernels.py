@@ -8,6 +8,7 @@ import triton
 import triton.language as tl
 
 from halo.env import muse_kernels_enabled
+from halo.kernels.muse_wave8 import _cast_out, _to_bf16_rn
 
 _MUSE_KERNELS_ENABLED = muse_kernels_enabled()
 
@@ -24,7 +25,7 @@ def _tile_2d(n_rows: int, width: int) -> tuple[tuple[int, int], dict]:
 
 
 @triton.jit(do_not_specialize=["n_rows"])
-def _sigmoid_mul_fwd_kernel(x_ptr, g_ptr, out_ptr, n_rows, width, sx, sg, BLOCK_M: tl.constexpr, ROWS: tl.constexpr):
+def _sigmoid_mul_fwd_kernel(x_ptr, g_ptr, out_ptr, n_rows, width, sx, sg, OUT_BF16: tl.constexpr, BLOCK_M: tl.constexpr, ROWS: tl.constexpr):
     row0 = tl.program_id(0).to(tl.int64) * ROWS
     cols = tl.program_id(1) * BLOCK_M + tl.arange(0, BLOCK_M)
     cmask = cols < width
@@ -33,12 +34,13 @@ def _sigmoid_mul_fwd_kernel(x_ptr, g_ptr, out_ptr, n_rows, width, sx, sg, BLOCK_
         mask = cmask & (row < n_rows)
         x = tl.load(x_ptr + row * sx + cols, mask=mask).to(tl.float32)
         g = tl.load(g_ptr + row * sg + cols, mask=mask).to(tl.float32)
-        tl.store(out_ptr + row * width + cols, x * tl.sigmoid(g), mask=mask)
+        s = _to_bf16_rn(tl.sigmoid(g)).to(tl.float32) if OUT_BF16 else tl.sigmoid(g)
+        tl.store(out_ptr + row * width + cols, _cast_out(x * s, out_ptr, OUT_BF16), mask=mask)
 
 
 @triton.jit(do_not_specialize=["n_rows"])
 def _sigmoid_mul_bwd_kernel(
-    x_ptr, g_ptr, do_ptr, dx_ptr, dg_ptr, n_rows, width, sx, sg, BLOCK_M: tl.constexpr, ROWS: tl.constexpr
+    x_ptr, g_ptr, do_ptr, dx_ptr, dg_ptr, n_rows, width, sx, sg, OUT_BF16: tl.constexpr, BLOCK_M: tl.constexpr, ROWS: tl.constexpr
 ):
     row0 = tl.program_id(0).to(tl.int64) * ROWS
     cols = tl.program_id(1) * BLOCK_M + tl.arange(0, BLOCK_M)
@@ -49,9 +51,14 @@ def _sigmoid_mul_bwd_kernel(
         x = tl.load(x_ptr + row * sx + cols, mask=mask).to(tl.float32)
         g = tl.load(g_ptr + row * sg + cols, mask=mask).to(tl.float32)
         do = tl.load(do_ptr + row * width + cols, mask=mask).to(tl.float32)
-        s = tl.sigmoid(g)
-        tl.store(dx_ptr + row * width + cols, do * s, mask=mask)
-        tl.store(dg_ptr + row * width + cols, do * x * s * (1.0 - s), mask=mask)
+        s = _to_bf16_rn(tl.sigmoid(g)).to(tl.float32) if OUT_BF16 else tl.sigmoid(g)
+        ds = _to_bf16_rn(do * x).to(tl.float32) if OUT_BF16 else (do * x)
+        tl.store(dx_ptr + row * width + cols, _cast_out(do * s, dx_ptr, OUT_BF16), mask=mask)
+        if OUT_BF16:
+            dg = _to_bf16_rn(_to_bf16_rn(ds * _to_bf16_rn(1.0 - s).to(tl.float32)).to(tl.float32) * s)
+        else:
+            dg = (ds * (1.0 - s) * s).to(dg_ptr.dtype.element_ty)
+        tl.store(dg_ptr + row * width + cols, dg, mask=mask)
 
 
 class _FusedSigmoidMul(torch.autograd.Function):
@@ -63,7 +70,9 @@ class _FusedSigmoidMul(torch.autograd.Function):
         out = torch.empty((n_rows, width), device=x.device, dtype=x.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _sigmoid_mul_fwd_kernel[grid](x2d, g2d, out, n_rows, width, x2d.stride(0), g2d.stride(0), **tile)
+            _sigmoid_mul_fwd_kernel[grid](
+                x2d, g2d, out, n_rows, width, x2d.stride(0), g2d.stride(0), OUT_BF16=x.dtype == torch.bfloat16, **tile
+            )
         ctx.save_for_backward(x2d, g2d)
         ctx.shape = shape
         return out.view(shape)
@@ -86,6 +95,7 @@ class _FusedSigmoidMul(torch.autograd.Function):
                 width,
                 x2d.stride(0),
                 g2d.stride(0),
+                OUT_BF16=x2d.dtype == torch.bfloat16,
                 **tile,
             )
         return dx.view(ctx.shape), dg.view(ctx.shape)
@@ -98,7 +108,7 @@ def fused_sigmoid_mul(x: torch.Tensor, gate: torch.Tensor) -> torch.Tensor:
 
 
 @triton.jit(do_not_specialize=["n_rows"])
-def _silu_mul_fwd_kernel(g_ptr, u_ptr, out_ptr, n_rows, width, sg, su, BLOCK_M: tl.constexpr, ROWS: tl.constexpr):
+def _silu_mul_fwd_kernel(g_ptr, u_ptr, out_ptr, n_rows, width, sg, su, OUT_BF16: tl.constexpr, BLOCK_M: tl.constexpr, ROWS: tl.constexpr):
     row0 = tl.program_id(0).to(tl.int64) * ROWS
     cols = tl.program_id(1) * BLOCK_M + tl.arange(0, BLOCK_M)
     cmask = cols < width
@@ -107,12 +117,13 @@ def _silu_mul_fwd_kernel(g_ptr, u_ptr, out_ptr, n_rows, width, sg, su, BLOCK_M: 
         mask = cmask & (row < n_rows)
         g = tl.load(g_ptr + row * sg + cols, mask=mask).to(tl.float32)
         u = tl.load(u_ptr + row * su + cols, mask=mask).to(tl.float32)
-        tl.store(out_ptr + row * width + cols, (g * tl.sigmoid(g)) * u, mask=mask)
+        act = _to_bf16_rn(g * tl.sigmoid(g)).to(tl.float32) if OUT_BF16 else (g * tl.sigmoid(g))
+        tl.store(out_ptr + row * width + cols, _cast_out(act * u, out_ptr, OUT_BF16), mask=mask)
 
 
 @triton.jit(do_not_specialize=["n_rows"])
 def _silu_mul_bwd_kernel(
-    g_ptr, u_ptr, do_ptr, dg_ptr, du_ptr, n_rows, width, sg, su, BLOCK_M: tl.constexpr, ROWS: tl.constexpr
+    g_ptr, u_ptr, do_ptr, dg_ptr, du_ptr, n_rows, width, sg, su, OUT_BF16: tl.constexpr, BLOCK_M: tl.constexpr, ROWS: tl.constexpr
 ):
     row0 = tl.program_id(0).to(tl.int64) * ROWS
     cols = tl.program_id(1) * BLOCK_M + tl.arange(0, BLOCK_M)
@@ -124,8 +135,8 @@ def _silu_mul_bwd_kernel(
         u = tl.load(u_ptr + row * su + cols, mask=mask).to(tl.float32)
         do = tl.load(do_ptr + row * width + cols, mask=mask).to(tl.float32)
         s = tl.sigmoid(g)
-        tl.store(du_ptr + row * width + cols, do * (g * s), mask=mask)
-        tl.store(dg_ptr + row * width + cols, do * u * s * (1.0 + g * (1.0 - s)), mask=mask)
+        tl.store(du_ptr + row * width + cols, _cast_out(do * (g * s), du_ptr, OUT_BF16), mask=mask)
+        tl.store(dg_ptr + row * width + cols, _cast_out(do * u * s * (1.0 + g * (1.0 - s)), dg_ptr, OUT_BF16), mask=mask)
 
 
 class _FusedSiluMul(torch.autograd.Function):
@@ -137,7 +148,9 @@ class _FusedSiluMul(torch.autograd.Function):
         out = torch.empty((n_rows, width), device=gate.device, dtype=gate.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _silu_mul_fwd_kernel[grid](g2d, u2d, out, n_rows, width, g2d.stride(0), u2d.stride(0), **tile)
+            _silu_mul_fwd_kernel[grid](
+                g2d, u2d, out, n_rows, width, g2d.stride(0), u2d.stride(0), OUT_BF16=gate.dtype == torch.bfloat16, **tile
+            )
         ctx.save_for_backward(g2d, u2d)
         ctx.shape = shape
         return out.view(shape)
@@ -160,6 +173,7 @@ class _FusedSiluMul(torch.autograd.Function):
                 width,
                 g2d.stride(0),
                 u2d.stride(0),
+                OUT_BF16=g2d.dtype == torch.bfloat16,
                 **tile,
             )
         return dg.view(ctx.shape), du.view(ctx.shape)
@@ -172,20 +186,20 @@ def fused_silu_mul(gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
 
 
 @triton.jit(do_not_specialize=["n_rows"])
-def _weightless_rms_fwd_kernel(x_ptr, out_ptr, rstd_ptr, n_rows, width, sx, eps, scale, BLOCK: tl.constexpr):
+def _weightless_rms_fwd_kernel(x_ptr, out_ptr, rstd_ptr, n_rows, width, sx, inv_w, eps, scale, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr):
     row = tl.program_id(0).to(tl.int64)
     if row >= n_rows:
         return
     cols = tl.arange(0, BLOCK)
     mask = cols < width
     x = tl.load(x_ptr + row * sx + cols, mask=mask, other=0.0).to(tl.float32)
-    rstd = tl.rsqrt(tl.sum(x * x, axis=0) / width + eps)
+    rstd = tl.div_rn(1.0, tl.sqrt_rn(tl.sum(x * x, axis=0) * inv_w + eps))
     tl.store(rstd_ptr + row, rstd)
-    tl.store(out_ptr + row * width + cols, x * (rstd * scale), mask=mask)
+    tl.store(out_ptr + row * width + cols, _cast_out(x * (rstd * scale), out_ptr, OUT_BF16), mask=mask)
 
 
 @triton.jit(do_not_specialize=["n_rows"])
-def _weightless_rms_bwd_kernel(x_ptr, rstd_ptr, do_ptr, dx_ptr, n_rows, width, sx, scale, BLOCK: tl.constexpr):
+def _weightless_rms_bwd_kernel(x_ptr, rstd_ptr, do_ptr, dx_ptr, n_rows, width, sx, inv_w, scale, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr):
     row = tl.program_id(0).to(tl.int64)
     if row >= n_rows:
         return
@@ -195,9 +209,9 @@ def _weightless_rms_bwd_kernel(x_ptr, rstd_ptr, do_ptr, dx_ptr, n_rows, width, s
     do = tl.load(do_ptr + row * width + cols, mask=mask, other=0.0).to(tl.float32)
     rstd = tl.load(rstd_ptr + row)
     g = do * scale
-    dot = tl.sum(g * x, axis=0) / width
+    dot = tl.sum(g * x, axis=0) * inv_w
     dx = rstd * (g - x * (rstd * rstd * dot))
-    tl.store(dx_ptr + row * width + cols, dx, mask=mask)
+    tl.store(dx_ptr + row * width + cols, _cast_out(dx, dx_ptr, OUT_BF16), mask=mask)
 
 
 class _FusedWeightlessRMSNorm(torch.autograd.Function):
@@ -212,7 +226,8 @@ class _FusedWeightlessRMSNorm(torch.autograd.Function):
         if n_rows > 0:
             nw = 2 if block <= 128 else (4 if block <= 1024 else 8)
             _weightless_rms_fwd_kernel[(n_rows,)](
-                x2d, out, rstd, n_rows, width, x2d.stride(0), eps, scale, BLOCK=block, num_warps=nw
+                x2d, out, rstd, n_rows, width, x2d.stride(0), 1.0 / width, eps, scale,
+                OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=nw,
             )
         ctx.save_for_backward(x2d, rstd)
         ctx.scale = scale
@@ -235,7 +250,9 @@ class _FusedWeightlessRMSNorm(torch.autograd.Function):
                 n_rows,
                 width,
                 x2d.stride(0),
+                1.0 / width,
                 ctx.scale,
+                OUT_BF16=x2d.dtype == torch.bfloat16,
                 BLOCK=block,
                 num_warps=nw,
             )
@@ -251,7 +268,7 @@ def fused_weightless_rms_norm(x: torch.Tensor, eps: float, scale: float = 1.0) -
 
 @triton.jit(do_not_specialize=["n_rows"])
 def _centered_rms_fwd_kernel(
-    x_ptr, w_ptr, out_ptr, rstd_ptr, n_rows, width, sx, eps, WEIGHT_DTYPE_ADD: tl.constexpr, BLOCK: tl.constexpr
+    x_ptr, w_ptr, out_ptr, rstd_ptr, n_rows, width, sx, inv_w, eps, WEIGHT_DTYPE_ADD: tl.constexpr, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr
 ):
     row = tl.program_id(0).to(tl.int64)
     if row >= n_rows:
@@ -260,10 +277,10 @@ def _centered_rms_fwd_kernel(
     mask = cols < width
     x = tl.load(x_ptr + row * sx + cols, mask=mask, other=0.0).to(tl.float32)
     w = tl.load(w_ptr + cols, mask=mask, other=0.0)
-    scale = (1.0 + w).to(tl.float32) if WEIGHT_DTYPE_ADD else (1.0 + w.to(tl.float32))
-    rstd = tl.rsqrt(tl.sum(x * x, axis=0) / width + eps)
+    scale = (_to_bf16_rn(1.0 + w.to(tl.float32)).to(tl.float32) if OUT_BF16 else (1.0 + w).to(tl.float32)) if WEIGHT_DTYPE_ADD else (1.0 + w.to(tl.float32))
+    rstd = tl.div_rn(1.0, tl.sqrt_rn(tl.sum(x * x, axis=0) * inv_w + eps))
     tl.store(rstd_ptr + row, rstd)
-    tl.store(out_ptr + row * width + cols, (x * rstd) * scale, mask=mask)
+    tl.store(out_ptr + row * width + cols, _cast_out((x * rstd) * scale, out_ptr, OUT_BF16), mask=mask)
 
 
 @triton.jit(do_not_specialize=["n_rows", "rows_per_chunk"])
@@ -277,9 +294,11 @@ def _centered_rms_bwd_kernel(
     n_rows,
     width,
     sx,
+    inv_w,
     rows_per_chunk,
     WEIGHT_DTYPE_ADD: tl.constexpr,
     NEED_DW: tl.constexpr,
+    OUT_BF16: tl.constexpr,
     BLOCK: tl.constexpr,
 ):
     pid = tl.program_id(0).to(tl.int64)
@@ -288,7 +307,7 @@ def _centered_rms_bwd_kernel(
     cols = tl.arange(0, BLOCK)
     mask = cols < width
     w = tl.load(w_ptr + cols, mask=mask, other=0.0)
-    scale = (1.0 + w).to(tl.float32) if WEIGHT_DTYPE_ADD else (1.0 + w.to(tl.float32))
+    scale = (_to_bf16_rn(1.0 + w.to(tl.float32)).to(tl.float32) if OUT_BF16 else (1.0 + w).to(tl.float32)) if WEIGHT_DTYPE_ADD else (1.0 + w.to(tl.float32))
     dw_acc = tl.zeros((BLOCK,), dtype=tl.float32)
     for row in range(row_start, row_end):
         x = tl.load(x_ptr + row * sx + cols, mask=mask, other=0.0).to(tl.float32)
@@ -298,8 +317,8 @@ def _centered_rms_bwd_kernel(
         if NEED_DW:
             dw_acc += do * normed
         g = do * scale
-        dot = tl.sum(g * x, axis=0) / width
-        tl.store(dx_ptr + row * width + cols, rstd * (g - x * (rstd * rstd * dot)), mask=mask)
+        dot = tl.sum(g * x, axis=0) * inv_w
+        tl.store(dx_ptr + row * width + cols, _cast_out(rstd * (g - x * (rstd * rstd * dot)), dx_ptr, OUT_BF16), mask=mask)
     if NEED_DW:
         tl.store(pdw_ptr + pid * width + cols, dw_acc, mask=mask)
 
@@ -323,8 +342,10 @@ class _FusedMuseCenteredRMSNorm(torch.autograd.Function):
                 n_rows,
                 width,
                 x2d.stride(0),
+                1.0 / width,
                 eps,
                 WEIGHT_DTYPE_ADD=weight_dtype_add,
+                OUT_BF16=x.dtype == torch.bfloat16,
                 BLOCK=block,
                 num_warps=nw,
             )
@@ -362,9 +383,11 @@ class _FusedMuseCenteredRMSNorm(torch.autograd.Function):
                 n_rows,
                 width,
                 x2d.stride(0),
+                1.0 / width,
                 rows_per_chunk,
                 WEIGHT_DTYPE_ADD=ctx.weight_dtype_add,
                 NEED_DW=need_dw,
+                OUT_BF16=x2d.dtype == torch.bfloat16,
                 BLOCK=block,
                 num_warps=nw,
             )

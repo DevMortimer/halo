@@ -144,4 +144,3 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `muse-glimmer-30b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 78.7557). |
 | Hugging Face Jobs (`H200`) | Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`). |
-| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |

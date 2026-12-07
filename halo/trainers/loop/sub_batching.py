@@ -231,7 +231,11 @@ class SubBatchRescueMixin:
             opt = estimate_pending_optimizer_bytes(model) if self.state.global_step == 0 else 0
             grads, unsharded = estimate_pending_gradient_bytes(model), estimate_unsharded_bytes(model)
             # Checkpointing, if a trainer or the guard turns it on, is what lets a slice fit at all.
-            can_checkpoint = self.args.gradient_checkpointing or getattr(self, "_vram_gc_guard", None) is not None
+            can_checkpoint = (
+                self.args.gradient_checkpointing
+                or getattr(self, "_ep_gradient_checkpointing_enabled", False)
+                or getattr(self, "_vram_gc_guard", None) is not None
+            )
             while parts < rows:
                 layer_bytes, layer_input = estimate_layer_activation_bytes(
                     model, -(-rows // parts), seq, ep_size=self.parallelism_config.ep_size

@@ -258,3 +258,7 @@ def fused_multi_lora_enabled() -> bool:
     """Whether sibling-grouped multi-projection PEFT LoRA fusion is enabled."""
     return env_flag("HALO_FUSED_MULTI_LORA", True)
 
+
+def muse_wave8_enabled() -> bool:
+    return env_flag("HALO_MUSE_WAVE8", True)
+

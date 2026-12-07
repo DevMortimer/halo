@@ -10,6 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from transformers.activations import SiLUActivation
 
+from halo.env import muse_wave8_enabled
 from halo.kernels.fused_lora import install_fused_peft_lora
 from halo.kernels.muse_kernels import (
     fused_muse_centered_rms_norm,
@@ -17,6 +18,7 @@ from halo.kernels.muse_kernels import (
     fused_silu_mul,
     fused_weightless_rms_norm,
 )
+from halo.kernels.muse_wave8 import fused_muse_qk_norm_rope_transpose
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.upstream.upstream_guard import (
     resolve_cache_name,
@@ -71,17 +73,20 @@ def apply_muse_glimmer_patches() -> None:
             hidden_shape = (*input_shape, -1, self.head_dim)
             qk_eps = self.qk_norm.eps
 
-            query_states = fused_weightless_rms_norm(
-                self.q_proj(hidden_states).view(hidden_shape), qk_eps, self.qk_scale_factor
-            ).transpose(1, 2)
-            key_states = fused_weightless_rms_norm(
-                self.k_proj(hidden_states).view(hidden_shape), qk_eps, 1.0
-            ).transpose(1, 2)
+            q_raw = self.q_proj(hidden_states).view(hidden_shape)
+            k_raw = self.k_proj(hidden_states).view(hidden_shape)
             value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
 
-            if position_embeddings is not None:
-                cos, sin = position_embeddings
-                query_states, key_states = muse_modeling.apply_rotary_pos_emb(query_states, key_states, cos, sin)
+            if muse_wave8_enabled() and (position_embeddings is None or (not position_embeddings[0].requires_grad and not position_embeddings[1].requires_grad)):
+                cos, sin = position_embeddings if position_embeddings is not None else (None, None)
+                query_states = fused_muse_qk_norm_rope_transpose(q_raw, qk_eps, self.qk_scale_factor, cos, sin)
+                key_states = fused_muse_qk_norm_rope_transpose(k_raw, qk_eps, 1.0, cos, sin)
+            else:
+                query_states = fused_weightless_rms_norm(q_raw, qk_eps, self.qk_scale_factor).transpose(1, 2)
+                key_states = fused_weightless_rms_norm(k_raw, qk_eps, 1.0).transpose(1, 2)
+                if position_embeddings is not None:
+                    cos, sin = position_embeddings
+                    query_states, key_states = muse_modeling.apply_rotary_pos_emb(query_states, key_states, cos, sin)
 
             if cache is not None:
                 if cache_name == "cache":
