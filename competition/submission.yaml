@@ -1,7 +1,6 @@
 schema: 1
 track: opt-hf
 partner_tracks:
-- lovable
 - modal
 title: 'Stacked GPU and CPU Offline GRPO Acceleration for Qwen3-4B: Shared-Prefix KV Packing, Multi-Tensor AdamWBF16, Hastega v8 Native Data Prep, and Sub-Batch OOM Rescue'
 description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2 launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v8, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for anything it cannot reproduce exactly.'
@@ -45,9 +44,8 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: 'Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks (qwen3-4b-tokenization-cpu16, 99.2929x) and pytest verification. Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head c2e6e44f3b0e, benchmarks/gpu_grpo_result.json and artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required. Modal (NVIDIA H200) for the official 1-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head 6ab18c591fc2). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head daeaa4987b04). Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of
-    qwen3-4b-tokenization-cpu16 (16 pinned CPUs, gain 132.0763x, head daeaa4987b04).'
-  url: https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6
+  used: 'Hugging Face Jobs (cpu-xl, 16 vCPU) for official 3-repeat reference benchmarks (qwen3-4b-tokenization-cpu16, 99.2929x) and pytest verification. Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head c2e6e44f3b0e, benchmarks/gpu_grpo_result.json and artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json).com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required. Modal (NVIDIA H200) for the official 1-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head 6ab18c591fc2). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of qwen3-4b-offline-grpo-1gpu (2/2 points, head daeaa4987b04). Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of qwen3-4b-tokenization-cpu16 (16 pinned CPUs, gain 132.0763x, head daeaa4987b04).'
+  url: ''
   video: ''
 final_review: false
 trajectories:
