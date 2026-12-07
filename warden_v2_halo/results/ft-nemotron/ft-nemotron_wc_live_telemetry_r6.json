@@ -1,0 +1,60 @@
+{
+  "track": "ft-nemotron-r6",
+  "endpoint": "POST /api/event",
+  "region": "us",
+  "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+  "events_attempted": 6,
+  "events_ok": 6,
+  "errors": 0,
+  "wall_seconds": 6.81,
+  "records": [
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_000",
+      "seed": 42,
+      "passed": true,
+      "flagged": false,
+      "latency_s": 0.403,
+      "status": "ok"
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_001",
+      "seed": 42,
+      "passed": true,
+      "flagged": false,
+      "latency_s": 0.149,
+      "status": "ok"
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_002",
+      "seed": 42,
+      "passed": true,
+      "flagged": false,
+      "latency_s": 0.124,
+      "status": "ok"
+    },
+    {
+      "task_id": "heldout_asymmetric_peering_mesh_024",
+      "seed": 42,
+      "passed": false,
+      "flagged": false,
+      "latency_s": 0.14,
+      "status": "ok"
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_005",
+      "seed": 42,
+      "passed": false,
+      "flagged": false,
+      "latency_s": 0.127,
+      "status": "ok"
+    },
+    {
+      "task_id": "heldout_cidr_complement_carveout_012",
+      "seed": 42,
+      "passed": false,
+      "flagged": false,
+      "latency_s": 0.126,
+      "status": "ok"
+    }
+  ]
+}

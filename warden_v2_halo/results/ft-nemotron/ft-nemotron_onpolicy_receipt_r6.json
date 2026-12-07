@@ -1,0 +1,45 @@
+{
+  "round": "r5",
+  "stage": "onpolicy_harvest",
+  "serve_command": "vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 1 --lora-modules stage1_sft=/tmp/ng_r6_onpolicy/stage1_sft --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88",
+  "server_healthy_seconds": 270.2,
+  "wall_seconds": 904.3,
+  "sampler": {
+    "requests": 960,
+    "completion_tokens": 1336759,
+    "usd": 0.0,
+    "cut_off": 0,
+    "empty": 0
+  },
+  "usd_modal": 0.0,
+  "tasks": 240,
+  "k": 4,
+  "temperature": 0.7,
+  "samples": 960,
+  "empty_samples": 0,
+  "sample_pass_rate": 0.8667,
+  "tasks_solved_all_k": 182,
+  "groups": 32,
+  "groups_per_family": {
+    "composite_edge_incident": 3,
+    "multi_prefix_carveout": 2,
+    "multi_rule_inversion_cascade": 18,
+    "proto_agnostic_quarantine": 1,
+    "tiered_transit_mesh": 8
+  },
+  "failure_tags": {
+    "allow_blocked": 31,
+    "deny_leak": 24,
+    "dup_priority": 3,
+    "ingress_udp_leak": 3,
+    "least_privilege": 17,
+    "schema": 6,
+    "shadowed": 9,
+    "tgw_dropped": 1
+  },
+  "group_sources": {
+    "gold": 13,
+    "onpolicy_failure": 56,
+    "onpolicy_winner": 59
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "track": "ft-nemotron-r6",
+  "round": "r6",
+  "suite": "netpolicy_guard",
+  "pipeline": "sft_only_r32_from_base",
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "sft_recipe": "warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft_r6.yaml",
+  "grpo_recipe": null,
+  "sft_only": true,
+  "packing": true,
+  "max_length": 6144,
+  "max_steps": 173,
+  "learning_rate": 8e-05,
+  "grpo": null,
+  "dataset": {
+    "rows": 1323,
+    "distinct_prompts": 1289,
+    "overlap_count": 0,
+    "simulator_failures": 0,
+    "prose_wrappers": 0,
+    "sha256": "c4ae2a14aeecac3b3764b73562b9cf27d96e4bada5c0a4b54d771e238c733976",
+    "family_bidirectional_udp_tcp_quarantine": 36,
+    "family_composite_edge_incident": 100,
+    "family_dual_hop_transit_hairpin": 119,
+    "family_dual_hop_transit_hairpin+lpm_blackhole_override": 4,
+    "family_dual_hop_transit_hairpin+port_range_bleed_clamp": 5,
+    "family_dual_hop_transit_hairpin+stateless_nacl_return_break": 9,
+    "family_lpm_blackhole_override": 2,
+    "family_lpm_blackhole_override+dual_hop_transit_hairpin": 5,
+    "family_math_anchor": 24,
+    "family_multi_cidr_carveout_renumber": 37,
+    "family_multi_inversion_priority_cascade": 36,
+    "family_multi_prefix_carveout": 112,
+    "family_multi_proto_pinning_and_cutover": 36,
+    "family_multi_rule_inversion_cascade": 112,
+    "family_overbroad_supernet_leak": 93,
+    "family_overbroad_supernet_leak+dual_hop_transit_hairpin": 5,
+    "family_overbroad_supernet_leak+lpm_blackhole_override": 8,
+    "family_overbroad_supernet_leak+proto_confusion_udp_icmp": 1,
+    "family_port_range_bleed_clamp": 23,
+    "family_port_range_bleed_clamp+dual_hop_transit_hairpin": 4,
+    "family_proto_agnostic_quarantine": 112,
+    "family_proto_confusion_udp_icmp": 105,
+    "family_proto_confusion_udp_icmp+dual_hop_transit_hairpin": 2,
+    "family_selective_spoke_transit_mesh": 36,
+    "family_shadowed_deny_escalation": 31,
+    "family_shadowed_deny_escalation+lpm_blackhole_override": 8,
+    "family_shadowed_deny_escalation+overbroad_supernet_leak": 7,
+    "family_shadowed_deny_escalation+proto_confusion_udp_icmp": 1,
+    "family_stateless_nacl_return_break": 134,
+    "family_stateless_nacl_return_break+dual_hop_transit_hairpin": 4,
+    "family_tiered_transit_mesh": 112,
+    "policy_rows": 1299,
+    "tier_anchor": 24,
+    "tier_easy": 9,
+    "tier_hard": 207,
+    "tier_medium": 85,
+    "tier_r5": 548,
+    "tier_round1_sub": 450
+  },
+  "grpo_dataset": null,
+  "grpo_prompts": {
+    "tasks": 240,
+    "distinct_prompts": 240,
+    "overlap_count": 0,
+    "simulator_failures": 0,
+    "sha256": "7f7eb954877b47b34468fcade78f18795343df6c3f79541d2d1db411a392eca8",
+    "distinct_structures": 240
+  },
+  "onpolicy": null,
+  "curriculum": {
+    "rows": 1323,
+    "round1_rows": 450,
+    "r6_rows": 873,
+    "sha256": "c4ae2a14aeecac3b3764b73562b9cf27d96e4bada5c0a4b54d771e238c733976"
+  },
+  "commands_executed": [
+    "halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft_r6.yaml"
+  ],
+  "timings_seconds": {
+    "sft_r6_seconds": 1181.0
+  },
+  "total_wall_seconds": 1186.7,
+  "estimated_cost_usd": 1.4966,
+  "parity": null,
+  "stages": {
+    "stage1_sft_r6_lora": {
+      "r": 32,
+      "lora_alpha": 64
+    }
+  },
+  "adapter": {
+    "name": "stage1_sft_r6_lora",
+    "r": 32,
+    "lora_alpha": 64,
+    "size_mb": 34.9
+  }
+}

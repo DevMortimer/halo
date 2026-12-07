@@ -1,0 +1,47 @@
+{
+  "track": "ft-nemotron-r6",
+  "round": "r6",
+  "serve_command": "vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --host 127.0.0.1 --port 8000 --enable-lora --max-lora-rank 128 --max-loras 1 --lora-modules sft_only=stage1_sft_r6_lora --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88",
+  "adapter_used": "stage1_sft_r6_lora",
+  "adapter_sha256_prefix": "5921845ad6028c10",
+  "reused_receipts": [
+    "ft-nemotron_base_vllm_3seed.json",
+    "ft-nemotron_fresh_base_3seed.json",
+    "ft-nemotron_folded_vllm_3seed.json",
+    "ft-nemotron_fresh_folded_3seed.json"
+  ],
+  "arm_rc": {
+    "r6_heldout": 0,
+    "r6_fresh": 0,
+    "r6_gsm8k": 0,
+    "ab_r6_vs_base_heldout": 0,
+    "ab_r6_vs_base_fresh": 0,
+    "ab_r6_vs_r1_heldout": 0,
+    "ab_r6_vs_r1_fresh": 0
+  },
+  "server_healthy_seconds": 258.2,
+  "val_selection": {
+    "source": "val_train_seed777.jsonl",
+    "round": "r6",
+    "seed": 42,
+    "temperature": 0.0,
+    "disable_thinking": true,
+    "winner": "sft_only",
+    "scores": {
+      "sft_only": {
+        "netpolicy_guard_pass_rate": 1.0,
+        "mean_reward": 1.0,
+        "passed": 30,
+        "n_episodes": 30,
+        "total_api_errors": 0
+      }
+    }
+  },
+  "selection_inputs": [
+    "val_train_seed777.jsonl"
+  ],
+  "winner": "sft_only",
+  "arms_seconds": 250.2,
+  "eval_wall_seconds": 544.9,
+  "estimated_cost_usd": 0.6872
+}

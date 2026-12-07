@@ -1,0 +1,88 @@
+{
+  "suite": "netpolicy_guard",
+  "metric": "netpolicy_guard_pass_rate",
+  "base_model": "folded_final",
+  "trained_model": "sft_only",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_paired_episodes": 90,
+  "base_netpolicy_guard_pass_rate": 0.2111,
+  "trained_netpolicy_guard_pass_rate": 1.0,
+  "delta_netpolicy_guard_pass_rate": 0.7889,
+  "base_pass_rate_ci95": [
+    0.1395,
+    0.3063
+  ],
+  "trained_pass_rate_ci95": [
+    0.9591,
+    1.0
+  ],
+  "base_mean_reward": 0.779,
+  "trained_mean_reward": 1.0,
+  "delta_mean_reward": 0.221,
+  "paired_contingency": {
+    "both_pass": 19,
+    "base_only_pass": 0,
+    "trained_only_pass": 71,
+    "both_fail": 0
+  },
+  "mcnemar_exact_p": 8.470329472543003e-22,
+  "per_seed": {
+    "137": {
+      "base_pass_rate": 0.2667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.7333,
+      "base_mean_reward": 0.7873,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.2127
+    },
+    "2026": {
+      "base_pass_rate": 0.1667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.8333,
+      "base_mean_reward": 0.794,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.206
+    },
+    "42": {
+      "base_pass_rate": 0.2,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.8,
+      "base_mean_reward": 0.7556,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.2444
+    }
+  },
+  "per_family": {
+    "bgp_prefix_hijack_dampening": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.4667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.5333,
+      "base_mean_reward": 0.8383,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.1617
+    },
+    "canary_blue_green_cutover": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.1,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.9,
+      "base_mean_reward": 0.7511,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.2489
+    },
+    "egress_dns_ntp_pinning": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.9333,
+      "base_mean_reward": 0.7474,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.2526
+    }
+  }
+}

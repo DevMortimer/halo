@@ -1,0 +1,88 @@
+{
+  "suite": "netpolicy_guard",
+  "metric": "netpolicy_guard_pass_rate",
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "trained_model": "sft_only",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_paired_episodes": 90,
+  "base_netpolicy_guard_pass_rate": 0.0667,
+  "trained_netpolicy_guard_pass_rate": 1.0,
+  "delta_netpolicy_guard_pass_rate": 0.9333,
+  "base_pass_rate_ci95": [
+    0.0309,
+    0.1379
+  ],
+  "trained_pass_rate_ci95": [
+    0.9591,
+    1.0
+  ],
+  "base_mean_reward": 0.594,
+  "trained_mean_reward": 1.0,
+  "delta_mean_reward": 0.406,
+  "paired_contingency": {
+    "both_pass": 6,
+    "base_only_pass": 0,
+    "trained_only_pass": 84,
+    "both_fail": 0
+  },
+  "mcnemar_exact_p": 1.0339757656912846e-25,
+  "per_seed": {
+    "137": {
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 1.0,
+      "base_mean_reward": 0.5899,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.4101
+    },
+    "2026": {
+      "base_pass_rate": 0.1333,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.8667,
+      "base_mean_reward": 0.6224,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.3776
+    },
+    "42": {
+      "base_pass_rate": 0.0667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.9333,
+      "base_mean_reward": 0.5697,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.4303
+    }
+  },
+  "per_family": {
+    "bgp_prefix_hijack_dampening": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.1333,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.8667,
+      "base_mean_reward": 0.4101,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.5899
+    },
+    "canary_blue_green_cutover": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0667,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.9333,
+      "base_mean_reward": 0.6472,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.3528
+    },
+    "egress_dns_ntp_pinning": {
+      "n_episodes": 30,
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 1.0,
+      "base_mean_reward": 0.7246,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.2754
+    }
+  }
+}

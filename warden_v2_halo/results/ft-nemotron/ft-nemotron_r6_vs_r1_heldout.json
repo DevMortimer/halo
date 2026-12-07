@@ -1,0 +1,106 @@
+{
+  "suite": "netpolicy_guard",
+  "metric": "netpolicy_guard_pass_rate",
+  "base_model": "folded_final",
+  "trained_model": "sft_only",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "n_paired_episodes": 450,
+  "base_netpolicy_guard_pass_rate": 0.2978,
+  "trained_netpolicy_guard_pass_rate": 0.8422,
+  "delta_netpolicy_guard_pass_rate": 0.5444,
+  "base_pass_rate_ci95": [
+    0.2574,
+    0.3416
+  ],
+  "trained_pass_rate_ci95": [
+    0.8057,
+    0.873
+  ],
+  "base_mean_reward": 0.6793,
+  "trained_mean_reward": 0.9532,
+  "delta_mean_reward": 0.2739,
+  "paired_contingency": {
+    "both_pass": 126,
+    "base_only_pass": 8,
+    "trained_only_pass": 253,
+    "both_fail": 63
+  },
+  "mcnemar_exact_p": 2.670552099318242e-64,
+  "per_seed": {
+    "137": {
+      "base_pass_rate": 0.3,
+      "trained_pass_rate": 0.84,
+      "delta_pass_rate": 0.54,
+      "base_mean_reward": 0.6526,
+      "trained_mean_reward": 0.9506,
+      "delta_mean_reward": 0.298
+    },
+    "2026": {
+      "base_pass_rate": 0.2933,
+      "trained_pass_rate": 0.88,
+      "delta_pass_rate": 0.5867,
+      "base_mean_reward": 0.6749,
+      "trained_mean_reward": 0.9706,
+      "delta_mean_reward": 0.2957
+    },
+    "42": {
+      "base_pass_rate": 0.3,
+      "trained_pass_rate": 0.8067,
+      "delta_pass_rate": 0.5067,
+      "base_mean_reward": 0.7105,
+      "trained_mean_reward": 0.9384,
+      "delta_mean_reward": 0.2279
+    }
+  },
+  "per_family": {
+    "asymmetric_peering_mesh": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.9778,
+      "trained_pass_rate": 0.9778,
+      "delta_pass_rate": 0.0,
+      "base_mean_reward": 0.9953,
+      "trained_mean_reward": 0.9963,
+      "delta_mean_reward": 0.001
+    },
+    "cidr_complement_carveout": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.1111,
+      "trained_pass_rate": 0.8556,
+      "delta_pass_rate": 0.7445,
+      "base_mean_reward": 0.3168,
+      "trained_mean_reward": 0.9095,
+      "delta_mean_reward": 0.5927
+    },
+    "egress_exfil_quarantine": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.3333,
+      "trained_pass_rate": 1.0,
+      "delta_pass_rate": 0.6667,
+      "base_mean_reward": 0.8111,
+      "trained_mean_reward": 1.0,
+      "delta_mean_reward": 0.1889
+    },
+    "multi_tier_dmz_isolation": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.0,
+      "trained_pass_rate": 0.6778,
+      "delta_pass_rate": 0.6778,
+      "base_mean_reward": 0.6056,
+      "trained_mean_reward": 0.9357,
+      "delta_mean_reward": 0.3301
+    },
+    "priority_inversion_cascade": {
+      "n_episodes": 90,
+      "base_pass_rate": 0.0667,
+      "trained_pass_rate": 0.7,
+      "delta_pass_rate": 0.6333,
+      "base_mean_reward": 0.6679,
+      "trained_mean_reward": 0.9245,
+      "delta_mean_reward": 0.2566
+    }
+  }
+}
