@@ -55,5 +55,4 @@ Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked 
 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gemma4-26b-a4b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 37.0905).
-- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://lovable.dev/projects/4db7056a-1655-44a2-9f39-45bdbbdbdda6, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks with no sign-in required.
 
