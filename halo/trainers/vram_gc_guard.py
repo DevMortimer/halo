@@ -25,10 +25,6 @@ FUSED_HEAD_LOGIT_BYTES = 128 * 1024 * 1024
 # is the largest the base tree fits, and checkpointing a point the base fits costs speed and rescues nothing. With the
 # fused head loss the fullest such point of Gemma 4 26B-A4B EP2 on a 141 GB H200 (2,048 x 3) is predicted at 87%.
 DYNAMIC_GC_VRAM_THRESHOLD = 0.92
-# Per token and vocabulary entry without the fused head loss: the bf16 logits and their softcap plane, the fp32 copy
-# the loss reads and the first gradient of the backward. Gemma 4 26B-A4B EP2 peaks at 225.0 GiB at 16,384 tokens.
-UNFUSED_HEAD_BYTES = 12
-# Extra activation headroom multiplier for dropless EP routing skew across ranks.
 _EP_ACTIVATION_SKEW = 1.25
 
 

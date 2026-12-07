@@ -15,6 +15,7 @@ import transformers.models.inkling2_loop.modeling_inkling2_loop as inkling2_loop
 
 from halo.env import inkling2_router_replay_enabled
 from halo.kernels.fused_glu import resolve_softcapped_glu
+from halo.kernels.grouped_mm import grouped_mm
 from halo.kernels.inkling2_fused import (
     _is_plain_linear_head,
     fused_attention_residual,
@@ -28,7 +29,15 @@ from halo.kernels.inkling2_fused import (
     fused_tanh_message_blend,
     install_fused_peft_lora,
 )
+from halo.kernels.inkling2_wave7 import (
+    fused_inkling2_rmsnorm,
+    fused_l2_clip,
+    fused_sigmoid_gate_mul,
+    fused_unweighted_rmsnorm_transpose,
+)
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
+from halo.kernels.moe_permute import MoEGatherPermute, MoEWeightedUnpermute
+from halo.kernels.moe_route_sort import sort_routing_by_expert
 from halo.models.attention.inkling2_relative_flex import INKLING2_RELATIVE_FLEX
 from halo.models.gradient_checkpointing import active_recompute_scope, patch_layer_forward
 from halo.models.head_transform import resolve_head_transform_spec
@@ -52,6 +61,149 @@ UPSTREAM_MESSAGE_ATTENTION_RESIDUAL_FORWARD = inkling2_loop_modeling.Inkling2Loo
 # whether a row restarts.
 _CROSSING_TAPS_ATTR = "_inkling2_crossing_taps"
 _RESTARTS_ATTR = "_inkling2_restarts"
+_LOG_SCALE_ATTR = "_inkling2_log_scale"
+
+
+def _cached_log_scale(position_ids: torch.Tensor, log_scale_mod: nn.Module) -> torch.Tensor:
+    cache = getattr(position_ids, _LOG_SCALE_ATTR, None)
+    if cache is None:
+        cache = {}
+        setattr(position_ids, _LOG_SCALE_ATTR, cache)
+    key = (float(log_scale_mod.log_scaling_alpha), float(log_scale_mod.log_scaling_n_floor))
+    tau = cache.get(key)
+    if tau is None:
+        alpha, n_floor = key
+        with torch.no_grad():
+            tau = 1.0 + alpha * torch.log(((position_ids + 1).float() / n_floor).clamp(min=1.0))
+        cache[key] = tau
+    return tau
+
+
+def _apply_fast_l2_clip(
+    norm: nn.Module, states: torch.Tensor, position_ids: torch.Tensor | None, *, transpose_12: bool
+) -> torch.Tensor | None:
+    if not (
+        states.is_cuda and states.ndim == 4 and states.numel() > 0
+        and states.dtype in (torch.bfloat16, torch.float16, torch.float32) and states.shape[-1] <= 512
+        and not norm._forward_hooks and not norm._forward_pre_hooks
+    ):
+        return None
+    scale = getattr(norm, "scale", None)
+    if scale is not None and (not scale.is_cuda or getattr(scale, "_local_tensor", None) is not None):
+        return None
+    l2 = getattr(norm, "l2_clip", norm)
+    threshold = getattr(l2, "threshold", None)
+    if threshold is None:
+        return None
+    log_scale_mod = getattr(norm, "log_scale", None)
+    log_scale = None
+    if log_scale_mod is not None:
+        if position_ids is None or not position_ids.is_cuda or position_ids.ndim != 2:
+            return None
+        log_scale = _cached_log_scale(position_ids, log_scale_mod)
+    return fused_l2_clip(states, float(threshold), scale, log_scale, transpose_12=transpose_12)
+
+
+def _rms_norm_forward(upstream):
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        if (
+            hidden_states.is_cuda and hidden_states.numel() > 0 and hidden_states.shape[-1] <= 4096
+            and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32) and self.weight.is_cuda
+            and getattr(self.weight, "_local_tensor", None) is None
+        ):
+            return fused_inkling2_rmsnorm(hidden_states, self.weight, self.variance_epsilon)
+        return upstream(self, hidden_states)
+
+    return functools.wraps(upstream)(forward)
+
+
+def _unweighted_rms_norm_forward(upstream):
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        if (
+            hidden_states.is_cuda and hidden_states.numel() > 0 and hidden_states.shape[-1] <= 4096
+            and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32)
+        ):
+            return fused_inkling2_rmsnorm(hidden_states, None, self.eps)
+        return upstream(self, hidden_states)
+
+    return functools.wraps(upstream)(forward)
+
+
+def _query_proj_forward(upstream):
+    def forward(self, hidden_states: torch.Tensor, position_ids: torch.Tensor) -> torch.Tensor:
+        states = self.linear(hidden_states).view(*hidden_states.shape[:-1], -1, self.head_dim)
+        out = _apply_fast_l2_clip(self.norm, states, position_ids, transpose_12=True)
+        if out is not None:
+            return out
+        return self.norm(states, position_ids).transpose(1, 2)
+
+    return functools.wraps(upstream)(forward)
+
+
+def _kv_proj_forward(upstream):
+    @takes_legacy_cache_names
+    def forward(self, hidden_states: torch.Tensor, cache=None, conv_mask=None, cache_offset: int = 0, **kwargs):
+        states = self.linear(hidden_states)
+        states = self.sconv(states, hidden_states, cache=cache, conv_mask=conv_mask, cache_offset=cache_offset, **kwargs)
+        states = states.view(*states.shape[:-1], -1, self.head_dim)
+        norm = self.norm
+        if isinstance(norm, _UNWEIGHTED_RMS_NORMS):
+            if (
+                states.is_cuda and states.ndim == 4 and states.numel() > 0
+                and states.dtype in (torch.bfloat16, torch.float16, torch.float32) and states.shape[-1] <= 512
+                and not norm._forward_hooks and not norm._forward_pre_hooks
+            ):
+                return fused_unweighted_rmsnorm_transpose(states, float(norm.eps))
+            return norm(states).transpose(1, 2)
+        out = _apply_fast_l2_clip(norm, states, None, transpose_12=True)
+        if out is not None:
+            return out
+        return norm(states).transpose(1, 2)
+
+    return functools.wraps(upstream)(forward)
+
+
+def _gated_output_proj_forward(upstream):
+    def forward(self, attn_output: torch.Tensor, hidden_states: torch.Tensor) -> torch.Tensor:
+        if (
+            attn_output.is_cuda and hidden_states.is_cuda and attn_output.numel() > 0
+            and attn_output.dtype in (torch.bfloat16, torch.float16, torch.float32)
+        ):
+            gate_logits = self.gate_proj(hidden_states)
+            return self.linear(fused_sigmoid_gate_mul(attn_output, gate_logits))
+        return upstream(self, attn_output, hidden_states)
+
+    return functools.wraps(upstream)(forward)
+
+
+def _experts_forward(upstream):
+    def forward(
+        self, hidden_states: torch.Tensor, top_k_index: torch.Tensor, top_k_weights: torch.Tensor
+    ) -> torch.Tensor:
+        if (
+            hidden_states.is_cuda and hidden_states.ndim == 2 and hidden_states.shape[0] > 0
+            and hidden_states.dtype in (torch.bfloat16, torch.float16) and self.gate_up_proj.is_cuda
+            and self.down_proj.is_cuda and getattr(self.gate_up_proj, "_local_tensor", None) is None
+            and getattr(self.down_proj, "_local_tensor", None) is None and self.hidden_dim % 8 == 0
+            and self.intermediate_dim % 8 == 0
+        ):
+            out_dtype = hidden_states.dtype
+            sorted_token_idx, sorted_weights, _, offs, inv_map = sort_routing_by_expert(
+                top_k_index.long(), top_k_weights.float(), self.num_experts, None
+            )
+            sorted_tokens = MoEGatherPermute.apply(hidden_states.contiguous(), sorted_token_idx, inv_map)
+            w13 = self.gate_up_proj.to(out_dtype).transpose(-2, -1)
+            w2 = self.down_proj.to(out_dtype).transpose(-2, -1)
+            with torch.amp.autocast("cuda", dtype=out_dtype):
+                gate_up = grouped_mm(sorted_tokens, w13, offs=offs)
+                gated = self._apply_gate(gate_up)
+                expert_out = grouped_mm(gated, w2, offs=offs)
+            return MoEWeightedUnpermute.apply(
+                expert_out.to(out_dtype).contiguous(), sorted_weights, sorted_token_idx, inv_map
+            )
+        return upstream(self, hidden_states, top_k_index, top_k_weights)
+
+    return functools.wraps(upstream)(forward)
 
 
 def _router_forward(self, hidden_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -103,14 +255,9 @@ def _message_gate_forward(self, hidden_states: torch.Tensor, message: torch.Tens
     dual-tanh residual blend on CUDA while calling each linear projection through its own module."""
     norm = self.norm
     if (
-        fused_message_gate_enabled()
-        and isinstance(norm, _UNWEIGHTED_RMS_NORMS)
-        and hidden_states.is_cuda
-        and message.is_cuda
-        and hidden_states.numel() > 0
-        and hidden_states.shape == message.shape
-        and hidden_states.dtype != torch.float64
-        and message.dtype != torch.float64
+        fused_message_gate_enabled() and isinstance(norm, _UNWEIGHTED_RMS_NORMS) and hidden_states.is_cuda
+        and message.is_cuda and hidden_states.numel() > 0 and hidden_states.shape == message.shape
+        and hidden_states.dtype != torch.float64 and message.dtype != torch.float64
     ):
         down_dtype = self.down_proj.weight.dtype
         gate_in = fused_dual_rmsnorm_concat(hidden_states, message, norm.eps, down_dtype)
@@ -157,9 +304,7 @@ def _softcapped_swiglu_forward(upstream):
             return combine(gate, up)
         return upstream(self, gate, up)
 
-    forward.__name__ = upstream.__name__
-    forward.__doc__ = upstream.__doc__
-    return forward
+    return functools.wraps(upstream)(forward)
 
 
 def _experts_apply_gate(upstream):
@@ -200,13 +345,8 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
         use_fused = (self.training and has_labels) if skip_logits is None else bool(skip_logits)
 
         if not (
-            use_fused
-            and has_labels
-            and plain_head
-            and not wants_tuple
-            and not use_token_scaling
-            and fused_head_enabled()
-            and len(args) <= 5
+            use_fused and has_labels and plain_head and not wants_tuple and not use_token_scaling
+            and fused_head_enabled() and len(args) <= 5
         ):
             return upstream(self, *args, labels=labels, logits_to_keep=logits_to_keep, **kwargs)
 
@@ -253,9 +393,7 @@ def _inkling2_head_forward(upstream, modeling, output_cls, *, is_multimodal: boo
             result.token_accuracy = token_accuracy
         return result
 
-    forward.__name__ = upstream.__name__
-    forward.__doc__ = upstream.__doc__
-    return forward
+    return functools.wraps(upstream)(forward)
 
 
 def _relative_distance_forward(upstream):
@@ -287,7 +425,8 @@ def _relative_position_bias_forward(upstream):
                 relative_distance = positions[:, None] - positions[None, :]
             return upstream(self, hidden_states, relative_distance, position_ids)
         relative_states = self.linear(hidden_states).view(*hidden_states.shape[:-1], self.num_heads, -1)
-        relative_states = self.norm(relative_states, position_ids)
+        fast = _apply_fast_l2_clip(self.norm, relative_states, position_ids, transpose_12=False)
+        relative_states = fast if fast is not None else self.norm(relative_states, position_ids)
         # relative_states: [batch, q_len, num_heads, d_rel] -> [batch, num_heads, q_len, rel_extent]
         return (relative_states @ self.proj).transpose(1, 2)
 
@@ -391,12 +530,8 @@ def _can_use_fused_short_conv(
     kwargs: dict,
 ) -> bool:
     if not (
-        fused_short_conv_enabled()
-        and cache is None
-        and kwargs.get("seq_idx") is None
-        and hidden_states.is_cuda
-        and hidden_states.dim() == 3
-        and hidden_states.numel() > 0
+        fused_short_conv_enabled() and cache is None and kwargs.get("seq_idx") is None and hidden_states.is_cuda
+        and hidden_states.dim() == 3 and hidden_states.numel() > 0
         and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32)
         and 1 <= convolution.conv_kernel_size <= 8
     ):
@@ -470,27 +605,18 @@ def _short_convolution_forward(upstream):
             conv1d = self.conv1d
             if (
                 _can_use_fused_short_conv(self, hidden_states, cache, conv_mask, positions, kwargs)
-                and not conv1d._forward_hooks
-                and not conv1d._forward_pre_hooks
-                and getattr(conv1d.weight, "_local_tensor", None) is None
-                and conv1d.weight.is_cuda
-                and conv1d.weight.dtype in (torch.bfloat16, torch.float16, torch.float32)
-                and (
-                    conv1d.bias is None
-                    or (conv1d.bias.is_cuda and getattr(conv1d.bias, "_local_tensor", None) is None)
-                )
-                and conv1d.groups == hidden_states.shape[-1]
-                and conv1d.stride == (1,)
-                and conv1d.dilation == (1,)
+                and not conv1d._forward_hooks and not conv1d._forward_pre_hooks
+                and getattr(conv1d.weight, "_local_tensor", None) is None and conv1d.weight.is_cuda
+                and conv1d.weight.dtype in (torch.bfloat16, torch.float16, torch.float32) and ( conv1d.bias is None
+                or (conv1d.bias.is_cuda and getattr(conv1d.bias, "_local_tensor", None) is None) )
+                and conv1d.groups == hidden_states.shape[-1] and conv1d.stride == (1,) and conv1d.dilation == (1,)
                 and conv1d.weight.shape == (hidden_states.shape[-1], 1, self.conv_kernel_size)
             ):
                 return fused_short_convolution(
                     hidden_states, conv1d.weight.squeeze(1), conv1d.bias, positions, conv_mask
                 )
             if (
-                positions is not None
-                and positions.is_cuda
-                and positions.shape[-1] == hidden_states.shape[1]
+                positions is not None and positions.is_cuda and positions.shape[-1] == hidden_states.shape[1]
                 and kwargs.get("seq_idx") is None
             ):
                 return _short_convolution_masked_fallback(self, hidden_states, conv_mask, positions)
@@ -531,10 +657,8 @@ def _dynamic_short_convolution_forward(upstream):
             hidden_size = hidden_states.shape[-1]
             if (
                 _can_use_fused_short_conv(self, hidden_states, cache, conv_mask, positions, kwargs)
-                and self.num_heads > 0
-                and hidden_size % self.num_heads == 0
-                and getattr(self.static_weight, "_local_tensor", None) is None
-                and self.static_weight.is_cuda
+                and self.num_heads > 0 and hidden_size % self.num_heads == 0
+                and getattr(self.static_weight, "_local_tensor", None) is None and self.static_weight.is_cuda
                 and self.static_weight.dtype in (torch.bfloat16, torch.float16, torch.float32)
                 and self.static_weight.shape == (self.conv_kernel_size, hidden_size)
             ):
@@ -546,9 +670,7 @@ def _dynamic_short_convolution_forward(upstream):
                     hidden_states, self.static_weight, dynamic_weights, positions, conv_mask
                 )
             if (
-                positions is not None
-                and positions.is_cuda
-                and positions.shape[-1] == hidden_states.shape[1]
+                positions is not None and positions.is_cuda and positions.shape[-1] == hidden_states.shape[1]
                 and kwargs.get("seq_idx") is None
             ):
                 return _dynamic_short_convolution_masked_fallback(
@@ -591,6 +713,12 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
         "dynamic_short_convolution": cls("DynamicShortConvolution").forward,
         "softcapped_swiglu": cls("SoftcappedSwiGLU").forward,
         "experts_apply_gate": cls("Experts")._apply_gate,
+        "experts_forward": cls("Experts").forward,
+        "rms_norm": cls("RMSNorm").forward,
+        "unweighted_rms_norm": cls("UnweightedRMSNorm").forward,
+        "query_proj": cls("QueryProjection").forward,
+        "kv_proj": cls("KeyValueProjection").forward,
+        "gated_output_proj": cls("GatedOutputProjection").forward,
     }
     verify_upstream_parameters(router.forward, ("self", "hidden_states"), "_router_forward")
     verify_upstream_parameters(
@@ -617,6 +745,12 @@ def _patch_module(modeling, prefix: str, decoder_layers: tuple[str, ...]) -> Non
     patch_layer_forward(cls("BlockAttentionResidual"), _block_attention_residual_forward)
     patch_layer_forward(cls("SoftcappedSwiGLU"), _softcapped_swiglu_forward(upstream["softcapped_swiglu"]))
     cls("Experts")._apply_gate = _experts_apply_gate(upstream["experts_apply_gate"])
+    patch_layer_forward(cls("Experts"), _experts_forward(upstream["experts_forward"]))
+    patch_layer_forward(cls("RMSNorm"), _rms_norm_forward(upstream["rms_norm"]))
+    patch_layer_forward(cls("UnweightedRMSNorm"), _unweighted_rms_norm_forward(upstream["unweighted_rms_norm"]))
+    patch_layer_forward(cls("QueryProjection"), _query_proj_forward(upstream["query_proj"]))
+    patch_layer_forward(cls("KeyValueProjection"), _kv_proj_forward(upstream["kv_proj"]))
+    patch_layer_forward(cls("GatedOutputProjection"), _gated_output_proj_forward(upstream["gated_output_proj"]))
     output_cls = cls("CausalLMOutputWithPast")
     for head_name, is_multimodal in (("ForCausalLM", False), ("ForConditionalGeneration", True)):
         head_cls = cls(head_name)

@@ -71,7 +71,6 @@ def _register_fused_lora_ops():
             mid = F.linear(x2d, lora_a)
             out.addmm_(mid, lora_b.t(), beta=1.0, alpha=scaling)
             return out, mid
-
         @_fused_lora_fwd.register_fake
         def _fused_lora_fwd_fake(x2d, base_weight, base_bias, lora_a, lora_b, scaling):
             return (
@@ -104,7 +103,6 @@ def _register_fused_lora_ops():
                 outs.append(out_i)
                 off += ri
             return outs
-
         @_fused_multi_lora_fwd.register_fake
         def _fused_multi_lora_fwd_fake(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings):
             sum_r = sum(a.shape[0] for a in lora_as)
@@ -169,19 +167,16 @@ class _FusedLoraLinear(torch.autograd.Function):
         go2d = grad_out.reshape(-1, grad_out.shape[-1])
         if go2d.stride(0) != 1 and go2d.stride(1) != 1:
             go2d = go2d.contiguous()
-
         need_x, need_bw, need_bb, need_a, need_b, _ = ctx.needs_input_grad
         d_mid = None
         if need_x or need_a:
             d_mid = torch.empty((go2d.shape[0], lora_b.shape[1]), device=go2d.device, dtype=lora_b.dtype)
             torch.addmm(d_mid, go2d, lora_b, beta=0.0, alpha=scaling, out=d_mid)
-
         dx = None
         if need_x:
             dx = torch.mm(go2d, base_weight)
             dx.addmm_(d_mid, lora_a, beta=1.0, alpha=1.0)
             dx = dx.view(ctx.orig_shape)
-
         dbw = torch.mm(go2d.t(), x2d) if need_bw else None
         dbb = go2d.sum(dim=0) if (ctx.has_bias and need_bb) else None
         da = torch.mm(d_mid.t(), x2d) if need_a else None
@@ -226,14 +221,12 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
         bias_indices = ctx.bias_indices
         base_weights = saved[3 : 3 + n]
         lora_bs = saved[3 + n : 3 + 2 * n]
-
         needs = ctx.needs_input_grad
         need_x = needs[0]
         need_bws = needs[4 : 4 + n]
         need_as = needs[4 + n : 4 + 2 * n]
         need_bs = needs[4 + 2 * n : 4 + 3 * n]
         need_bbs = needs[4 + 3 * n :]
-
         gos: list[torch.Tensor | None] = []
         for go in grad_outs:
             if go is None:
@@ -243,7 +236,6 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
             if go2d.stride(0) != 1 and go2d.stride(1) != 1:
                 go2d = go2d.contiguous()
             gos.append(go2d)
-
         any_a = any(need_as[i] and gos[i] is not None for i in range(n))
         need_dmid = need_x or any_a
         d_mid_all = None
@@ -258,13 +250,11 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
                 else:
                     torch.addmm(dst, gos[i], lora_bs[i], beta=0.0, alpha=scalings[i], out=dst)
                 off += ri
-
         dA_all = torch.mm(d_mid_all.t(), x2d) if any_a else None
         dbws: list[torch.Tensor | None] = [None] * n
         dAs: list[torch.Tensor | None] = [None] * n
         dBs: list[torch.Tensor | None] = [None] * n
         dbbs: list[torch.Tensor | None] = [None] * ctx.num_active_biases
-
         dx = None
         off = 0
         for i in range(n):
@@ -288,11 +278,9 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
                     torch.addmm(db, go_i.t(), mid_all[:, off : off + ri], beta=0.0, alpha=scalings[i], out=db)
                     dBs[i] = db
             off += ri
-
         if need_x and dx is not None and d_mid_all is not None:
             dx.addmm_(d_mid_all, a_cat, beta=1.0, alpha=1.0)
             dx = dx.view(ctx.orig_shape)
-
         return (dx, None, None, None, *dbws, *dAs, *dBs, *dbbs)
 
 
@@ -373,7 +361,6 @@ class _DiscoveryController:
         for m in self.candidates:
             if getattr(m, _PROBE_ATTR, None) is self:
                 delattr(m, _PROBE_ATTR)
-
         by_input: dict[int, list[nn.Module]] = {}
         seen_mods: set[int] = set()
         for mod, x in self.records:
@@ -383,7 +370,6 @@ class _DiscoveryController:
             seen_mods.add(mid)
             by_input.setdefault(id(x), []).append(mod)
         self.records.clear()
-
         # Activate immediately outside grad (reentrant checkpoint pass 1 / eval / ref sweep); defer across
         # non-reentrant checkpoint recompute so pass 1 and its recompute execute identical custom ops.
         activate_now = not torch.is_grad_enabled()
@@ -467,12 +453,10 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
         probe = getattr(self, _PROBE_ATTR, None)
         if probe is not None and probe.active and not args and not kwargs:
             probe.records.append((self, x))
-
         if not args and not kwargs:
             group_info = getattr(self, _GROUP_ATTR, None)
             if group_info is None and hasattr(self, _PENDING_GROUP_ATTR):
                 group_info = _promote_pending_group(self)
-
             if group_info is not None and fused_multi_lora_enabled():
                 group, idx = group_info
                 pending_map = _pending_map()
@@ -502,19 +486,12 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
                         lora_bs = [r[3] for r in resolved]
                         scalings = tuple(r[4] for r in resolved)
                         outs = _FusedMultiLoraLinear.apply(
-                            x,
-                            len(resolved),
-                            tuple(bias_indices),
-                            scalings,
-                            *base_weights,
-                            *lora_as,
-                            *lora_bs,
-                            *active_biases,
+                            x, len(resolved), tuple(bias_indices), scalings, *base_weights, *lora_as, *lora_bs,
+                            *active_biases
                         )
                         pending_map[group.key] = [x, [None, *outs[1:]], len(outs) - 1]
                         return outs[0]
                     pending_map.pop(group.key, None)
-
             tensors = _resolve_vanilla_lora_tensors(self, x)
             if tensors is not None:
                 return _FusedLoraLinear.apply(x, *tensors)

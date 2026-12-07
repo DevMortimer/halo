@@ -16,6 +16,7 @@ from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, eager_mask,
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
 from halo.env import inkling_batched_flex_enabled
+from halo.kernels.inkling2_wave7 import fused_sink_scale_transpose
 
 logger = logging.getLogger(__name__)
 
@@ -281,7 +282,8 @@ def inkling2_relative_flex_attention(
                 normalizers.append(aux.lse)
             out = torch.cat(outputs)[:, :, :length]
             lse = torch.cat(normalizers)[:, :, :length]
-    # A query with no key in reach has lse -inf, so a zero share: it attends to the sink alone, as on the eager path.
+    if out.is_cuda and out.dtype in (torch.bfloat16, torch.float16, torch.float32) and out.shape[-1] <= 512:
+        return fused_sink_scale_transpose(out, lse, sinks), None
     sink_share = torch.sigmoid(lse - sinks.squeeze(-1).float())
     out = (out.float() * sink_share.unsqueeze(-1)).to(query.dtype)
     return out.transpose(1, 2).contiguous(), None

@@ -240,14 +240,9 @@ class SubBatchRescueMixin:
                 if loop_mult > 1:
                     layer_bytes = [val * loop_mult for val in layer_bytes]
                 policy, predicted = select_dynamic_gc_policy(
-                    layer_bytes=layer_bytes,
-                    live_used_bytes=live_used,
-                    pending_opt_bytes=opt,
-                    pending_grad_bytes=grads,
-                    unsharded_bytes=unsharded,
-                    layer_input_bytes=layer_input,
-                    head_bytes=FUSED_HEAD_LOGIT_BYTES,
-                    total_bytes=total,
+                    layer_bytes=layer_bytes, live_used_bytes=live_used, pending_opt_bytes=opt,
+                    pending_grad_bytes=grads, unsharded_bytes=unsharded, layer_input_bytes=layer_input,
+                    head_bytes=FUSED_HEAD_LOGIT_BYTES, total_bytes=total
                 )
                 if predicted <= total * DYNAMIC_GC_VRAM_THRESHOLD and (can_checkpoint or policy == CHECKPOINTING_OFF):
                     break

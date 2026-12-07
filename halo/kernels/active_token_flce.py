@@ -58,40 +58,20 @@ class ActiveTokenPlan:
         sub_k = hi - lo
         if sub_k == sub_sliced:
             return ActiveTokenPlan(
-                n_active=sub_k,
-                n_sliced=sub_sliced,
-                n_padded=sub_padded,
-                all_supervised=True,
-                seq_len=self.seq_len,
-                is_shift_labels=self.is_shift_labels,
-                row_offsets=(),
-                idx_sliced=None,
-                idx_padded=None,
+                n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=True,
+                seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None,
+                idx_padded=None
             )
         if sub_k == 0:
             return ActiveTokenPlan(
-                n_active=0,
-                n_sliced=sub_sliced,
-                n_padded=sub_padded,
-                all_supervised=False,
-                seq_len=self.seq_len,
-                is_shift_labels=self.is_shift_labels,
-                row_offsets=(),
-                idx_sliced=None,
-                idx_padded=None,
+                n_active=0, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len,
+                is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None
             )
         sub_idx_s = None if self.idx_sliced is None else self.idx_sliced[lo:hi] - (start_row * stride_s)
         sub_idx_p = None if self.idx_padded is None else self.idx_padded[lo:hi] - (start_row * self.seq_len)
         return ActiveTokenPlan(
-            n_active=sub_k,
-            n_sliced=sub_sliced,
-            n_padded=sub_padded,
-            all_supervised=False,
-            seq_len=self.seq_len,
-            is_shift_labels=self.is_shift_labels,
-            row_offsets=(),
-            idx_sliced=sub_idx_s,
-            idx_padded=sub_idx_p,
+            n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len,
+            is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=sub_idx_s, idx_padded=sub_idx_p
         )
 
 
@@ -141,13 +121,8 @@ def attach_active_token_meta(batch: Any) -> Any:
     all_supervised = n_active == n_sliced
 
     batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(
-        n_active=n_active,
-        n_sliced=n_sliced,
-        n_padded=n_padded,
-        all_supervised=all_supervised,
-        seq_len=seq_len,
-        is_shift_labels=is_shift,
-        row_offsets=tuple(offsets),
+        n_active=n_active, n_sliced=n_sliced, n_padded=n_padded, all_supervised=all_supervised, seq_len=seq_len,
+        is_shift_labels=is_shift, row_offsets=tuple(offsets)
     )
     if not all_supervised and n_active > 0:
         rc = torch.nonzero(active_mask, as_tuple=False)
@@ -187,15 +162,9 @@ def consume_active_token_plan(inputs: Any) -> ActiveTokenPlan | None:
     idx_s = tensors.get("sliced") if isinstance(tensors, Mapping) else None
     idx_p = tensors.get("padded", idx_s) if isinstance(tensors, Mapping) else None
     return ActiveTokenPlan(
-        n_active=meta.n_active,
-        n_sliced=meta.n_sliced,
-        n_padded=meta.n_padded,
-        all_supervised=meta.all_supervised,
-        seq_len=meta.seq_len,
-        is_shift_labels=meta.is_shift_labels,
-        row_offsets=meta.row_offsets,
-        idx_sliced=idx_s,
-        idx_padded=idx_p,
+        n_active=meta.n_active, n_sliced=meta.n_sliced, n_padded=meta.n_padded,
+        all_supervised=meta.all_supervised, seq_len=meta.seq_len, is_shift_labels=meta.is_shift_labels,
+        row_offsets=meta.row_offsets, idx_sliced=idx_s, idx_padded=idx_p
     )
 
 
@@ -216,9 +185,7 @@ def active_token_context(plan: ActiveTokenPlan | None):
 
 
 def zero_loss_with_grad(
-    hidden: torch.Tensor,
-    weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None
 ) -> torch.Tensor:
     """Return an exact zero fp32 loss connected to every trainable head input so autograd stays valid."""
     zero = hidden.sum() * 0.0

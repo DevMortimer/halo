@@ -204,7 +204,6 @@ def _probe_worst_case_layer_bytes(
             active_idx[0] = layer_idx
             if boundary_bytes == 0 and args and torch.is_tensor(args[0]):
                 boundary_bytes = args[0].untyped_storage().nbytes()
-
         return _pre
 
     def _post(_mod, _args, _out):
@@ -216,7 +215,6 @@ def _probe_worst_case_layer_bytes(
         for idx in probe_indices:
             handles.append(layers[idx].register_forward_pre_hook(_make_pre(idx)))
             handles.append(layers[idx].register_forward_hook(_post))
-
         autocast_dtype = _pick_autocast_dtype(backbone)
         autocast_ctx = (
             torch.amp.autocast("cuda", dtype=autocast_dtype)
@@ -288,9 +286,8 @@ def build_selective_uncheckpoint_guard(
     ):
         return None
     return SelectiveUncheckpointGuard(
-        args=args,
-        ep_size=int(getattr(parallelism_config, "ep_size", 1) or 1),
-        threshold=SELECTIVE_UNCHECKPOINT_THRESHOLD,
+        args=args, ep_size=int(getattr(parallelism_config, "ep_size", 1) or 1),
+        threshold=SELECTIVE_UNCHECKPOINT_THRESHOLD
     )
 
 
@@ -299,12 +296,8 @@ class SelectiveUncheckpointGuard:
     80% of device VRAM, with zero steady-state CUDA host syncs (steps >= 2) and automatic OOM fallback."""
 
     def __init__(
-        self,
-        *,
-        args: Any = None,
-        ep_size: int = 1,
-        threshold: float = SELECTIVE_UNCHECKPOINT_THRESHOLD,
-        enable_synthetic_probe: bool = True,
+        self, *, args: Any = None, ep_size: int = 1, threshold: float = SELECTIVE_UNCHECKPOINT_THRESHOLD,
+        enable_synthetic_probe: bool = True
     ):
         self._args = args
         self._ep_size = ep_size
@@ -385,7 +378,6 @@ class SelectiveUncheckpointGuard:
         if loop_mult > 1:
             anal_layers = [val * loop_mult for val in anal_layers]
         anal_safe = [int(val * _ANALYTICAL_FALLBACK_MARGIN) for val in anal_layers]
-
         min_needed = (
             live_used
             + pending_opt
@@ -411,14 +403,11 @@ class SelectiveUncheckpointGuard:
                 return "multirank_probe_failed", [total_bytes] * len(layers), max(anal_input, global_input)
             merged = [max(a, p) for a, p in zip(anal_layers, global_layers, strict=True)]
             return "multirank_synthetic_probe", merged, max(anal_input, global_input)
-
         if not self._enable_synthetic_probe or unsharded > 0:
             return "analytical", anal_safe, anal_input
-
         # Avoid running a synthetic forward when analytical memory already nears full device capacity.
         if min_needed > int(total_bytes * 0.90):
             return "analytical_tight", anal_safe, anal_input
-
         status, probed_layers, probed_input = _probe_worst_case_layer_bytes(
             model, layers, worst_rows, worst_seq, device
         )
@@ -430,15 +419,8 @@ class SelectiveUncheckpointGuard:
         return "analytical_fallback", anal_safe, max(anal_input, probed_input)
 
     def _apply_checkpointed_count(
-        self,
-        layers: Sequence[nn.Module],
-        checkpointed: int,
-        *,
-        predicted: int,
-        total_bytes: int,
-        worst_rows: int,
-        worst_seq: int,
-        force_write: bool,
+        self, layers: Sequence[nn.Module], checkpointed: int, *, predicted: int, total_bytes: int,
+        worst_rows: int, worst_seq: int, force_write: bool
     ) -> None:
         if checkpointed != self.checkpointed_count or force_write:
             for idx, layer in enumerate(layers):
@@ -457,23 +439,19 @@ class SelectiveUncheckpointGuard:
         with zero CUDA calls on steady-state steps >= 2. Returns the number of checkpointed layers."""
         if self.reverted_on_oom:
             return self.checkpointed_count if self.checkpointed_count is not None else self.num_layers
-
         rows, seq, device = self._extract_batch_shape(inputs)
         tokens = rows * seq
         if tokens <= 0 or device is None or device.type != "cuda":
             return self.checkpointed_count if self.checkpointed_count is not None else self.num_layers
-
         # Steady-state fast path: zero CUDA calls, zero collectives, zero host syncs.
         if self._calibrated_steady and step >= 2 and tokens <= self._probed_tokens:
             return self.checkpointed_count if self.checkpointed_count is not None else self.num_layers
-
         layers = plan_layers(model)
         if not layers:
             return 0
         self.num_layers = len(layers)
         if self.checkpointed_count is None:
             self.checkpointed_count = self.num_layers
-
         distributed = is_multi_rank_run()
         if distributed and not selective_uncheckpoint_multirank_enabled():
             self.probe_source = "multirank_disabled"
@@ -482,15 +460,12 @@ class SelectiveUncheckpointGuard:
                 layer.gradient_checkpointing = True
             self.checkpointed_count = self.num_layers
             return self.num_layers
-
         if self._calibrated_steady and step >= 2 and distributed:
             return self.checkpointed_count
-
         worst_rows, worst_seq = resolve_worst_case_shape(model, self._args, rows, seq)
         if distributed:
             worst_rows, worst_seq = rank_max([worst_rows, worst_seq])
         worst_tokens = worst_rows * worst_seq
-
         free_bytes, total_bytes = torch.cuda.mem_get_info(device)
         cached_free = max(0, torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device))
         live_used = max(0, total_bytes - free_bytes - cached_free)
@@ -498,56 +473,32 @@ class SelectiveUncheckpointGuard:
         pending_grad = estimate_pending_gradient_bytes(model)
         unsharded = estimate_unsharded_bytes(model)
         head_bytes = self._cached_head_bytes
-
         if self._cached_layer_bytes is None or worst_tokens > self._probed_tokens:
             source, layer_bytes, layer_input = self._compute_worst_case_layer_bytes(
-                model,
-                layers,
-                worst_rows,
-                worst_seq,
-                device=device,
-                live_used=live_used,
-                pending_opt=pending_opt,
-                pending_grad=pending_grad,
-                unsharded=unsharded,
-                head_bytes=head_bytes,
-                total_bytes=total_bytes,
-                distributed=distributed,
+                model, layers, worst_rows, worst_seq, device=device, live_used=live_used, pending_opt=pending_opt,
+                pending_grad=pending_grad, unsharded=unsharded, head_bytes=head_bytes, total_bytes=total_bytes,
+                distributed=distributed
             )
             self.probe_source = source
             self._cached_layer_bytes = layer_bytes
             self._cached_layer_input = layer_input
             self._probed_shape = (worst_rows, worst_seq)
             self._probed_tokens = max(self._probed_tokens, worst_tokens)
-
         checkpointed, predicted = select_uncheckpointed_suffix(
-            layer_bytes=self._cached_layer_bytes,
-            live_used_bytes=live_used,
-            pending_opt_bytes=pending_opt,
-            pending_grad_bytes=pending_grad,
-            unsharded_bytes=unsharded,
-            layer_input_bytes=self._cached_layer_input,
-            head_bytes=head_bytes,
-            total_bytes=total_bytes,
-            threshold=self._threshold,
+            layer_bytes=self._cached_layer_bytes, live_used_bytes=live_used, pending_opt_bytes=pending_opt,
+            pending_grad_bytes=pending_grad, unsharded_bytes=unsharded,
+            layer_input_bytes=self._cached_layer_input, head_bytes=head_bytes, total_bytes=total_bytes,
+            threshold=self._threshold
         )
         # After step 0, only tighten monotonically if a later surprise batch or post-optimizer step needs more GC.
         if step >= 1 and self.checkpointed_count is not None:
             checkpointed = max(checkpointed, self.checkpointed_count)
-
         if distributed:
             checkpointed = int(rank_max([checkpointed])[0])
-
         if step >= 1:
             self._calibrated_steady = True
-
         self._apply_checkpointed_count(
-            layers,
-            checkpointed,
-            predicted=predicted,
-            total_bytes=total_bytes,
-            worst_rows=self._probed_shape[0],
-            worst_seq=self._probed_shape[1],
-            force_write=(step == 0),
+            layers, checkpointed, predicted=predicted, total_bytes=total_bytes, worst_rows=self._probed_shape[0],
+            worst_seq=self._probed_shape[1], force_write=(step == 0)
         )
         return checkpointed
