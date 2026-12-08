@@ -144,3 +144,10 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `muse-glimmer-30b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 78.7557). |
 | Hugging Face Jobs (`H200`) | Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`). |
+
+## Direct LoRA Dispatch, Raw-Stream Triton Launch, and Zero-Sync Active Plan
+
+- `halo/kernels/fused_lora.py` caches LoRA layer structure and uses direct eager dispatch when no Python dispatch mode is active.
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Muse QK-norm/RoPE, linear blend, gated norms, FLCE, fused GLU, and MoE permute/route-sort.
+- `halo/kernels/active_token_flce.py` carries `mask_all_ones` and `mask_shape` on CPU alongside `grouped_mm.py` cached-offset pre-Hopper dispatch.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`): `muse_glimmer_sft_lora` `2.7895x` vs `db5cca3f` (`1.0922x` over prior GPU stack, 6/6 wins).

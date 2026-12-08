@@ -4,6 +4,8 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.kernels.fast_launch import _fast_launch
+
 
 @triton.jit
 def _to_bf16_rn(x):
@@ -142,13 +144,7 @@ class _FusedMuseQKNormRoPET12(torch.autograd.Function):
         bh = max(16, triton.next_power_of_2(half))
         match_bf16 = has_rope and xc.dtype == torch.bfloat16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
         if B * S > 0:
-            _qk_norm_rope_t12_fwd_kernel[(B * S, H)](
-                xc, c, sn, out, rstd,
-                xc.stride(0), xc.stride(1), xc.stride(2), sc_b, sc_s, ss_b, ss_s,
-                S, H, half, 1.0 / D, float(eps), float(scale),
-                HAS_ROPE=has_rope, MATCH_BF16=match_bf16, OUT_BF16=xc.dtype == torch.bfloat16, BLOCK_HALF=bh,
-                num_warps=2 if bh <= 64 else 4,
-            )
+            _fast_launch(_qk_norm_rope_t12_fwd_kernel, (B * S, H), (xc, c, sn, out, rstd, xc.stride(0), xc.stride(1), xc.stride(2), sc_b, sc_s, ss_b, ss_s, S, H, half, 1.0 / D, float(eps), float(scale)), HAS_ROPE=has_rope, MATCH_BF16=match_bf16, OUT_BF16=xc.dtype == torch.bfloat16, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4)
         ctx.save_for_backward(xc, rstd, c if has_rope else None, sn if has_rope else None)
         ctx.meta = (float(scale), has_rope)
         return out
@@ -167,13 +163,7 @@ class _FusedMuseQKNormRoPET12(torch.autograd.Function):
         ss_s = sn.stride(1) if has_rope else 0
         bh = max(16, triton.next_power_of_2(half))
         if B * S > 0:
-            _qk_norm_rope_t12_bwd_kernel[(B * S, H)](
-                dy, xc, rstd, c if has_rope else xc, sn if has_rope else xc, dx,
-                dy.stride(0), dy.stride(1), dy.stride(2), xc.stride(0), xc.stride(1), xc.stride(2),
-                sc_b, sc_s, ss_b, ss_s, S, H, half, 1.0 / D, scale,
-                HAS_ROPE=has_rope, OUT_BF16=xc.dtype == torch.bfloat16, BLOCK_HALF=bh,
-                num_warps=2 if bh <= 64 else 4,
-            )
+            _fast_launch(_qk_norm_rope_t12_bwd_kernel, (B * S, H), (dy, xc, rstd, c if has_rope else xc, sn if has_rope else xc, dx, dy.stride(0), dy.stride(1), dy.stride(2), xc.stride(0), xc.stride(1), xc.stride(2), sc_b, sc_s, ss_b, ss_s, S, H, half, 1.0 / D, scale), HAS_ROPE=has_rope, OUT_BF16=xc.dtype == torch.bfloat16, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4)
         return dx, None, None, None, None
 
 
@@ -240,10 +230,7 @@ class _FusedLinearBlend(torch.autograd.Function):
         out = torch.empty((n_rows, width), device=r2.device, dtype=r2.dtype)
         if n_rows > 0:
             bm, rows = (1024, 4) if width <= 1024 else (512, 8)
-            _linear_blend_fwd_kernel[(triton.cdiv(n_rows, rows), triton.cdiv(width, bm))](
-                r2, h2, ac, bc, out, n_rows, width, r2.stride(0), h2.stride(0),
-                VEC_AB=vec_ab, OUT_BF16=r2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows,
-            )
+            _fast_launch(_linear_blend_fwd_kernel, (triton.cdiv(n_rows, rows), triton.cdiv(width, bm)), (r2, h2, ac, bc, out, n_rows, width, r2.stride(0), h2.stride(0)), VEC_AB=vec_ab, OUT_BF16=r2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows)
         ctx.save_for_backward(r2, h2, ac, bc)
         ctx.meta = (shape, alpha.shape, vec_ab)
         return out.view(shape)
@@ -260,10 +247,7 @@ class _FusedLinearBlend(torch.autograd.Function):
         if n_rows > 0:
             do2 = grad_out.contiguous().view(n_rows, width)
             bm, rows = (1024, 4) if width <= 1024 else (512, 8)
-            _linear_blend_bwd_kernel[(triton.cdiv(n_rows, rows), triton.cdiv(width, bm))](
-                ac, bc, do2, dr, dh, n_rows, width,
-                VEC_AB=vec_ab, OUT_BF16=r2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows,
-            )
+            _fast_launch(_linear_blend_bwd_kernel, (triton.cdiv(n_rows, rows), triton.cdiv(width, bm)), (ac, bc, do2, dr, dh, n_rows, width), VEC_AB=vec_ab, OUT_BF16=r2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows)
             if need_a or need_b:
                 do_f = do2.float()
                 if need_a:
@@ -335,16 +319,7 @@ def _launch_muse_rope(q: torch.Tensor, k: torch.Tensor, cos: torch.Tensor, sin: 
     bh = max(16, triton.next_power_of_2(half))
     match_bf16 = q.dtype == torch.bfloat16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
     if B * S > 0:
-        _muse_rope_qk_kernel[(B * S, HQ + HK)](
-            q, k, c, sn, qo, ko,
-            q.stride(0), q.stride(1), q.stride(2), q.stride(3),
-            k.stride(0), k.stride(1), k.stride(2), k.stride(3),
-            qo.stride(0), qo.stride(1), qo.stride(2), qo.stride(3),
-            ko.stride(0), ko.stride(1), ko.stride(2), ko.stride(3),
-            sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, half,
-            MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=bh,
-            num_warps=2 if bh <= 64 else 4,
-        )
+        _fast_launch(_muse_rope_qk_kernel, (B * S, HQ + HK), (q, k, c, sn, qo, ko, q.stride(0), q.stride(1), q.stride(2), q.stride(3), k.stride(0), k.stride(1), k.stride(2), k.stride(3), qo.stride(0), qo.stride(1), qo.stride(2), qo.stride(3), ko.stride(0), ko.stride(1), ko.stride(2), ko.stride(3), sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, half), MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4)
     return qo, ko
 
 

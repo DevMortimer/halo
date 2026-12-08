@@ -15,6 +15,7 @@ from transformers.utils import ModelOutput
 
 from halo.env import muse_flce_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 _MUSE_FLCE_ENABLED = muse_flce_enabled()
@@ -166,7 +167,7 @@ def _scale_tensor_fp32(
     sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
     out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
-    _scale_fp32_kernel[((n + 1023) // 1024,)](xc, sc, out, n, BLOCK=1024)
+    _fast_launch(_scale_fp32_kernel, ((n + 1023) // 1024,), (xc, sc, out, n), BLOCK=1024)
     return out
 
 
@@ -176,7 +177,7 @@ def _scale_inplace_if_not_one(x: torch.Tensor, scale: torch.Tensor) -> torch.Ten
     xc = x if x.is_contiguous() else x.contiguous()
     sc = scale.to(device=xc.device, dtype=torch.float32).contiguous()
     n = xc.numel()
-    _scale_inplace_if_not_one_kernel[((n + 1023) // 1024,)](xc, sc, n, BLOCK=1024)
+    _fast_launch(_scale_inplace_if_not_one_kernel, ((n + 1023) // 1024,), (xc, sc, n), BLOCK=1024)
     return xc
 
 
@@ -326,27 +327,7 @@ class _MuseChunkedFLCE(torch.autograd.Function):
             if b_work is not None:
                 lc.add_(b_work)
 
-            _muse_scaled_softcap_ce_kernel[(rows,)](
-                lc,
-                lc.stride(0),
-                tc,
-                tc.stride(0),
-                loss_1d[start:end],
-                acc_1d[start:end] if acc_1d is not None else loss_1d,
-                pred_1d[start:end] if pred_1d is not None else tc,
-                vocab_size,
-                ignore_index,
-                scale_val,
-                softcap_val,
-                inv_softcap_val,
-                HAS_LOGIT_SCALE=has_logit_scale,
-                HAS_SOFTCAPPING=has_softcap,
-                HAS_GRADIENTS=need_grad,
-                RETURN_TOKEN_ACCURACY=return_acc,
-                RETURN_PREDICTED_TOKENS=return_pred,
-                BLOCK_SIZE=block_size,
-                num_warps=num_warps,
-            )
+            _fast_launch(_muse_scaled_softcap_ce_kernel, (rows,), (lc, lc.stride(0), tc, tc.stride(0), loss_1d[start:end], acc_1d[start:end] if acc_1d is not None else loss_1d, pred_1d[start:end] if pred_1d is not None else tc, vocab_size, ignore_index, scale_val, softcap_val, inv_softcap_val), HAS_LOGIT_SCALE=has_logit_scale, HAS_SOFTCAPPING=has_softcap, HAS_GRADIENTS=need_grad, RETURN_TOKEN_ACCURACY=return_acc, RETURN_PREDICTED_TOKENS=return_pred, BLOCK_SIZE=block_size, num_warps=num_warps)
 
             if grad_input is not None:
                 torch.mm(lc, w_work, out=grad_input[start:end])

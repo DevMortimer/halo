@@ -8,6 +8,7 @@ import triton
 import triton.language as tl
 
 from halo.env import muse_kernels_enabled
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.muse_wave8 import _cast_out, _to_bf16_rn
 
 _MUSE_KERNELS_ENABLED = muse_kernels_enabled()
@@ -70,9 +71,7 @@ class _FusedSigmoidMul(torch.autograd.Function):
         out = torch.empty((n_rows, width), device=x.device, dtype=x.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _sigmoid_mul_fwd_kernel[grid](
-                x2d, g2d, out, n_rows, width, x2d.stride(0), g2d.stride(0), OUT_BF16=x.dtype == torch.bfloat16, **tile
-            )
+            _fast_launch(_sigmoid_mul_fwd_kernel, grid, (x2d, g2d, out, n_rows, width, x2d.stride(0), g2d.stride(0)), OUT_BF16=x.dtype == torch.bfloat16, **tile)
         ctx.save_for_backward(x2d, g2d)
         ctx.shape = shape
         return out.view(shape)
@@ -85,19 +84,7 @@ class _FusedSigmoidMul(torch.autograd.Function):
         dg = torch.empty((n_rows, width), device=g2d.device, dtype=g2d.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _sigmoid_mul_bwd_kernel[grid](
-                x2d,
-                g2d,
-                grad_out.contiguous().view(n_rows, width),
-                dx,
-                dg,
-                n_rows,
-                width,
-                x2d.stride(0),
-                g2d.stride(0),
-                OUT_BF16=x2d.dtype == torch.bfloat16,
-                **tile,
-            )
+            _fast_launch(_sigmoid_mul_bwd_kernel, grid, (x2d, g2d, grad_out.contiguous().view(n_rows, width), dx, dg, n_rows, width, x2d.stride(0), g2d.stride(0)), OUT_BF16=x2d.dtype == torch.bfloat16, **tile)
         return dx.view(ctx.shape), dg.view(ctx.shape)
 
 
@@ -148,9 +135,7 @@ class _FusedSiluMul(torch.autograd.Function):
         out = torch.empty((n_rows, width), device=gate.device, dtype=gate.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _silu_mul_fwd_kernel[grid](
-                g2d, u2d, out, n_rows, width, g2d.stride(0), u2d.stride(0), OUT_BF16=gate.dtype == torch.bfloat16, **tile
-            )
+            _fast_launch(_silu_mul_fwd_kernel, grid, (g2d, u2d, out, n_rows, width, g2d.stride(0), u2d.stride(0)), OUT_BF16=gate.dtype == torch.bfloat16, **tile)
         ctx.save_for_backward(g2d, u2d)
         ctx.shape = shape
         return out.view(shape)
@@ -163,19 +148,7 @@ class _FusedSiluMul(torch.autograd.Function):
         du = torch.empty((n_rows, width), device=u2d.device, dtype=u2d.dtype)
         if n_rows > 0:
             grid, tile = _tile_2d(n_rows, width)
-            _silu_mul_bwd_kernel[grid](
-                g2d,
-                u2d,
-                grad_out.contiguous().view(n_rows, width),
-                dg,
-                du,
-                n_rows,
-                width,
-                g2d.stride(0),
-                u2d.stride(0),
-                OUT_BF16=g2d.dtype == torch.bfloat16,
-                **tile,
-            )
+            _fast_launch(_silu_mul_bwd_kernel, grid, (g2d, u2d, grad_out.contiguous().view(n_rows, width), dg, du, n_rows, width, g2d.stride(0), u2d.stride(0)), OUT_BF16=g2d.dtype == torch.bfloat16, **tile)
         return dg.view(ctx.shape), du.view(ctx.shape)
 
 
@@ -225,10 +198,7 @@ class _FusedWeightlessRMSNorm(torch.autograd.Function):
         rstd = torch.empty((n_rows,), device=x.device, dtype=torch.float32)
         if n_rows > 0:
             nw = 2 if block <= 128 else (4 if block <= 1024 else 8)
-            _weightless_rms_fwd_kernel[(n_rows,)](
-                x2d, out, rstd, n_rows, width, x2d.stride(0), 1.0 / width, eps, scale,
-                OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=nw,
-            )
+            _fast_launch(_weightless_rms_fwd_kernel, (n_rows,), (x2d, out, rstd, n_rows, width, x2d.stride(0), 1.0 / width, eps, scale), OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=nw)
         ctx.save_for_backward(x2d, rstd)
         ctx.scale = scale
         ctx.shape = shape
@@ -242,20 +212,7 @@ class _FusedWeightlessRMSNorm(torch.autograd.Function):
         dx = torch.empty((n_rows, width), device=x2d.device, dtype=x2d.dtype)
         if n_rows > 0:
             nw = 2 if block <= 128 else (4 if block <= 1024 else 8)
-            _weightless_rms_bwd_kernel[(n_rows,)](
-                x2d,
-                rstd,
-                grad_out.contiguous().view(n_rows, width),
-                dx,
-                n_rows,
-                width,
-                x2d.stride(0),
-                1.0 / width,
-                ctx.scale,
-                OUT_BF16=x2d.dtype == torch.bfloat16,
-                BLOCK=block,
-                num_warps=nw,
-            )
+            _fast_launch(_weightless_rms_bwd_kernel, (n_rows,), (x2d, rstd, grad_out.contiguous().view(n_rows, width), dx, n_rows, width, x2d.stride(0), 1.0 / width, ctx.scale), OUT_BF16=x2d.dtype == torch.bfloat16, BLOCK=block, num_warps=nw)
         return dx.view(ctx.shape), None, None
 
 
@@ -334,21 +291,7 @@ class _FusedMuseCenteredRMSNorm(torch.autograd.Function):
         rstd = torch.empty((n_rows,), device=x.device, dtype=torch.float32)
         if n_rows > 0:
             nw = 4 if block <= 1024 else (8 if block <= 4096 else 16)
-            _centered_rms_fwd_kernel[(n_rows,)](
-                x2d,
-                weight,
-                out,
-                rstd,
-                n_rows,
-                width,
-                x2d.stride(0),
-                1.0 / width,
-                eps,
-                WEIGHT_DTYPE_ADD=weight_dtype_add,
-                OUT_BF16=x.dtype == torch.bfloat16,
-                BLOCK=block,
-                num_warps=nw,
-            )
+            _fast_launch(_centered_rms_fwd_kernel, (n_rows,), (x2d, weight, out, rstd, n_rows, width, x2d.stride(0), 1.0 / width, eps), WEIGHT_DTYPE_ADD=weight_dtype_add, OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=nw)
         ctx.save_for_backward(x2d, weight, rstd)
         ctx.shape = shape
         ctx.weight_dtype_add = weight_dtype_add
@@ -373,24 +316,7 @@ class _FusedMuseCenteredRMSNorm(torch.autograd.Function):
                 num_chunks = n_rows
                 rows_per_chunk = 1
                 pdw = weight
-            _centered_rms_bwd_kernel[(num_chunks,)](
-                x2d,
-                weight,
-                rstd,
-                grad_out.contiguous().view(n_rows, width),
-                dx,
-                pdw,
-                n_rows,
-                width,
-                x2d.stride(0),
-                1.0 / width,
-                rows_per_chunk,
-                WEIGHT_DTYPE_ADD=ctx.weight_dtype_add,
-                NEED_DW=need_dw,
-                OUT_BF16=x2d.dtype == torch.bfloat16,
-                BLOCK=block,
-                num_warps=nw,
-            )
+            _fast_launch(_centered_rms_bwd_kernel, (num_chunks,), (x2d, weight, rstd, grad_out.contiguous().view(n_rows, width), dx, pdw, n_rows, width, x2d.stride(0), 1.0 / width, rows_per_chunk), WEIGHT_DTYPE_ADD=ctx.weight_dtype_add, NEED_DW=need_dw, OUT_BF16=x2d.dtype == torch.bfloat16, BLOCK=block, num_warps=nw)
             if need_dw:
                 dw = pdw.sum(dim=0).to(weight.dtype)
         elif need_dw:

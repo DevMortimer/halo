@@ -15,6 +15,8 @@ from halo.models.upstream.upstream_guard import (
     verify_upstream_parameters,
 )
 
+_MUSE_WAVE8_ENABLED = muse_wave8_enabled()
+
 # The forward transformers ships, before apply_muse_spark_patches replaces it.
 UPSTREAM_RESIDUAL_GATE_FORWARD = modeling_muse_spark.MuseSparkResidualGate.forward
 _PATCHED_SPARK_ATTR = "_halo_muse_spark_wave8_patched"
@@ -25,7 +27,7 @@ def _residual_gate_forward(self, residual: torch.Tensor, hidden_states: torch.Te
     w = self.gate.float() / self.temperature
     beta = torch.sigmoid(w)
     alpha = torch.sqrt(torch.clamp(torch.sigmoid(-w) * (1.0 + beta), min=self.eps))
-    if residual.is_cuda and hidden_states.is_cuda and muse_wave8_enabled() and residual.shape == hidden_states.shape:
+    if residual.is_cuda and hidden_states.is_cuda and _MUSE_WAVE8_ENABLED and residual.shape == hidden_states.shape:
         return fused_muse_linear_blend(residual, hidden_states, alpha, beta)
     return (alpha * residual + beta * hidden_states).to(residual.dtype)
 
@@ -37,7 +39,7 @@ def apply_muse_spark_patches() -> None:
         verify_upstream_parameters(gate.forward, ("self", "residual", "hidden_states"), "_residual_gate_forward")
         patch_layer_forward(gate, _residual_gate_forward)
 
-    if not muse_wave8_enabled():
+    if not _MUSE_WAVE8_ENABLED:
         return
 
     attn_cls = modeling_muse_spark.MuseSparkTextAttention
@@ -54,7 +56,7 @@ def apply_muse_spark_patches() -> None:
             cache=None,
             **kwargs,
         ):
-            if not hidden_states.is_cuda or not muse_wave8_enabled():
+            if not hidden_states.is_cuda or not _MUSE_WAVE8_ENABLED:
                 return orig_attn(
                     self,
                     hidden_states,
