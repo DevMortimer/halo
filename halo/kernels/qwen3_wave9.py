@@ -481,18 +481,18 @@ def fused_qwen3_selective_log_softmax(logits: torch.Tensor, targets: torch.Tenso
     return _FusedQwen3SelectiveLogSoftmax.apply(logits, targets)
 
 
-_PRIMED_KEYS: set[tuple[int, torch.dtype, int]] = set()
+_primed_keys: set[tuple[int, torch.dtype, int]] = set()
 
 
 def prime_qwen3_selective_log_softmax(device: torch.device, dtype: torch.dtype, vocab_size: int) -> None:
     if triton is None or device.type != "cuda" or dtype not in _SUPPORTED_DTYPES or vocab_size <= 0:
         return
     key = (device.index if device.index is not None else 0, dtype, vocab_size)
-    if key in _PRIMED_KEYS:
+    if key in _primed_keys:
         return
     with torch.enable_grad():
         logits = torch.zeros((2, vocab_size), device=device, dtype=dtype, requires_grad=True)
         targets = torch.zeros((2,), device=device, dtype=torch.long)
         out = fused_qwen3_selective_log_softmax(logits, targets)
         out.sum().backward()
-    _PRIMED_KEYS.add(key)
+    _primed_keys.add(key)

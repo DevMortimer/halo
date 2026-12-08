@@ -254,11 +254,12 @@ class DynamicVRAMGCGuard:
         )
         if predicted > total_bytes and not self._warned_no_fit:
             self._warned_no_fit = True
-            logger.warning(
-                f"Dynamic VRAM GC guard: {tokens} tokens need {predicted / 1024**3:.1f} GiB with every layer "
-                f"checkpointed, past the device's {total_bytes / 1024**3:.1f} GiB; weights, gradients and optimizer "
-                f"state are not activations, so no checkpointing policy frees them."
-            )
+            if is_global_main_process():
+                logger.warning(
+                    f"Dynamic VRAM GC guard: {tokens} tokens need {predicted / 1024**3:.1f} GiB with every layer "
+                    f"checkpointed, past the device's {total_bytes / 1024**3:.1f} GiB; weights, gradients and optimizer "
+                    f"state are not activations, so no checkpointing policy frees them."
+                )
         policies = dynamic_gc_policies(len(layers))
         index = policies.index(policy)
         shape_changed = int(step == 1 and self._step0_tokens not in (None, tokens))

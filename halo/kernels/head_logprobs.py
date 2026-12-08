@@ -257,14 +257,14 @@ def _tile_functions(raw: torch.Tensor, *, use_triton_fwd: bool = False, use_trit
     return fwd, bwd
 
 
-_PRIMED_TRITON: set[tuple[int, torch.dtype]] = set()
+_primed_triton: set[tuple[int, torch.dtype]] = set()
 
 
 def prime_head_logprobs_triton(device: torch.device, grad_dtype: torch.dtype = torch.bfloat16) -> None:
     if triton is None or device.type != "cuda":
         return
     key = (device.index if device.index is not None else 0, grad_dtype)
-    if key in _PRIMED_TRITON:
+    if key in _primed_triton:
         return
     raw = torch.zeros((2, 64), device=device, dtype=torch.float32)
     targets = torch.zeros((2,), device=device, dtype=torch.long)
@@ -273,7 +273,7 @@ def prime_head_logprobs_triton(device: torch.device, grad_dtype: torch.dtype = t
     tl_buf = torch.zeros((2,), device=device, dtype=torch.float32)
     _triton_forward_tile(raw, None, targets, 0, m, s, None, tl_buf, 1.0, None, None)
     _triton_backward_tile(raw, None, targets, 0, s, s, 1.0, None, None, grad_dtype)
-    _PRIMED_TRITON.add(key)
+    _primed_triton.add(key)
 
 
 def _rows(t: torch.Tensor, start: int, end: int) -> torch.Tensor:

@@ -6,17 +6,14 @@ from torch.autograd import Function
 
 GROUPED_MM_STRIDE_ALIGNMENT_BYTES = 16
 GROUPED_MM_SMALL_TILE_DIM = 128
-_CACHED_OFFS_CAP: dict[int, bool] = {}
+_cached_offs_cap: dict[int, bool] = {}
 
 
 def use_cached_offs_gmm(device: torch.device) -> bool:
     if device.type != "cuda":
         return False
-    idx = device.index
-    use = _CACHED_OFFS_CAP.get(idx)
-    if use is None:
-        use = torch.cuda.get_device_capability(idx)[0] < 9
-        _CACHED_OFFS_CAP[idx] = use
+    if (use := _cached_offs_cap.get(idx := device.index)) is None:
+        use = _cached_offs_cap[idx] = torch.cuda.get_device_capability(idx)[0] < 9
     return use
 
 
@@ -33,32 +30,32 @@ def _cached_offs_slices(offs: torch.Tensor, m_rows: int) -> tuple[tuple[int, int
     return slices
 
 
+def _ensure_gmm_layout(t: torch.Tensor) -> torch.Tensor:
+    s0, s1 = t.stride(-2), t.stride(-1)
+    if s0 == 0 or s1 == 0:
+        return torch.empty(t.shape, dtype=t.dtype, device=t.device) if t.numel() == 0 else t.contiguous()
+    major, es = (s0 if s1 == 1 else (s1 if s0 == 1 else -1)), t.element_size()
+    return t.contiguous() if major < 0 or (major * es) % GROUPED_MM_STRIDE_ALIGNMENT_BYTES != 0 or (t.ndim == 3 and (t.stride(0) * es) % GROUPED_MM_STRIDE_ALIGNMENT_BYTES != 0) else t
+
+
 def grouped_mm_grads(mat_a, mat_b, grad_output, offs, needs_a: bool, needs_b: bool):
-    if any(s == 0 for s in grad_output.stride()):
-        if grad_output.numel() == 0:
-            grad_output = torch.empty(grad_output.shape, dtype=grad_output.dtype, device=grad_output.device)
-        else:
-            grad_output = grad_output.contiguous()
-    grad_a = F.grouped_mm(grad_output, mat_b.transpose(-2, -1), offs=offs) if needs_a else None
-    grad_b = F.grouped_mm(mat_a.transpose(-2, -1), grad_output, offs=offs) if needs_b else None
-    return grad_a, grad_b
+    grad_output = _ensure_gmm_layout(grad_output)
+    return (F.grouped_mm(grad_output, mat_b.transpose(-2, -1), offs=offs) if needs_a else None), (F.grouped_mm(mat_a.transpose(-2, -1), grad_output, offs=offs) if needs_b else None)
 
 
 class _GroupedMMFunction(Function):
     @staticmethod
     def forward(ctx, mat_a, mat_b, offs):
-        if offs is not None and offs.dtype != torch.int32:
-            offs = offs.to(torch.int32)
+        if offs is not None and (offs.dtype != torch.int32 or not offs.is_contiguous() or offs.device != mat_a.device):
+            offs = offs.to(device=mat_a.device, dtype=torch.int32).contiguous()
+        mat_a, mat_b = _ensure_gmm_layout(mat_a), _ensure_gmm_layout(mat_b)
         ctx.save_for_backward(mat_a, mat_b, offs)
         return F.grouped_mm(mat_a, mat_b, offs=offs)
 
     @staticmethod
     def backward(ctx, grad_output):
         mat_a, mat_b, offs = ctx.saved_tensors
-        grad_mat_a, grad_mat_b = grouped_mm_grads(
-            mat_a, mat_b, grad_output, offs, ctx.needs_input_grad[0], ctx.needs_input_grad[1]
-        )
-        return grad_mat_a, grad_mat_b, None
+        return (*grouped_mm_grads(mat_a, mat_b, grad_output, offs, ctx.needs_input_grad[0], ctx.needs_input_grad[1]), None)
 
 
 class _CachedOffsGMM(Function):
