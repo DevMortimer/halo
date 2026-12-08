@@ -20,7 +20,6 @@ from halo.models.moe.balancing import BALANCING_BIASES_ATTR
 from halo.models.moe.expert_layout import split_interleaved_gate_up
 from halo.models.moe.family_specs import GPT_OSS
 
-_WAVE8_ENABLED = gpt_oss_wave8_enabled()
 
 
 class EPGptOssMoELayer(EPMoELayerBase):
@@ -210,7 +209,7 @@ class EPGptOssMoELayer(EPMoELayerBase):
         *,
         recv_counts: tuple[int, ...] | None,
     ) -> torch.Tensor:
-        if not (tokens.is_cuda and _WAVE8_ENABLED and fused_glu_enabled()):
+        if not (tokens.is_cuda and gpt_oss_wave8_enabled() and fused_glu_enabled()):
             return super()._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
         sorted_tokens, offs, sorted_token_idx, sorted_weights, sorted_expert_ids, inv_map = (
             self._sort_tokens_for_grouped_mm(tokens, experts, weights, recv_counts=recv_counts)
