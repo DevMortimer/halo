@@ -1628,7 +1628,12 @@ def _normalize_v1_url(url: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Real sandboxed 3-seed Halo evaluator for Warden-Omen v2.")
-    parser.add_argument("--suite", choices=("warden", "sqlite_guard"), default="warden", help="Eval suite: warden (default) or sqlite_guard (reports sqlite_guard_mean_reward and sqlite_guard_pass_rate).")
+    parser.add_argument(
+        "--suite",
+        choices=("warden", "heldout", "fresh", "both", "sqlite_guard"),
+        default=None,
+        help="Eval suite: warden/heldout/fresh/both or sqlite_guard (reports sqlite_guard_mean_reward and sqlite_guard_pass_rate).",
+    )
     parser.add_argument("--model", default=None, help="Served model name or checkpoint ID.")
     parser.add_argument(
         "--adapter",
@@ -1650,7 +1655,6 @@ def main() -> int:
     parser.add_argument("--base-url", default=default_url)
     parser.add_argument("--api-key-env", default=None, help="Optional env var name holding the Bearer API key (defaults to VLLM_API_KEY / OPENAI_API_KEY / EMPTY).")
     parser.add_argument("--eval-file", type=Path, default=DEFAULT_EVAL_FILE)
-    parser.add_argument("--suite", choices=("heldout", "fresh", "both"), default=None)
     parser.add_argument("--fresh-seed", type=int, default=None, help="Generate procedural workspace tasks with this seed (zero leaked answers).")
     parser.add_argument("--fresh-count", type=int, default=0, help="Number of fresh items for --fresh-seed (0 = --tasks-per-scenario x scenario families).")
     parser.add_argument("--tasks-per-scenario", type=int, default=4)
@@ -1737,7 +1741,8 @@ def main() -> int:
             "Pass --baseline-base-url for a second server, or run each model separately and use --compare-json."
         )
 
-    suite_mode = args.suite or ("fresh" if args.fresh_seed is not None else "heldout")
+    raw_suite = None if args.suite in (None, "warden") else args.suite
+    suite_mode = raw_suite or ("fresh" if args.fresh_seed is not None else "heldout")
     tasks: list[EvalTask] = []
     fresh_seed: int | None = None
     if suite_mode in ("heldout", "both"):
