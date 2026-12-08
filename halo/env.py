@@ -219,48 +219,15 @@ def fused_wrapper_loss_enabled() -> bool:
     return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
 
 
-def sub_batch_rescue_enabled() -> bool:
-    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
-    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
-    return env_flag("HALO_SUB_BATCH_RESCUE", True)
-
-
-def dynamic_gc_guard_enabled() -> bool:
-    """Whether SFT runs a dynamic ``mem_get_info`` selective gradient-checkpointing guard when ``gradient_checkpointing``
-    is off; ``HALO_DYNAMIC_GC_GUARD=0`` disables it."""
-    return env_flag("HALO_DYNAMIC_GC_GUARD", True)
-
-
 def moe_post_router_fusion_enabled() -> bool:
     """``HALO_MOE_POST_ROUTER_FUSION=0`` disables weighted-GLU commutation, bias fusion, and fast permute."""
     return env_flag("HALO_MOE_POST_ROUTER_FUSION", True)
-
-
-def moe_triton_grouped_mm_mode() -> str:
-    """Resolved ``HALO_MOE_TRITON_GROUPED_MM`` setting: ``"auto"`` (SM < 90), ``"on"``, or ``"off"``."""
-    raw = (env_str("HALO_MOE_TRITON_GROUPED_MM") or "auto").strip().lower()
-    if raw == "auto":
-        return "auto"
-    parsed = parse_flag(raw)
-    return "on" if parsed else "off"
 
 
 def active_token_flce_enabled() -> bool:
     """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
     ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
     return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
-
-
-def selective_uncheckpoint_enabled() -> bool:
-    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
-    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
-
-
-def selective_uncheckpoint_multirank_enabled() -> bool:
-    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
-    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
 
 
 def adamw_fused_step_enabled() -> bool:
@@ -274,3 +241,11 @@ def tiled_global_attention_enabled() -> bool:
     """Whether wide-head global causal layers past the full-score budget run Q-tiled TensorCore attention
     instead of mem-efficient SDPA; ``HALO_TILED_GLOBAL_ATTENTION=0`` restores stock SDPA."""
     return env_flag("HALO_TILED_GLOBAL_ATTENTION", True)
+def sm90_fp8_linear_enabled() -> bool:
+    """Whether SM89+/SM90+ tensorwise FP8 nn.Linear over torch._scaled_mm is active during training."""
+    return env_flag("HALO_SM90_FP8_LINEAR", True)
+
+
+def ep_shared_overlap_enabled() -> bool:
+    """Whether EP layers overlap shared-expert compute across the DeepEP dispatch stream."""
+    return env_flag("HALO_EP_SHARED_OVERLAP", False)
