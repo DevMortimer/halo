@@ -1,0 +1,289 @@
+{
+  "schema": "zero-tail-immunization-track-receipt-v1",
+  "timestamp_utc": "2026-12-08T04:39:58Z",
+  "track": "ft-mistral",
+  "our_promoted": {
+    "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "metric": "sqlite_guard_mean_reward",
+    "base_score": 0.2921,
+    "tuned_score": 0.7368
+  },
+  "nebius_token_factory_calibration": {
+    "provider": "Nebius Token Factory",
+    "base_url": "https://api.tokenfactory.us-north1.nebius.com/v1",
+    "tasks_per_track": 30,
+    "slice_digest": "e719e1872446deb7",
+    "models": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 0.0667,
+        "strict_pass_rate": 0.0667,
+        "strict_pass_count": 2,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.6701,
+        "latency_p50_ms": 45168.2
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 0.3,
+        "strict_pass_rate": 0.3,
+        "strict_pass_count": 9,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.4368,
+        "latency_p50_ms": 13518.6
+      },
+      "zai-org/GLM-5.3-Flash": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.7368,
+        "latency_p50_ms": 33709.7
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 0.0333,
+        "strict_pass_rate": 0.0333,
+        "strict_pass_count": 1,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.7035,
+        "latency_p50_ms": 17185.0
+      }
+    }
+  },
+  "tavily_external_spec_grounding": {
+    "endpoint": "https://api.tavily.com/search",
+    "queries_count": 5,
+    "http_200_count": 5,
+    "unique_source_urls": [
+      "https://basevolt.app/en/blog/sqlite-foreign-keys-relationships-guide",
+      "https://cloudguys.io/blog/double-entry-ledger-design-wallet-invariants",
+      "https://coddy.tech/docs/sqlite/transactions",
+      "https://david.rothlis.net/declarative-schema-migration-for-sqlite",
+      "https://dbschema.com/blog/sqlite/create-trigger",
+      "https://docs.sqlitecloud.io/docs/sqlite/lang_createtrigger",
+      "https://docs.vishnudigital.com/tutorials/sql/sqlite/dml/transactions",
+      "https://knowledgelib.io/software/patterns/sql-recursive-cte/2026",
+      "https://mako.ai/guides/sqlite/common-table-expressions-advanced",
+      "https://mdwebb.io/articles/building-a-double-entry-ledger",
+      "https://paprel.com/blog/embedded-accounting-guides/double-entry-ledger-architecture",
+      "https://pilotbase.pro/articles/sqlite-alter-table-add-drop-rename-column-12-step-rebuild",
+      "https://quant67.com/post/db/sqlite-kernel/10-transactions-isolation/10-transactions-isolation.html",
+      "https://sqldocs.org/sqlite-triggers",
+      "https://sqlite.margelo.com/docs/concepts/transactions",
+      "https://sqlite.org/forum/forumpost/de614349cbfba209",
+      "https://sqlite.org/forum/info/ae41419f9bc6b7db8307de4dae3a51e5cbbccffa089305e6d8c629338b6205da",
+      "https://stackoverflow.com/questions/79827356/does-sqlite-support-calling-from-a-trigger-a-user-defined-function-that-uses-the",
+      "https://system.data.sqlite.org<redacted-local-path>",
+      "https://xoflux.com/blog/ledger-integrity-double-entry-enforcement-sql"
+    ],
+    "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+    "queries": [
+      {
+        "id": "tav_mistral_01",
+        "category": "sqlite_fk",
+        "query": "SQLite official documentation PRAGMA foreign_keys ON table migration 12 step procedure",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "aeed3fbdd4c8fca696fc608cc3588a2f91938a5471fe113f441ee3cd157e8d74"
+      },
+      {
+        "id": "tav_mistral_02",
+        "category": "sqlite_tx",
+        "query": "SQLite official documentation BEGIN IMMEDIATE transaction atomicity WAL mode",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "b4a086096ab1143318b5f94f713f3d54c764d8a5a1c6d9b8f33b742f550e8415"
+      },
+      {
+        "id": "tav_mistral_03",
+        "category": "sqlite_triggers",
+        "query": "SQLite official documentation CREATE TRIGGER RAISE ABORT CHECK constraint",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "ff31ad48e49fc08478ee9fefde144acec72b3346f61a1437780c62fc19497594"
+      },
+      {
+        "id": "tav_mistral_04",
+        "category": "sqlite_dag",
+        "query": "SQLite recursive CTE cycle detection DAG hierarchy trigger enforcement",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "f3246e58746408165905e22dfa8569679fe4f24163d0683890d63b47d8584f27"
+      },
+      {
+        "id": "tav_mistral_05",
+        "category": "sqlite_ledger",
+        "query": "double entry accounting ledger SQLite trigger zero sum balance invariant",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "24775c9bb50dac640d7afa3d5edbdaf2b68264f7b7e68a72a2dc3218ffa80e36"
+      }
+    ]
+  },
+  "baseten_multitrack_calibration": {
+    "provider": "Baseten Model APIs",
+    "base_url": "https://inference.baseten.co/v1",
+    "tasks_per_track": 30,
+    "models": {
+      "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 1.0,
+        "strict_pass_rate": 1.0,
+        "strict_pass_count": 30,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.2632,
+        "latency_p50_ms": 1262.4
+      },
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 1.0,
+        "strict_pass_rate": 1.0,
+        "strict_pass_count": 30,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.2632,
+        "latency_p50_ms": 3928.2
+      },
+      "openai/gpt-oss-120b": {
+        "primary_metric": "sqlite_guard_mean_reward",
+        "primary_score": 0.725,
+        "strict_pass_rate": 0.7,
+        "strict_pass_count": 21,
+        "n_tasks": 30,
+        "http_200": 24,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.0118,
+        "latency_p50_ms": 10335.6
+      }
+    },
+    "systemone_guard_probe": {
+      "endpoint": "https://inference.baseten.co/v1/systemone",
+      "model": "decision-models/baseten-mammoth-27b-latest",
+      "n_probes": 40,
+      "http_200": 40,
+      "agreement_with_deterministic_verifier": 0.875,
+      "input_tokens": 8457,
+      "latency": {
+        "p50_ms": 331.6,
+        "p95_ms": 511.9,
+        "mean_ms": 384.2
+      }
+    }
+  },
+  "ifeval_public_benchmark": {
+    "dataset": "google/IFEval",
+    "split": "train[:100]",
+    "hardware": "NVIDIA GeForce RTX 3060 Ti",
+    "precision": "nf4_4bit_bf16_compute_matched",
+    "base": {
+      "n_prompts": 100,
+      "strict_prompt_pass": 50,
+      "strict_prompt_accuracy": 0.5,
+      "strict_instruction_pass": 101,
+      "strict_instruction_total": 163,
+      "strict_instruction_accuracy": 0.6196,
+      "loose_prompt_pass": 57,
+      "loose_prompt_accuracy": 0.57,
+      "loose_instruction_accuracy": 0.6871,
+      "mean_gen_tokens": 704.64,
+      "wall_seconds": 953.0
+    },
+    "adapter": {
+      "n_prompts": 100,
+      "strict_prompt_pass": 64,
+      "strict_prompt_accuracy": 0.64,
+      "strict_instruction_pass": 120,
+      "strict_instruction_total": 163,
+      "strict_instruction_accuracy": 0.7362,
+      "loose_prompt_pass": 70,
+      "loose_prompt_accuracy": 0.7,
+      "loose_instruction_accuracy": 0.7853,
+      "mean_gen_tokens": 528.24,
+      "wall_seconds": 902.65
+    },
+    "delta": {
+      "strict_prompt_delta": 0.14,
+      "strict_instruction_delta": 0.1166,
+      "loose_prompt_delta": 0.13,
+      "contingency_strict_prompt": {
+        "both_pass": 41,
+        "base_only": 9,
+        "adapter_only": 23,
+        "both_fail": 27
+      }
+    },
+    "nebius_frontier_baselines": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 75,
+        "strict_prompt_accuracy": 0.75,
+        "strict_instruction_pass": 128,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.7853,
+        "loose_prompt_pass": 75,
+        "loose_prompt_accuracy": 0.75,
+        "loose_instruction_accuracy": 0.7853,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 14868.3,
+          "p95_ms": 29346.6,
+          "mean_ms": 15704.0
+        },
+        "wall_seconds": 166.89
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 66,
+        "strict_prompt_accuracy": 0.66,
+        "strict_instruction_pass": 122,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.7485,
+        "loose_prompt_pass": 69,
+        "loose_prompt_accuracy": 0.69,
+        "loose_instruction_accuracy": 0.7669,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 7617.9,
+          "p95_ms": 14676.1,
+          "mean_ms": 7701.9
+        },
+        "wall_seconds": 84.34
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 63,
+        "strict_prompt_accuracy": 0.63,
+        "strict_instruction_pass": 110,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.6748,
+        "loose_prompt_pass": 63,
+        "loose_prompt_accuracy": 0.63,
+        "loose_instruction_accuracy": 0.6748,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 5858.8,
+          "p95_ms": 7740.0,
+          "mean_ms": 5301.7
+        },
+        "wall_seconds": 55.02
+      }
+    }
+  },
+  "receipt_sha256": "cf53ab96970f3e440bc4e9231fba5d3cc19c0e3ba719573e942b7ee4b30086cc"
+}

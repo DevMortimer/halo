@@ -82,7 +82,16 @@ halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
 | --- | --- |
 | Modal | Modal (1x H200 Functions): sft 377 s and harvest 347 s and eval 366 s, about 1.37 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json`. |
 | OpenRouter | OpenRouter: the untrained mistralai/ministral-8b-2512 base model was served through OpenRouter (routed to Mistral) for the 84-episode live multi-turn baseline, 84 of 84 episodes with 0 API errors and 0.035589 USD spend; |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 6.67%, nvidia/Nemotron-3.5-Super-VL 30.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 3.33%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 100.00%, openai/gpt-oss-120b 72.50%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-06
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 6.67%, nvidia/Nemotron-3.5-Super-VL 30.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 3.33% vs our promoted fine-tuned model at `73.68%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs) grounding track invariants against official specifications.
+- **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 100.00%, openai/gpt-oss-120b 72.50% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).
+- **Public Google IFEval capability retention (100 prompts, `warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json`):** Base `50.00%` strict prompt (`61.96%` instruction) vs Adapter `64.00%` strict prompt (`73.62%` instruction) under matched NF4 precision.
