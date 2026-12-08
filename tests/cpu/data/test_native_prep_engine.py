@@ -320,5 +320,49 @@ def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
     assert got == want
 
 
+
+def test_pinned_thread_limit_clamps_cgroup_v2_cpu_max(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("HASTEGA_THREADS", raising=False)
+    monkeypatch.setattr(native_engine, "_CGROUP_ROOT", tmp_path)
+    monkeypatch.setattr(native_engine, "_PROC_SELF_CGROUP", tmp_path / "missing_cgroup")
+    monkeypatch.setattr(native_engine.os, "sched_getaffinity", lambda _pid: set(range(64)), raising=False)
+    (tmp_path / "cpu.max").write_text("1600000 100000\n", encoding="utf-8")
+    assert native_engine._cgroup_cpu_limit() == 16
+    assert native_engine._pinned_thread_limit(None) == 16
+    assert native_engine._pinned_thread_limit(64) == 16
+    assert native_engine._pinned_thread_limit(8) == 8
+    (tmp_path / "cpu.max").write_text("50000 100000\n", encoding="utf-8")
+    assert native_engine._pinned_thread_limit(None) == 1
+    (tmp_path / "cpu.max").write_text("max 100000\n", encoding="utf-8")
+    assert native_engine._pinned_thread_limit(None) == 64
+
+
+def test_pinned_thread_limit_walks_nested_v2_and_v1_and_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("HASTEGA_THREADS", raising=False)
+    monkeypatch.setattr(native_engine, "_CGROUP_ROOT", tmp_path)
+    monkeypatch.setattr(native_engine.os, "sched_getaffinity", lambda _pid: set(range(64)), raising=False)
+    parent = tmp_path / "kubepods"
+    leaf = parent / "pod1"
+    leaf.mkdir(parents=True)
+    proc_cg = tmp_path / "proc_cgroup"
+    proc_cg.write_text("0::/kubepods/pod1\n", encoding="utf-8")
+    monkeypatch.setattr(native_engine, "_PROC_SELF_CGROUP", proc_cg)
+    (parent / "cpu.max").write_text("1600000 100000\n", encoding="utf-8")
+    (leaf / "cpu.max").write_text("max 100000\n", encoding="utf-8")
+    assert native_engine._pinned_thread_limit(None) == 16
+    (leaf / "cpu.max").write_text("600000 100000\n", encoding="utf-8")
+    assert native_engine._pinned_thread_limit(None) == 6
+    v1_root = tmp_path / "v1"
+    v1_cpu = v1_root / "cpu"
+    v1_cpu.mkdir(parents=True)
+    monkeypatch.setattr(native_engine, "_CGROUP_ROOT", v1_root)
+    monkeypatch.setattr(native_engine, "_PROC_SELF_CGROUP", v1_root / "missing")
+    (v1_cpu / "cpu.cfs_quota_us").write_text("1600000\n", encoding="utf-8")
+    (v1_cpu / "cpu.cfs_period_us").write_text("100000\n", encoding="utf-8")
+    assert native_engine._pinned_thread_limit(None) == 16
+    monkeypatch.setenv("HASTEGA_THREADS", "10")
+    assert native_engine._pinned_thread_limit(None) == 10
+    assert native_engine._pinned_thread_limit(6) == 6
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
