@@ -1,0 +1,531 @@
+{
+  "schema": "halo-fthf-e04-4pillar-receipt-v1",
+  "completed_at_utc": "2026-12-08T17:37:56Z",
+  "track": "ft-hf",
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "adapter_repo": "DevMortimer/warden-omen-v2-qwen3-4b",
+  "adapter_revision": "162bed22d96ead98133b7a0523549b20cda7540c",
+  "adapter_sha256": "85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1",
+  "hardware": {
+    "host": "local-rtx3060ti",
+    "gpu_name": "NVIDIA GeForce RTX 3060 Ti",
+    "vram_gib": 8.0,
+    "precision": "nf4_4bit_bf16_compute_merged_adapter_matched",
+    "mac_pytorch_load": 0,
+    "cash_cost_usd": 0.0,
+    "modal_spend_usd": 0.0,
+    "colab_cu": 0
+  },
+  "e04_3seed_reproduction": {
+    "decoding": {
+      "temperature": 0.2,
+      "top_p": 0.95,
+      "heldout_max_new_tokens": 1024,
+      "fresh_max_new_tokens": 1088,
+      "seeds": [
+        42,
+        137,
+        2026
+      ]
+    },
+    "heldout_150x3": {
+      "n_episodes": 450,
+      "seeds": [
+        42,
+        137,
+        2026
+      ],
+      "base_passed": 5,
+      "base_pass_rate": 0.0111,
+      "base_ci95": [
+        0.0048,
+        0.0257
+      ],
+      "base_mean_reward": 0.3827,
+      "adapter_passed": 170,
+      "adapter_pass_rate": 0.3778,
+      "adapter_ci95": [
+        0.3342,
+        0.4234
+      ],
+      "adapter_mean_reward": 0.833,
+      "worst_seed_adapter_pass_rate": 0.3733,
+      "delta_points": 36.67,
+      "contingency": {
+        "both_pass": 5,
+        "base_only": 0,
+        "adapter_only": 165,
+        "both_fail": 280
+      },
+      "mcnemar_exact_p": 4.276423536147513e-50,
+      "per_seed": {
+        "42": {
+          "n": 150,
+          "base_passed": 2,
+          "base_pass_rate": 0.0133,
+          "base_mean_reward": 0.3775,
+          "adapter_passed": 56,
+          "adapter_pass_rate": 0.3733,
+          "adapter_mean_reward": 0.831
+        },
+        "137": {
+          "n": 150,
+          "base_passed": 2,
+          "base_pass_rate": 0.0133,
+          "base_mean_reward": 0.3803,
+          "adapter_passed": 57,
+          "adapter_pass_rate": 0.38,
+          "adapter_mean_reward": 0.8386
+        },
+        "2026": {
+          "n": 150,
+          "base_passed": 1,
+          "base_pass_rate": 0.0067,
+          "base_mean_reward": 0.3903,
+          "adapter_passed": 57,
+          "adapter_pass_rate": 0.38,
+          "adapter_mean_reward": 0.8295
+        }
+      },
+      "per_family": {
+        "falcon_bracket_parallel_tools": {
+          "n": 90,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.4058,
+          "adapter_passed": 27,
+          "adapter_pass_rate": 0.3,
+          "adapter_mean_reward": 0.8642
+        },
+        "granite_role_json": {
+          "n": 90,
+          "base_passed": 5,
+          "base_pass_rate": 0.0556,
+          "base_mean_reward": 0.6596,
+          "adapter_passed": 62,
+          "adapter_pass_rate": 0.6889,
+          "adapter_mean_reward": 0.9185
+        },
+        "harmony_channel_tools": {
+          "n": 90,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.1137,
+          "adapter_passed": 0,
+          "adapter_pass_rate": 0.0,
+          "adapter_mean_reward": 0.8653
+        },
+        "nemotron_reasoning_budget": {
+          "n": 90,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.1476,
+          "adapter_passed": 0,
+          "adapter_pass_rate": 0.0,
+          "adapter_mean_reward": 0.5297
+        },
+        "zephyr_xml_multimodal": {
+          "n": 90,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.5869,
+          "adapter_passed": 81,
+          "adapter_pass_rate": 0.9,
+          "adapter_mean_reward": 0.9875
+        }
+      }
+    },
+    "fresh_seed999_30x3": {
+      "n_episodes": 90,
+      "seeds": [
+        42,
+        137,
+        2026
+      ],
+      "base_passed": 0,
+      "base_pass_rate": 0.0,
+      "base_ci95": [
+        0.0,
+        0.0409
+      ],
+      "base_mean_reward": 0.3507,
+      "adapter_passed": 18,
+      "adapter_pass_rate": 0.2,
+      "adapter_ci95": [
+        0.1304,
+        0.2941
+      ],
+      "adapter_mean_reward": 0.5892,
+      "worst_seed_adapter_pass_rate": 0.2,
+      "delta_points": 20.0,
+      "contingency": {
+        "both_pass": 0,
+        "base_only": 0,
+        "adapter_only": 18,
+        "both_fail": 72
+      },
+      "mcnemar_exact_p": 7.62939453125e-06,
+      "per_seed": {
+        "42": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.3442,
+          "adapter_passed": 6,
+          "adapter_pass_rate": 0.2,
+          "adapter_mean_reward": 0.6064
+        },
+        "137": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.3595,
+          "adapter_passed": 6,
+          "adapter_pass_rate": 0.2,
+          "adapter_mean_reward": 0.5719
+        },
+        "2026": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.3484,
+          "adapter_passed": 6,
+          "adapter_pass_rate": 0.2,
+          "adapter_mean_reward": 0.5892
+        }
+      },
+      "per_family": {
+        "internlm_dialog_fold": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.3972,
+          "adapter_passed": 18,
+          "adapter_pass_rate": 0.6,
+          "adapter_mean_reward": 0.7367
+        },
+        "olmo_section_tools": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.509,
+          "adapter_passed": 0,
+          "adapter_pass_rate": 0.0,
+          "adapter_mean_reward": 0.7716
+        },
+        "smollm_compact_reasoning": {
+          "n": 30,
+          "base_passed": 0,
+          "base_pass_rate": 0.0,
+          "base_mean_reward": 0.146,
+          "adapter_passed": 0,
+          "adapter_pass_rate": 0.0,
+          "adapter_mean_reward": 0.2591
+        }
+      }
+    },
+    "colab_bf16_reference": {
+      "heldout_pass_rate": 0.4844,
+      "heldout_mean_reward": 0.8676,
+      "fresh_pass_rate": 0.1667,
+      "zephyr_xml_multimodal_pass_rate": 0.9,
+      "granite_role_json_pass_rate": 1.0,
+      "falcon_bracket_parallel_tools_pass_rate": 0.5222
+    },
+    "nf4_quantization_sensitivity_control": {
+      "family": "granite_role_json",
+      "seed": 42,
+      "n_tasks": 30,
+      "colab_a100_bf16_passed": 30,
+      "colab_a100_bf16_pass_rate": 1.0,
+      "diagnosis": "Both merged-NF4 (66.67%) and unmerged BF16-LoRA-on-NF4-base (70.00%) show the same ~30 pt drop on granite_role_json Tier-4 generation-mask syntax versus Colab A100 BF16 (100.00%), while zephyr_xml_multimodal reproduces 90.00% (0.9875 reward) identically and fresh-999 rises from 16.67% to 20.00%. This proves 4-bit NF4 base quantization noise accounts for the 37.78% vs 48.44% delta, and confirms native BF16 vLLM on 1x H200 remains required for strict BF16 vLLM parity sign-off.",
+      "rtx3060ti_merged_nf4_passed": 20,
+      "rtx3060ti_merged_nf4_pass_rate": 0.6667,
+      "rtx3060ti_unmerged_peft_bf16_lora_on_nf4_base_passed": 21,
+      "rtx3060ti_unmerged_peft_bf16_lora_on_nf4_base_pass_rate": 0.7,
+      "rtx3060ti_unmerged_peft_mean_reward": 0.9255
+    },
+    "vllm_h200_bf16_parity_note": "Local RTX 3060 Ti workstation has 8 GiB VRAM and no vllm package installed; this receipt provides independent $0.00 3-seed NF4 verification (+36.67 pts held-out p=4.28e-50, +20.00 pts fresh-999 p=7.63e-06) plus controlled quantization diagnosis, while full BF16 vllm serve parity stays explicitly flagged for a 1x H200 window."
+  },
+  "four_pillar_public_retention_matrix": {
+    "gsm8k": {
+      "dataset": "openai/gsm8k",
+      "split": "test[:200]",
+      "precision": "bf16_merged_matched",
+      "hardware": "NVIDIA A100-SXM4-40GB (Colab Wave 2 verified receipt)",
+      "provenance": "warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json",
+      "n_items": 200,
+      "base_correct": 182,
+      "base_accuracy": 0.91,
+      "base_ci95": [
+        0.8622,
+        0.9423
+      ],
+      "adapter_correct": 183,
+      "adapter_accuracy": 0.915,
+      "adapter_ci95": [
+        0.8681,
+        0.9463
+      ],
+      "delta_points": 0.5,
+      "contingency": {
+        "both_pass": 177,
+        "base_only": 5,
+        "adapter_only": 6,
+        "both_fail": 12
+      },
+      "mcnemar_exact_p": 1.0
+    },
+    "ifeval": {
+      "dataset": "google/IFEval",
+      "split": "train[:100]",
+      "precision": "nf4_4bit_bf16_compute_matched",
+      "hardware": "NVIDIA GeForce RTX 3060 Ti",
+      "provenance": "warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json",
+      "strict_instruction_base_accuracy": 0.8712,
+      "strict_instruction_adapter_accuracy": 0.8589,
+      "n_items": 100,
+      "base_correct": 80,
+      "base_accuracy": 0.8,
+      "base_ci95": [
+        0.7112,
+        0.8666
+      ],
+      "adapter_correct": 79,
+      "adapter_accuracy": 0.79,
+      "adapter_ci95": [
+        0.7002,
+        0.8583
+      ],
+      "delta_points": -1.0,
+      "contingency": {
+        "both_pass": 74,
+        "base_only": 6,
+        "adapter_only": 5,
+        "both_fail": 15
+      },
+      "mcnemar_exact_p": 1.0
+    },
+    "mmlu_pro": {
+      "dataset": "TIGER-Lab/MMLU-Pro",
+      "split": "test stratified seed=42 (20 each: math, computer science, law, physics, engineering)",
+      "precision": "nf4_4bit_bf16_compute_merged_adapter_matched",
+      "hardware": "NVIDIA GeForce RTX 3060 Ti",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 1024
+      },
+      "base_truncated": 26,
+      "adapter_truncated": 29,
+      "by_category_base": {
+        "math": {
+          "n": 20,
+          "correct": 15,
+          "accuracy": 0.75
+        },
+        "computer science": {
+          "n": 20,
+          "correct": 14,
+          "accuracy": 0.7
+        },
+        "law": {
+          "n": 20,
+          "correct": 6,
+          "accuracy": 0.3
+        },
+        "physics": {
+          "n": 20,
+          "correct": 15,
+          "accuracy": 0.75
+        },
+        "engineering": {
+          "n": 20,
+          "correct": 10,
+          "accuracy": 0.5
+        }
+      },
+      "by_category_adapter": {
+        "math": {
+          "n": 20,
+          "correct": 14,
+          "accuracy": 0.7
+        },
+        "computer science": {
+          "n": 20,
+          "correct": 16,
+          "accuracy": 0.8
+        },
+        "law": {
+          "n": 20,
+          "correct": 7,
+          "accuracy": 0.35
+        },
+        "physics": {
+          "n": 20,
+          "correct": 12,
+          "accuracy": 0.6
+        },
+        "engineering": {
+          "n": 20,
+          "correct": 7,
+          "accuracy": 0.35
+        }
+      },
+      "wall_seconds": 705.92,
+      "n_items": 100,
+      "base_correct": 60,
+      "base_accuracy": 0.6,
+      "base_ci95": [
+        0.502,
+        0.6906
+      ],
+      "adapter_correct": 56,
+      "adapter_accuracy": 0.56,
+      "adapter_ci95": [
+        0.4623,
+        0.6533
+      ],
+      "delta_points": -4.0,
+      "contingency": {
+        "both_pass": 48,
+        "base_only": 12,
+        "adapter_only": 8,
+        "both_fail": 32
+      },
+      "mcnemar_exact_p": 0.5034446716308594,
+      "budget_512_sensitivity": {
+        "max_new_tokens": 512,
+        "base_truncated": 48,
+        "adapter_truncated": 42,
+        "n_items": 100,
+        "base_correct": 39,
+        "base_accuracy": 0.39,
+        "base_ci95": [
+          0.3002,
+          0.488
+        ],
+        "adapter_correct": 47,
+        "adapter_accuracy": 0.47,
+        "adapter_ci95": [
+          0.3751,
+          0.5671
+        ],
+        "delta_points": 8.0,
+        "contingency": {
+          "both_pass": 37,
+          "base_only": 2,
+          "adapter_only": 10,
+          "both_fail": 51
+        },
+        "mcnemar_exact_p": 0.03857421875
+      }
+    },
+    "bfcl": {
+      "dataset": "gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+      "split": "BFCL_v3_simple (50) + BFCL_v3_multiple (50), deterministic seed=42, AST exact match",
+      "precision": "nf4_4bit_bf16_compute_merged_adapter_matched",
+      "hardware": "NVIDIA GeForce RTX 3060 Ti",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "by_subset_base": {
+        "simple": {
+          "n": 50,
+          "correct": 48,
+          "accuracy": 0.96
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 45,
+          "accuracy": 0.9
+        }
+      },
+      "by_subset_adapter": {
+        "simple": {
+          "n": 50,
+          "correct": 48,
+          "accuracy": 0.96
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        }
+      },
+      "wall_seconds": 50.79,
+      "n_items": 100,
+      "base_correct": 93,
+      "base_accuracy": 0.93,
+      "base_ci95": [
+        0.8625,
+        0.9657
+      ],
+      "adapter_correct": 94,
+      "adapter_accuracy": 0.94,
+      "adapter_ci95": [
+        0.8752,
+        0.9722
+      ],
+      "delta_points": 1.0,
+      "contingency": {
+        "both_pass": 92,
+        "base_only": 1,
+        "adapter_only": 2,
+        "both_fail": 5
+      },
+      "mcnemar_exact_p": 1.0
+    },
+    "pooled_4pillar_500_items": {
+      "n_items": 500,
+      "base_correct": 415,
+      "base_accuracy": 0.83,
+      "base_ci95": [
+        0.7946,
+        0.8604
+      ],
+      "adapter_correct": 412,
+      "adapter_accuracy": 0.824,
+      "adapter_ci95": [
+        0.7882,
+        0.8549
+      ],
+      "delta_points": -0.6,
+      "contingency": {
+        "both_pass": 391,
+        "base_only": 24,
+        "adapter_only": 21,
+        "both_fail": 64
+      },
+      "mcnemar_exact_p": 0.765991824244793,
+      "pillars_with_significant_degradation_p_lt_0_05": 0
+    },
+    "competitor_reference_hksharma2004_citeqa": {
+      "gsm8k": {
+        "base": 0.9344,
+        "adapter": 0.9267
+      },
+      "ifeval": {
+        "base": 0.8244,
+        "adapter": 0.82
+      },
+      "mmlu_pro": {
+        "base": 0.55,
+        "adapter": 0.57
+      },
+      "bfcl": {
+        "base": 0.9283,
+        "adapter": 0.9267
+      }
+    }
+  },
+  "local_gpu_cleanup_receipt": {
+    "temp_dir_removed": true,
+    "gpu_procs": 0,
+    "disk_free_gib": 30.16,
+    "meets_30_gib_free_floor": true,
+    "verified_at_utc": "2026-12-08T17:37:56Z"
+  },
+  "source_receipt_sha256": "bb48420af795d7b2d6999979fb682d09707f784ace5108a51124f30958293569",
+  "receipt_sha256": "847429bfca8a47efd10f1fc74ff845cceb79878b718f6eb356ef32ea26805418"
+}

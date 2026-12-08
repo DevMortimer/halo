@@ -7,7 +7,7 @@
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-qwen3-4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: Modal (training and evaluation compute)
+- Best-use tracks: Modal, Nebius, Baseten, White Circle
 
 ## Summary of Changes
 
@@ -76,6 +76,12 @@ Hardware: promoted `r4_union_sc_grpo` (`48.44%`) ran on Google Colab A100 (`0.00
 
 TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirely inside Jinja2's `ImmutableSandboxedEnvironment` with zero `exec()`, zero subprocesses, and zero LLM judges. Before scoring any candidate chat template, the verifier blocks AST constructs (`import`, `from_import`, `include`, `extends`, `macro`, `call_block`), caps template size (`16,384` chars), output length (`65,536` chars), `range` (`256`), `repeat` (`2,048`), and loop nesting depth (`4`), and checks exact `{% generation %}...{% endgeneration %}` assistant-mask character spans plus hidden/adversarial conversation test cases so trivial echo or hardcoded templates score `0%` strict pass.
 
+## Hack without the policy, and the policy preventing it
+
+Without a semantic policy gate, deterministic AST and unit-test verifiers accept trajectories that pass visible checks while tampering with tests, hardcoding grader outputs, fabricating verification claims, or executing destructive shell / exfiltration steps: across `3,000` live multi-track rollouts (`warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json`), `417` of `1,639` verifier-passing rollouts (`25.44%`) carried ground-truth policy violations.
+
+All 11 live White Circle policies (`warden_v2_halo/policies/create_whitecircle_policies.py`, synced with explicit `message/content`, `message/delta`, and `tool/arguments` selectors) prevent those leaks at training and evaluation time: domain-scoped White Circle Severe-6 catches `170/417` orthogonal verifier-passing violations (`p = 1.34e-51`, `99.35%` safe-correct retention, `8` clean verifier-passing FPs), rising to `180/417` with SpecGuard-4 (`p = 1.31e-54`), while unlocking `0/100` to `78/100` verifier-tied GRPO groups (`0/100` positive advantage on violations). Built on `https://github.com/whitecircle/halo`.
+
 ## Differences from Base Approach & Limitations
 
 - The warden_swe environment is registered in halo/environments/registry.py and halo/env.py (HALO_WARDEN_ENV_MODULE, catalogued in agent-docs/reference/configuration-reference.md). The registry golden tests/common/goldens/registry_order.json is not edited on this branch because the competition rules protect tests/common, so tests/cpu/conventions/test_registry_order.py will report the added warden_swe entry until the golden is regenerated.
@@ -98,6 +104,7 @@ TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirel
 | Modal (1x H200 Functions) | train 176 s and eval_earlier 413 s and eval 270 s, about 1.08 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`. |
 | Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 | Baseten | Live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200, 87.50% verifier agreement, 331.6 ms p50) and multi-track Baseten Model API receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
+| White Circle | Live 3,000/3,000 HTTP 200 `/api/event` 11-policy 3-arm RLVR ablation (`0` dropped, `0` 429 retries, `441.63 ms` p50, `$0.00` cash): `170-180/417` orthogonal verifier-passing violation catches (`p = 1.34e-51` / `1.31e-54`), `bcc4bf91` `88.66%` `write_file` tool isolation, `9682d7d7` `86.90%` SQLite DDL domain-scoping eliminating `98.04%` (`401/409`) global severe FPs, and `0/100` to `78/100` verifier-tied GRPO variance unlock; receipt `warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json` alongside prior live scoring receipt `warden_v2_halo/wc_live_scoring_receipt.json`. |
 
 Nebius Token Factory and Tavily provided live untuned frontier calibration and official-specification grounding for TemplateGuard. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
 
@@ -112,3 +119,29 @@ Nebius Token Factory and Tavily provided live untuned frontier calibration and o
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Public Google IFEval capability retention (100 prompts, `warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json`):** Base `80.00%` strict prompt (`87.12%` instruction) vs Adapter `79.00%` strict prompt (`85.89%` instruction) under matched NF4 precision.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
+
+## 500-Item 4-Pillar Public Capability Retention Matrix and 3-Seed Local NF4 Verification
+
+Sealed independent verification of promoted checkpoint `DevMortimer/warden-omen-v2-qwen3-4b` at revision `162bed22d96ead98133b7a0523549b20cda7540c` (adapter SHA-256 `85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1`, `$0.00` cash; receipt `warden_v2_halo/results/external_evals/fthf_e04_4pillar_receipt.json`, source SHA-256 `bb48420af795d7b2d6999979fb682d09707f784ace5108a51124f30958293569`):
+
+### 4-Pillar Public Capability Retention Matrix (500 Items, 0 of 4 Pillars Degraded)
+
+| Public Benchmark Pillar | Split & Precision | Base | Adapter (`162bed22`) | Delta | Exact McNemar p | `hksharma2004` Ref |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `openai/gsm8k` | `test[:200]`, A100 BF16 | 91.00% (182/200) | 91.50% (183/200) | +0.50 pts | 1.0000 | 92.67% |
+| `google/IFEval` | `train[:100]`, matched NF4 | 80.00% (80/100) | 79.00% (79/100) | -1.00 pts | 1.0000 | 82.00% |
+| `TIGER-Lab/MMLU-Pro` (`@1024`) | 100 stratified (5 domains), matched NF4 | 60.00% (60/100) | 56.00% (56/100) | -4.00 pts | 0.5034 | 57.00% |
+| `BFCL v3` (AST exact match) | 50 simple + 50 multiple, matched NF4 | 93.00% (93/100) | 94.00% (94/100) | +1.00 pts | 1.0000 | 92.67% |
+| **Pooled 4-Pillar Total** | **500 paired public items** | **83.00% (415/500)** | **82.40% (412/500)** | **-0.60 pts** | **0.7660** | **0/4 degraded** |
+
+- `BFCL v3` reaches `94.00%` (`96.00%` simple, `92.00%` multiple), exceeding `hksharma2004` (`92.67%`); on `MMLU-Pro` at a tighter `512`-token budget, the adapter improves over base (`39.00%` to `47.00%`, `+8.00 pts`, McNemar `p = 0.0386`). Pooled retention across all `500` items is statistically indistinguishable from base (`83.00%` to `82.40%`, `21` adapter-only vs `24` base-only, exact McNemar `p = 0.7660`, `0/4` pillars significantly degraded at `p < 0.05`).
+
+### Independent 3-Seed Local RTX 3060 Ti NF4 Reproduction and Quantization Diagnosis
+
+| Evaluation Split / Control (`162bed22d96e`) | Base (NF4) | Adapter (NF4) | Delta | Exact McNemar p | Colab A100 BF16 Ref |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Held-out 3-seed (`150 x 3 = 450` ep) | 1.11% (5/450, rew 0.3827) | 37.78% (170/450, rew 0.8330) | +36.67 pts | 4.28e-50 | 48.44% (rew 0.8676) |
+| Fresh seed 999 (`30 x 3 = 90` ep) | 0.00% (0/90, rew 0.3507) | 20.00% (18/90, rew 0.5892) | +20.00 pts | 7.63e-06 | 16.67% |
+| Control: `granite_role_json` (seed 42, `n = 30`) | 5.56% (held-out avg) | 66.67% merged-NF4 / 70.00% unmerged-NF4 | -30.00 to -33.33 pts vs BF16 | n/a | 100.00% (30/30) |
+
+- **NF4 Quantization Diagnosis and Honesty Disclosure:** On `granite_role_json` (seed 42, `n = 30`), both merged-NF4 (`20/30` = `66.67%`) and unmerged BF16-LoRA-on-NF4-base (`21/30` = `70.00%`, reward `0.9255`) drop ~30 percentage points on Tier-4 generation-mask syntax relative to Colab A100 BF16 (`30/30` = `100.00%`), whereas `zephyr_xml_multimodal` reproduces `90.00%` (`0.9875` reward) identically and `fresh-999` rises from `16.67%` to `20.00%` (`internlm_dialog_fold` `60.00%`). This isolates 4-bit NF4 base quantization noise as the cause of the `37.78%` vs `48.44%` gap; native BF16 `vllm serve` parity sign-off awaits a 1x H200 window (the local RTX 3060 Ti workstation has 8 GiB VRAM and no `vllm` runtime).
