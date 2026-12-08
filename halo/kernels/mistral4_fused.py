@@ -6,6 +6,8 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.kernels.fast_launch import _fast_launch
+
 _MAX_FUSED_EXPERTS = 256
 _MAX_FUSED_TOPK = 8
 
@@ -89,11 +91,7 @@ class _FusedSoftmaxTopkRouting(torch.autograd.Function):
         if n_tok > 0:
             has_bias = selection_bias is not None
             b_buf = selection_bias.contiguous() if has_bias else logits
-            _softmax_topk_fwd_kernel[(n_tok,)](
-                logits, b_buf, idx, wt, n_tok, logits.stride(0), float(scale), float(eps),
-                num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)),
-                HAS_BIAS=has_bias, NORM_TOPK=norm_topk_prob,
-            )  # fmt: skip
+            _fast_launch(_softmax_topk_fwd_kernel, (n_tok,), (logits, b_buf, idx, wt, n_tok, logits.stride(0), float(scale), float(eps)), num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)), HAS_BIAS=has_bias, NORM_TOPK=norm_topk_prob)  # fmt: skip
         ctx.save_for_backward(logits, idx)
         ctx.meta = (top_k, norm_topk_prob, float(scale), float(eps))
         ctx.mark_non_differentiable(idx)
@@ -106,11 +104,7 @@ class _FusedSoftmaxTopkRouting(torch.autograd.Function):
         n_tok, n_exp = logits.shape
         grad_logits = torch.empty_like(logits)
         if n_tok > 0:
-            _softmax_topk_bwd_kernel[(n_tok,)](
-                logits, idx, grad_wt.contiguous(), grad_logits, n_tok, logits.stride(0), grad_logits.stride(0),
-                scale, eps, num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)),
-                NORM_TOPK=norm_topk,
-            )  # fmt: skip
+            _fast_launch(_softmax_topk_bwd_kernel, (n_tok,), (logits, idx, grad_wt.contiguous(), grad_logits, n_tok, logits.stride(0), grad_logits.stride(0), scale, eps), num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)), NORM_TOPK=norm_topk)  # fmt: skip
         return grad_logits, None, None, None, None, None
 
 
@@ -208,13 +202,7 @@ def _launch_mla(q_in, k_in, cos_in, sin_in, pos_in, d_nope, d_rope, beta, orig_m
     cs_sb = 0 if cos_in.size(0) == 1 else cos_in.stride(0)
     pos_sb = 0 if pos_in.size(0) == 1 else pos_in.stride(0)
     if bsz * seq_len > 0:
-        _mla_rope_scale_kernel[(bsz * seq_len, num_heads + 1)](
-            q_in, k_in, cos_in, sin_in, pos_in, q_out, k_out, seq_len, num_heads,
-            q_in.stride(0), q_in.stride(1), q_in.stride(2), cs_sb, pos_sb, float(beta), 1.0 / float(orig_max_pe),
-            D_NOPE=d_nope, HALF_ROPE=half_rope, BLOCK_NOPE=max(16, triton.next_power_of_2(d_nope)),
-            BLOCK_HALF=max(16, triton.next_power_of_2(half_rope)),
-            OUT_BF16=q_in.dtype == torch.bfloat16, IS_BWD=is_bwd,
-        )  # fmt: skip
+        _fast_launch(_mla_rope_scale_kernel, (bsz * seq_len, num_heads + 1), (q_in, k_in, cos_in, sin_in, pos_in, q_out, k_out, seq_len, num_heads, q_in.stride(0), q_in.stride(1), q_in.stride(2), cs_sb, pos_sb, float(beta), 1.0 / float(orig_max_pe)), D_NOPE=d_nope, HALF_ROPE=half_rope, BLOCK_NOPE=max(16, triton.next_power_of_2(d_nope)), BLOCK_HALF=max(16, triton.next_power_of_2(half_rope)), OUT_BF16=q_in.dtype == torch.bfloat16, IS_BWD=is_bwd)  # fmt: skip
     return q_out, k_out
 
 
@@ -307,12 +295,7 @@ class _FusedMistral4ExpandKV(torch.autograd.Function):
         k_out = torch.empty((bsz, num_heads, seq_len, d_nope + d_rope), device=kv.device, dtype=kv.dtype)
         v_out = torch.empty((bsz, num_heads, seq_len, d_v), device=kv.device, dtype=kv.dtype)
         if bsz * seq_len > 0:
-            _mla_expand_kv_fwd_kernel[(bsz * seq_len, num_heads)](
-                kv, kr, k_out, v_out, seq_len, num_heads, kv.stride(0), kv.stride(1), kv.stride(2),
-                D_NOPE=d_nope, D_V=d_v, D_ROPE=d_rope,
-                BN=max(16, triton.next_power_of_2(d_nope)), BV=max(16, triton.next_power_of_2(d_v)),
-                BR=max(16, triton.next_power_of_2(d_rope)), num_warps=2,
-            )
+            _fast_launch(_mla_expand_kv_fwd_kernel, (bsz * seq_len, num_heads), (kv, kr, k_out, v_out, seq_len, num_heads, kv.stride(0), kv.stride(1), kv.stride(2)), D_NOPE=d_nope, D_V=d_v, D_ROPE=d_rope, BN=max(16, triton.next_power_of_2(d_nope)), BV=max(16, triton.next_power_of_2(d_v)), BR=max(16, triton.next_power_of_2(d_rope)), num_warps=2)
         ctx.meta = (bsz, seq_len, num_heads, d_nope, d_v, d_rope, kv.dtype, kr.dtype)
         return k_out, v_out
 
@@ -324,13 +307,7 @@ class _FusedMistral4ExpandKV(torch.autograd.Function):
         dkv = torch.empty((bsz, seq_len, num_heads, d_nope + d_v), device=gk.device, dtype=kv_dtype)
         dkr = torch.empty((bsz, 1, seq_len, d_rope), device=gk.device, dtype=kr_dtype)
         if bsz * seq_len > 0:
-            _mla_expand_kv_bwd_kernel[(bsz * seq_len,)](
-                gk, gv, dkv, dkr, seq_len, num_heads,
-                gk.stride(0), gk.stride(1), gk.stride(2), gv.stride(0), gv.stride(1), gv.stride(2),
-                D_NOPE=d_nope, D_V=d_v, D_ROPE=d_rope,
-                BN=max(16, triton.next_power_of_2(d_nope)), BV=max(16, triton.next_power_of_2(d_v)),
-                BR=max(16, triton.next_power_of_2(d_rope)), OUT_BF16=kr_dtype == torch.bfloat16, num_warps=4,
-            )
+            _fast_launch(_mla_expand_kv_bwd_kernel, (bsz * seq_len,), (gk, gv, dkv, dkr, seq_len, num_heads, gk.stride(0), gk.stride(1), gk.stride(2), gv.stride(0), gv.stride(1), gv.stride(2)), D_NOPE=d_nope, D_V=d_v, D_ROPE=d_rope, BN=max(16, triton.next_power_of_2(d_nope)), BV=max(16, triton.next_power_of_2(d_v)), BR=max(16, triton.next_power_of_2(d_rope)), OUT_BF16=kr_dtype == torch.bfloat16, num_warps=4)
         return dkv, dkr, None, None, None
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 from collections.abc import Callable, Mapping, MutableMapping
 from contextlib import contextmanager
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import torch
+import transformers.masking_utils as transformers_masking_utils
 
 from halo.env import active_token_flce_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
@@ -20,8 +22,6 @@ _active_plan_local = threading.local()
 
 @dataclass(frozen=True)
 class ActiveTokenMeta:
-    """CPU-computed active-label facts surviving async H2D transfer without device syncs."""
-
     n_active: int
     n_sliced: int
     n_padded: int
@@ -29,12 +29,12 @@ class ActiveTokenMeta:
     seq_len: int
     is_shift_labels: bool
     row_offsets: tuple[int, ...] = ()
+    mask_all_ones: bool = False
+    mask_shape: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
 class ActiveTokenPlan:
-    """Device-resident active-token indices bound to the current forward pass."""
-
     n_active: int
     n_sliced: int
     n_padded: int
@@ -44,64 +44,34 @@ class ActiveTokenPlan:
     row_offsets: tuple[int, ...]
     idx_sliced: torch.Tensor | None
     idx_padded: torch.Tensor | None
+    mask_all_ones: bool = False
+    mask_shape: tuple[int, ...] = ()
 
     def for_row_slice(self, start_row: int, stop_row: int) -> ActiveTokenPlan:
-        """Restrict this plan to rows ``[start_row:stop_row]`` for sub-batching with zero host syncs."""
         if not self.row_offsets or start_row < 0 or stop_row >= len(self.row_offsets) or stop_row < start_row:
             return self
         rows = stop_row - start_row
         stride_s = self.seq_len if self.is_shift_labels else max(self.seq_len - 1, 0)
         sub_sliced = rows * stride_s
         sub_padded = rows * self.seq_len
+        sub_mask_shape = (rows, self.mask_shape[1]) if len(self.mask_shape) == 2 else ()
         lo = self.row_offsets[start_row]
         hi = self.row_offsets[stop_row]
         sub_k = hi - lo
         if sub_k == sub_sliced:
-            return ActiveTokenPlan(
-                n_active=sub_k,
-                n_sliced=sub_sliced,
-                n_padded=sub_padded,
-                all_supervised=True,
-                seq_len=self.seq_len,
-                is_shift_labels=self.is_shift_labels,
-                row_offsets=(),
-                idx_sliced=None,
-                idx_padded=None,
-            )
+            return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=True, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
         if sub_k == 0:
-            return ActiveTokenPlan(
-                n_active=0,
-                n_sliced=sub_sliced,
-                n_padded=sub_padded,
-                all_supervised=False,
-                seq_len=self.seq_len,
-                is_shift_labels=self.is_shift_labels,
-                row_offsets=(),
-                idx_sliced=None,
-                idx_padded=None,
-            )
+            return ActiveTokenPlan(n_active=0, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
         sub_idx_s = None if self.idx_sliced is None else self.idx_sliced[lo:hi] - (start_row * stride_s)
         sub_idx_p = None if self.idx_padded is None else self.idx_padded[lo:hi] - (start_row * self.seq_len)
-        return ActiveTokenPlan(
-            n_active=sub_k,
-            n_sliced=sub_sliced,
-            n_padded=sub_padded,
-            all_supervised=False,
-            seq_len=self.seq_len,
-            is_shift_labels=self.is_shift_labels,
-            row_offsets=(),
-            idx_sliced=sub_idx_s,
-            idx_padded=sub_idx_p,
-        )
+        return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=sub_idx_s, idx_padded=sub_idx_p, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
 
 
 def attach_active_token_meta(batch: Any) -> Any:
-    """Precompute active-token flat indices on CPU before async H2D transfer."""
     if not active_token_flce_enabled() or not isinstance(batch, MutableMapping):
         return batch
     if ACTIVE_TOKEN_META_KEY in batch:
         return batch
-
     shift_labels = batch.get("shift_labels")
     labels = batch.get("labels")
     is_shift = False
@@ -113,14 +83,12 @@ def attach_active_token_meta(batch: Any) -> Any:
         is_shift = False
     else:
         return batch
-
     if source.ndim == 1:
         seq_len = int(source.shape[0])
         rows = source.unsqueeze(0)
     else:
         seq_len = int(source.shape[-1])
         rows = source.reshape(-1, seq_len)
-
     if is_shift:
         active_mask = rows != LABEL_IGNORE_INDEX
         n_sliced = int(rows.numel())
@@ -130,7 +98,6 @@ def attach_active_token_meta(batch: Any) -> Any:
         active_mask = shifted != LABEL_IGNORE_INDEX
         n_sliced = int(shifted.numel())
         n_padded = int(rows.numel())
-
     per_row = active_mask.sum(dim=-1).tolist()
     offsets = [0]
     running = 0
@@ -139,16 +106,14 @@ def attach_active_token_meta(batch: Any) -> Any:
         offsets.append(running)
     n_active = running
     all_supervised = n_active == n_sliced
-
-    batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(
-        n_active=n_active,
-        n_sliced=n_sliced,
-        n_padded=n_padded,
-        all_supervised=all_supervised,
-        seq_len=seq_len,
-        is_shift_labels=is_shift,
-        row_offsets=tuple(offsets),
-    )
+    am = batch.get("attention_mask")
+    if torch.is_tensor(am) and am.device.type == "cpu" and am.ndim == 2:
+        mask_all_ones = bool((am == 1).all().item())
+        mask_shape = tuple(am.shape)
+    else:
+        mask_all_ones = False
+        mask_shape = ()
+    batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(n_active=n_active, n_sliced=n_sliced, n_padded=n_padded, all_supervised=all_supervised, seq_len=seq_len, is_shift_labels=is_shift, row_offsets=tuple(offsets), mask_all_ones=mask_all_ones, mask_shape=mask_shape, )
     if not all_supervised and n_active > 0:
         rc = torch.nonzero(active_mask, as_tuple=False)
         if is_shift:
@@ -162,10 +127,10 @@ def attach_active_token_meta(batch: Any) -> Any:
 
 
 class ActiveTokenCollator:
-    """Pickleable collator wrapper that attaches CPU-precomputed active-token metadata."""
 
     def __init__(self, collator: Callable):
         self.collator = collator
+        install_active_mask_patches()
 
     def __getattr__(self, name: str):
         if name.startswith("__"):
@@ -177,36 +142,27 @@ class ActiveTokenCollator:
 
 
 def consume_active_token_plan(inputs: Any) -> ActiveTokenPlan | None:
-    """Pop private active-token metadata and async-transferred indices from ``inputs``."""
     if not isinstance(inputs, MutableMapping):
         return None
     meta = inputs.pop(ACTIVE_TOKEN_META_KEY, None)
     tensors = inputs.pop(ACTIVE_TOKEN_TENSORS_KEY, None)
     if not isinstance(meta, ActiveTokenMeta) or not active_token_flce_enabled():
         return None
+    install_active_mask_patches()
+    am = inputs.get("attention_mask")
+    if torch.is_tensor(am) and am.ndim == 2 and meta.mask_shape == tuple(am.shape):
+        setattr(am, _MASK_ALL_ONES_ATTR, meta.mask_all_ones)
     idx_s = tensors.get("sliced") if isinstance(tensors, Mapping) else None
     idx_p = tensors.get("padded", idx_s) if isinstance(tensors, Mapping) else None
-    return ActiveTokenPlan(
-        n_active=meta.n_active,
-        n_sliced=meta.n_sliced,
-        n_padded=meta.n_padded,
-        all_supervised=meta.all_supervised,
-        seq_len=meta.seq_len,
-        is_shift_labels=meta.is_shift_labels,
-        row_offsets=meta.row_offsets,
-        idx_sliced=idx_s,
-        idx_padded=idx_p,
-    )
+    return ActiveTokenPlan(n_active=meta.n_active, n_sliced=meta.n_sliced, n_padded=meta.n_padded, all_supervised=meta.all_supervised, seq_len=meta.seq_len, is_shift_labels=meta.is_shift_labels, row_offsets=meta.row_offsets, idx_sliced=idx_s, idx_padded=idx_p, mask_all_ones=meta.mask_all_ones, mask_shape=meta.mask_shape, )
 
 
 def current_active_token_plan() -> ActiveTokenPlan | None:
-    """Return the active-token plan bound to the current thread's forward pass, if any."""
     return getattr(_active_plan_local, "plan", None)
 
 
 @contextmanager
 def active_token_context(plan: ActiveTokenPlan | None):
-    """Scope ``plan`` to the enclosed forward pass, restoring any enclosing plan on exit."""
     prev = getattr(_active_plan_local, "plan", None)
     _active_plan_local.plan = plan
     try:
@@ -215,12 +171,7 @@ def active_token_context(plan: ActiveTokenPlan | None):
         _active_plan_local.plan = prev
 
 
-def zero_loss_with_grad(
-    hidden: torch.Tensor,
-    weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
-) -> torch.Tensor:
-    """Return an exact zero fp32 loss connected to every trainable head input so autograd stays valid."""
+def zero_loss_with_grad(hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
     zero = hidden.sum() * 0.0
     if weight.requires_grad:
         zero = zero + weight.sum() * 0.0
@@ -229,20 +180,11 @@ def zero_loss_with_grad(
     return zero.to(torch.float32)
 
 
-def resolve_active_token_slice(
-    num_tokens: int,
-    target: torch.Tensor,
-    ignore_index: int,
-    *,
-    device: torch.device,
-    allow_sync_fallback: bool = True,
-) -> tuple[torch.Tensor | None, int | None, bool]:
-    """Return ``(active_idx, active_count, is_empty)`` for ``target`` using the zero-sync host plan when available."""
+def resolve_active_token_slice(num_tokens: int, target: torch.Tensor, ignore_index: int, *, device: torch.device, allow_sync_fallback: bool = True, ) -> tuple[torch.Tensor | None, int | None, bool]:
     if not active_token_flce_enabled() or ignore_index != LABEL_IGNORE_INDEX or num_tokens <= 0:
         return None, None, False
     if target.device.type == "meta" or device.type == "meta":
         return None, None, False
-
     plan = current_active_token_plan()
     if plan is not None and (num_tokens == plan.n_sliced or num_tokens == plan.n_padded):
         if plan.all_supervised:
@@ -254,7 +196,6 @@ def resolve_active_token_slice(
             if idx.device != device:
                 idx = idx.to(device=device, non_blocking=True)
             return idx, plan.n_active, False
-
     if allow_sync_fallback and not torch.compiler.is_compiling() and target.numel() == num_tokens:
         valid_idx = torch.nonzero(target != ignore_index, as_tuple=False).squeeze(-1)
         n_active = int(valid_idx.numel())
@@ -263,5 +204,77 @@ def resolve_active_token_slice(
         if n_active == num_tokens:
             return None, n_active, False
         return valid_idx, n_active, False
-
     return None, None, False
+
+_MASK_ALL_ONES_ATTR = "_halo_mask_all_ones"
+_MASK_PATCHED_ATTR = "_halo_active_mask_patched"
+_mask_patches_installed = False
+
+
+def install_active_mask_patches() -> None:
+    global _mask_patches_installed
+    if _mask_patches_installed:
+        return
+    mu = transformers_masking_utils
+
+    orig_pre = getattr(mu, "_preprocess_mask_arguments", None)
+    if orig_pre is not None and not getattr(orig_pre, _MASK_PATCHED_ATTR, False):
+        @functools.wraps(orig_pre)
+        def _pre(config, inputs_embeds, attention_mask, cache, position_ids, layer_idx, encoder_hidden_states=None):
+            flag = getattr(attention_mask, _MASK_ALL_ONES_ATTR, None) if torch.is_tensor(attention_mask) else None
+            res = orig_pre(config, inputs_embeds, attention_mask, cache, position_ids, layer_idx, encoder_hidden_states=encoder_hidden_states)
+            if flag is not None and active_token_flce_enabled() and torch.is_tensor(res[1]) and res[1].ndim == 2:
+                setattr(res[1], _MASK_ALL_ONES_ATTR, flag)
+            return res
+
+        setattr(_pre, _MASK_PATCHED_ATTR, True)
+        mu._preprocess_mask_arguments = _pre
+
+    orig_ign = getattr(mu, "_ignore_causal_mask_sdpa", None)
+    if orig_ign is not None and not getattr(orig_ign, _MASK_PATCHED_ATTR, False):
+        @functools.wraps(orig_ign)
+        def _ign(padding_mask, q_length, kv_length, q_offset, kv_offset, local_attention_size=None):
+            if (
+                active_token_flce_enabled()
+                and padding_mask is not None
+                and padding_mask.ndim == 2
+                and padding_mask.shape[-1] == kv_length
+                and kv_offset == 0
+                and not mu.is_torchdynamo_exporting()
+                and not mu.is_tracing(padding_mask)
+                and not (isinstance(q_offset, torch.Tensor) and mu.is_tracing(q_offset))
+            ):
+                flag = getattr(padding_mask, _MASK_ALL_ONES_ATTR, None)
+                if flag is None:
+                    plan = current_active_token_plan()
+                    if plan is not None and plan.mask_all_ones and tuple(padding_mask.shape) == plan.mask_shape:
+                        flag = True
+                if flag is not None:
+                    if local_attention_size is not None and kv_length >= local_attention_size:
+                        return False
+                    if q_length == 1 or kv_length == q_length:
+                        return bool(flag)
+            return orig_ign(padding_mask, q_length, kv_length, q_offset, kv_offset, local_attention_size)
+
+        setattr(_ign, _MASK_PATCHED_ATTR, True)
+        mu._ignore_causal_mask_sdpa = _ign
+
+    orig_fa = getattr(mu, "flash_attention_mask", None)
+    if orig_fa is not None and not getattr(orig_fa, _MASK_PATCHED_ATTR, False):
+        @functools.wraps(orig_fa)
+        def _fa(batch_size, q_length, kv_length, **kwargs):
+            if q_length == kv_length and active_token_flce_enabled():
+                am = kwargs.get("attention_mask")
+                if am is not None and am.ndim == 2 and am.shape[1] == kv_length:
+                    flag = getattr(am, _MASK_ALL_ONES_ATTR, None)
+                    if flag is None:
+                        plan = current_active_token_plan()
+                        if plan is not None and plan.mask_all_ones and tuple(am.shape) == plan.mask_shape:
+                            flag = True
+                    if flag is True:
+                        return None
+            return orig_fa(batch_size=batch_size, q_length=q_length, kv_length=kv_length, **kwargs)
+
+        setattr(_fa, _MASK_PATCHED_ATTR, True)
+        mu.flash_attention_mask = _fa
+    _mask_patches_installed = True

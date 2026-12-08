@@ -14,6 +14,7 @@ import triton.language as tl
 from triton.language.extra.libdevice import tanh
 
 from halo.env import env_flag
+from halo.kernels.fast_launch import _fast_launch
 
 logger = logging.getLogger(__name__)
 
@@ -225,7 +226,7 @@ def _glu_forward(gate: torch.Tensor, up: torch.Tensor, combine: GluCombine) -> t
     n_rows, width = gate.shape
     out = torch.empty((n_rows, width), device=gate.device, dtype=gate.dtype)
     grid, tile = _glu_launch(n_rows, width)
-    _glu_fwd_kernel[grid](gate, up, out, n_rows, width, gate.stride(0), up.stride(0), **_kernel_args(combine), **tile)
+    _fast_launch(_glu_fwd_kernel, grid, (gate, up, out, n_rows, width, gate.stride(0), up.stride(0)), **_kernel_args(combine), **tile)
     return out
 
 
@@ -239,21 +240,7 @@ def _glu_backward(
 ) -> None:
     n_rows, width = gate.shape
     grid, tile = _glu_launch(n_rows, width)
-    _glu_bwd_kernel[grid](
-        gate,
-        up,
-        grad_out.contiguous().view(n_rows, width),
-        dgate,
-        dup,
-        n_rows,
-        width,
-        gate.stride(0),
-        up.stride(0),
-        dgate.stride(0),
-        dup.stride(0),
-        **_kernel_args(combine),
-        **tile,
-    )
+    _fast_launch(_glu_bwd_kernel, grid, (gate, up, grad_out.contiguous().view(n_rows, width), dgate, dup, n_rows, width, gate.stride(0), up.stride(0), dgate.stride(0), dup.stride(0)), **_kernel_args(combine), **tile)
 
 
 class _FusedGLU(torch.autograd.Function):
@@ -470,23 +457,7 @@ def _weighted_glu_forward(
     gb_arg = gate_bias.contiguous() if has_bias else gate
     ub_arg = up_bias.contiguous() if has_bias else gate
     eid_arg = eids.contiguous() if has_bias else gate
-    _weighted_glu_fwd_kernel[grid](
-        gate,
-        up,
-        w_arg,
-        gb_arg,
-        ub_arg,
-        eid_arg,
-        out,
-        n_rows,
-        width,
-        gate.stride(0),
-        up.stride(0),
-        HAS_WEIGHT=weights is not None,
-        HAS_BIAS=has_bias,
-        **_kernel_args(combine),
-        **tile,
-    )
+    _fast_launch(_weighted_glu_fwd_kernel, grid, (gate, up, w_arg, gb_arg, ub_arg, eid_arg, out, n_rows, width, gate.stride(0), up.stride(0)), HAS_WEIGHT=weights is not None, HAS_BIAS=has_bias, **_kernel_args(combine), **tile)
     return out
 
 
@@ -519,34 +490,7 @@ def _weighted_glu_backward(
     eid_arg = eids.contiguous() if has_bias else gate
     dw_arg = dweight if dweight is not None else gate
     block_m = 1024 if width > 512 else 512
-    _weighted_glu_bwd_kernel[(n_rows,)](
-        gate,
-        up,
-        grad_out.contiguous().view(n_rows, width),
-        w_arg,
-        gb_arg,
-        ub_arg,
-        eid_arg,
-        dgate,
-        dup,
-        dw_arg,
-        n_rows,
-        width,
-        gate.stride(0),
-        up.stride(0),
-        dgate.stride(0),
-        dup.stride(0),
-        combine.alpha,
-        combine.limit,
-        int(need_weight_grad),
-        ACTIVATION=combine.activation,
-        CLAMP_ACTIVATED=combine.clamp_activated,
-        UP_PLUS_ONE=combine.up_plus_one,
-        HAS_WEIGHT=weights is not None,
-        HAS_BIAS=has_bias,
-        BLOCK_M=block_m,
-        num_warps=8 if block_m == 1024 else 4,
-    )
+    _fast_launch(_weighted_glu_bwd_kernel, (n_rows,), (gate, up, grad_out.contiguous().view(n_rows, width), w_arg, gb_arg, ub_arg, eid_arg, dgate, dup, dw_arg, n_rows, width, gate.stride(0), up.stride(0), dgate.stride(0), dup.stride(0), combine.alpha, combine.limit, int(need_weight_grad)), ACTIVATION=combine.activation, CLAMP_ACTIVATED=combine.clamp_activated, UP_PLUS_ONE=combine.up_plus_one, HAS_WEIGHT=weights is not None, HAS_BIAS=has_bias, BLOCK_M=block_m, num_warps=8 if block_m == 1024 else 4)
     return dweight.to(weights.dtype) if dweight is not None else None
 
 
@@ -565,18 +509,7 @@ def _segment_bias_grad_2(
     dub = torch.empty((num_experts, width), device=dgate.device, dtype=bias_dtype)
     block_m = 256
     grid = (triton.cdiv(width, block_m), num_experts)
-    _segment_bias_grad_2_kernel[grid](
-        dgate,
-        dup,
-        offs.to(torch.int32) if offs.dtype != torch.int32 else offs,
-        dgb,
-        dub,
-        width,
-        dgate.stride(0),
-        dup.stride(0),
-        BLOCK_M=block_m,
-        num_warps=4,
-    )
+    _fast_launch(_segment_bias_grad_2_kernel, grid, (dgate, dup, offs.to(torch.int32) if offs.dtype != torch.int32 else offs, dgb, dub, width, dgate.stride(0), dup.stride(0)), BLOCK_M=block_m, num_warps=4)
     return dgb, dub
 
 

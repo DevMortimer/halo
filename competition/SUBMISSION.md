@@ -52,3 +52,9 @@ GPU optimization branch for `mistralai/Mistral-Small-4-119B-2603` on base `db5cc
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit, packed-offline-GRPO parity, native RMSNorm parity, and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `mistral-small-4-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 45.7409).
 
+## Zero-Sync Mask, Raw-Stream Triton Launch, and Cached-Offset Grouped GEMM
+
+- `halo/kernels/active_token_flce.py` precomputes `mask_all_ones` and `mask_shape` on CPU before H2D transfer and short-circuits `transformers.masking_utils` all-ones checks without GPU-to-host syncs.
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Mistral 4 MLA RoPE, expand-KV, fused router, fused GLU, and MoE permute/route-sort.
+- `halo/kernels/grouped_mm.py` caches per-expert offset slices for up to 8 local experts on pre-Hopper GPUs while leaving SM90+ on native CUTLASS `F.grouped_mm`.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`, `0/128` router flips): `mistral4_mla_moe_sft` `1.7748x` vs `db5cca3f` (`1.0273x` over prior GPU stack, 6/6 wins).
