@@ -7,12 +7,14 @@ from triton.language.extra.libdevice import tanh
 
 from halo.env import inkling2_wave11_enabled
 
-_FAST_CACHE: dict[tuple, tuple] = {}
+_fast_cache: dict[tuple, tuple] = {}
 _get_raw_stream = torch._C._cuda_getCurrentRawStream
 _WAVE11_ENABLED = inkling2_wave11_enabled()
 
 
 def _fast_launch(kernel, grid: tuple[int, ...], runtime_args: tuple, key: tuple | None = None, **kwargs) -> None:
+    if any(d <= 0 for d in grid):
+        return
     if not _WAVE11_ENABLED:
         kernel[grid](*runtime_args, **kwargs)
         return
@@ -23,21 +25,16 @@ def _fast_launch(kernel, grid: tuple[int, ...], runtime_args: tuple, key: tuple 
         ck_key = (id(kernel), dev, tuple(kwargs.values()), sig)
     else:
         ck_key = key
-    entry = _FAST_CACHE.get(ck_key)
+    entry = _fast_cache.get(ck_key)
     if entry is not None:
         run_fn, fn_h, pm, extra = entry
-        gx = grid[0]
-        gy = grid[1] if len(grid) > 1 else 1
-        gz = grid[2] if len(grid) > 2 else 1
-        if extra:
-            run_fn(gx, gy, gz, _get_raw_stream(dev), fn_h, pm, None, None, None, *runtime_args, *extra)
-        else:
-            run_fn(gx, gy, gz, _get_raw_stream(dev), fn_h, pm, None, None, None, *runtime_args)
+        gx, gy, gz = grid[0], grid[1] if len(grid) > 1 else 1, grid[2] if len(grid) > 2 else 1
+        run_fn(gx, gy, gz, _get_raw_stream(dev), fn_h, pm, None, None, None, *runtime_args, *extra)
         return
     ck = kernel[grid](*runtime_args, **kwargs)
     if hasattr(ck, "run") and hasattr(ck, "function") and hasattr(ck, "packed_metadata"):
         extra = tuple(kwargs[p.name] for p in kernel.params[len(runtime_args) :] if p.name in kwargs)
-        _FAST_CACHE[ck_key] = (ck.run, ck.function, ck.packed_metadata, extra)
+        _fast_cache[ck_key] = (ck.run, ck.function, ck.packed_metadata, extra)
 
 
 @triton.jit

@@ -13,7 +13,7 @@ from halo.env import sub_batch_rescue_enabled
 from halo.kernels.active_token_flce import active_token_context, current_active_token_plan
 from halo.models.gradient_checkpointing_plan import CHECKPOINTING_OFF
 from halo.runtime.consensus import rank_max
-from halo.runtime.ranks import get_global_rank, is_multi_rank_run
+from halo.runtime.ranks import is_global_main_process, is_multi_rank_run
 from halo.trainers.selective_uncheckpoint import _loop_multiplier
 from halo.trainers.vram_gc_guard import (
     DYNAMIC_GC_VRAM_THRESHOLD,
@@ -160,7 +160,8 @@ class SubBatchRescueMixin:
         wanted, most_rows, neg_fewest_rows, refused = rank_max([wanted, rows, -rows, int(not splittable)])
         if refused or most_rows != -neg_fewest_rows or wanted <= parts:
             return parts
-        logger.warning(f"RANK {get_global_rank()}: k={wanted} at step {self.state.global_step} to fit in memory.")
+        if is_global_main_process():
+            logger.warning(f"Sub-batch rescue agreed k={wanted} at step {self.state.global_step} to fit in memory.")
         return min(wanted, most_rows)
 
     @staticmethod
