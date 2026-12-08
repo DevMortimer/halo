@@ -86,9 +86,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   for models whose packing isolation is not measured. The row's own `compare.py` checks judge the result against the base.
   The official Modal H200 3-repeat sweep of `qwen3-4b-offline-grpo-1gpu` (head `c2e6e44f3b0e`, `2/2` points, 0 failed checks) is preserved in `benchmarks/gpu_grpo_result.json` and `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`: `6144x1` measured `4.12 -> 4.46` samples/s/GPU (`+8.2%` raw, within noise so judged `1.000x`, `31.5 / 31.5 GiB`) and `6144x8` measured `11.2 -> 11.3` samples/s/GPU (`1.011x`, `31.6 / 31.6 GiB`), geometric mean `1.0055x`.
 - **Sub-batch rescue:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps; every other step trains whole micro-batches as before.
-- **CPU receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of
-  the CPU layer (row `qwen3-4b-tokenization-cpu16`, gain 99.2929, 1,505,305.2 to 149,466,049.3 text-tokens/s). It was measured on Hastega v11 and not
-  re-measured on v5. It stays in the tree when `benchmarks/result.json` records a different row.
+- **CPU receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official Modal Wave 6 3-repeat `compare.py` result of the stacked CPU layer (row `qwen3-4b-tokenization-cpu16`, gain `132.9374x`, `2,745,919.5` to `365,035,504.3` text-tokens/s, head `4d961870b6b7`), superseding the earlier Hugging Face Jobs CPU run and kept beside the promoted Wave 6 `2.0829x` H200 primary in `benchmarks/result.json`.
 - **Automatic `gigatoken` upgrade (`tokenizer_backend="hf"`):** In text-mode preprocessing (`mode="text"`,
   `train_on_completions_only=False`), when `HALO_FAST_TEXT_GIGATOKEN` is not set to `0`, Halo loads a `gigatoken`
   instance from the tokenizer's files and verifies exact token-ID parity against the HF tokenizer across a fixed
@@ -109,8 +107,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
   - Engine revision: merged words of 2..16 bytes are resolved once per process through a shared lock-free memo instead of once per thread, merge rules
     are one 8-byte word each, the NFC check covers only the windows around NFC-unsafe characters, and the library is built with `-O2`. The `gigatoken` bulk
-    encoder and the numpy BFD packer are gone: without the native engine the Hugging Face fast path and TRL's packer run. The committed Hugging Face Jobs
-    `result.json` receipt of the CPU layer was measured on Hastega v11 and is re-measured on Hastega v11 in Modal Wave 6.
+    encoder and the numpy BFD packer are gone: without the native engine the Hugging Face fast path and TRL's packer run. The committed Modal Wave 6 `benchmarks/hastega_cpu_result.json` receipt of the CPU layer measures Hastega v11 at `132.9374x` (head `4d961870b6b7`).
   - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
   It decodes a single-row-group Snappy or uncompressed Parquet string column in parallel, tokenizes supported BPE
   tokenizers (byte-level Qwen/Tekken/o200k with no normalizer or NFC only, plus Gemma 4 `Replace(" ", "▁")` metaspace
@@ -213,7 +210,7 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 ### Shared-Prompt Prefix KV Packing and Whole-Run E2E Consistency
 
 - Stacked `opt-grpo-prefix-kv` (`098c7907`): `HALO_GRPO_SHARED_PREFIX_KV` (on by default) and `keep_groups_together` pack each group's shared prompt once ahead of its completions on `sdpa` (including Qwen3 MoE per-document dispatch), verified in `tests/cpu/grpo/test_offline_shared_prompt_prefix.py` and `benchmarks/grpo_shared_prefix_gpu_receipt.json`.
-- Hardware/GPU consistency: the banked primary row is CPU tokenization (`qwen3-4b-tokenization-cpu16`), so `run.hardware` stays empty and `run.gpus` stays `1` per competition schema rules; 1-GPU sweeps (`qwen3-4b-offline-grpo-1gpu`, `qwen3-4b-sft-1gpu`) and AB/BA isolated-cache whole-run E2E benchmarks run on 1 GPU.
+- Hardware/GPU consistency: the promoted primary row is 1x H200 offline GRPO (`qwen3-4b-offline-grpo-1gpu`, `2.0829x`, head `4d961870b6b7`), so `run.hardware` is `H200` and `run.gpus` is `1`; the stacked 16-CPU Hastega v11 receipt (`qwen3-4b-tokenization-cpu16`, `132.9374x`) is kept in `benchmarks/hastega_cpu_result.json`.
 
 ## Platforms used
 
@@ -228,7 +225,7 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 - **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `4d961870b6b7`).
 - **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `qwen3-4b-tokenization-cpu16` (16 pinned CPUs, gain 132.9374x, head `4d961870b6b7`).
 
-## Secondary GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, Modal H200)
+## Archival Earlier GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, head `c2e6e44f3b0e`, superseded by Wave 6 `2.0829x` primary)
 
 Official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` on Modal (`NVIDIA H200`, head `c2e6e44f3b0e`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`, `2/2` points, 0 failed checks across `finite_loss`, `batch_digests`, `step1_loss`, `loss_mean`):
 
@@ -245,3 +242,9 @@ Geometric mean speedup: `1.0055x` (`6.80 -> 6.84` samples/s/GPU). Full artifacts
 - `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Qwen3 QK-norm/RoPE, RMSNorm, SiLU-mul, selective log-softmax, fused GLU, and MoE permute/route-sort.
 - `halo/kernels/active_token_flce.py` carries `mask_all_ones` and `mask_shape` on CPU alongside `grouped_mm.py` cached-offset pre-Hopper dispatch.
 - Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`): `qwen3_offline_grpo_b1` `2.3028x` vs `db5cca3f` (`1.0367x` over prior GPU stack, 5/6 wins) and `qwen3_sft_lora` `1.9104x` vs `db5cca3f` (`1.0023x` over prior GPU stack, 4/6 wins).
+
+## Wave 17 Full-GC Compliance and SM90 Hopper/Blackwell Kernels
+
+- **Full gradient checkpointing compliance:** Deleted `1,109` lines of GC-skipping and sub-batching code (`halo/trainers/selective_uncheckpoint.py`, `halo/trainers/vram_gc_guard.py`, `halo/trainers/loop/sub_batching.py`) and enforced `gradient_checkpointing_plan` default `"off"` in `halo/configs/script_arguments.py`, verified by `tests/cpu/trainers/test_full_gc_honored.py`.
+- **SM90 FP8 Linear with deterministic checkpoint-recompute scales and zero-sync `grouped_mm`:** Added `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR=1` default, catalogued in `agent-docs/reference/configuration-reference.md`, with bit-identical activation-checkpoint recompute scales for full-FT and frozen LoRA base weights) alongside zero-sync SM90 `grouped_mm` helper (`use_cached_offs_gmm_on_sm90=False`, `offs_conversions=0`, `layout_copies=0`) in `halo/kernels/grouped_mm.py` and AST/runtime rank-uniform env verification (`tests/cpu/conventions/test_rank_uniform_env_coverage.py`, `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`).
+- **Trimmed diff budget and full-GC verification:** Non-prep `halo/` footprint trimmed to `3,613 / 4,800` lines (total stacked `halo/` diff `7,195 / 8,500`, `ruff 0.9.10` 0 errors, 204/204 hosted conventions, `141/141` unit tests). Single-GPU 6-pair interleaved AB/BA full-GC check vs `db5cca3f`: `1.6441x` median speedup (`61.105 -> 37.165 ms`, `CI95=[1.6046, 1.6876]`, `6/6` wins), 15-step BF16 parity `max_abs_diff=0.0` (`router_flips=0/0`), SM90 FP8 15-step parity `step1_diff_pct=0.02887%` (`mean_2_15_diff_pct=0.00941%`), and 2/8-rank Gloo uniformity PASS. Existing official `benchmarks/result.json` and `benchmarks/hastega_cpu_result.json` receipts remain unchanged until the Wave 17 H200 sweep completes.

@@ -198,19 +198,6 @@ def is_accelerate_launch() -> bool:
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
 
 
-def dynamic_grpo_gc_enabled() -> bool:
-    """Whether a dense offline GRPO run with ``gradient_checkpointing`` on relaxes it to the lightest policy its memory
-    reading fits (:class:`~halo.trainers.vram_gc_guard.DynamicVRAMGCGuard`); ``HALO_DYNAMIC_GRPO_GC=0`` keeps every
-    layer checkpointed."""
-    return env_flag("HALO_DYNAMIC_GRPO_GC", True)
-
-
-def sub_batch_rescue_enabled() -> bool:
-    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
-    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
-    return env_flag("HALO_SUB_BATCH_RESCUE", True)
-
-
 def zero_sync_step_enabled() -> bool:
     """Whether zero-host-sync training-step fast paths (host-side mask/span precomputation, single-slice sub-batch
     bypass, packed SDPA mask skip, and sync-free Liger FLCE) are enabled; ``HALO_ZERO_SYNC_STEP=0`` disables them."""
@@ -221,18 +208,6 @@ def active_token_flce_enabled() -> bool:
     """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
     ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
     return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
-
-
-def selective_uncheckpoint_enabled() -> bool:
-    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
-    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
-
-
-def selective_uncheckpoint_multirank_enabled() -> bool:
-    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
-    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
 
 
 def adamw_fused_step_enabled() -> bool:
@@ -267,3 +242,11 @@ def fast_offline_grpo_enabled() -> bool:
 def grpo_shared_prefix_kv_enabled() -> bool:
     """Whether offline GRPO scores shared prompt prefixes once; ``HALO_GRPO_SHARED_PREFIX_KV=0`` disables."""
     return env_flag("HALO_GRPO_SHARED_PREFIX_KV", True)
+def sm90_fp8_linear_enabled() -> bool:
+    """Whether SM89+/SM90+ tensorwise FP8 nn.Linear over torch._scaled_mm is active during training."""
+    return env_flag("HALO_SM90_FP8_LINEAR", True)
+
+
+def ep_shared_overlap_enabled() -> bool:
+    """Whether EP layers overlap shared-expert compute across the DeepEP dispatch stream."""
+    return env_flag("HALO_EP_SHARED_OVERLAP", False)

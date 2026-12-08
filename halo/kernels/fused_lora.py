@@ -13,6 +13,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from halo.env import fused_lora_enabled, fused_multi_lora_enabled
+from halo.kernels.fp8_linear_sm90 import (
+    can_use_sm90_fp8_linear,
+    fp8_mm_bwd_dx,
+    fp8_mm_fwd,
+    get_frozen_weight_fp8,
+)
 
 _len_dispatch_stack = getattr(torch.utils._python_dispatch, "_len_torch_dispatch_stack", None)
 _STRUCT_CACHE_ATTR = "_halo_lora_struct_cache"
@@ -56,7 +62,10 @@ def _has_hooks(module: nn.Module) -> bool:
 
 
 def _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, scaling: float):
-    out = F.linear(x2d, base_weight, base_bias)
+    if not base_weight.requires_grad and can_use_sm90_fp8_linear(x2d, base_weight):
+        out, _, _, _ = fp8_mm_fwd(x2d, base_weight, base_bias)
+    else:
+        out = F.linear(x2d, base_weight, base_bias)
     mid = F.linear(x2d, lora_a)
     out.addmm_(mid, lora_b.t(), beta=1.0, alpha=scaling)
     return out, mid
@@ -70,7 +79,12 @@ def _exec_multi_lora_fwd(x2d, base_weights, active_biases, bias_indices, lora_as
     for i in range(len(base_weights)):
         ri = lora_as[i].shape[0]
         b_idx = bias_indices[i]
-        out_i = F.linear(x2d, base_weights[i], active_biases[b_idx] if b_idx >= 0 else None)
+        bw_i = base_weights[i]
+        bias_i = active_biases[b_idx] if b_idx >= 0 else None
+        if not bw_i.requires_grad and can_use_sm90_fp8_linear(x2d, bw_i):
+            out_i, _, _, _ = fp8_mm_fwd(x2d, bw_i, bias_i)
+        else:
+            out_i = F.linear(x2d, bw_i, bias_i)
         out_i.addmm_(mid_all[:, off : off + ri], lora_bs[i].t(), beta=1.0, alpha=scalings[i])
         outs.append(out_i)
         off += ri
@@ -145,7 +159,10 @@ class _FusedLoraLinear(torch.autograd.Function):
             torch.addmm(d_mid, go2d, lora_b, beta=0.0, alpha=scaling, out=d_mid)
         dx = None
         if need_x:
-            dx = torch.mm(go2d, base_weight)
+            if not base_weight.requires_grad and can_use_sm90_fp8_linear(go2d, base_weight):
+                dx = fp8_mm_bwd_dx(go2d, *get_frozen_weight_fp8(base_weight))
+            else:
+                dx = torch.mm(go2d, base_weight)
             dx.addmm_(d_mid, lora_a, beta=1.0, alpha=1.0)
             dx = dx.view(ctx.orig_shape)
         dbw = torch.mm(go2d.t(), x2d) if need_bw else None
@@ -231,10 +248,14 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
             go_i = gos[i]
             if go_i is not None:
                 if need_x:
-                    if dx is None:
-                        dx = torch.mm(go_i, base_weights[i])
+                    bw_i = base_weights[i]
+                    if not bw_i.requires_grad and can_use_sm90_fp8_linear(go_i, bw_i):
+                        part = fp8_mm_bwd_dx(go_i, *get_frozen_weight_fp8(bw_i))
+                        dx = part if dx is None else dx.add_(part)
+                    elif dx is None:
+                        dx = torch.mm(go_i, bw_i)
                     else:
-                        dx.addmm_(go_i, base_weights[i], beta=1.0, alpha=1.0)
+                        dx.addmm_(go_i, bw_i, beta=1.0, alpha=1.0)
                 if need_bws[i]:
                     dbws[i] = torch.mm(go_i.t(), x2d)
                 b_idx = bias_indices[i]
