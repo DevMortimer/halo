@@ -91,7 +91,15 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | Modal (1x H200 Functions) | Round-1 train 1053 s and eval 655 s (~2.15 USD) plus Round-2 rollout 470 s and train 350 s and eval 466 s (~1.62 USD at 4.54 USD/hr); receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma-r2.json`. |
 | Nebius Token Factory & OpenRouter | OpenRouter (`google/gemma-4-26b-a4b-it`) for Round-1 rollout mining and Nebius Token Factory (`google/gemma-3-27b-it`) for cross-generation audit. |
 | White Circle | the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; ChronoPlan-Guard rewards come from the exact in-repo verifier. |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 100.00%, nvidia/Nemotron-3.5-Super-VL 73.33%, zai-org/GLM-5.3-Flash 100.00%, MiniMaxAI/MiniMax-M3.1-Flash 100.00%) plus 4/4 HTTP 200 Tavily external-specification grounding queries (16 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 43.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 93.33%, openai/gpt-oss-120b 80.00%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-04
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 100.00%, nvidia/Nemotron-3.5-Super-VL 73.33%, zai-org/GLM-5.3-Flash 100.00%, MiniMaxAI/MiniMax-M3.1-Flash 100.00% vs our promoted fine-tuned model at `79.78%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `4/4` HTTP 200 queries (`16` unique external URLs) grounding track invariants against official specifications.
+- **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 43.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 93.33%, openai/gpt-oss-120b 80.00% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).
