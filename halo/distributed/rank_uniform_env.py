@@ -17,7 +17,27 @@ from halo.distributed.expert_parallel.deepep.settings import (
     EP_CAPACITY_DEDUP,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
-from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, weight_sync_gather_ahead
+from halo.env import (
+    active_token_flce_enabled,
+    adamw_fused_step_enabled,
+    exact_step_enabled,
+    fast_offline_grpo_enabled,
+    fast_text_gigatoken_enabled,
+    fast_text_native_enabled,
+    fs_probe_timeout,
+    gpt_oss_flce_enabled,
+    gpt_oss_fused_sink_rescale_enabled,
+    gpt_oss_wave8_enabled,
+    lazy_load_threads,
+    moe_post_router_fusion_enabled,
+    moe_triton_grouped_mm_mode,
+    nccl_timeout,
+    selective_uncheckpoint_enabled,
+    selective_uncheckpoint_multirank_enabled,
+    store_timeout,
+    sub_batch_rescue_enabled,
+    weight_sync_gather_ahead,
+)
 from halo.model_loading.dtype import resolved_float32_matmul_precision
 from halo.models.attention.sdpa_flex_sliding import flex_sliding_enabled
 from halo.models.attention.selection import FLASH_ATTENTION_DETERMINISTIC_ENV, flash_attention_deterministic
@@ -52,6 +72,21 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
+        "HALO_ADAMW_FUSED_STEP": adamw_fused_step_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
+        "HALO_EXACT_STEP": exact_step_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
+        "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
+        "HALO_MOE_POST_ROUTER_FUSION": moe_post_router_fusion_enabled(),
+        "HALO_MOE_TRITON_GROUPED_MM": moe_triton_grouped_mm_mode(),
+        "HALO_FAST_OFFLINE_GRPO": fast_offline_grpo_enabled(),
+        "HALO_FAST_TEXT_GIGATOKEN": fast_text_gigatoken_enabled(),
+        "HALO_FAST_TEXT_NATIVE": fast_text_native_enabled(),
+        "HALO_GPTOSS_WAVE8": gpt_oss_wave8_enabled(),
+        "HALO_GPT_OSS_FLCE": gpt_oss_flce_enabled(),
+        "HALO_GPT_OSS_FUSED_SINK_RESCALE": gpt_oss_fused_sink_rescale_enabled(),
+        "HALO_LAZY_LOAD_THREADS": lazy_load_threads(),
     }
 
 
@@ -77,7 +112,12 @@ def agree_rank_uniform_env() -> None:
         "fallback), HALO_FLEX_SLIDING which one an SDPA run of a sliding-window model loads, "
         "HALO_FP32_MATMUL_PRECISION whether a rank's fp32 matmuls round through TF32, "
         "HALO_WEIGHT_SYNC_GATHER_AHEAD the order in which the RL weight sync issues its expert gathers, "
-        "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, and the rest are wire "
+        "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, "
+        "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
+        "HALO_SELECTIVE_UNCHECKPOINT and HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK whether ranks selectively uncheckpoint decoder layers, "
+        "HALO_ADAMW_FUSED_STEP whether ranks use multi-tensor AdamWBF16 launches and deferred gradient clipping, "
+        "HALO_MOE_POST_ROUTER_FUSION and HALO_MOE_TRITON_GROUPED_MM which MoE expert fusion and "
+        "grouped-GEMM kernels every rank launches, and the rest are wire "
         "parameters shared by both ends of the all-to-all.",
     )
     # Agreed by now, so a refused count raises on every rank before a save's first gather.

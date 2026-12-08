@@ -10,14 +10,19 @@ import torch.nn as nn
 from transformers.activations import ACT2FN
 
 from halo.distributed.expert_parallel.config import EPConfig
+from halo.env import moe_post_router_fusion_enabled
 from halo.kernels.expert_gemm import expert_gemm
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled, resolve_fused_glu_mul
 from halo.kernels.grouped_mm import GROUPED_MM_SMALL_TILE_DIM
 from halo.kernels.lowp.deepgemm import warm_fp8_wgrad
 from halo.kernels.lowp.frozen_bank import FrozenExpertBank
 from halo.kernels.lowp.spec import LowpSpec
-from halo.kernels.moe_permute import MoEGatherPermute, MoEWeightedUnpermute, warm_permute_kernels
+from halo.kernels.moe_permute import MoEGatherPermute, MoEUnpermute, MoEWeightedUnpermute, warm_permute_kernels
 from halo.kernels.moe_route_sort import RECEIVE_COUNTS_DISAGREE, sort_routing_by_expert, warm_route_sort_kernels
+from halo.kernels.triton_grouped_mm import (
+    triton_grouped_mm_add,
+    triton_grouped_mm_enabled,
+)
 from halo.models.moe.expert_layout import ExpertLayoutKind
 from halo.runtime.ranks import is_global_main_process
 
@@ -26,6 +31,7 @@ logger = logging.getLogger(__name__)
 # Tokens the expert-kernel warmup runs. The kernels do not specialize on their row count
 # (``do_not_specialize``), so one count compiles the binary every dispatch size runs.
 _WARMUP_TOKENS = 16
+_DEFAULT_WEIGHTED_UNPERMUTE = MoEWeightedUnpermute
 
 
 class EPExpertComputeMixin:
@@ -233,6 +239,22 @@ class EPExpertComputeMixin:
             return self._compute_experts_grouped(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
         return self._compute_experts_loop(tokens, experts, weights, output_dtype, recv_counts=recv_counts)
 
+    def _supports_weighted_glu_fusion(self) -> bool:
+        """Whether routing weights commute before ``down_proj`` (biasless fused-GLU families, BF16/FP16 path)."""
+        return (
+            moe_post_router_fusion_enabled()
+            and fused_glu_enabled()
+            and MoEWeightedUnpermute is _DEFAULT_WEIGHTED_UNPERMUTE
+            and self._lowp is None
+            and self._stores_fused_glu
+            and isinstance(self._fused_glu_mul, GluCombine)
+            and type(self)._grouped_expert_ffn is EPExpertComputeMixin._grouped_expert_ffn
+        )
+
+    def _supports_fused_bias_weighted_ffn(self) -> bool:
+        """Hook for families with expert biases (GptOss) that fuse bias + weight into GLU and unpermute."""
+        return False
+
     def _compute_experts_grouped(
         self,
         tokens: torch.Tensor,
@@ -248,12 +270,27 @@ class EPExpertComputeMixin:
             self._sort_tokens_for_grouped_mm(tokens, experts, weights, recv_counts=recv_counts)
         )
 
+        if tokens.is_cuda and self._supports_weighted_glu_fusion():
+            with torch.amp.autocast("cuda", dtype=output_dtype):
+                gate_up = self._expert_proj(sorted_tokens, "gate_up_proj", offs, output_dtype)
+                gated = self._fused_glu_mul.packed_weighted(gate_up, sorted_weights)
+                expert_out = self._expert_proj(gated, "down_proj", offs, output_dtype)
+            return MoEUnpermute.apply(expert_out.to(output_dtype).contiguous(), sorted_token_idx, inv_map)
+
+        if tokens.is_cuda and MoEWeightedUnpermute is _DEFAULT_WEIGHTED_UNPERMUTE and self._supports_fused_bias_weighted_ffn():
+            return self._compute_experts_grouped_fused(
+                sorted_tokens, offs, sorted_token_idx, sorted_weights, sorted_expert_ids, inv_map, output_dtype
+            )
+
         with torch.amp.autocast("cuda", dtype=output_dtype):
             expert_out = self._grouped_expert_ffn(sorted_tokens, offs, sorted_expert_ids, output_dtype)
 
-        return MoEWeightedUnpermute.apply(
-            expert_out.to(output_dtype).contiguous(), sorted_weights.to(output_dtype), sorted_token_idx, inv_map
-        )
+        if expert_out.dtype != output_dtype:
+            expert_out = expert_out.to(output_dtype)
+        if not expert_out.is_contiguous():
+            expert_out = expert_out.contiguous()
+        sw = sorted_weights if sorted_weights.dtype == output_dtype else sorted_weights.to(output_dtype)
+        return MoEWeightedUnpermute.apply(expert_out, sw, sorted_token_idx, inv_map)
 
     def _grouped_expert_ffn(
         self,
@@ -304,6 +341,17 @@ class EPExpertComputeMixin:
             lora_a = getattr(self, f"{weight_attr}_lora_A").to(out_dtype)
             lora_b = getattr(self, f"{weight_attr}_lora_B").to(out_dtype)
             hidden = self._grouped_mm(self.expert_lora_dropout(x), lora_a, offs=offs, lowp=False)
+            if moe_post_router_fusion_enabled():
+                if self.expert_lora_scaling != 1.0:
+                    hidden = hidden * self.expert_lora_scaling
+                if (
+                    offs is not None
+                    and out.is_cuda
+                    and out.dtype in (torch.bfloat16, torch.float16)
+                    and triton_grouped_mm_enabled(out.device)
+                ):
+                    return triton_grouped_mm_add(out, hidden, lora_b, offs=offs)
+                return out + self._grouped_mm(hidden, lora_b, offs=offs, lowp=False)
             out = out + self.expert_lora_scaling * self._grouped_mm(hidden, lora_b, offs=offs, lowp=False)
         return out
 
@@ -311,7 +359,8 @@ class EPExpertComputeMixin:
         self, x: torch.Tensor, weight_attr: str, offs: torch.Tensor, out_dtype: torch.dtype
     ) -> torch.Tensor:
         """``x @ W[weight_attr]`` over the base weight alone; a layer whose base is no parameter overrides it."""
-        return self._grouped_mm(x, getattr(self, weight_attr).to(out_dtype), offs=offs)
+        w = getattr(self, weight_attr)
+        return self._grouped_mm(x, w if w.dtype == out_dtype else w.to(out_dtype), offs=offs)
 
     def _grouped_mm(
         self,
@@ -342,7 +391,8 @@ class EPExpertComputeMixin:
     ) -> torch.Tensor:
         """The per-expert loop: :meth:`_expert_forward` per expert, outputs weighted and accumulated."""
         if tokens.shape[0] == 0:
-            return torch.zeros((0, tokens.shape[-1]), device=tokens.device, dtype=output_dtype)
+            out = tokens.to(output_dtype) * 0
+            return out + weights.reshape(-1)[:0].sum().to(output_dtype) if torch.is_grad_enabled() and weights.requires_grad else out
 
         counts = self._require_recv_counts(recv_counts) if self.ep_size > 1 else None
         output = torch.zeros(tokens.shape, device=tokens.device, dtype=output_dtype)
@@ -364,6 +414,9 @@ class EPExpertComputeMixin:
                 expert_output = out.to(output_dtype) * expert_weights.unsqueeze(-1).to(output_dtype)
                 output.index_add_(0, token_idx, expert_output)
 
+        if torch.is_grad_enabled() and not output.requires_grad and (tokens.requires_grad or weights.requires_grad):
+            zero = tokens.to(output_dtype) * 0
+            output = output + (zero + weights.reshape(-1)[:0].sum().to(output_dtype) if weights.requires_grad else zero)
         return output
 
     def _expert_forward(self, idx: int, x: torch.Tensor) -> torch.Tensor:

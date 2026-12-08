@@ -44,6 +44,7 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import fast_offline_grpo_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
@@ -54,7 +55,7 @@ from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
-from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin
+from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin, completion_widths
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -78,6 +79,10 @@ from halo.trainers.grpo.offline.offline_rules import (
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +104,8 @@ class OfflineGRPOTrainer(
     # is scored by the shared reference sweep before training.
     PP_REFUSAL = None
     SUPPORTS_CP = True
+    SUPPORTS_SUB_BATCHING = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
     POLICY_GRADIENT_LOSS = True
     # Each micro-batch divides by its share of the step's denominator, so the parent's grad-accum division stands.
     LOSS_IS_OWN_MEAN = True
@@ -224,6 +231,14 @@ class OfflineGRPOTrainer(
             **dist_kwargs,
         )
         self._finish_offline_init(train_dataset, eval_dataset)
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
+        )
 
     def _configure_objective(self, args: OfflineGRPOConfig, tokenizer) -> None:
         """The loss-type and PG dispatches branch on these strings, so they are refused here rather than at the first
@@ -336,18 +351,40 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _prepare_inputs(self, inputs):
+        # Compute real completion widths on CPU before H2D transfer so scoring avoids a CUDA stream sync.
+        self._prepared_completion_widths = None
+        if isinstance(inputs, dict):
+            comp_mask = inputs.get("completion_attention_mask")
+            if (
+                torch.is_tensor(comp_mask)
+                and comp_mask.device.type == "cpu"
+                and comp_mask.dim() == 2
+                and comp_mask.size(1) > 0
+            ):
+                self._prepared_completion_widths = (
+                    (comp_mask.size(0), comp_mask.size(1)),
+                    completion_widths(comp_mask, comp_mask.size(1)),
+                )
+        return super()._prepare_inputs(inputs)
+
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         if return_outputs:
             raise ValueError("OfflineGRPOTrainer does not support returning outputs")
 
-        with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
-            return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        try:
+            with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
+                return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        finally:
+            self._prepared_completion_widths = None
 
     def _compute_loss_inner(self, model, inputs, normalizer=None):
         """``normalizer`` is the train loop's share of the step's denominator; evaluation batches normalize alone."""
         if self.parallelism_config.is_cp_mode:
             return self._compute_cp_loss_inner(model, inputs, normalizer)
         input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        if self._selective_uncheckpoint is not None and model.training:
+            self._selective_uncheckpoint.before_forward(model, input_ids, self.state.global_step)
         completion_mask = inputs["completion_attention_mask"]
         advantages = inputs["advantage"]  # [B], pre-computed at tokenization (no gather needed)
         logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
@@ -425,6 +462,9 @@ class OfflineGRPOTrainer(
 
     def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
         if self._scores_full_logits:
+            fast = self._fast_head_logps(model, input_ids, attention_mask, logits_to_keep)
+            if fast is not None:
+                return fast
             # +1 because the last logit (next-token pred) is excluded below.
             logits = model(
                 input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1
@@ -437,6 +477,22 @@ class OfflineGRPOTrainer(
         else:
             selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
+
+    def _fast_head_logps(self, model, input_ids, attention_mask, logits_to_keep):
+        """The full-logits scorer's values without its ``[B, K, V]`` logits, which weigh ~2 GB per 1k completion tokens
+        at a 262k vocabulary, from the backbone's hidden state: see :meth:`_head_logps`."""
+        if (
+            not input_ids.is_cuda
+            or logits_to_keep <= 0
+            or not fast_offline_grpo_enabled()
+            or self._head_scoring_unsupported
+            or self.parallelism_config.is_tp_mode
+        ):
+            return None
+        unwrapped = self.accelerator.unwrap_model(model)
+        return self._chunked_forward_redirection(
+            model, unwrapped, self._head_logps, unwrapped, input_ids, attention_mask, logits_to_keep
+        )
 
     @property
     def _scores_full_logits(self) -> bool:

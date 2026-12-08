@@ -4,17 +4,23 @@ toolkit causal-LM spec installs, and the fused head loss a caller scoring hidden
 from __future__ import annotations
 
 import functools
+import inspect
 from collections.abc import Callable
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import triton
+from liger_kernel.ops.cross_entropy import liger_cross_entropy_kernel
 from liger_kernel.transformers import LigerCrossEntropyLoss
-from liger_kernel.transformers.functional import liger_fused_linear_cross_entropy
+from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
+from liger_kernel.transformers.model import loss_utils as liger_loss_utils
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.env import exact_step_enabled
+from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
@@ -23,6 +29,249 @@ from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy
 
 # Captured before any patch so the CPU / unsupported-kwarg fallback below cannot recurse.
 _TORCH_CROSS_ENTROPY = F.cross_entropy
+
+# 64 rows x 151936 x 2 B = 19 MiB of transient logits; 128 rows already lifted the 8 GB RTX 3060 Ti's peak step memory.
+FLCE_CHUNK_ROWS = 64
+FLCE_CHUNK_ROWS_LARGE_GPU = 128
+_SMALL_GPU_BYTES = 16 * 2**30
+# Liger's cross-entropy block: the widest it fuses (``liger_kernel.ops.fused_linear_cross_entropy.MAX_FUSED_SIZE``).
+_CE_MAX_BLOCK = 65536 // 2
+_UNSCORED_FLCE_KWARGS = ("use_token_scaling", "ce_weight", "label_smoothing", "lse_square_scale", "return_z_loss")
+_UNSCORED_BY_FALLBACK = (*_UNSCORED_FLCE_KWARGS, "final_logit_softcapping", "return_predicted_tokens")
+
+
+@functools.lru_cache(maxsize=1)
+def _flce_takes_chunk_mem_const() -> bool:
+    return "chunk_mem_const" in inspect.signature(liger_fused_linear_cross_entropy).parameters
+
+
+@functools.lru_cache(maxsize=1)
+def flce_chunk_rows_cap() -> int:
+    """The most rows a lifted chunk holds: logits in HBM scale with it, so a device of at most 16 GiB stops at
+    ``FLCE_CHUNK_ROWS`` and a larger one takes twice that."""
+    if torch.cuda.is_available() and torch.cuda.get_device_properties(0).total_memory > _SMALL_GPU_BYTES:
+        return FLCE_CHUNK_ROWS_LARGE_GPU
+    return FLCE_CHUNK_ROWS
+
+
+def _flce_chunk_rows(tokens: int, hidden: int, vocab: int, chunk_mem_const: int) -> int:
+    """Liger's own sizing: ``next_pow2(ceil(tokens / ceil(vocab / (K * hidden))))`` rows, at most ``tokens``."""
+    inc_factor = -(-vocab // (chunk_mem_const * hidden))
+    return min(1 << (-(-tokens // inc_factor) - 1).bit_length(), tokens)
+
+
+def flce_chunk_kwargs(tokens: int, hidden: int, vocab: int) -> dict:
+    """Liger's fused linear cross-entropy re-reads the head weight from HBM once per row chunk, three times each (logits,
+    input grad, weight grad), and sizes the chunk so the transient logits stay near one hidden-sized slab: 16 rows for a
+    2k-token micro-batch of a 151936-vocab, 1024-hidden Qwen3, where that re-read is 67% of an SFT step on an RTX 3060 Ti.
+    ``chunk_mem_const`` lifts the chunk to the largest one of at most ``flce_chunk_rows_cap()`` rows, never below
+    Liger's own; each row's maths is unchanged. ``HALO_EXACT_STEP=0`` restores Liger's sizing; a Liger without the knob
+    takes :class:`_ChunkedFusedLinearCrossEntropy` instead."""
+    if not exact_step_enabled() or not _flce_takes_chunk_mem_const():
+        return {}
+    # Past ceil(vocab / hidden) the chunk is already every token, so the search ends there.
+    last = -(-vocab // hidden)
+    cap = flce_chunk_rows_cap()
+    chunk_mem_const = 1
+    while chunk_mem_const < last and _flce_chunk_rows(tokens, hidden, vocab, chunk_mem_const + 1) <= cap:
+        chunk_mem_const += 1
+    return {"chunk_mem_const": chunk_mem_const} if chunk_mem_const > 1 else {}
+
+
+class _ChunkedFusedLinearCrossEntropy(torch.autograd.Function):
+    """Liger's fused linear cross-entropy with a chunk size of our choosing, for a Liger that does not take
+    ``chunk_mem_const``. Per chunk of rows a head GEMM, Liger's cross-entropy kernel (loss in fp32, the logit gradient
+    written over the logits), and the two gradient GEMMs, so no ``[N, V]`` plane exists. Sum reduction, no bias, no
+    softcap; ``weight.requires_grad`` False skips the weight gradient. ``reduction`` is the kernel's, so ``mean``
+    scales the loss and its gradient per row as Liger does."""
+
+    @staticmethod
+    def forward(ctx, hidden, weight, targets, chunk_rows, accum_dtype, reduction="sum", active_count=None):
+        rows, vocab = hidden.shape[0], weight.shape[0]
+        grad_hidden = torch.empty_like(hidden)
+        grad_weight = (
+            torch.zeros(weight.shape, dtype=accum_dtype or weight.dtype, device=weight.device)
+            if weight.requires_grad
+            else None
+        )
+        loss_1d = torch.zeros(rows, dtype=torch.float32, device=hidden.device)
+        predicted = torch.full((rows,), -1, dtype=torch.int64, device=hidden.device)
+        kept = (
+            1
+            if (reduction == "sum" and active_count is not None)
+            else (
+                max(int(active_count), 1) if active_count is not None else int((targets != LABEL_IGNORE_INDEX).sum())
+            )
+        )
+        for start in range(0, rows, chunk_rows):
+            stop = min(start + chunk_rows, rows)
+            chunk = hidden[start:stop]
+            logits = F.linear(chunk, weight)
+            liger_cross_entropy_kernel[(stop - start,)](
+                X_ptr=logits,
+                X_stride=logits.stride(-2),
+                Y_ptr=targets[start:stop],
+                Y_stride=1,
+                weight_ptr=None,
+                loss_ptr=loss_1d[start:stop],
+                z_loss_ptr=None,
+                loss_stride=1,
+                token_accuracy_ptr=None,
+                token_accuracy_stride=0,
+                predicted_tokens_ptr=predicted[start:stop],
+                predicted_tokens_stride=1,
+                n_cols=vocab,
+                n_non_ignore=kept,
+                sum_non_ignore_weight=kept,
+                weight_sum=0.0,
+                ignore_index=LABEL_IGNORE_INDEX,
+                lse_square_scale=0.0,
+                label_smoothing=0.0,
+                reduction=reduction,
+                softcap=None,
+                RETURN_Z_LOSS=False,
+                RETURN_TOKEN_ACCURACY=False,
+                RETURN_PREDICTED_TOKENS=True,
+                BLOCK_SIZE=min(_CE_MAX_BLOCK, triton.next_power_of_2(vocab)),
+                HAS_WEIGHT=False,
+                HAS_SOFTCAPPING=False,
+                HAS_GRADIENTS=True,
+                num_warps=32,
+            )
+            torch.mm(logits, weight, out=grad_hidden[start:stop])
+            if grad_weight is not None:
+                if grad_weight.dtype == logits.dtype:
+                    torch.addmm(grad_weight, logits.t(), chunk, out=grad_weight)
+                else:
+                    torch.addmm(grad_weight, logits.t(), chunk, out_dtype=grad_weight.dtype, out=grad_weight)
+            # Freed before the next chunk's GEMM allocates, or two chunks of logits coexist at the step's peak.
+            del logits
+        ctx.save_for_backward(grad_hidden, grad_weight)
+        ctx.mark_non_differentiable(predicted)
+        return loss_1d.sum(), predicted
+
+    @staticmethod
+    def backward(ctx, grad_loss, _grad_predicted):
+        # Scaled where it stands: a copy of the weight-sized gradient would lift the step's peak memory.
+        grad_hidden, grad_weight = ctx.saved_tensors
+        grad_weight = None if grad_weight is None else grad_weight.mul_(grad_loss)
+        return grad_hidden.mul_(grad_loss), grad_weight, None, None, None, None, None
+
+
+def _fallback_chunk_rows(hidden: torch.Tensor, weight: torch.Tensor, bias, softcap) -> int:
+    """Rows per chunk for :class:`_ChunkedFusedLinearCrossEntropy`, 0 where Liger scores the head itself: a Liger that
+    takes ``chunk_mem_const``, a batch whose Liger chunk already reaches the cap, or a head the fallback cannot."""
+    if (
+        not exact_step_enabled()
+        or _flce_takes_chunk_mem_const()
+        or bias is not None
+        or softcap is not None
+        or not hidden.is_cuda
+        or hidden.dtype != weight.dtype
+    ):
+        return 0
+    width = hidden.shape[-1]
+    tokens = hidden.numel() // width
+    rows = min(flce_chunk_rows_cap(), tokens)
+    return rows if rows > _flce_chunk_rows(tokens, width, weight.shape[0], 1) else 0
+
+
+def _chunked_fused_linear_cross_entropy(input, weight, target, bias=None, **kwargs):
+    """Liger's ``liger_fused_linear_cross_entropy`` with this module's chunk sizing, for ``LigerForCausalLMLoss``: the
+    scoring every upstream Liger ``lce_forward`` (dense Qwen3 and Qwen3-MoE among them) runs. A caller's own
+    ``chunk_mem_const`` and a head or option the fallback cannot score stay Liger's."""
+    reduction = kwargs.get("reduction", "mean")
+    ignore_index = kwargs.get("ignore_index", LABEL_IGNORE_INDEX)
+    want_accuracy = kwargs.get("return_token_accuracy")
+    want_tokens = kwargs.get("return_predicted_tokens")
+    orig_n = target.numel()
+    active_idx, active_count, is_empty = (
+        resolve_active_token_slice(orig_n, target, ignore_index, device=input.device)
+        if reduction in ("sum", "mean") and not input.is_meta and not target.is_meta
+        else (None, None, False)
+    )
+    if is_empty:
+        loss = zero_loss_with_grad(input, weight, bias)
+        if not (want_accuracy or want_tokens):
+            return loss
+        acc = input.new_zeros((), dtype=torch.float32) if want_accuracy else None
+        pred = torch.full((orig_n,), -1, dtype=torch.long, device=input.device) if want_tokens else None
+        return CrossEntropyOutput(loss=loss, z_loss=None, token_accuracy=acc, predicted_tokens=pred)
+    if active_idx is not None:
+        input = input.index_select(0, active_idx)
+        target = target.index_select(0, active_idx)
+    if "chunk_mem_const" not in kwargs:
+        unscored = any(kwargs.get(name) for name in _UNSCORED_FLCE_KWARGS)
+        chunk_rows = (
+            0
+            if unscored or reduction not in ("sum", "mean") or ignore_index != LABEL_IGNORE_INDEX
+            else _fallback_chunk_rows(input, weight, bias, kwargs.get("softcap"))
+        )
+        if (
+            chunk_rows == 0
+            and active_count is not None
+            and not unscored
+            and reduction in ("sum", "mean")
+            and ignore_index == LABEL_IGNORE_INDEX
+            and bias is None
+            and kwargs.get("softcap") is None
+            and input.is_cuda
+            and not input.is_meta
+            and input.dtype == weight.dtype
+        ):
+            lifted = flce_chunk_kwargs(input.size(0), input.size(-1), weight.size(0))
+            chunk_mem_const = lifted.get("chunk_mem_const", 1)
+            chunk_rows = _flce_chunk_rows(input.size(0), input.size(-1), weight.size(0), chunk_mem_const)
+        if chunk_rows:
+            loss, predicted = _ChunkedFusedLinearCrossEntropy.apply(
+                input, weight, target, chunk_rows, kwargs.get("accum_dtype"), reduction, active_count
+            )
+            if not (want_accuracy or want_tokens):
+                return loss
+            kept = target != ignore_index
+            accuracy = ((predicted == target) & kept).sum() / kept.sum().clamp(min=1) if want_accuracy else None
+            if want_tokens and active_idx is not None:
+                full_pred = torch.full((orig_n,), -1, dtype=predicted.dtype, device=predicted.device)
+                full_pred.index_copy_(0, active_idx, predicted)
+                predicted = full_pred
+            return CrossEntropyOutput(
+                loss=loss, z_loss=None, token_accuracy=accuracy, predicted_tokens=predicted if want_tokens else None
+            )
+        kwargs.update(flce_chunk_kwargs(input.size(0), input.size(-1), weight.size(0)))
+    result = liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
+    if active_idx is not None and want_tokens and getattr(result, "predicted_tokens", None) is not None:
+        pred = result.predicted_tokens
+        full_pred = torch.full((orig_n,), -1, dtype=pred.dtype, device=pred.device)
+        full_pred.index_copy_(0, active_idx, pred)
+        return CrossEntropyOutput(
+            loss=result.loss, z_loss=result.z_loss, token_accuracy=result.token_accuracy, predicted_tokens=full_pred
+        )
+    return result
+
+
+functools.update_wrapper(_chunked_fused_linear_cross_entropy, liger_fused_linear_cross_entropy)
+
+
+def _chunked_causal_lm_loss(
+    hidden: torch.Tensor, weight: torch.Tensor, labels, shift_labels, chunk_rows: int, kwargs: dict
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """``LigerForCausalLMLoss`` through the chunked fallback: the shift, the sum over ``num_items_in_batch`` (a mean
+    otherwise) and the token accuracy."""
+    ignore_index = kwargs.get("ignore_index", LABEL_IGNORE_INDEX)
+    if shift_labels is None:
+        shift_labels = F.pad(labels, (0, 1), value=ignore_index)[..., 1:]
+    targets = shift_labels.reshape(-1).to(hidden.device)
+    loss, predicted = _ChunkedFusedLinearCrossEntropy.apply(
+        hidden.reshape(-1, hidden.shape[-1]), weight, targets, chunk_rows, kwargs.get("accum_dtype")
+    )
+    kept = targets != ignore_index
+    num_items = kwargs.get("num_items_in_batch")
+    kept_count = kept.sum().clamp(min=1)
+    loss = loss / (kept_count if num_items is None else num_items)
+    token_accuracy = None
+    if kwargs.get("return_token_accuracy"):
+        token_accuracy = ((predicted == targets) & kept).sum() / kept_count
+    return loss, token_accuracy
 
 
 @functools.lru_cache(maxsize=1)
@@ -92,6 +341,18 @@ def patch_loss_utils_cross_entropy() -> None:
     loss_utils.nn = _LOSS_UTILS_NN
 
 
+# ``loss_utils`` reaches the kernel only as ``F.liger_fused_linear_cross_entropy``, so overriding its ``F`` redirects
+# that call alone and leaves ``liger_kernel.transformers.functional`` as upstream's other callers see it.
+_LIGER_LOSS_UTILS_F = _AttributeOverride(
+    liger_loss_utils.F, liger_fused_linear_cross_entropy=_chunked_fused_linear_cross_entropy
+)
+
+
+def patch_upstream_fused_linear_cross_entropy() -> None:
+    """Route upstream Liger's ``LigerForCausalLMLoss`` through :func:`_chunked_fused_linear_cross_entropy`. Idempotent."""
+    liger_loss_utils.F = _LIGER_LOSS_UTILS_F
+
+
 def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_labels: bool) -> tuple[bool, HeadTransform]:
     """Whether a forward scores through the fused loss (unset, a training forward with labels does), and the family's
     head transform; checked before the backbone runs."""
@@ -144,13 +405,24 @@ def _fused_causal_lm_loss(
     fused_hidden_states = transform.scale_hidden(hidden_states)
     if transform.logit_scale is not None:
         fused_hidden_states = fused_hidden_states * transform.logit_scale
+    hidden_size = model.lm_head.weight.shape[-1]
+    chunk_rows = (
+        0
+        if any(kwargs.get(name) for name in _UNSCORED_BY_FALLBACK)
+        else _fallback_chunk_rows(fused_hidden_states, model.lm_head.weight, None, None)
+    )
+    if chunk_rows:
+        return _chunked_causal_lm_loss(
+            fused_hidden_states, model.lm_head.weight, labels, shift_labels, chunk_rows, kwargs
+        )
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,
         lm_head_weight=model.lm_head.weight,
         labels=labels,
         shift_labels=shift_labels,
         # Off the head, as a composite wrapper's `config.hidden_size` is the wrapper's.
-        hidden_size=model.lm_head.weight.shape[-1],
+        hidden_size=hidden_size,
+        **flce_chunk_kwargs(fused_hidden_states.numel() // hidden_size, hidden_size, model.lm_head.weight.shape[0]),
         **kwargs,
     )
     loss, _, token_accuracy, _ = unpack_cross_entropy_result(result)
@@ -254,6 +526,9 @@ def fused_head_ce_sum(
     fused_hidden = transform.scale_hidden(hidden)
     if transform.logit_scale is not None:
         fused_hidden = fused_hidden * transform.logit_scale
+    chunk_rows = _fallback_chunk_rows(fused_hidden, weight, bias, transform.softcap)
+    if chunk_rows:
+        return _ChunkedFusedLinearCrossEntropy.apply(fused_hidden, weight, targets, chunk_rows, torch.float32)
     result = liger_fused_linear_cross_entropy(
         fused_hidden,
         weight,
@@ -264,6 +539,7 @@ def fused_head_ce_sum(
         softcap=transform.softcap,
         accum_dtype=torch.float32,
         return_predicted_tokens=True,
+        **flce_chunk_kwargs(fused_hidden.size(0), fused_hidden.size(-1), weight.size(0)),
     )
     return result.loss, result.predicted_tokens
 

@@ -18,7 +18,9 @@ from torch.utils.data import DataLoader
 from transformers.trainer_utils import seed_worker
 
 from halo.distributed.context_parallel.sequence_chunks import LeftPaddingGuard
+from halo.env import active_token_flce_enabled
 from halo.hardware import current_device
+from halo.kernels.active_token_flce import ActiveTokenCollator
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.consensus import rank_consensus, rank_max
 from halo.runtime.ranks import get_global_world_size, has_process_group, is_global_main_process, is_multi_rank_run
@@ -284,8 +286,11 @@ class DataParallelLoaderMixin:
 
     def _loader_collate_fn(self, collator):
         """Under CP, :class:`LeftPaddingGuard` refuses a left-padded batch on the host before it moves to the
-        device."""
-        return LeftPaddingGuard(collator) if self.parallelism_config.is_cp_mode else collator
+        device. Wraps with :class:`ActiveTokenCollator` so CPU-precomputed supervised indices survive H2D."""
+        guarded = LeftPaddingGuard(collator) if self.parallelism_config.is_cp_mode else collator
+        if not active_token_flce_enabled() or isinstance(guarded, ActiveTokenCollator):
+            return guarded
+        return ActiveTokenCollator(guarded)
 
     def _train_loader_batch_size(self) -> int:
         """GRPO overrides this to draw a whole generation round."""

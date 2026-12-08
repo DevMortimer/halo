@@ -2,25 +2,23 @@
 
 from __future__ import annotations
 
-import ctypes
 import hashlib
 import json
 import os
 import platform
 import shutil
-import struct
 import time
-import types
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from datasets import Dataset, DatasetDict, load_from_disk
 from tokenizers import Regex, decoders, models, normalizers, pre_tokenizers, trainers
 from tokenizers import Tokenizer as HFTokenizer
+from trl.data_utils import _pack_bfd
 
-from halo.data.pipeline.coordinated_map import _fast_pack_bfd
 from halo.data.preprocessed import native_engine
 from halo.env import env_pinned, fast_text_native_enabled
 
@@ -85,7 +83,7 @@ def test_native_bfd_pack_matches_python_bfd(strategy: str, split_overflow: bool)
         [pa.array(rows_a, type=pa.list_(pa.int32())), pa.array(rows_b, type=pa.list_(pa.int32()))]
     )
     tbl = pa.table({"input_ids": chunked})
-    expected = _fast_pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
+    expected = _pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
     actual = native_engine.pack_bfd_native(
         tbl, seq_length=6, split_overflow=split_overflow, batch_rows=1000, workers=2
     )
@@ -112,6 +110,17 @@ def test_write_dataset_dict_direct_roundtrip(tmp_path: Path):
     assert os.path.isfile(out_dir / "dataset_dict.json")
     assert os.path.isfile(out_dir / "train" / "state.json")
     assert os.path.isfile(out_dir / "train" / "dataset_info.json")
+
+
+def test_write_dataset_dict_direct_shards_keep_row_order(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(native_engine, "_WRITE_SHARD_BYTES", 64)
+    rows = [[i, i + 1] for i in range(40)]
+    tbl = pa.table({"input_ids": pa.array(rows, type=pa.list_(pa.int32()))})
+    out_dir = tmp_path / "sharded_out"
+    native_engine.write_dataset_dict_direct({"train": Dataset(tbl, fingerprint="abcd1234abcd1234")}, str(out_dir))
+    shards = sorted(name for name in os.listdir(out_dir / "train") if name.endswith(".arrow"))
+    assert len(shards) > 1
+    assert load_from_disk(str(out_dir))["train"]["input_ids"] == rows
 
 
 def test_native_tokenizer_proxy_lazy_materialization():
@@ -231,19 +240,31 @@ def test_native_bytelevel_bpe_matches_hf(tmp_path: Path, family: str):
     ref = HFTokenizer.from_file(str(tmp_path / "tokenizer.json"))
     assert len(native_tok) == ref.get_vocab_size()
     assert native_tok.eos_token_id == ref.token_to_id("<eos>")
-    out = native_engine.encode_text_column_native(
-        pa.chunked_array([pa.array(samples, type=pa.string())]),
-        native_tok,
-        eos_id=native_tok.eos_token_id,
-        add_eos=True,
-        cap=None,
-        emit_mask=False,
-        workers=2,
-    )
+
+    def encode(rows):
+        return native_engine.encode_text_column_native(
+            pa.chunked_array([rows if isinstance(rows, pa.Array) else pa.array(rows, type=pa.string())]),
+            native_tok,
+            eos_id=native_tok.eos_token_id,
+            add_eos=True,
+            cap=None,
+            emit_mask=False,
+            workers=2,
+        )
+
+    out = encode(samples)
     assert out is not None
     got = out.column("input_ids").to_pylist()
     want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
     assert got == want
+    if use_nfc:  # one non-NFC window deep inside a long row defers the batch; unsafe-but-NFC characters do not
+        filler = "plain text " * 400
+        assert encode([filler + "e\u0301" + filler]) is None
+        assert encode([filler + "\u1100\u1161" + filler]) is None
+        assert encode(["\u0301" + filler, filler + "\u00e9 \uac00 " + filler]) is not None
+        raw = b"plain words " * 20 + b"cafe\xcc\x81\xff\xfe broken"  # malformed UTF-8 beside an NFC-unsafe character
+        offsets = pa.py_buffer(np.array([0, len(raw)], dtype=np.int32).tobytes())
+        assert encode(pa.Array.from_buffers(pa.string(), 1, [None, offsets, pa.py_buffer(raw)])) is None
 
 
 def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
@@ -255,6 +276,8 @@ def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
         "<div> </div> > </foo> hello▁ world",
         "emoji \U0001f525 \U0001f680 CJK 日本語 ctrl \x00\r\n",
         "a <eos> b " + " " * 70 + "end",
+        "alpha,beta;gamma.(delta)[x]{y} a1b22c333 caf\u00e9,na\u00efve;\u03b1,\u03b2.\u65e5\u672c,\u8a9e",
+        "a,b;" * 4000,
     ]
     tok = HFTokenizer(models.BPE(unk_token="<unk>", byte_fallback=True, fuse_unk=True))
     tok.normalizer = normalizers.Replace(" ", "▁")
@@ -295,30 +318,6 @@ def test_native_metaspace_byte_fallback_matches_hf(tmp_path: Path):
     got = out.column("input_ids").to_pylist()
     want = [e.ids + [native_tok.eos_token_id] for e in ref.encode_batch(samples, add_special_tokens=False)]
     assert got == want
-
-
-def test_malformed_utf8_in_a_flagged_row_defers_the_native_encode():
-    raw = b"plain words " * 20 + b"cafe\xcc\x81\xff\xfe broken"  # malformed UTF-8 beside an NFC-unsafe character
-    offsets = pa.py_buffer(struct.pack("<2i", 0, len(raw)))
-    column = pa.chunked_array([pa.Array.from_buffers(pa.string(), 1, [None, offsets, pa.py_buffer(raw)])])
-    flagged = (ctypes.c_int64 * 1)(0)
-    freed = []
-
-    class FakeLib:
-        def halo_bpe_encode_arrow_chunked(self, handle, descs, count, eos, add_eos, cap, workers, result):
-            result._obj.nfc_count = 1
-            result._obj.nfc_rows_ptr = ctypes.addressof(flagged)
-            return 0
-
-        def halo_free_buf(self, ptr):
-            freed.append(ptr)
-
-    tok = types.SimpleNamespace(_lib=FakeLib(), _native_handle=1, _mutated=False)
-    out = native_engine.encode_text_column_native(
-        column, tok, eos_id=None, add_eos=False, cap=None, emit_mask=False, workers=1
-    )
-    assert out is None
-    assert ctypes.addressof(flagged) in freed
 
 
 if __name__ == "__main__":
