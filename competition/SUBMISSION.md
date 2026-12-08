@@ -129,6 +129,29 @@ One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `pytho
 
 The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-processing-cpu16`.
 
+## Stacked CPU Layer (Hastega v11)
+
+Official Hastega v11 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/report.txt` beside the primary GPU result: row `muse-glimmer-30b-data-processing-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 84.0820 (2785.3 to 234192.0 rows/s), head `ec45638ae9cc28d2cf488716102ae07db5d43087`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Reproduce: `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-data-processing-cpu16`.
+
+## Modularity Extra-Rows Table
+
+Main gain is declared on the single primary row above (Amdahl end-to-end conversion `1 / (1 - p + p / s)` plus the 15-point relative step-time criterion, FAQ lines 280-303). Additional layers and cross-family modules carried on this branch are listed below as modularity evidence (FAQ lines 290 and 299):
+
+| Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
+| --- | --- | --- | --- | --- |
+| Primary declared row | `muse-glimmer-30b-sft-lora-1gpu` | `sft-step-time` | 1.4258x geometric mean gain | `benchmarks/result.json` |
+| Hastega v11 CPU tokenization & data-processing | `muse-glimmer-30b-data-processing-cpu16` | `data-processing` | 84.0820x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure muse-glimmer-30b-data-processing-cpu16`) |
+| Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
+
+## Numerical Differences Disclosure
+
+All non-bit-identical numerical differences against the stock base commit are explicitly disclosed here (FAQ line 332):
+
+- **Active-token gather and chunked linear cross-entropy (`bf16`):** Active tokens (`labels != -100`) are compacted before the vocab head projection and scored in chunks with `fp32` log-sum-exp / softcap reduction (`halo/kernels/active_token_flce.py` and family FLCE kernels). Floating-point summation order differs from full-sequence eager logits by `bf16` rounding while passing the reference kit's loss checks.
+- **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
+- **Hastega v11 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
 
 ## What it builds on
 
@@ -144,6 +167,7 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `muse-glimmer-30b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 78.7557). |
 | Hugging Face Jobs (`H200`) | Used for prior 12-point reference verification before rebasing onto `db5cca3f2f52`. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `muse-glimmer-30b-sft-lora-1gpu` (12/12 points, head `bd0b1877ede0`). |
+- **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `muse-glimmer-30b-data-processing-cpu16` (16 pinned CPUs, gain 84.0820x, head `ec45638ae9cc`).
 
 ## Direct LoRA Dispatch, Raw-Stream Triton Launch, and Zero-Sync Active Plan
 

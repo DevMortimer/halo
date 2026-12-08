@@ -70,7 +70,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Hugging Face Jobs (H200, 1 GPU) for the 3-repeat reference sweep; cpu-xl for ruff and conventions tests and for the official 3-repeat compare.py CPU benchmark of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 78.7557). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of muse-glimmer-30b-sft-lora-1gpu (12/12 points, head bd0b1877ede0).
+  used: Hugging Face Jobs (H200, 1 GPU) for the 3-repeat reference sweep; cpu-xl for ruff and conventions tests and for the official 3-repeat compare.py CPU benchmark of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 78.7557). Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of muse-glimmer-30b-sft-lora-1gpu (12/12 points, head bd0b1877ede0). Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of muse-glimmer-30b-data-processing-cpu16 (16 pinned CPUs, gain 84.0820x, head ec45638ae9cc).
   url: ''
   video: ''
 final_review: false
@@ -88,14 +88,18 @@ artifacts:
 - benchmarks/result.json
 - artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt
 - artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/recording.json
+- artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/recording.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
 notes: 'This branch is rebased onto db5cca3f2f529557a50dc9c76d116469dfbbdb32 and cut to 12 files, and was officially re-measured on Modal (1x NVIDIA H200) across the full 12/12-point muse-glimmer-30b-sft-lora-1gpu sweep (head bd0b1877ede0cd4b2c8c61faedbd2b2a03447337, 1.4258x geomean over the 9 points both sides fit, 0 points within noise, 0 failed checks, seq 32k batch 1 rescued from base OOM). Numerical disclosure: chunked FLCE computes head GEMMs in BF16 and scaled tanh softcap plus log-sum-exp in FP32; fused Triton norm, gate and SwiGLU kernels accumulate in FP32 and store in the run dtype (BF16). Stacked after that sweep: the sub-batch rescue (HALO_SUB_BATCH_RESCUE, default on). The sweep is unrebased on these layers until a sweep of this branch is packaged. Stacked CPU layer: Hastega v11 (prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json, guarded by HALO_FAST_TEXT_NATIVE) writes the baked split as parallel Arrow IPC streams, and HALO_LAZY_LOAD_THREADS=4
-  (default) reads lazy safetensors tensors on worker threads. The official CPU receipt (muse-glimmer-30b-data-processing-cpu16, gain 78.7557) was measured on the first native engine and is kept in benchmarks/hastega_cpu_result.json. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one RTX 3060 Ti the step-1 loss difference is 0.0, a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, and this track own Muse head keeps its path (144.8 to 145.7 ms, peak 1.0000x).'
+  (default) reads lazy safetensors tensors on worker threads. The official CPU receipt (muse-glimmer-30b-data-processing-cpu16, gain 78.7557) was measured on the first native engine and is kept in benchmarks/hastega_cpu_result.json. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one RTX 3060 Ti the step-1 loss difference is 0.0, a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, and this track own Muse head keeps its path (144.8 to 145.7 ms, peak 1.0000x). Stacked Hastega v11 CPU receipt updated in benchmarks/hastega_cpu_result.json (muse-glimmer-30b-data-processing-cpu16, gain 84.0820x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 repeats).'
 limitations: CUDA Triton kernels target Ampere, Hopper, and Blackwell GPUs; CPU execution falls back to exact eager PyTorch paths. All optimizations can be toggled via HALO_MUSE_FLCE, HALO_MUSE_KERNELS, HALO_FUSED_LORA and HALO_SUB_BATCH_RESCUE; the CPU layer by HALO_FAST_TEXT_NATIVE, HALO_FAST_TEXT_GIGATOKEN and HALO_LAZY_LOAD_THREADS. Hastega v11 applies to single-process text-mode preprocessing on Linux x86_64 via the verified prebuilt halo_native_prep_linux_x86_64.so (zero disk writes, no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. Applies only to causal-LM training paths where labels are provided and full logits are not requested. The result block is the official complete 12-point sweep of muse-glimmer-30b-sft-lora-1gpu; every earlier single-point or unrebased figure is superseded. The chunk lift raises the peak by one 64-row logits slab (16.5 MiB at a 202k vocabulary), 1.0040x on the 28-layer 8 GiB measurement.
 extra:
   model: meta-models/Muse-Glimmer-30B
   reference_row: muse-glimmer-30b-sft-lora-1gpu
+  hastega_cpu_row: muse-glimmer-30b-data-processing-cpu16
+  hastega_cpu_gain: '84.0820'
+  cpu_packaging_mode: stacked
