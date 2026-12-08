@@ -98,7 +98,13 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | White Circle | No API call in this round: the policy-boundary check is the local deterministic verifier; the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch. |
 | OpenRouter | `openai/gpt-oss-20b` through DeepInfra (bf16): Base headroom calibration of the frozen eval files, the difficulty pilots and the context-distilled training rows, 0.27 USD (`warden_v2_halo/harmonycontract/calibration_receipt.json`, `warden_v2_halo/harmonycontract/harvest_receipt.json`). |
 | Modal | Modal (1x H200 Functions): train 282 s and eval 514 s, about 1.00 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json`. |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00%) plus 3/3 HTTP 200 Tavily external-specification grounding queries (12 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-04
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00% vs our promoted fine-tuned model at `44.44%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.

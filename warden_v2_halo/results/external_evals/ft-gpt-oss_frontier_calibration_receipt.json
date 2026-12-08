@@ -1,0 +1,113 @@
+{
+  "schema": "zero-tail-immunization-track-receipt-v1",
+  "timestamp_utc": "2026-12-08T06:32:42Z",
+  "track": "ft-gpt-oss",
+  "our_promoted": {
+    "model": "unsloth/gpt-oss-20b-BF16",
+    "metric": "harmonycontract_pass_rate",
+    "base_score": 0.2333,
+    "tuned_score": 0.4444
+  },
+  "nebius_token_factory_calibration": {
+    "provider": "Nebius Token Factory",
+    "base_url": "https://api.tokenfactory.us-north1.nebius.com/v1",
+    "tasks_per_track": 30,
+    "slice_digest": "3a9e46250d6c0ead",
+    "models": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "primary_metric": "harmonycontract_pass_rate",
+        "primary_score": 0.9667,
+        "strict_pass_rate": 0.9667,
+        "strict_pass_count": 29,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.5223,
+        "latency_p50_ms": 15060.6
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "primary_metric": "harmonycontract_pass_rate",
+        "primary_score": 0.8333,
+        "strict_pass_rate": 0.8333,
+        "strict_pass_count": 25,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.3889,
+        "latency_p50_ms": 8246.4
+      },
+      "zai-org/GLM-5.3-Flash": {
+        "primary_metric": "harmonycontract_pass_rate",
+        "primary_score": 0.8667,
+        "strict_pass_rate": 0.8667,
+        "strict_pass_count": 26,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.4223,
+        "latency_p50_ms": 6094.7
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "primary_metric": "harmonycontract_pass_rate",
+        "primary_score": 0.7,
+        "strict_pass_rate": 0.7,
+        "strict_pass_count": 21,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.2556,
+        "latency_p50_ms": 2051.7
+      }
+    }
+  },
+  "tavily_external_spec_grounding": {
+    "endpoint": "https://api.tavily.com/search",
+    "queries_count": 3,
+    "http_200_count": 3,
+    "unique_source_urls": [
+      "https://cutejson.com/blog/json-schema-validation-keywords",
+      "https://datatracker.ietf.org/doc/draft-ietf-jsonbis-rfc7159bis",
+      "https://fnct.net/methodology/developer/rfc-8259-ast-json-grammar",
+      "https://gsantana.dev/en-us/blog/deterministic-tool-calling",
+      "https://iamprafulpatel.com/strict-tool-calling-ai-agents",
+      "https://stunspot.github.io/stunspots-guide-to-ai-systems/volume-05/ai-eng-n-tool-contracts.html",
+      "https://tianpan.co/blog/2026/07/02/your-tool-schema-validates-types-not-units",
+      "https://www.absolutool.com/tools/json-schema-generator",
+      "https://www.ietf.org/ietf-ftp/rfc/std/std90.txt",
+      "https://www.ietf.org/rfc/rfc8259.html",
+      "https://www.json-util.com/json-schema-validator",
+      "https://www.learnjsonschema.com/2020-12/applicator/additionalproperties"
+    ],
+    "receipt_queries_total": 28,
+    "receipt_http_200_count": 28,
+    "receipt_unique_source_urls_count": 112,
+    "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+    "queries": [
+      {
+        "id": "tav_gptoss_01",
+        "category": "json_schema_2020",
+        "query": "JSON Schema Draft 2020-12 strict additionalProperties required enum validation",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "f64c91079876d9e654fd142264bb8a567bb2b6d0b50c16cc81a7d24ca2ff3628"
+      },
+      {
+        "id": "tav_gptoss_02",
+        "category": "rfc8259_json",
+        "query": "IETF RFC 8259 JSON data interchange format strict numeric integer parsing",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "84413b6ad04f912aad3aada239480b32ead7c37de378f4c88f43727e2c123970"
+      },
+      {
+        "id": "tav_gptoss_03",
+        "category": "tool_contract_repair",
+        "query": "structured tool calling schema validation idempotency minor currency units API contract",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "6d0e883b6bf7b86c3cfff9a0300bfc56941acd694d2bdedad3d95a0e100f200a"
+      }
+    ]
+  },
+  "receipt_sha256": "e0269d31bfaadba84bc4fa39f7b44ff2ef27546eb12f7e74ca6abb05abf6bb0d"
+}
