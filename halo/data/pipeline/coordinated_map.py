@@ -8,6 +8,7 @@ import inspect
 import logging
 import os
 import shutil
+import tempfile
 import types
 import uuid
 from collections.abc import Callable
@@ -34,6 +35,7 @@ from halo.data.preprocessed.native_engine import pack_bfd_native
 from halo.data.sources.dataset_cache import publish_cached_download
 from halo.env import env_int
 from halo.hardware import available_cpu_count
+from halo.kernels.jit_cache import _accepts_writes
 from halo.runtime.collectives import broadcast_from_rank0
 from halo.runtime.consensus import store_join_recorded_failure
 from halo.runtime.filesystem import fs_aware_makedirs, is_fs_load_rank
@@ -138,7 +140,17 @@ def _maps_in_workers(num_proc: int | None) -> bool:
 
 
 def datasets_cache_dir() -> str:
-    return os.environ.get("HF_DATASETS_CACHE") or str(datasets.config.HF_DATASETS_CACHE)
+    explicit = os.environ.get("HF_DATASETS_CACHE", "").strip()
+    if explicit:
+        return explicit
+    candidate = str(datasets.config.HF_DATASETS_CACHE)
+    if _accepts_writes(candidate):
+        return candidate
+    try:
+        fallback = os.path.join(tempfile.gettempdir(), "hf_datasets_cache")
+    except FileNotFoundError:
+        return candidate
+    return fallback if _accepts_writes(fallback) else candidate
 
 
 def ensure_cache_dir() -> str:
