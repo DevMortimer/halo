@@ -56,5 +56,6 @@ GPU optimization branch for `mistralai/Mistral-Small-4-119B-2603` on base `db5cc
 
 - `halo/kernels/active_token_flce.py` precomputes `mask_all_ones` and `mask_shape` on CPU before H2D transfer and short-circuits `transformers.masking_utils` all-ones checks without GPU-to-host syncs.
 - `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Mistral 4 MLA RoPE, expand-KV, fused router, fused GLU, and MoE permute/route-sort.
-- `halo/kernels/grouped_mm.py` caches per-expert offset slices for up to 8 local experts on pre-Hopper GPUs while leaving SM90+ on native CUTLASS `F.grouped_mm`.
-- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`, `0/128` router flips): `mistral4_mla_moe_sft` `1.7748x` vs `db5cca3f` (`1.0273x` over prior GPU stack, 6/6 wins).
+- `halo/kernels/grouped_mm.py` runs a TorchScript single-stream cached-offset loop on pre-Hopper GPUs across all local experts while leaving SM90+ on native CUTLASS `F.grouped_mm`.
+- `halo/kernels/mistral4_fused.py` fuses Mistral 4 MLA interleaved RoPE, Llama-4 query scaling, and KV expansion into one Triton launch (`_FusedMistral4MLARopeExpandKV`) with prebuilt `_fast_launch` cache keys across MLA, fused router, fused GLU, MoE permute, and static-layout `AdamWBF16`.
+- Pilot 6-pair interleaved AB/BA on RTX 3060 Ti (`HALO_MOE_TRITON_GROUPED_MM=0`, 15-step deterministic max loss diff `0.00000000`, `0/121` router flips, 2/8-rank Gloo and SM90 `< 4.0x` cold-launch gate passed): `mistral4_mla_moe_sft` `2.1167x` vs `db5cca3f` (`100.605 -> 47.529 ms`, `CI95=[1.9983, 2.1661]`, `6/6` wins; `1.1590x` over prior GPU stack, `55.763 -> 48.115 ms`, `6/6` wins).

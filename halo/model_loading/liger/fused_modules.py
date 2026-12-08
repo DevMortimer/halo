@@ -14,7 +14,7 @@ from liger_kernel.transformers.rope import liger_rotary_pos_emb
 
 from halo.env import mistral4_fused_mla_rope_enabled, mistral4_wave8_enabled
 from halo.kernels.fused_glu import resolve_fused_glu_mul
-from halo.kernels.mistral4_fused import fused_mistral4_expand_kv, fused_mistral4_mla_rope_scale
+from halo.kernels.mistral4_fused import fused_mistral4_mla_rope_expand_kv, fused_mistral4_mla_rope_scale
 from halo.model_loading.liger.cross_entropy import build_lce_forward
 from halo.model_loading.liger.family_specs import LigerFamilySpec
 from halo.models.gradient_checkpointing import patch_layer_forward
@@ -268,16 +268,18 @@ def _patch_mistral4_attention(module: ModuleType) -> bool:
         k_pass = self.kv_a_layernorm(kv_pass).view(bsz, 1, seq_len, self.kv_lora_rank)
         k_rot = k_rot.view(bsz, 1, seq_len, self.qk_rope_head_dim)
         cos, sin = position_embeddings
-        q_out, k_rot = fused_mistral4_mla_rope_scale(
-            q_states, k_rot, cos, sin, position_ids, qk_nope_head_dim=self.qk_nope_head_dim,
-            qk_rope_head_dim=self.qk_rope_head_dim, beta=float(beta), orig_max_pe=int(orig_max_pe),
-        )  # fmt: skip
         if mistral4_wave8_enabled():
             kv_b_out = self.kv_b_proj(k_pass).view(bsz, seq_len, -1, self.qk_nope_head_dim + self.v_head_dim)
-            k_out, v_out = fused_mistral4_expand_kv(
-                kv_b_out, k_rot, d_nope=self.qk_nope_head_dim, d_v=self.v_head_dim, d_rope=self.qk_rope_head_dim
-            )
+            q_out, k_out, v_out = fused_mistral4_mla_rope_expand_kv(
+                q_states, kv_b_out, k_rot, cos, sin, position_ids,
+                qk_nope_head_dim=self.qk_nope_head_dim, v_head_dim=self.v_head_dim,
+                qk_rope_head_dim=self.qk_rope_head_dim, beta=float(beta), orig_max_pe=int(orig_max_pe),
+            )  # fmt: skip
         else:
+            q_out, k_rot = fused_mistral4_mla_rope_scale(
+                q_states, k_rot, cos, sin, position_ids, qk_nope_head_dim=self.qk_nope_head_dim,
+                qk_rope_head_dim=self.qk_rope_head_dim, beta=float(beta), orig_max_pe=int(orig_max_pe),
+            )  # fmt: skip
             k_out, v_out = self.expand_kv(k_pass, k_rot)
         attn_impl = self.config._attn_implementation
         dropout_p = 0.0 if not self.training else self.attention_dropout

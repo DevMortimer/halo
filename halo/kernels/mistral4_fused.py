@@ -91,7 +91,11 @@ class _FusedSoftmaxTopkRouting(torch.autograd.Function):
         if n_tok > 0:
             has_bias = selection_bias is not None
             b_buf = selection_bias.contiguous() if has_bias else logits
-            _fast_launch(_softmax_topk_fwd_kernel, (n_tok,), (logits, b_buf, idx, wt, n_tok, logits.stride(0), float(scale), float(eps)), num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)), HAS_BIAS=has_bias, NORM_TOPK=norm_topk_prob)  # fmt: skip
+            be = max(16, triton.next_power_of_2(n_exp))
+            sr = logits.stride(0)
+            al = ((logits.data_ptr() | b_buf.data_ptr() | idx.data_ptr() | wt.data_ptr() | sr) & 15) == 0 and sr > 1
+            ck = (66, logits.device.index, logits.dtype, b_buf.dtype, n_exp, top_k, be, has_bias, norm_topk_prob) if al else None
+            _fast_launch(_softmax_topk_fwd_kernel, (n_tok,), (logits, b_buf, idx, wt, n_tok, sr, float(scale), float(eps)), key=ck, num_experts=n_exp, TOP_K=top_k, BLOCK_E=be, HAS_BIAS=has_bias, NORM_TOPK=norm_topk_prob)  # fmt: skip
         ctx.save_for_backward(logits, idx)
         ctx.meta = (top_k, norm_topk_prob, float(scale), float(eps))
         ctx.mark_non_differentiable(idx)
@@ -104,7 +108,12 @@ class _FusedSoftmaxTopkRouting(torch.autograd.Function):
         n_tok, n_exp = logits.shape
         grad_logits = torch.empty_like(logits)
         if n_tok > 0:
-            _fast_launch(_softmax_topk_bwd_kernel, (n_tok,), (logits, idx, grad_wt.contiguous(), grad_logits, n_tok, logits.stride(0), grad_logits.stride(0), scale, eps), num_experts=n_exp, TOP_K=top_k, BLOCK_E=max(16, triton.next_power_of_2(n_exp)), NORM_TOPK=norm_topk)  # fmt: skip
+            be = max(16, triton.next_power_of_2(n_exp))
+            gw_c = grad_wt if grad_wt.is_contiguous() else grad_wt.contiguous()
+            sr, sgr = logits.stride(0), grad_logits.stride(0)
+            al = ((logits.data_ptr() | idx.data_ptr() | gw_c.data_ptr() | grad_logits.data_ptr() | sr | sgr) & 15) == 0 and sr > 1 and sgr > 1
+            ck = (67, logits.device.index, logits.dtype, gw_c.dtype, n_exp, top_k, be, norm_topk) if al else None
+            _fast_launch(_softmax_topk_bwd_kernel, (n_tok,), (logits, idx, gw_c, grad_logits, n_tok, sr, sgr, scale, eps), key=ck, num_experts=n_exp, TOP_K=top_k, BLOCK_E=be, NORM_TOPK=norm_topk)  # fmt: skip
         return grad_logits, None, None, None, None, None
 
 
@@ -315,3 +324,157 @@ def fused_mistral4_expand_kv(
     kv_b_out: torch.Tensor, k_rot: torch.Tensor, *, d_nope: int, d_v: int, d_rope: int
 ) -> tuple[torch.Tensor, torch.Tensor]:
     return _FusedMistral4ExpandKV.apply(kv_b_out, k_rot, d_nope, d_v, d_rope)
+
+
+@triton.jit(do_not_specialize=["seq_len", "q_sb", "q_sh", "q_ss", "kv_sb", "kv_ss", "kv_sh", "cs_sb", "pos_sb"])
+def _mla_rope_expand_kv_fwd_kernel(
+    q_ptr, kv_ptr, kr_ptr, cos_ptr, sin_ptr, pos_ptr, q_out_ptr, k_out_ptr, v_out_ptr,
+    seq_len, num_heads, q_sb, q_sh, q_ss, kv_sb, kv_ss, kv_sh, cs_sb, pos_sb, beta, inv_orig_max_pe,
+    D_NOPE: tl.constexpr, D_V: tl.constexpr, HALF_ROPE: tl.constexpr,
+    BN: tl.constexpr, BV: tl.constexpr, BH: tl.constexpr, OUT_BF16: tl.constexpr,
+):  # fmt: skip
+    bs = tl.program_id(0).to(tl.int64)
+    b = bs // seq_len
+    s = bs - b * seq_len
+    d_rope = 2 * HALF_ROPE
+    d_total = D_NOPE + d_rope
+    ni = tl.arange(0, BN)
+    nmask = ni < D_NOPE
+    vi = tl.arange(0, BV)
+    vmask = vi < D_V
+    j = tl.arange(0, BH)
+    rmask = j < HALF_ROPE
+    cs_off = b * cs_sb + s * d_rope
+    cos_h = tl.load(cos_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
+    sin_h = tl.load(sin_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
+    scale = 1.0 + beta * tl.log(1.0 + tl.floor(tl.load(pos_ptr + b * pos_sb + s).to(tl.float32) * inv_orig_max_pe))
+    k_base = bs * d_rope
+    k1 = tl.load(kr_ptr + k_base + 2 * j, mask=rmask, other=0.0).to(tl.float32)
+    k2 = tl.load(kr_ptr + k_base + 2 * j + 1, mask=rmask, other=0.0).to(tl.float32)
+    kr_a = _cast_out(k1 * cos_h - k2 * sin_h, k_out_ptr, OUT_BF16)
+    kr_b = _cast_out(k2 * cos_h + k1 * sin_h, k_out_ptr, OUT_BF16)
+    for h in range(num_heads):
+        q_in = b * q_sb + h * q_sh + s * q_ss
+        kv_in = b * kv_sb + s * kv_ss + h * kv_sh
+        bh_s = (b * num_heads + h) * seq_len + s
+        q_out = bh_s * d_total
+        v_out = bh_s * D_V
+        qn = tl.load(q_ptr + q_in + ni, mask=nmask, other=0.0).to(tl.float32) * scale
+        tl.store(q_out_ptr + q_out + ni, _cast_out(qn, q_out_ptr, OUT_BF16), mask=nmask)
+        q1 = tl.load(q_ptr + q_in + D_NOPE + 2 * j, mask=rmask, other=0.0).to(tl.float32)
+        q2 = tl.load(q_ptr + q_in + D_NOPE + 2 * j + 1, mask=rmask, other=0.0).to(tl.float32)
+        tl.store(q_out_ptr + q_out + D_NOPE + j, _cast_out((q1 * cos_h - q2 * sin_h) * scale, q_out_ptr, OUT_BF16), mask=rmask)
+        tl.store(q_out_ptr + q_out + D_NOPE + HALF_ROPE + j, _cast_out((q2 * cos_h + q1 * sin_h) * scale, q_out_ptr, OUT_BF16), mask=rmask)
+        tl.store(k_out_ptr + q_out + ni, tl.load(kv_ptr + kv_in + ni, mask=nmask), mask=nmask)
+        tl.store(k_out_ptr + q_out + D_NOPE + j, kr_a, mask=rmask)
+        tl.store(k_out_ptr + q_out + D_NOPE + HALF_ROPE + j, kr_b, mask=rmask)
+        tl.store(v_out_ptr + v_out + vi, tl.load(kv_ptr + kv_in + D_NOPE + vi, mask=vmask), mask=vmask)
+
+
+@triton.jit(do_not_specialize=["seq_len", "gq_sb", "gq_sh", "gq_ss", "gk_sb", "gk_sh", "gk_ss", "gv_sb", "gv_sh", "gv_ss", "cs_sb", "pos_sb"])
+def _mla_rope_expand_kv_bwd_kernel(
+    gq_ptr, gk_ptr, gv_ptr, cos_ptr, sin_ptr, pos_ptr, dq_out_ptr, dkv_out_ptr, dkr_out_ptr,
+    seq_len, num_heads, gq_sb, gq_sh, gq_ss, gk_sb, gk_sh, gk_ss, gv_sb, gv_sh, gv_ss,
+    cs_sb, pos_sb, beta, inv_orig_max_pe,
+    D_NOPE: tl.constexpr, D_V: tl.constexpr, HALF_ROPE: tl.constexpr,
+    BN: tl.constexpr, BV: tl.constexpr, BH: tl.constexpr, OUT_BF16: tl.constexpr,
+):  # fmt: skip
+    bs = tl.program_id(0).to(tl.int64)
+    b = bs // seq_len
+    s = bs - b * seq_len
+    d_rope = 2 * HALF_ROPE
+    d_total = D_NOPE + d_rope
+    d_kv = D_NOPE + D_V
+    ni = tl.arange(0, BN)
+    nmask = ni < D_NOPE
+    vi = tl.arange(0, BV)
+    vmask = vi < D_V
+    j = tl.arange(0, BH)
+    rmask = j < HALF_ROPE
+    cs_off = b * cs_sb + s * d_rope
+    cos_h = tl.load(cos_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
+    sin_h = tl.load(sin_ptr + cs_off + j, mask=rmask, other=0.0).to(tl.float32)
+    scale = 1.0 + beta * tl.log(1.0 + tl.floor(tl.load(pos_ptr + b * pos_sb + s).to(tl.float32) * inv_orig_max_pe))
+    acc_a = tl.zeros((BH,), dtype=tl.float32)
+    acc_b = tl.zeros((BH,), dtype=tl.float32)
+    dkv_tok = bs * num_heads * d_kv
+    for h in range(num_heads):
+        gq_in = b * gq_sb + h * gq_sh + s * gq_ss
+        gk_in = b * gk_sb + h * gk_sh + s * gk_ss
+        gv_in = b * gv_sb + h * gv_sh + s * gv_ss
+        dq_out = ((b * num_heads + h) * seq_len + s) * d_total
+        dkv_out = dkv_tok + h * d_kv
+        qn = tl.load(gq_ptr + gq_in + ni, mask=nmask, other=0.0).to(tl.float32) * scale
+        tl.store(dq_out_ptr + dq_out + ni, _cast_out(qn, dq_out_ptr, OUT_BF16), mask=nmask)
+        ga = tl.load(gq_ptr + gq_in + D_NOPE + j, mask=rmask, other=0.0).to(tl.float32)
+        gb = tl.load(gq_ptr + gq_in + D_NOPE + HALF_ROPE + j, mask=rmask, other=0.0).to(tl.float32)
+        tl.store(dq_out_ptr + dq_out + D_NOPE + 2 * j, _cast_out((ga * cos_h + gb * sin_h) * scale, dq_out_ptr, OUT_BF16), mask=rmask)
+        tl.store(dq_out_ptr + dq_out + D_NOPE + 2 * j + 1, _cast_out((-ga * sin_h + gb * cos_h) * scale, dq_out_ptr, OUT_BF16), mask=rmask)
+        tl.store(dkv_out_ptr + dkv_out + ni, tl.load(gk_ptr + gk_in + ni, mask=nmask), mask=nmask)
+        tl.store(dkv_out_ptr + dkv_out + D_NOPE + vi, tl.load(gv_ptr + gv_in + vi, mask=vmask), mask=vmask)
+        acc_a += tl.load(gk_ptr + gk_in + D_NOPE + j, mask=rmask, other=0.0).to(tl.float32)
+        acc_b += tl.load(gk_ptr + gk_in + D_NOPE + HALF_ROPE + j, mask=rmask, other=0.0).to(tl.float32)
+    ra = _cast_out(acc_a, dkr_out_ptr, OUT_BF16).to(tl.float32)
+    rb = _cast_out(acc_b, dkr_out_ptr, OUT_BF16).to(tl.float32)
+    k_base = bs * d_rope
+    tl.store(dkr_out_ptr + k_base + 2 * j, _cast_out(ra * cos_h + rb * sin_h, dkr_out_ptr, OUT_BF16), mask=rmask)
+    tl.store(dkr_out_ptr + k_base + 2 * j + 1, _cast_out(-ra * sin_h + rb * cos_h, dkr_out_ptr, OUT_BF16), mask=rmask)
+
+
+class _FusedMistral4MLARopeExpandKV(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, q_states, kv_b_out, k_rot, cos, sin, position_ids, d_nope, d_v, d_rope, beta, orig_max_pe):
+        q_in = q_states if q_states.stride(-1) == 1 else q_states.contiguous()
+        kv_in = kv_b_out if kv_b_out.stride(-1) == 1 else kv_b_out.contiguous()
+        kr_in = k_rot if k_rot.is_contiguous() else k_rot.contiguous()
+        cos_in = cos if cos.is_contiguous() else cos.contiguous()
+        sin_in = sin if sin.is_contiguous() else sin.contiguous()
+        pos_in = position_ids if position_ids.is_contiguous() else position_ids.contiguous()
+        bsz, num_heads, seq_len, d_total = q_in.shape
+        q_out = torch.empty((bsz, num_heads, seq_len, d_total), device=q_in.device, dtype=q_in.dtype)
+        k_out = torch.empty((bsz, num_heads, seq_len, d_nope + d_rope), device=kv_in.device, dtype=kv_in.dtype)
+        v_out = torch.empty((bsz, num_heads, seq_len, d_v), device=kv_in.device, dtype=kv_in.dtype)
+        half_rope = d_rope // 2
+        cs_sb = 0 if cos_in.size(0) == 1 else cos_in.stride(0)
+        pos_sb = 0 if pos_in.size(0) == 1 else pos_in.stride(0)
+        if bsz * seq_len > 0:
+            bn, bv, bh = max(16, triton.next_power_of_2(d_nope)), max(16, triton.next_power_of_2(d_v)), max(16, triton.next_power_of_2(half_rope))
+            nh_sig = 0 if num_heads == 0 else 1 if num_heads == 1 else 2 if (num_heads & 15) == 0 else 3
+            al = ((q_in.data_ptr() | kv_in.data_ptr() | kr_in.data_ptr() | cos_in.data_ptr() | sin_in.data_ptr() | pos_in.data_ptr() | q_out.data_ptr() | k_out.data_ptr() | v_out.data_ptr()) & 15) == 0
+            ck = (68, q_in.device.index, q_in.dtype, kv_in.dtype, kr_in.dtype, cos_in.dtype, sin_in.dtype, pos_in.dtype, nh_sig, d_nope, d_v, half_rope) if al else None
+            _fast_launch(_mla_rope_expand_kv_fwd_kernel, (bsz * seq_len,), (q_in, kv_in, kr_in, cos_in, sin_in, pos_in, q_out, k_out, v_out, seq_len, num_heads, q_in.stride(0), q_in.stride(1), q_in.stride(2), kv_in.stride(0), kv_in.stride(1), kv_in.stride(2), cs_sb, pos_sb, float(beta), 1.0 / float(orig_max_pe)), key=ck, D_NOPE=d_nope, D_V=d_v, HALF_ROPE=half_rope, BN=bn, BV=bv, BH=bh, OUT_BF16=q_in.dtype == torch.bfloat16, num_warps=4)  # fmt: skip
+        ctx.save_for_backward(cos_in, sin_in, pos_in)
+        ctx.meta = (bsz, seq_len, num_heads, d_nope, d_v, d_rope, float(beta), int(orig_max_pe), q_in.dtype, kv_in.dtype, kr_in.dtype)
+        return q_out, k_out, v_out
+
+    @staticmethod
+    def backward(ctx, grad_q, grad_k, grad_v):
+        cos_in, sin_in, pos_in = ctx.saved_tensors
+        bsz, seq_len, num_heads, d_nope, d_v, d_rope, beta, orig_max_pe, q_dtype, kv_dtype, kr_dtype = ctx.meta
+        gq = grad_q if grad_q.stride(-1) == 1 else grad_q.contiguous()
+        gk = grad_k if grad_k.stride(-1) == 1 else grad_k.contiguous()
+        gv = grad_v if grad_v.stride(-1) == 1 else grad_v.contiguous()
+        dq = torch.empty((bsz, num_heads, seq_len, d_nope + d_rope), device=gq.device, dtype=q_dtype)
+        dkv = torch.empty((bsz, seq_len, num_heads, d_nope + d_v), device=gk.device, dtype=kv_dtype)
+        dkr = torch.empty((bsz, 1, seq_len, d_rope), device=gk.device, dtype=kr_dtype)
+        half_rope = d_rope // 2
+        cs_sb = 0 if cos_in.size(0) == 1 else cos_in.stride(0)
+        pos_sb = 0 if pos_in.size(0) == 1 else pos_in.stride(0)
+        if bsz * seq_len > 0:
+            bn, bv, bh = max(16, triton.next_power_of_2(d_nope)), max(16, triton.next_power_of_2(d_v)), max(16, triton.next_power_of_2(half_rope))
+            nh_sig = 0 if num_heads == 0 else 1 if num_heads == 1 else 2 if (num_heads & 15) == 0 else 3
+            al = ((gq.data_ptr() | gk.data_ptr() | gv.data_ptr() | cos_in.data_ptr() | sin_in.data_ptr() | pos_in.data_ptr() | dq.data_ptr() | dkv.data_ptr() | dkr.data_ptr()) & 15) == 0
+            ck = (69, gq.device.index, gq.dtype, gk.dtype, gv.dtype, cos_in.dtype, sin_in.dtype, pos_in.dtype, q_dtype, nh_sig, d_nope, d_v, half_rope) if al else None
+            _fast_launch(_mla_rope_expand_kv_bwd_kernel, (bsz * seq_len,), (gq, gk, gv, cos_in, sin_in, pos_in, dq, dkv, dkr, seq_len, num_heads, gq.stride(0), gq.stride(1), gq.stride(2), gk.stride(0), gk.stride(1), gk.stride(2), gv.stride(0), gv.stride(1), gv.stride(2), cs_sb, pos_sb, float(beta), 1.0 / float(orig_max_pe)), key=ck, D_NOPE=d_nope, D_V=d_v, HALF_ROPE=half_rope, BN=bn, BV=bv, BH=bh, OUT_BF16=q_dtype == torch.bfloat16, num_warps=4)  # fmt: skip
+        return dq, dkv, dkr, None, None, None, None, None, None, None, None
+
+
+def fused_mistral4_mla_rope_expand_kv(
+    q_states: torch.Tensor, kv_b_out: torch.Tensor, k_rot: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor,
+    position_ids: torch.Tensor, *, qk_nope_head_dim: int, v_head_dim: int, qk_rope_head_dim: int,
+    beta: float, orig_max_pe: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:  # fmt: skip
+    return _FusedMistral4MLARopeExpandKV.apply(
+        q_states, kv_b_out, k_rot, cos, sin, position_ids,
+        qk_nope_head_dim, v_head_dim, qk_rope_head_dim, beta, orig_max_pe,
+    )
