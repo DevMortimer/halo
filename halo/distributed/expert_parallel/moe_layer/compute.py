@@ -342,7 +342,8 @@ class EPExpertComputeMixin:
     ) -> torch.Tensor:
         """The per-expert loop: :meth:`_expert_forward` per expert, outputs weighted and accumulated."""
         if tokens.shape[0] == 0:
-            return torch.zeros((0, tokens.shape[-1]), device=tokens.device, dtype=output_dtype)
+            out = tokens.to(output_dtype) * 0
+            return out + weights.reshape(-1)[:0].sum().to(output_dtype) if torch.is_grad_enabled() and weights.requires_grad else out
 
         counts = self._require_recv_counts(recv_counts) if self.ep_size > 1 else None
         output = torch.zeros(tokens.shape, device=tokens.device, dtype=output_dtype)
@@ -364,6 +365,9 @@ class EPExpertComputeMixin:
                 expert_output = out.to(output_dtype) * expert_weights.unsqueeze(-1).to(output_dtype)
                 output.index_add_(0, token_idx, expert_output)
 
+        if torch.is_grad_enabled() and not output.requires_grad and (tokens.requires_grad or weights.requires_grad):
+            zero = tokens.to(output_dtype) * 0
+            output = output + (zero + weights.reshape(-1)[:0].sum().to(output_dtype) if weights.requires_grad else zero)
         return output
 
     def _expert_forward(self, idx: int, x: torch.Tensor) -> torch.Tensor:

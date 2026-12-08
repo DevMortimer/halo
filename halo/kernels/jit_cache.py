@@ -28,19 +28,33 @@ def _accepts_writes(path: str) -> bool:
     return os.path.isdir(path) and os.access(path, os.W_OK | os.X_OK)
 
 
+def multirank_runtime_info() -> tuple[str, int] | None:
+    ws = max((int(s) for v in ("WORLD_SIZE", "LOCAL_WORLD_SIZE", "SLURM_STEP_NUM_TASKS") if (s := os.environ.get(v, "").strip()).isdigit()), default=1)
+    if ws <= 1:
+        return None
+    r = os.environ.get("RANK", "").strip() or os.environ.get("SLURM_PROCID", "").strip() or "0"
+    lr = os.environ.get("LOCAL_RANK", "").strip() or os.environ.get("SLURM_LOCALID", "").strip() or r
+    lws = int(s) if (s := os.environ.get("LOCAL_WORLD_SIZE", "").strip()).isdigit() and int(s) > 0 else ws
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    return f"rank_{r}_local_{lr}", max(1, cpus // lws)
+
+
 def anchor_jit_cache_dir(var: str, subdir: str) -> None:
     """Point ``var`` at ``HF_HOME/subdir`` (else the temp dir) unless set; defaults die with a ``--rm`` container."""
-    if os.environ.get(var, "").strip():
+    tag = (info := multirank_runtime_info()) and info[0]
+    if existing := os.environ.get(var, "").strip():
+        if tag and os.path.basename(os.path.normpath(existing)) != tag:
+            os.environ[var] = os.path.join(existing, tag)
         return
-    # A blank value, as an ``--env-file`` line exports it, would otherwise read as the cwd.
     os.environ.pop(var, None)
     hf_home = os.environ.get("HF_HOME")
-    anchor = os.path.join(hf_home, subdir) if hf_home else None
+    rel = os.path.join(subdir, tag) if tag else subdir
+    anchor = os.path.join(hf_home, rel) if hf_home else None
     if anchor is not None and _accepts_writes(anchor):
         os.environ[var] = anchor
         return
     try:
-        fallback = os.path.join(tempfile.gettempdir(), subdir)
+        fallback = os.path.join(tempfile.gettempdir(), rel)
     except FileNotFoundError:  # no usable temp dir at all
         fallback = None
     if fallback is not None and _accepts_writes(fallback):
