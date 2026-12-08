@@ -181,14 +181,16 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--per-family", type=int, default=0, help="only the first N tasks of each family (pilot)")
     ap.add_argument("--max-usd", type=float, default=0.0)
-    ap.add_argument("--output-json", type=Path, required=True)
+    ap.add_argument("--output-json", type=Path, default=None)
     ap.add_argument("--resume", action="store_true", help="keep the scored episodes already in --output-json and re-ask only the api errors")
     args = ap.parse_args()
 
     if args.compare_json:
         docs = [json.loads(p.read_text(encoding="utf-8")) for p in args.compare_json]
         doc = compare_docs(*docs)
-        args.output_json.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+        if args.output_json is not None:
+            args.output_json.parent.mkdir(parents=True, exist_ok=True)
+            args.output_json.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
         print(json.dumps({"baseline": doc["baseline"][METRIC], "trained": doc["trained"][METRIC], **doc["delta"]}))
         return 0
     assert args.base_url and args.model, "--base-url and --model are required"
@@ -223,7 +225,7 @@ def main() -> int:
         }
 
     done: dict[tuple[str, int], dict[str, Any]] = {}
-    if args.resume and args.output_json.is_file():
+    if args.resume and args.output_json is not None and args.output_json.is_file():
         done = {(e["task_id"], e["seed"]): e for e in json.loads(args.output_json.read_text(encoding="utf-8"))["episodes"] if not e["api_error"]}
     t0 = time.time()
     with ThreadPoolExecutor(args.workers) as pool:
@@ -232,7 +234,9 @@ def main() -> int:
         "model": args.model, "provider_pin": args.provider or None, "effort": args.effort, "temperature": args.temperature, "max_tokens": args.max_tokens,
         "seeds": seeds, "eval_file": args.eval_file.name, "eval_file_sha256": hashlib.sha256(args.eval_file.read_bytes()).hexdigest(), "wall_seconds": round(time.time() - t0, 1), "aggregate": summarize(episodes), "episodes": episodes,
     }
-    args.output_json.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    if args.output_json is not None:
+        args.output_json.parent.mkdir(parents=True, exist_ok=True)
+        args.output_json.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     agg = doc["aggregate"]
     print(json.dumps({k: agg[k] for k in ("n_scored", "total_api_errors", "passed", "pass_rate", "truncated", "cost_usd", "providers")}))
     print(json.dumps(agg["per_family"]))
