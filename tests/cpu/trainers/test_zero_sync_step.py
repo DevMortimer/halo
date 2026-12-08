@@ -22,7 +22,6 @@ from halo.models.attention.zero_sync_mask import (
     propagate_joined_mask_flag,
     tag_mask_all_ones,
 )
-from halo.trainers.loop.sub_batching import SubBatchRescueMixin
 
 
 def _dummy_collate(rows):
@@ -84,30 +83,6 @@ def test_propagate_joined_mask_flag():
     joined = torch.cat([left, right], dim=1)
     propagate_joined_mask_flag(joined, left, right)
     assert getattr(joined, MASK_ALL_ONES_ATTR) is False
-
-
-def test_sub_batch_single_slice_skips_output_token_count():
-    class _Host(SubBatchRescueMixin):
-        SUPPORTS_SUB_BATCHING = True
-
-        def __init__(self):
-            self._sub_batch_parts = 1
-            self.accelerator = types.SimpleNamespace(sync_gradients=True)
-            self.calls = 0
-
-        def _extract_output_token_count(self, inputs):
-            raise AssertionError("single-slice sub-batch must not sync via _extract_output_token_count")
-
-        def _train_rows(self, model, inputs, num_items_in_batch, window_end):
-            self.calls += 1
-            assert self._sub_batch_share == 1.0
-            assert window_end is True
-            return torch.tensor(1.0)
-
-    host = _Host()
-    loss = host._run_slices(None, {"input_ids": torch.ones((2, 4), dtype=torch.long)}, torch.tensor(8))
-    assert host.calls == 1
-    assert float(loss) == 1.0
 
 
 def test_zero_sync_step_env_toggle(monkeypatch):

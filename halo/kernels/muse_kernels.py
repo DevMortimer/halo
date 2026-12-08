@@ -12,7 +12,6 @@ from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.muse_wave8 import _cast_out, _to_bf16_rn
 
 
-
 def _as_rows(tensor: torch.Tensor) -> torch.Tensor:
     if tensor.stride(-1) != 1:
         tensor = tensor.contiguous()

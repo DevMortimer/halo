@@ -23,6 +23,7 @@ from halo.distributed.parallelism_rules import (
 from halo.distributed.rank_uniform_env import agree_rank_uniform_env
 from halo.env import active_token_flce_enabled, zero_sync_step_enabled
 from halo.kernels.active_token_flce import active_token_context, consume_active_token_plan
+from halo.kernels.fp8_linear_sm90 import install_sm90_fp8_linears
 from halo.kernels.fused_lora import install_fused_peft_lora, register_fused_multi_lora
 from halo.model_loading.liger.dispatch import (
     sanitize_liger_config,
@@ -94,7 +95,6 @@ from halo.trainers.loop.checkpointing import CheckpointingMixin
 from halo.trainers.loop.dataloaders import DataParallelLoaderMixin
 from halo.trainers.loop.evaluation import EvaluationMixin
 from halo.trainers.loop.step_guard import NonFiniteStepGuardMixin
-from halo.trainers.loop.sub_batching import SubBatchRescueMixin
 from halo.trainers.metrics.token_metrics import TokenMetricsMixin
 from halo.trainers.parallelism.adapter_rules import (
     reject_expert_lora_peft_conflicts,
@@ -199,7 +199,6 @@ class DistributedTrainerMixin(
     ModeSetupMixin,
     NonFiniteStepGuardMixin,
     PipelineTrainerMixin,
-    SubBatchRescueMixin,
     TokenMetricsMixin,
     TPLeaderBroadcastMixin,
 ):
@@ -462,6 +461,7 @@ class DistributedTrainerMixin(
         reject_expert_lora_peft_conflicts(self._top_level_model(), config.expert_lora)
         self._warn_on_zeroed_lora_dropout()
         self._configure_wrapped_model()
+        install_sm90_fp8_linears(self.model)
 
         self._verify_save_disk_space()
         # Setup varies per rank (TP materialization, EP patching), so ranks re-align before the first step.
@@ -659,9 +659,10 @@ class DistributedTrainerMixin(
             free_retired_ep_buffers()
             return loss
         self._warn_once_on_thin_memory_margin()
+        self._set_window_end(self.accelerator.sync_gradients)
         try:
             with active_token_context(active_plan):
-                loss = self._train_micro_batch(model, inputs, num_items_in_batch)
+                loss = super().training_step(model, inputs, num_items_in_batch)
         except torch.OutOfMemoryError as e:
             # The peers die on launch failures in whatever kernel is on-stream (DeepEP combine, cuBLAS; Xid 43),
             # which read like a compute bug, so the rank that ran out of memory says so, whichever rank it is.
@@ -671,15 +672,9 @@ class DistributedTrainerMixin(
                 f"context tearing down; diagnose this OOM, not those. {e}"
             )
             raise
+        self._finish_fsdp2_backward(model)
         if self.accelerator.sync_gradients:
             free_retired_ep_buffers()
-        return loss
-
-    def _train_rows(self, model, inputs, num_items_in_batch, window_end: bool):
-        """``window_end``: the window's last microbatch, or its last slice (HF sets sync_gradients for the former)."""
-        self._set_window_end(window_end)
-        loss = super().training_step(model, inputs, num_items_in_batch)
-        self._finish_fsdp2_backward(model)
         return loss
 
     def _warn_once_on_thin_memory_margin(self):

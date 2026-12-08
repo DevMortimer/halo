@@ -15,7 +15,6 @@ from halo.models.upstream.upstream_guard import (
     verify_upstream_parameters,
 )
 
-
 # The forward transformers ships, before apply_muse_spark_patches replaces it.
 UPSTREAM_RESIDUAL_GATE_FORWARD = modeling_muse_spark.MuseSparkResidualGate.forward
 _PATCHED_SPARK_ATTR = "_halo_muse_spark_wave8_patched"

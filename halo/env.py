@@ -208,20 +208,9 @@ def muse_flce_enabled() -> bool:
     return env_flag("HALO_MUSE_FLCE", True)
 
 
-def gradient_checkpointing_plan_default_auto() -> bool:
-    """Whether an unset ``gradient_checkpointing_plan`` plans (``auto``) when the run can take a plan, else it stays off."""
-    return env_flag("HALO_GC_PLAN", True)
-
-
 def muse_kernels_enabled() -> bool:
     """Whether fused Triton norm, gate, and SwiGLU kernels for Meta Muse Glimmer are enabled."""
     return env_flag("HALO_MUSE_KERNELS", True)
-
-
-def sub_batch_rescue_enabled() -> bool:
-    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
-    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
-    return env_flag("HALO_SUB_BATCH_RESCUE", True)
 
 
 def zero_sync_step_enabled() -> bool:
@@ -234,18 +223,6 @@ def active_token_flce_enabled() -> bool:
     """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
     ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
     return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
-
-
-def selective_uncheckpoint_enabled() -> bool:
-    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
-    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
-
-
-def selective_uncheckpoint_multirank_enabled() -> bool:
-    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
-    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
-    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
 
 
 def adamw_fused_step_enabled() -> bool:
@@ -266,3 +243,11 @@ def muse_wave8_enabled() -> bool:
 def exact_step_enabled() -> bool:
     """Whether exact-step Liger FLCE chunk sizing is enabled; ``HALO_EXACT_STEP=0`` restores Liger defaults."""
     return env_flag("HALO_EXACT_STEP", True)
+def sm90_fp8_linear_enabled() -> bool:
+    """Whether SM89+/SM90+ tensorwise FP8 nn.Linear over torch._scaled_mm is active during training."""
+    return env_flag("HALO_SM90_FP8_LINEAR", True)
+
+
+def ep_shared_overlap_enabled() -> bool:
+    """Whether EP layers overlap shared-expert compute across the DeepEP dispatch stream."""
+    return env_flag("HALO_EP_SHARED_OVERLAP", False)

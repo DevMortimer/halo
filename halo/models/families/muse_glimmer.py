@@ -27,7 +27,6 @@ from halo.models.upstream.upstream_guard import (
 )
 from halo.runtime.ranks import is_global_main_process
 
-
 logger = logging.getLogger(__name__)
 
 _PATCHED_ATTN_ATTR = "_halo_muse_glimmer_attn_patched"
