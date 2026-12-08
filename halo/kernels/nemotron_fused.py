@@ -7,6 +7,8 @@ import functools
 import torch
 import torch.nn.functional as F
 
+from halo.kernels.fast_launch import _fast_launch
+
 try:
     import triton
     import triton.language as tl
@@ -212,13 +214,7 @@ class _FusedGatedGroupRMSNorm(torch.autograd.Function):
 
         block_g = max(16, triton.next_power_of_2(group_size))
         num_warps = 4 if block_g <= 1024 else (8 if block_g <= 4096 else 16)
-        fwd_kernel[(n_rows, n_groups)](
-            x2d, g2d, w_c, out, rstd, group_size, float(eps),
-            x2d.stride(0), g2d.stride(0), out.stride(0), rstd.stride(0),
-            HAS_GATE=has_gate, ROUND_YHAT_BF16=(x.dtype == torch.bfloat16),
-            ROUND_YHAT_FP16=(x.dtype == torch.float16), OUT_BF16=(out_dtype == torch.bfloat16),
-            BLOCK_G=block_g, num_warps=num_warps,
-        )
+        _fast_launch(fwd_kernel, (n_rows, n_groups), (x2d, g2d, w_c, out, rstd, group_size, float(eps), x2d.stride(0), g2d.stride(0), out.stride(0), rstd.stride(0)), HAS_GATE=has_gate, ROUND_YHAT_BF16=x.dtype == torch.bfloat16, ROUND_YHAT_FP16=x.dtype == torch.float16, OUT_BF16=out_dtype == torch.bfloat16, BLOCK_G=block_g, num_warps=num_warps)
         ctx.save_for_backward(x2d, g2d if has_gate else x2d.new_empty(0), w_c, rstd)
         ctx.meta = (has_gate, orig_shape, group_size, x.dtype, gate.dtype if has_gate else x.dtype, weight.dtype)
         return out.view(orig_shape)
@@ -253,16 +249,7 @@ class _FusedGatedGroupRMSNorm(torch.autograd.Function):
             rows_per_chunk, n_chunks = 1, n_rows
             dw_partial = x2d.new_empty((1, 1), dtype=torch.float32)
 
-        bwd_kernel[(n_chunks, n_groups)](
-            dy2d, x2d, g2d_saved if has_gate else x2d, w_c, rstd, dx, dg, dw_partial,
-            n_rows, group_size, rows_per_chunk,
-            dy2d.stride(0), x2d.stride(0), g2d_saved.stride(0) if has_gate else 0, rstd.stride(0),
-            dx.stride(0) if need_dx else 0, dg.stride(0) if need_dg else 0, dw_partial.stride(0) if need_dw else 0,
-            HAS_GATE=has_gate, NEED_DX=need_dx, NEED_DGATE=need_dg, NEED_DW=need_dw,
-            ROUND_YHAT_BF16=(x_dtype == torch.bfloat16), ROUND_YHAT_FP16=(x_dtype == torch.float16),
-            DX_BF16=(x_dtype == torch.bfloat16), DG_BF16=(g_dtype == torch.bfloat16),
-            BLOCK_G=block_g, num_warps=num_warps,
-        )
+        _fast_launch(bwd_kernel, (n_chunks, n_groups), (dy2d, x2d, g2d_saved if has_gate else x2d, w_c, rstd, dx, dg, dw_partial, n_rows, group_size, rows_per_chunk, dy2d.stride(0), x2d.stride(0), g2d_saved.stride(0) if has_gate else 0, rstd.stride(0), dx.stride(0) if need_dx else 0, dg.stride(0) if need_dg else 0, dw_partial.stride(0) if need_dw else 0), HAS_GATE=has_gate, NEED_DX=need_dx, NEED_DGATE=need_dg, NEED_DW=need_dw, ROUND_YHAT_BF16=x_dtype == torch.bfloat16, ROUND_YHAT_FP16=x_dtype == torch.float16, DX_BF16=x_dtype == torch.bfloat16, DG_BF16=g_dtype == torch.bfloat16, BLOCK_G=block_g, num_warps=num_warps)
         dw = dw_partial.sum(dim=0).to(w_dtype) if need_dw else None
         return (dx.view(orig_shape) if need_dx else None, dg.view(orig_shape) if need_dg else None, dw, None, None)
 
@@ -301,9 +288,7 @@ class _FusedRelu2(torch.autograd.Function):
         if n > 0:
             _, _, _, fwd_kernel, _ = _get_triton_kernels()
             block = 1024
-            fwd_kernel[((n + block - 1) // block,)](
-                xc, y, n, OUT_BF16=(xc.dtype == torch.bfloat16), BLOCK=block, num_warps=4
-            )
+            _fast_launch(fwd_kernel, ((n + block - 1) // block,), (xc, y, n), OUT_BF16=xc.dtype == torch.bfloat16, BLOCK=block, num_warps=4)
         ctx.save_for_backward(xc)
         return y
 
@@ -318,9 +303,7 @@ class _FusedRelu2(torch.autograd.Function):
         if n > 0:
             _, _, _, _, bwd_kernel = _get_triton_kernels()
             block = 1024
-            bwd_kernel[((n + block - 1) // block,)](
-                xc, dyc, dx, n, OUT_BF16=(xc.dtype == torch.bfloat16), BLOCK=block, num_warps=4
-            )
+            _fast_launch(bwd_kernel, ((n + block - 1) // block,), (xc, dyc, dx, n), OUT_BF16=xc.dtype == torch.bfloat16, BLOCK=block, num_warps=4)
         return dx
 
 

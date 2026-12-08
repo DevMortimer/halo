@@ -82,3 +82,10 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 |---|---|
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `nemotron-3.5-lightning-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 42.6137). |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` (1/1 points, head `fc79e2e8bb91`). |
+
+## Raw-Stream Triton Launch, Cached-Offset Grouped GEMM, and Zero-Sync Active Plan
+
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across all 12 Mamba-2 SSD chunk-scan kernels, gated group RMSNorm, fused relu2, fused GLU, and MoE permute/route-sort.
+- `halo/kernels/grouped_mm.py` caches per-expert offset slices on pre-Hopper GPUs while leaving SM90+ on native CUTLASS `F.grouped_mm`.
+- `halo/kernels/active_token_flce.py` carries `mask_all_ones` and `mask_shape` on CPU before H2D transfer.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`, `0/128` router flips): `nemotron_hybrid_ep_sft` `1.7684x` vs `db5cca3f` (`1.0603x` over prior GPU stack, 6/6 wins).

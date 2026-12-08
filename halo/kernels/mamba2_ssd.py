@@ -12,6 +12,7 @@ import triton
 import triton.language as tl
 
 from halo.env import mamba2_triton_enabled as _env_mamba2_triton_enabled
+from halo.kernels.fast_launch import _fast_launch
 
 
 def mamba2_triton_enabled() -> bool:
@@ -1089,25 +1090,7 @@ def _ssd_forward_triton(
     dt_out = torch.empty((batch, nheads, nchunks, chunk_size), device=x_c.device, dtype=torch.float32)
     dA_cs = torch.empty_like(dt_out)
 
-    _ssd_chunk_cumsum_fwd_kernel[(batch, nchunks, nheads)](
-        dt_c,
-        a_c,
-        dt_bias.float().contiguous() if dt_bias is not None else a_c,
-        dt_out,
-        dA_cs,
-        seqlen,
-        chunk_size,
-        nheads,
-        float(dt_limit[0]),
-        float(dt_limit[1]),
-        *dt_c.stride(),
-        *dt_out.stride(),
-        HAS_DT_BIAS=dt_bias is not None,
-        DT_SOFTPLUS=dt_softplus,
-        BLOCK_Q=block_q_cs,
-        num_warps=cs_warps,
-        num_stages=cs_stages,
-    )
+    _fast_launch(_ssd_chunk_cumsum_fwd_kernel, (batch, nchunks, nheads), (dt_c, a_c, dt_bias.float().contiguous() if dt_bias is not None else a_c, dt_out, dA_cs, seqlen, chunk_size, nheads, float(dt_limit[0]), float(dt_limit[1]), *dt_c.stride(), *dt_out.stride()), HAS_DT_BIAS=dt_bias is not None, DT_SOFTPLUS=dt_softplus, BLOCK_Q=block_q_cs, num_warps=cs_warps, num_stages=cs_stages)
 
     seq_c = seq_idx.to(torch.int32).contiguous() if seq_idx is not None else None
     seq_stride_b = seq_c.stride(0) if seq_c is not None else 0
@@ -1116,125 +1099,22 @@ def _ssd_forward_triton(
 
     # [B, H, C, P, N] layout keeps chunks of the same head contiguous in L2 during state passing.
     states = torch.empty((batch, nheads, nchunks, headdim, dstate), device=x_c.device, dtype=x_c.dtype)
-    _ssd_chunk_state_fwd_kernel[(batch, nchunks, nheads * n_p_tiles * n_n_tiles)](
-        x_c,
-        b_c,
-        dt_out,
-        dA_cs,
-        seq_dummy,
-        states,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_p_tiles,
-        n_n_tiles,
-        *x_c.stride(),
-        *b_c.stride(),
-        *dt_out.stride(),
-        seq_stride_b,
-        seq_stride_l,
-        *_st_bchpn(states),
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_s_warps,
-        num_stages=dot_s_stages,
-    )
+    _fast_launch(_ssd_chunk_state_fwd_kernel, (batch, nchunks, nheads * n_p_tiles * n_n_tiles), (x_c, b_c, dt_out, dA_cs, seq_dummy, states, seqlen, chunk_size, headdim, dstate, ratio, n_p_tiles, n_n_tiles, *x_c.stride(), *b_c.stride(), *dt_out.stride(), seq_stride_b, seq_stride_l, *_st_bchpn(states)), HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_s_warps, num_stages=dot_s_stages)
 
     final_state = torch.empty((batch, nheads, headdim, dstate), device=x_c.device, dtype=torch.float32)
     dim_pn = headdim * dstate
     block_d = min(512, max(16, triton.next_power_of_2(dim_pn)))
     init_c = initial_states.float().contiguous() if initial_states is not None else final_state
     # In-place state passing overwrites chunk_states with prev_states, halving transient state HBM.
-    _ssd_state_passing_fwd_kernel[(batch, nheads, triton.cdiv(dim_pn, block_d))](
-        states,
-        dA_cs,
-        init_c,
-        seq_dummy,
-        states,
-        final_state,
-        nchunks,
-        seqlen,
-        chunk_size,
-        dim_pn,
-        states.stride(0),
-        states.stride(2),
-        states.stride(1),
-        1,
-        *dA_cs.stride(),
-        init_c.stride(0),
-        init_c.stride(1),
-        1,
-        seq_stride_b,
-        seq_stride_l,
-        HAS_INIT=initial_states is not None,
-        HAS_SEQ_IDX=seq_c is not None,
-        BLOCK_D=block_d,
-        num_warps=sp_warps,
-        num_stages=sp_stages,
-    )
+    _fast_launch(_ssd_state_passing_fwd_kernel, (batch, nheads, triton.cdiv(dim_pn, block_d)), (states, dA_cs, init_c, seq_dummy, states, final_state, nchunks, seqlen, chunk_size, dim_pn, states.stride(0), states.stride(2), states.stride(1), 1, *dA_cs.stride(), init_c.stride(0), init_c.stride(1), 1, seq_stride_b, seq_stride_l), HAS_INIT=initial_states is not None, HAS_SEQ_IDX=seq_c is not None, BLOCK_D=block_d, num_warps=sp_warps, num_stages=sp_stages)
     prev_states = states
 
     cb = torch.empty((batch, nchunks, ngroups, chunk_size, chunk_size), device=x_c.device, dtype=x_c.dtype)
-    _ssd_bmm_cb_fwd_kernel[(batch, nchunks * n_m_tiles * n_m_tiles, ngroups)](
-        c_c,
-        b_c,
-        cb,
-        seqlen,
-        chunk_size,
-        dstate,
-        n_m_tiles,
-        *c_c.stride(),
-        *b_c.stride(),
-        *cb.stride(),
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_N=block_n,
-        num_warps=dot_s_warps,
-        num_stages=dot_s_stages,
-    )
+    _fast_launch(_ssd_bmm_cb_fwd_kernel, (batch, nchunks * n_m_tiles * n_m_tiles, ngroups), (c_c, b_c, cb, seqlen, chunk_size, dstate, n_m_tiles, *c_c.stride(), *b_c.stride(), *cb.stride()), DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_N=block_n, num_warps=dot_s_warps, num_stages=dot_s_stages)
 
     out = torch.empty((batch, seqlen, nheads, headdim), device=x_c.device, dtype=torch.float32)
     d_c = D.float().contiguous() if D is not None else a_c
-    _ssd_chunk_scan_fwd_kernel[(batch, nchunks * n_m_tiles, nheads * n_p_tiles)](
-        x_c,
-        cb,
-        c_c,
-        dt_out,
-        dA_cs,
-        prev_states,
-        d_c,
-        seq_dummy,
-        out,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_m_tiles,
-        n_p_tiles,
-        *x_c.stride(),
-        *cb.stride(),
-        *c_c.stride(),
-        *dt_out.stride(),
-        *_st_bchpn(prev_states),
-        seq_stride_b,
-        seq_stride_l,
-        *out.stride(),
-        HAS_D=D is not None,
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_M=block_q,
-        BLOCK_K=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=scan_warps,
-        num_stages=scan_stages,
-    )
+    _fast_launch(_ssd_chunk_scan_fwd_kernel, (batch, nchunks * n_m_tiles, nheads * n_p_tiles), (x_c, cb, c_c, dt_out, dA_cs, prev_states, d_c, seq_dummy, out, seqlen, chunk_size, headdim, dstate, ratio, n_m_tiles, n_p_tiles, *x_c.stride(), *cb.stride(), *c_c.stride(), *dt_out.stride(), *_st_bchpn(prev_states), seq_stride_b, seq_stride_l, *out.stride()), HAS_D=D is not None, HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_M=block_q, BLOCK_K=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=scan_warps, num_stages=scan_stages)
     return out, final_state, dt_out, dA_cs, prev_states
 
 
@@ -1294,33 +1174,7 @@ def _ssd_backward_triton(
     seq_dummy = seq_c if seq_c is not None else dt_out
 
     dstates = torch.empty_like(prev_states)
-    _ssd_chunk_scan_bwd_dstates_kernel[(batch, nchunks, nheads * n_p_tiles * n_n_tiles)](
-        do_c,
-        c_c,
-        dA_cs,
-        seq_dummy,
-        dstates,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_p_tiles,
-        n_n_tiles,
-        *do_c.stride(),
-        *c_c.stride(),
-        *dA_cs.stride(),
-        seq_stride_b,
-        seq_stride_l,
-        *_st_bchpn(dstates),
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_s_warps,
-        num_stages=dot_s_stages,
-    )
+    _fast_launch(_ssd_chunk_scan_bwd_dstates_kernel, (batch, nchunks, nheads * n_p_tiles * n_n_tiles), (do_c, c_c, dA_cs, seq_dummy, dstates, seqlen, chunk_size, headdim, dstate, ratio, n_p_tiles, n_n_tiles, *do_c.stride(), *c_c.stride(), *dA_cs.stride(), seq_stride_b, seq_stride_l, *_st_bchpn(dstates)), HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_s_warps, num_stages=dot_s_stages)
 
     # B2: In-place reverse state passing -> dnew_states, dinit, and ddA_last_pass
     ddA_cs = torch.zeros_like(dA_cs)
@@ -1338,218 +1192,33 @@ def _ssd_backward_triton(
     )
     init_stride_b = dinit.stride(0) if needs_init_grad else dfinal_c.stride(0)
     init_stride_h = dinit.stride(1) if needs_init_grad else dfinal_c.stride(1)
-    _ssd_state_passing_bwd_kernel[(batch, nheads, triton.cdiv(dim_pn, block_d))](
-        dstates,
-        prev_states,
-        dA_cs,
-        dfinal_c,
-        seq_dummy,
-        dinit,
-        ddA_cs,
-        nchunks,
-        seqlen,
-        chunk_size,
-        dim_pn,
-        dstates.stride(0),
-        dstates.stride(2),
-        dstates.stride(1),
-        1,
-        *dA_cs.stride(),
-        init_stride_b,
-        init_stride_h,
-        1,
-        seq_stride_b,
-        seq_stride_l,
-        HAS_DFINAL=dfinal_state is not None,
-        HAS_DINIT=needs_init_grad,
-        HAS_SEQ_IDX=seq_c is not None,
-        BLOCK_D=block_d,
-        num_warps=sp_warps,
-        num_stages=sp_stages,
-    )
+    _fast_launch(_ssd_state_passing_bwd_kernel, (batch, nheads, triton.cdiv(dim_pn, block_d)), (dstates, prev_states, dA_cs, dfinal_c, seq_dummy, dinit, ddA_cs, nchunks, seqlen, chunk_size, dim_pn, dstates.stride(0), dstates.stride(2), dstates.stride(1), 1, *dA_cs.stride(), init_stride_b, init_stride_h, 1, seq_stride_b, seq_stride_l), HAS_DFINAL=dfinal_state is not None, HAS_DINIT=needs_init_grad, HAS_SEQ_IDX=seq_c is not None, BLOCK_D=block_d, num_warps=sp_warps, num_stages=sp_stages)
     dnew_states = dstates
 
     # B3: Per-group CB, dCB, and intra-chunk ddA_diag
     cb = torch.empty((batch, nchunks, ngroups, chunk_size, chunk_size), device=x_c.device, dtype=x_c.dtype)
     dcb = torch.empty_like(cb)
-    _ssd_bmm_cb_bwd_kernel[(batch, nchunks * n_m_tiles * n_m_tiles, ngroups)](
-        x_c,
-        do_c,
-        b_c,
-        c_c,
-        dt_out,
-        dA_cs,
-        seq_dummy,
-        cb,
-        dcb,
-        ddA_cs,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_m_tiles,
-        *x_c.stride(),
-        *do_c.stride(),
-        *b_c.stride(),
-        *c_c.stride(),
-        *dt_out.stride(),
-        seq_stride_b,
-        seq_stride_l,
-        *cb.stride(),
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_h_warps,
-        num_stages=dot_h_stages,
-    )
+    _fast_launch(_ssd_bmm_cb_bwd_kernel, (batch, nchunks * n_m_tiles * n_m_tiles, ngroups), (x_c, do_c, b_c, c_c, dt_out, dA_cs, seq_dummy, cb, dcb, ddA_cs, seqlen, chunk_size, headdim, dstate, ratio, n_m_tiles, *x_c.stride(), *do_c.stride(), *b_c.stride(), *c_c.stride(), *dt_out.stride(), seq_stride_b, seq_stride_l, *cb.stride()), HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_h_warps, num_stages=dot_h_stages)
 
     # B4: dx, ddt_out, ddA_st, and dD
     dx = torch.empty_like(x_c)
     ddt_out = torch.empty_like(dt_out) if n_p_tiles == 1 else torch.zeros_like(dt_out)
     dD_buf = torch.zeros((nheads,), device=x_c.device, dtype=torch.float32) if D is not None else a_c
-    _ssd_chunk_scan_bwd_dx_kernel[(batch, nchunks * n_m_tiles, nheads * n_p_tiles)](
-        x_c,
-        do_c,
-        b_c,
-        cb,
-        dt_out,
-        dA_cs,
-        dnew_states,
-        d_c,
-        seq_dummy,
-        dx,
-        ddt_out,
-        ddA_cs,
-        dD_buf,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_m_tiles,
-        n_p_tiles,
-        *x_c.stride(),
-        *do_c.stride(),
-        *b_c.stride(),
-        *cb.stride(),
-        *dt_out.stride(),
-        *_st_bchpn(dnew_states),
-        seq_stride_b,
-        seq_stride_l,
-        *dx.stride(),
-        HAS_D=D is not None,
-        HAS_SEQ_IDX=seq_c is not None,
-        SINGLE_P_TILE=n_p_tiles == 1,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_h_warps,
-        num_stages=dot_h_stages,
-    )
+    _fast_launch(_ssd_chunk_scan_bwd_dx_kernel, (batch, nchunks * n_m_tiles, nheads * n_p_tiles), (x_c, do_c, b_c, cb, dt_out, dA_cs, dnew_states, d_c, seq_dummy, dx, ddt_out, ddA_cs, dD_buf, seqlen, chunk_size, headdim, dstate, ratio, n_m_tiles, n_p_tiles, *x_c.stride(), *do_c.stride(), *b_c.stride(), *cb.stride(), *dt_out.stride(), *_st_bchpn(dnew_states), seq_stride_b, seq_stride_l, *dx.stride()), HAS_D=D is not None, HAS_SEQ_IDX=seq_c is not None, SINGLE_P_TILE=n_p_tiles == 1, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_h_warps, num_stages=dot_h_stages)
     del cb
 
     dC = torch.empty_like(c_c)
-    _ssd_chunk_scan_bwd_dC_kernel[(batch, nchunks * n_m_tiles, ngroups * n_n_tiles)](
-        do_c,
-        b_c,
-        c_c,
-        dcb,
-        dA_cs,
-        prev_states,
-        seq_dummy,
-        dC,
-        ddA_cs,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_m_tiles,
-        n_n_tiles,
-        *do_c.stride(),
-        *b_c.stride(),
-        *c_c.stride(),
-        *dcb.stride(),
-        *dA_cs.stride(),
-        *_st_bchpn(prev_states),
-        seq_stride_b,
-        seq_stride_l,
-        *dC.stride(),
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_h_warps,
-        num_stages=dot_h_stages,
-    )
+    _fast_launch(_ssd_chunk_scan_bwd_dC_kernel, (batch, nchunks * n_m_tiles, ngroups * n_n_tiles), (do_c, b_c, c_c, dcb, dA_cs, prev_states, seq_dummy, dC, ddA_cs, seqlen, chunk_size, headdim, dstate, ratio, n_m_tiles, n_n_tiles, *do_c.stride(), *b_c.stride(), *c_c.stride(), *dcb.stride(), *dA_cs.stride(), *_st_bchpn(prev_states), seq_stride_b, seq_stride_l, *dC.stride()), HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_h_warps, num_stages=dot_h_stages)
 
     dB = torch.empty_like(b_c)
-    _ssd_chunk_state_bwd_dB_kernel[(batch, nchunks * n_m_tiles, ngroups * n_n_tiles)](
-        x_c,
-        c_c,
-        dcb,
-        dt_out,
-        dA_cs,
-        dnew_states,
-        seq_dummy,
-        dB,
-        seqlen,
-        chunk_size,
-        headdim,
-        dstate,
-        ratio,
-        n_m_tiles,
-        n_n_tiles,
-        *x_c.stride(),
-        *c_c.stride(),
-        *dcb.stride(),
-        *dt_out.stride(),
-        *_st_bchpn(dnew_states),
-        seq_stride_b,
-        seq_stride_l,
-        *dB.stride(),
-        HAS_SEQ_IDX=seq_c is not None,
-        DOT_DTYPE=dot_dtype,
-        BLOCK_Q=block_q,
-        BLOCK_P=block_p,
-        BLOCK_N=block_n,
-        num_warps=dot_h_warps,
-        num_stages=dot_h_stages,
-    )
+    _fast_launch(_ssd_chunk_state_bwd_dB_kernel, (batch, nchunks * n_m_tiles, ngroups * n_n_tiles), (x_c, c_c, dcb, dt_out, dA_cs, dnew_states, seq_dummy, dB, seqlen, chunk_size, headdim, dstate, ratio, n_m_tiles, n_n_tiles, *x_c.stride(), *c_c.stride(), *dcb.stride(), *dt_out.stride(), *_st_bchpn(dnew_states), seq_stride_b, seq_stride_l, *dB.stride()), HAS_SEQ_IDX=seq_c is not None, DOT_DTYPE=dot_dtype, BLOCK_Q=block_q, BLOCK_P=block_p, BLOCK_N=block_n, num_warps=dot_h_warps, num_stages=dot_h_stages)
     del dcb, dnew_states, dstates
 
     # B6: reverse cumsum on ddA_cs + dt softplus/clamp chain rule -> ddt_raw, dA, ddt_bias
     ddt_raw = torch.empty_like(dt_raw_c)
     dA_buf = torch.zeros((nheads,), device=x_c.device, dtype=torch.float32)
     ddt_bias_buf = torch.zeros((nheads,), device=x_c.device, dtype=torch.float32) if dt_bias is not None else dA_buf
-    _ssd_chunk_cumsum_bwd_kernel[(batch, nchunks, nheads)](
-        ddA_cs,
-        ddt_out,
-        dt_out,
-        dt_raw_c,
-        a_c,
-        dt_bias_c,
-        ddt_raw,
-        dA_buf,
-        ddt_bias_buf,
-        seqlen,
-        chunk_size,
-        float(dt_limit[0]),
-        float(dt_limit[1]),
-        *dt_out.stride(),
-        *dt_raw_c.stride(),
-        *ddt_raw.stride(),
-        HAS_DT_BIAS=dt_bias is not None,
-        DT_SOFTPLUS=dt_softplus,
-        BLOCK_Q=block_q_cs,
-        num_warps=cs_warps,
-        num_stages=cs_stages,
-    )
+    _fast_launch(_ssd_chunk_cumsum_bwd_kernel, (batch, nchunks, nheads), (ddA_cs, ddt_out, dt_out, dt_raw_c, a_c, dt_bias_c, ddt_raw, dA_buf, ddt_bias_buf, seqlen, chunk_size, float(dt_limit[0]), float(dt_limit[1]), *dt_out.stride(), *dt_raw_c.stride(), *ddt_raw.stride()), HAS_DT_BIAS=dt_bias is not None, DT_SOFTPLUS=dt_softplus, BLOCK_Q=block_q_cs, num_warps=cs_warps, num_stages=cs_stages)
 
     return (
         dx,
