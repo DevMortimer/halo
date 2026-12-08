@@ -70,7 +70,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep).
+  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep). Modal (16 pinned vCPUs, x86_64) for the official 3-repeat compare.py Hastega v11 CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 91.2847x, head 5255aa24df2e).
   url: ''
   video: ''
 final_review: false
@@ -78,6 +78,7 @@ trajectories:
 - competition/trajectories/opt-inkling.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
+- https://github.com/marcelroed/gigatoken
 writeup: ''
 artifacts:
 - benchmarks/result.json
@@ -85,6 +86,13 @@ artifacts:
 - artifacts/inkling_gpu/colab_t4_divrn_receipt.json
 - artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt
 - artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/recording.json
+- benchmarks/hastega_cpu_result.json
+- artifacts/hastega_cpu/inkling2-small-data-processing-cpu16/report.txt
+- artifacts/hastega_cpu/inkling2-small-data-processing-cpu16/recording.json
+- benchmarks/wave14_sm90_canary_4096x1.json
+- artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1.json
+- artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt
+- artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
@@ -95,3 +103,7 @@ limitations: Single-rank budget SAC skipping raises 1024x1 peak allocated VRAM f
 extra:
   model: thinkingmachines/Inkling-2-Mini
   reference_row: inkling2-mini-sft-lora-1gpu
+  wave14_sm90_canary_point: 4096x1
+  wave14_sm90_canary_speedup: '2.2422'
+  wave14_sm90_canary_head: 5255aa24df2e
+  wave14_sm90_canary_repeats: '3'

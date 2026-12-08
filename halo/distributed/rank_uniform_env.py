@@ -17,7 +17,22 @@ from halo.distributed.expert_parallel.deepep.settings import (
     EP_CAPACITY_DEDUP,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
-from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, weight_sync_gather_ahead
+from halo.env import (
+    fast_text_gigatoken_enabled,
+    fast_text_native_enabled,
+    fs_probe_timeout,
+    fused_lora_enabled,
+    inkling2_fused_attn_res_enabled,
+    inkling2_fused_head_enabled,
+    inkling2_fused_message_gate_enabled,
+    inkling2_fused_short_conv_enabled,
+    inkling2_router_replay_enabled,
+    loop_budget_sac_enabled,
+    loop_budget_sac_max_alloc_gib,
+    nccl_timeout,
+    store_timeout,
+    weight_sync_gather_ahead,
+)
 from halo.model_loading.dtype import resolved_float32_matmul_precision
 from halo.models.attention.sdpa_flex_sliding import flex_sliding_enabled
 from halo.models.attention.selection import FLASH_ATTENTION_DETERMINISTIC_ENV, flash_attention_deterministic
@@ -52,6 +67,16 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_FAST_TEXT_GIGATOKEN": fast_text_gigatoken_enabled(),
+        "HALO_FAST_TEXT_NATIVE": fast_text_native_enabled(),
+        "HALO_FUSED_LORA": fused_lora_enabled(),
+        "HALO_INKLING2_FUSED_ATTN_RES": inkling2_fused_attn_res_enabled(),
+        "HALO_INKLING2_FUSED_HEAD": inkling2_fused_head_enabled(),
+        "HALO_INKLING2_FUSED_MESSAGE_GATE": inkling2_fused_message_gate_enabled(),
+        "HALO_INKLING2_FUSED_SHORT_CONV": inkling2_fused_short_conv_enabled(),
+        "HALO_INKLING2_LOOP_BUDGET_SAC": loop_budget_sac_enabled(),
+        "HALO_INKLING2_ROUTER_REPLAY": inkling2_router_replay_enabled(),
+        "HALO_LOOP_SAC_MAX_ALLOC_GIB": loop_budget_sac_max_alloc_gib(),
     }
 
 

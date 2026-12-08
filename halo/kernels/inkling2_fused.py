@@ -23,27 +23,23 @@ from halo.env import (
 from halo.kernels.fused_lora import install_fused_peft_lora as _unified_install_fused_peft_lora
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
-_FUSED_ATTN_RES_ENABLED = inkling2_fused_attn_res_enabled()
-_FUSED_HEAD_ENABLED = inkling2_fused_head_enabled()
-_FUSED_MESSAGE_GATE_ENABLED = inkling2_fused_message_gate_enabled()
-_FUSED_SHORT_CONV_ENABLED = inkling2_fused_short_conv_enabled()
 _FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
 
 
 def fused_attn_res_enabled() -> bool:
-    return _FUSED_ATTN_RES_ENABLED
+    return inkling2_fused_attn_res_enabled()
 
 
 def fused_head_enabled() -> bool:
-    return _FUSED_HEAD_ENABLED
+    return inkling2_fused_head_enabled()
 
 
 def fused_message_gate_enabled() -> bool:
-    return _FUSED_MESSAGE_GATE_ENABLED
+    return inkling2_fused_message_gate_enabled()
 
 
 def fused_short_conv_enabled() -> bool:
-    return _FUSED_SHORT_CONV_ENABLED
+    return inkling2_fused_short_conv_enabled()
 
 
 def _is_plain_linear_head(head: nn.Module | None) -> bool:

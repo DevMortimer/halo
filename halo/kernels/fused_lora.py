@@ -13,7 +13,6 @@ import torch.nn.functional as F
 
 from halo.env import fused_lora_enabled
 
-_FUSED_LORA_ENABLED = fused_lora_enabled()
 _PATCHED_ATTR = "_halo_fused_peft_lora"
 
 
@@ -137,7 +136,7 @@ class _FusedLoraLinear(torch.autograd.Function):
 
 
 def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor):
-    if not (_FUSED_LORA_ENABLED and x.is_cuda and x.numel() > 0):
+    if not (fused_lora_enabled() and x.is_cuda and x.numel() > 0):
         return None
     if layer.disable_adapters or layer.merged:
         return None
@@ -184,7 +183,7 @@ def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor):
 
 def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> None:
     """Idempotently wrap peft.tuners.lora.layer.Linear.forward with SAC-safe fused addmm_ LoRA."""
-    if not _FUSED_LORA_ENABLED:
+    if not fused_lora_enabled():
         return
     try:
         lora_layer_mod = importlib.import_module("peft.tuners.lora.layer")

@@ -222,3 +222,11 @@ def loop_budget_sac_max_alloc_gib(total_gib: float) -> float:
 def inkling2_fused_short_conv_enabled() -> bool:
     """Whether the fused Triton short-convolution kernel for Inkling-2 is enabled."""
     return env_flag("HALO_INKLING2_FUSED_SHORT_CONV", True)
+
+
+def fast_text_native_enabled() -> bool:
+    return env_flag("HALO_FAST_TEXT_NATIVE", True)
+
+
+def fast_text_gigatoken_enabled() -> bool:
+    return env_flag("HALO_FAST_TEXT_GIGATOKEN", True)

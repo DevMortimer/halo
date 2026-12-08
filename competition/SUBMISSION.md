@@ -107,6 +107,15 @@ python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1g
 
 One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
+## Stacked CPU Layer (Hastega v11)
+
+Official Hastega v11 (2,411-line C++17 engine) 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `5d91546610994ab4c59954a444ca600727749016d185af7a8b4a8837ffecc1ec`, source SHA-256 `fd84877376d775bf9aa540cb1d31134d20dcd7f1ca3dd71e24e55b0a914b8baa`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
+
+## Supplementary Wave 14 H200 SM90 Canary (4096x1)
+
+Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interleaved repeats, 7 of 7 checks passed, head `5255aa24df2e`, base `db5cca3f2f52`): point `4096x1` measured 2668.4 to 5983.1 tokens/s/GPU (2.2422x speedup). The banked 12-point 3-repeat H200 sweep in `benchmarks/result.json` remains intact as the primary declared result.
+
+Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json`.
 
 ## Platforms used
 
