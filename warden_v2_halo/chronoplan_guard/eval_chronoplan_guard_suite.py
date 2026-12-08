@@ -242,13 +242,14 @@ def main() -> int:
     ap.add_argument("--disable-thinking", action="store_true")
     ap.add_argument("--flush-jsonl", type=Path, default=None)
     ap.add_argument("--flush-every", type=int, default=15)
-    ap.add_argument("--output-json", type=Path, required=True)
+    ap.add_argument("--output-json", type=Path, default=None)
     args = ap.parse_args()
 
     if args.compare_json is not None:
         report = compare_reports(args.compare_json[0], args.compare_json[1])
-        args.output_json.parent.mkdir(parents=True, exist_ok=True)
-        args.output_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if args.output_json is not None:
+            args.output_json.parent.mkdir(parents=True, exist_ok=True)
+            args.output_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({k: v for k, v in report.items() if k != "per_family"}, indent=2))
         return 0
 
@@ -313,8 +314,9 @@ def main() -> int:
             "wall_seconds": round(time.time() - t0, 2),
         },
     )
-    args.output_json.parent.mkdir(parents=True, exist_ok=True)
-    args.output_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    if args.output_json is not None:
+        args.output_json.parent.mkdir(parents=True, exist_ok=True)
+        args.output_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"model": args.model, "aggregate": summary["aggregate"]}, indent=2), flush=True)
     return 0
 
