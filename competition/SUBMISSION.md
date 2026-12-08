@@ -2,9 +2,9 @@
 
 - Branch of the public fork that holds the final code: `opt-gemma-stacked`
 - Team lead: @DevMortimer
-- **Track:** `opt-gemma` (`optimization.category: other`)
+- **Track:** `opt-gemma` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row:** `gemma4-26b-a4b-offline-grpo-ep8`
+- **Reference row:** `gemma4-26b-a4b-data-processing-cpu16`
 - **Model:** `google/gemma-4-26B-A4B-it`
 
 ## Summary of Changes
@@ -46,6 +46,59 @@ Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked 
   - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
 - **`int32` Arrow storage:** Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>` and read as bit-exact `torch.long` tensors by downstream collators.
 
+## Result
+
+Official complete `compare.py` CPU sweep of `gemma4-26b-a4b-data-processing-cpu16` (Hastega v11): 3 interleaved repeats per side on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), 0 failed checks, gain 108.1505 (3314.1 to 358422.9 rows/s). Measured on Modal, head `3daf87db30366c78426f0c87bf204706ff4ba0aa`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Files: `benchmarks/result.json`, `benchmarks/hastega_cpu_result.json`, `artifacts/hastega_cpu/gemma4-26b-a4b-data-processing-cpu16/report.txt`.
+
+```yaml
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 3
+  baseline: 3314.1
+  value: 358422.9
+  conditions: 'reference row gemma4-26b-a4b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 108.1505 (+10715.05%): the geometric mean of the
+    speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed
+    on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head
+    and the head''s warm-up launch: whole sample 51.7/21.7, 22.4. Seconds the head''s median saves in the clock and from launch
+    to exit: whole sample 29.9/30.0. The head''s warm-up launch in the clock over its measured median: whole sample 1.12.
+    CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.56/0.67 by process tree, -/-
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 3314.1
+    value: 358422.9
+```
+
+## How to reproduce
+
+```bash
+python scripts/benchmarks/reference/compare.py measure gemma4-26b-a4b-data-processing-cpu16
+```
+
+One cold launch of `gemma4-26b-a4b-data-processing-cpu16` on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), about 1 minutes. Full sweep: `python scripts/benchmarks/reference/compare.py run gemma4-26b-a4b-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3`.
+
+## Modularity Extra-Rows Table
+
+Main gain is declared on the single primary row above (Amdahl end-to-end conversion `1 / (1 - p + p / s)` plus the 15-point relative step-time criterion, FAQ lines 280-303). Additional layers and cross-family modules carried on this branch are listed below as modularity evidence (FAQ lines 290 and 299):
+
+| Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
+| --- | --- | --- | --- | --- |
+| Primary declared row | `gemma4-26b-a4b-data-processing-cpu16` | `data-processing` | 108.1505x geometric mean gain | `benchmarks/result.json` |
+| Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
+
+## Numerical Differences Disclosure
+
+All non-bit-identical numerical differences against the stock base commit are explicitly disclosed here (FAQ line 332):
+
+- **Active-token gather and chunked linear cross-entropy (`bf16`):** Active tokens (`labels != -100`) are compacted before the vocab head projection and scored in chunks with `fp32` log-sum-exp / softcap reduction (`halo/kernels/active_token_flce.py` and family FLCE kernels). Floating-point summation order differs from full-sequence eager logits by `bf16` rounding while passing the reference kit's loss checks.
+- **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
+- **Hastega v11 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
+
 ## What it builds on
 
 - `https://github.com/whitecircle/halo`
@@ -55,6 +108,7 @@ Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked 
 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gemma4-26b-a4b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 37.0905).
+- **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `gemma4-26b-a4b-data-processing-cpu16` (16 pinned CPUs, gain 108.1505x, head `3daf87db3036`).
 
 ## Zero-Sync Mask, Raw-Stream Triton Launch, and Cached-Offset Grouped GEMM
 
