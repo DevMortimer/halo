@@ -140,8 +140,8 @@ Main gain is declared on the single primary row above (Amdahl end-to-end convers
 
 | Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
 | --- | --- | --- | --- | --- |
-| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 1.4995x geometric mean gain | `benchmarks/result.json` |
-| Hastega v11 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.0763x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
+| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 2.0829x geometric mean gain | `benchmarks/result.json` |
+| Hastega v11 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.9374x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
 | Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
 
 ## Numerical Differences Disclosure
@@ -152,11 +152,19 @@ All non-bit-identical numerical differences against the stock base commit are ex
 - **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
 - **Hastega v11 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
 
+## Stacked CPU Layer (Hastega v11)
+
+Official Hastega v11 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt` beside the primary GPU result: row `qwen3-4b-tokenization-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 132.0763 (2506553.2 to 331056259.7 text-tokens/s), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
+
 ## Result
 
-Official complete `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu`: 2/2 points (2/2 unique points fit on both sides), 3 interleaved repeats per side (6 launches per point), 0 failed checks (0 `loss_band` violations), gain 1.499 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+Official complete `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu`: 2/2 points (2/2 unique points fit on both sides), 3 interleaved repeats per side (6 launches per point), 0 failed checks (0 `loss_band` violations), gain 2.083 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `4d961870b6b7edc26892738e72865b80746526a8`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `qwen3-4b-tokenization-cpu16`, gain 99.2929).
+The branch tip is 1 commit(s) past the measured head `4d961870b6b7`; those commits are not re-measured.
+
+Files: `benchmarks/result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `qwen3-4b-tokenization-cpu16`, gain 132.9374).
 
 ```yaml
 result:
@@ -164,26 +172,26 @@ result:
   unit: samples/s/GPU
   repeats: 3
   seed: 42
-  baseline: 7.04
-  value: 10.6
+  baseline: 6.68
+  value: 13.9
   conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded
     warm-up launch per side per point, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain
-    1.4995 (+49.95%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as 1.0
-    (seq 6k, batch 1). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean.
-    Peak allocated GiB, base/head: seq 6k, batch 1 31.5/31.7; seq 6k, batch 8 31.6/34.7. Median seconds from launch to the
-    end of step 1, base/head: seq 6k, batch 1 62.9/79.3; seq 6k, batch 8 50.3/51.8. Median seconds from launch to the start
-    of the measured window, base/head: seq 6k, batch 1 63.9/80.3; seq 6k, batch 8 52.9/53.0. Step-1 gradient norm, the base''s
+    2.0829 (+108.29%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as
+    1.0 (none). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean. Peak
+    allocated GiB, base/head: seq 6k, batch 1 31.5/31.7; seq 6k, batch 8 31.6/34.7. Median seconds from launch to the end
+    of step 1, base/head: seq 6k, batch 1 58.1/56.6; seq 6k, batch 8 55.8/56.9. Median seconds from launch to the start of
+    the measured window, base/head: seq 6k, batch 1 59.1/57.3; seq 6k, batch 8 58.6/58.2. Step-1 gradient norm, the base''s
     median and range and the head''s median, printed and not judged: seq 6k, batch 1 3.3 (3.3 to 3.3)/3.3; seq 6k, batch 8
     1.4 (1.4 to 1.4)/1.4. The update record, printed and not judged: the fewest parameters an optimizer step ran over while
     they held a gradient, base/head, and whether every repeat''s optimizer steps matched the first base repeat''s: seq 6k,
     batch 1 398/398, as the first base repeat; seq 6k, batch 8 398/398, as the first base repeat.'
   points:
   - label: seq 6k, batch 1
-    baseline: 4.3
-    value: 5.44
+    baseline: 4.01
+    value: 7.93
   - label: seq 6k, batch 8
-    baseline: 11.5
-    value: 25.9
+    baseline: 11.1
+    value: 24.4
 ```
 
 ## How to reproduce
@@ -196,11 +204,6 @@ One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `pytho
 
 The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
-## Stacked CPU Layer (Hastega v11)
-
-Official Hastega v11 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt` beside the primary GPU result: row `qwen3-4b-tokenization-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 132.0763 (2506553.2 to 331056259.7 text-tokens/s), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
-
-Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
 ## What it builds on
 
@@ -222,6 +225,7 @@ Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-toke
 - **Modal (`NVIDIA H200`):** Executed the official 1-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `6ab18c591fc2`).
 - **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `daeaa4987b04`).
 - **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `qwen3-4b-tokenization-cpu16` (16 pinned CPUs, gain 132.0763x, head `daeaa4987b04`).
+- **Modal (`NVIDIA H200`):** Executed the official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (2/2 points, head `4d961870b6b7`).
 
 ## Secondary GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, Modal H200)
 
