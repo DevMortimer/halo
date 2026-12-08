@@ -2,34 +2,34 @@
 
 - Branch of the public fork that holds the final code: `opt-nemotron-gpu-ssd-pilot`
 - Team lead: @DevMortimer
-- **Track:** `opt-nemotron` (`optimization.category: other`)
+- **Track:** `opt-nemotron` (`optimization.category: async-rl`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Reference row:** `nemotron-3.5-lightning-offline-grpo-ep8`
 - **Model:** `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 
 ## Summary of Changes
 
-Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron 3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm, a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v3, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path.
+Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron 3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm, a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v11, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path.
 
 1. `halo/kernels/mamba2_ssd.py` & `halo/models/families/nemotron_h.py`: fused Triton Mamba-2 SSD forward and backward replacing `_grouped_chunk_scan`.
 2. `halo/kernels/nemotron_fused.py`: IEEE-754 `div.rn` gated group RMSNorm and fused ReLU2.
 3. `halo/optimizers/adamw_bf16.py`: the multi-tensor AdamWBF16 launch also runs on Hopper (sm90) and workstation Blackwell (sm120), not only B200 and B300.
 4. `halo/env.py` & `agent-docs/reference/configuration-reference.md`: the `HALO_MAMBA2_TRITON`, `HALO_NEMOTRON_GATED_NORM_TRITON` and `HALO_NEMOTRON_RELU2_TRITON` toggles.
-5. **Hastega v3 CPU data preparation:** `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, and `halo/model_loading/tokenizer_backend.py` (toggles `HALO_FAST_TEXT_NATIVE` and `HALO_FAST_TEXT_GIGATOKEN`).
+5. **Hastega v11 CPU data preparation:** `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json`, `native_engine.py`, `tokenization.py`, `prepare_dataset_tool.py`, `preparation.py`, `halo/data/pipeline/coordinated_map.py`, `halo/data/sources/loading.py`, and `halo/model_loading/tokenizer_backend.py` (toggles `HALO_FAST_TEXT_NATIVE` and `HALO_FAST_TEXT_GIGATOKEN`).
 
 ## Differences from Base Approach & Limitations
 
 - The Triton kernels require CUDA; setting a toggle to `0` and CPU runs take the eager path.
 - Tiled tensor-core accumulation changes summation order against the eager FP32 einsum, so outputs differ by rounding.
-- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 42.6137, 3031.9 to 129199.0 rows/s). It stays in the tree when `benchmarks/result.json` records the GPU row.
-- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `b45c145285ede16c3ee8d6b922dde476318035b380be1373136cdb22f66d82e8` and binary SHA-256 `b13210ca752f37ae8130dc10a508052304d0918b6fb1327e7dc800ee5ca69c6d` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
+- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 88.4542x on Modal 16 pinned vCPUs, head `e9ed2d48a3b1`). It stays in the tree when `benchmarks/result.json` records the GPU row.
+- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `fd84877376d775bf9aa540cb1d31134d20dcd7f1ca3dd71e24e55b0a914b8baa` and binary SHA-256 `5d91546610994ab4c59954a444ca600727749016d185af7a8b4a8837ffecc1ec` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
 - **Automatic `gigatoken` fallback (`HALO_FAST_TEXT_GIGATOKEN`, default on) and `int32` Arrow storage:** Text-mode preprocessing probes live token-ID parity against the HF tokenizer across multilingual/code/punctuation inputs and every special/added token, falling back automatically on any mismatch. Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>`.
 
 ## Result
 
 Official complete `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8`: 1/1 points (1/1 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.626 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `fc79e2e8bb916009dabf47e6cb5b366e30d9c265`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 42.6137).
+Files: `benchmarks/result.json`, `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 88.4542x on Modal 16 pinned vCPUs, head `e9ed2d48a3b1`).
 
 ```yaml
 result:

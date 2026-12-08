@@ -17,7 +17,19 @@ from halo.distributed.expert_parallel.deepep.settings import (
     EP_CAPACITY_DEDUP,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
-from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, weight_sync_gather_ahead
+from halo.env import (
+    fast_offline_grpo_enabled,
+    fast_text_gigatoken_enabled,
+    fast_text_native_enabled,
+    fs_probe_timeout,
+    gradient_checkpointing_plan_default_auto,
+    mamba2_triton_enabled,
+    nccl_timeout,
+    nemotron_gated_norm_triton_enabled,
+    nemotron_relu2_triton_enabled,
+    store_timeout,
+    weight_sync_gather_ahead,
+)
 from halo.model_loading.dtype import resolved_float32_matmul_precision
 from halo.models.attention.sdpa_flex_sliding import flex_sliding_enabled
 from halo.models.attention.selection import FLASH_ATTENTION_DETERMINISTIC_ENV, flash_attention_deterministic
@@ -52,6 +64,13 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_FAST_OFFLINE_GRPO": fast_offline_grpo_enabled(),
+        "HALO_FAST_TEXT_GIGATOKEN": fast_text_gigatoken_enabled(),
+        "HALO_FAST_TEXT_NATIVE": fast_text_native_enabled(),
+        "HALO_GC_PLAN": gradient_checkpointing_plan_default_auto(),
+        "HALO_MAMBA2_TRITON": mamba2_triton_enabled(),
+        "HALO_NEMOTRON_GATED_NORM_TRITON": nemotron_gated_norm_triton_enabled(),
+        "HALO_NEMOTRON_RELU2_TRITON": nemotron_relu2_triton_enabled(),
     }
 
 
