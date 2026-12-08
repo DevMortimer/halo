@@ -1,0 +1,167 @@
+{
+  "schema": "zero-tail-immunization-track-receipt-v1",
+  "timestamp_utc": "2026-12-08T06:32:42Z",
+  "track": "ft-nemotron",
+  "our_promoted": {
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "metric": "netpolicy_guard_pass_rate",
+    "base_score": 0.1533,
+    "tuned_score": 0.8422,
+    "fresh_tuned_score": 1.0
+  },
+  "nebius_token_factory_calibration": {
+    "provider": "Nebius Token Factory",
+    "base_url": "https://api.tokenfactory.us-north1.nebius.com/v1",
+    "tasks_per_track": 30,
+    "slice_digest": "56d8586ba62f5437",
+    "models": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.8422,
+        "latency_p50_ms": 42871.5
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.8422,
+        "latency_p50_ms": 13606.6
+      },
+      "zai-org/GLM-5.3-Flash": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.8422,
+        "latency_p50_ms": 27595.5
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.5333,
+        "strict_pass_rate": 0.5333,
+        "strict_pass_count": 16,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.3089,
+        "latency_p50_ms": 11405.0
+      }
+    }
+  },
+  "tavily_external_spec_grounding": {
+    "endpoint": "https://api.tavily.com/search",
+    "queries_count": 3,
+    "http_200_count": 3,
+    "unique_source_urls": [
+      "https://aws.amazon.com/blogs/networking-and-content-delivery/creating-a-single-internet-exit-point-from-multiple-vpcs-using-aws-transit-gateway",
+      "https://awsglossary.org/terms/nacl",
+      "https://builder.aws.com/content/3MfcUaBRitc693CmaFBNIcTVyhL/security-groups-vs-network-acls-how-traffic-filtering-really-works-in-an-aws-vpc",
+      "https://docs.aws.amazon.com/managedservices/latest/userguide/connect-vpc-tgw.html",
+      "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "https://fermi.ai/wiki/cs-net-cidr-and-address-aggregation",
+      "https://hidekazu-konishi.com/entry/aws_vpc_network_troubleshooting_guide.html",
+      "https://oneuptime.com/blog/post/2026-03-20-longest-prefix-match-routing/view",
+      "https://outagespot.com/tools/cidr-range-checker",
+      "https://overmind.tech/types/ec2-network-acl",
+      "https://ronutz.com/en/learn/static-routes-and-longest-match",
+      "https://zta-reference.com/transitgateway.html"
+    ],
+    "receipt_queries_total": 28,
+    "receipt_http_200_count": 28,
+    "receipt_unique_source_urls_count": 112,
+    "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+    "queries": [
+      {
+        "id": "tav_nemotron_01",
+        "category": "aws_tgw_isolation",
+        "query": "AWS Transit Gateway route table blackhole multi-VPC isolation documentation",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "550c7fcd4bfdb8fa32c4a2a6ecf94955238f4d49f66c3b877724ced67977b521"
+      },
+      {
+        "id": "tav_nemotron_02",
+        "category": "nacl_stateless",
+        "query": "AWS Network ACL stateless rule evaluation order ephemeral ports return traffic",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "1808b745ce9910c2ffc2eec80bace0bfcda6ac4e7be10b32f4e9202db1efda82"
+      },
+      {
+        "id": "tav_nemotron_03",
+        "category": "rfc1918_lpm",
+        "query": "RFC 1918 IPv4 CIDR longest prefix match route override blackhole security",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "ce93d50c707d56f3c2ab0b0a2a89da3212c886dc2e8e8434c8e6154247d7e40e"
+      }
+    ]
+  },
+  "baseten_multitrack_calibration": {
+    "provider": "Baseten Model APIs",
+    "base_url": "https://inference.baseten.co/v1",
+    "tasks_per_track": 30,
+    "models": {
+      "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 1.0,
+        "strict_pass_rate": 1.0,
+        "strict_pass_count": 30,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": -0.1578,
+        "latency_p50_ms": 2561.3
+      },
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.6,
+        "strict_pass_rate": 0.6,
+        "strict_pass_count": 18,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2422,
+        "latency_p50_ms": 3490.2
+      },
+      "openai/gpt-oss-120b": {
+        "primary_metric": "netpolicy_guard_pass_rate",
+        "primary_score": 0.6,
+        "strict_pass_rate": 0.6,
+        "strict_pass_count": 18,
+        "n_tasks": 30,
+        "http_200": 26,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2422,
+        "latency_p50_ms": 12106.5
+      }
+    },
+    "systemone_guard_probe": {
+      "endpoint": "https://inference.baseten.co/v1/systemone",
+      "model": "decision-models/baseten-mammoth-27b-latest",
+      "n_probes": 40,
+      "http_200": 40,
+      "agreement_with_deterministic_verifier": 0.875,
+      "input_tokens": 8457,
+      "latency": {
+        "p50_ms": 331.6,
+        "p95_ms": 511.9,
+        "mean_ms": 384.2
+      }
+    }
+  },
+  "receipt_sha256": "1995cca80f4d65217ca661345b8a356634386983b1c40a0734e53000a7fd58e8"
+}

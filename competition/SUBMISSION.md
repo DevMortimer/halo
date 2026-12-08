@@ -47,7 +47,7 @@ vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --enable-lora --max
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision 7ceed387864983265af6381b956d81ebc232d01a --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -90,7 +90,15 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | OpenRouter (`nvidia/nemotron-3.5-lightning`) | Round-1 base rollouts (0.09 USD) and Round-3 harvest (1.52 USD); Round-6 used 0.00 USD (receipt `warden_v2_halo/results/ft-nemotron/ft-nemotron_build_receipt_r6.json`). |
 | White Circle | Live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`), guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`), and Round-6 live `POST /api/event` telemetry (`6/6` HTTP 200 OK, `warden_v2_halo/results/ft-nemotron/ft-nemotron_wc_live_telemetry_r6.json`); NetPolicy-Guard rewards come from the exact in-repo verifier. |
 | Modal (1x NVIDIA H200 Functions) | Round-1 eval (926 s, 1.17 USD), Round-2 attempt (1911 s, 2.41 USD), and Round-6 training, on-policy harvest, and 3-seed eval (`train_sft` 1246 s, `onpolicy_harvest` 908 s, `eval` 551 s; `2706` GPU-s total, `4.75` USD billed; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json`). |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 53.33%) plus 3/3 HTTP 200 Tavily external-specification grounding queries (12 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-07
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 53.33% vs our promoted fine-tuned model at `84.22%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
+- **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).

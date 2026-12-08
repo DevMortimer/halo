@@ -4,6 +4,8 @@ partner_tracks:
 - white-circle
 - openrouter
 - modal
+- nebius
+- baseten
 title: 'NetPolicy-Guard on Nemotron-3.5-Lightning: Round-6 Zero-Overlap SFT (r=32) (15.33% to 84.22%, +68.89 percentage points held-out, +93.33 percentage points fresh-999)'
 description: 'Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock Halo db5cca3f (Stage-1 SFT r=32, lora_alpha=64, packing=True, max_length=6144, 173 steps / 2 epochs) on 1323 simulator-verified pure-JSON Round-6 rows (325 Round-4 repair rows with 24 math anchors, 548 rows across 5 train-only families, 450 translated Round-1 rows; 0 overlap, max 5484 tokens). Matched 3-seed vLLM 0.32.0 eval on Modal 1x H200 (enable_thinking=False, 0 API errors): held-out strict pass 15.33% to 84.22% (+68.89 percentage points vs Base, p=1.59e-87; +54.44 percentage points vs Round-1 29.78%, p=2.67e-64), fresh-999 6.67% to 100.00% (+93.33 percentage points, p=1.03e-25), GSM8K 95.00% to 93.00% (-2.00 percentage points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -40,7 +42,8 @@ finetune:
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json), guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json), and live Round-6 POST /api/event telemetry (6/6 HTTP 200 OK, warden_v2_halo/results/ft-nemotron/ft-nemotron_wc_live_telemetry_r6.json) are on this branch; NetPolicy-Guard rewards come from the exact in-repo verifier. OpenRouter: nvidia/nemotron-3.5-lightning used offline for Round-1 base rollouts (0.09 USD) and Round-3 harvest (1.52 USD); Round-6 used 0.00 USD OpenRouter. Modal: 1x NVIDIA H200 Functions for Round-1 eval (926 s, 1.17 USD), Round-2 attempt (1911 s, 2.41 USD), and Round-6 training, on-policy harvest, and 3-seed eval (train_sft 1246 s, onpolicy_harvest 908 s, eval 551 s; 2706 GPU-s total, 4.75 USD actual Modal billed; receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json).'
+  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json), guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json), and live Round-6 POST /api/event telemetry (6/6 HTTP 200 OK, warden_v2_halo/results/ft-nemotron/ft-nemotron_wc_live_telemetry_r6.json) are on this branch; NetPolicy-Guard rewards come from the exact in-repo verifier. OpenRouter: nvidia/nemotron-3.5-lightning used offline for Round-1 base rollouts (0.09 USD) and Round-3 harvest (1.52 USD); Round-6 used 0.00 USD OpenRouter. Modal: 1x NVIDIA H200 Functions for Round-1 eval (926 s, 1.17 USD), Round-2 attempt (1911 s, 2.41 USD), and Round-6 training, on-policy harvest, and 3-seed eval (train_sft 1246 s, onpolicy_harvest 908 s, eval 551 s; 2706 GPU-s total, 4.75 USD actual Modal billed; receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json). Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017
+    0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 53.33%) plus 3 of 3 HTTP 200 Tavily official-specification grounding queries (12 unique URLs; 28 of 28 HTTP 200 queries and 112 unique URLs across all 7 fine-tuning tracks) recorded in warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live 3-model Model API calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest, 87.50% deterministic-verifier agreement) recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json.'
   url: ''
   video: ''
 final_review: false
@@ -68,6 +71,9 @@ artifacts:
 - warden_v2_halo/hf_jobs/hf_receipt_ft-nemotron.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
 - warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json
+- warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json
+- warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json
+- warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
