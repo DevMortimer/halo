@@ -1,0 +1,13 @@
+{
+  "platform": "Modal",
+  "receipt": "modal-wave6-meta-inkling-option-b",
+  "dry_run": false,
+  "cpu_model": "Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)",
+  "cpu_count": 16,
+  "function": "run_cpu16_sweep",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "app_id": "ap-OaPJecdpTEZJmkNDfVsuD7",
+  "task_id": "ta-01M9AK81CY5PTE07R3921GJDPR",
+  "seconds": 516.7,
+  "ok": true
+}

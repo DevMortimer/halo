@@ -1,1 +1,17 @@
-{"row":"mistral-small-4-data-processing-cpu16","branch":"opt-mistral-stacked","head_sha":"29efe610cba3fa8d7233ffba2e96442190732c9a","base_sha":"db5cca3f2f529557a50dc9c76d116469dfbbdb32","repeats":3,"elapsed_s":369,"compare_rc":0,"report_rc":0,"cpu_model":"AMD EPYC 7R13 Processor"}
+{
+  "tag": "opt_mistral_cpu16",
+  "row": "mistral-small-4-data-processing-cpu16",
+  "branch": "opt-mistral-brev-ready",
+  "sha": "181f163653b8fb5a41a8c20341c875231c814d5f",
+  "base": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "repeats": 3,
+  "points": "all",
+  "run_rc": 0,
+  "report_rc": 0,
+  "seconds": 516.7,
+  "gpu_info": "",
+  "cpu_model": "unknown",
+  "cpu_count": 16,
+  "modal_task_id": "ta-01M9AK81CY5PTE07R3921GJDPR",
+  "log_tail": "[compare] scratch root /tmp/local_ref (from --root)\n[compare] mistral-small-4-data-processing-cpu16: 6 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.\n\nFetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]\nFetching 11 files:   9%|\u2589         | 1/11 [00:00<00:05,  1.74it/s]\nFetching 11 files:  73%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258e  | 8/11 [00:00<00:00, 10.55it/s]\nFetching 11 files:  91%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588 | 10/11 [00:01<00:00,  4.60it/s]\nFetching 11 files: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 11/11 [00:02<00:00,  5.50it/s]\n[compare] mistral-small-4-data-processing-cpu16 whole sample head in /tmp/out/opt_mistral_cpu16/sample/warm-up-head\n[compare] mistral-small-4-data-processing-cpu16 whole sample base in /tmp/out/opt_mistral_cpu16/sample/warm-up-base\n[compare] mistral-small-4-data-processing-cpu16 whole sample base in /tmp/out/opt_mistral_cpu16/sample/base-1\n[compare] mistral-small-4-data-processing-cpu16 whole sample head in /tmp/out/opt_mistral_cpu16/sample/head-1\n[compare] mistral-small-4-data-processing-cpu16 whole sample head in /tmp/out/opt_mistral_cpu16/sample/head-2\n[compare] mistral-small-4-data-processing-cpu16 whole sample base in /tmp/out/opt_mistral_cpu16/sample/base-2\n[compare] mistral-small-4-data-processing-cpu16 whole sample base in /tmp/out/opt_mistral_cpu16/sample/base-3\n[compare] mistral-small-4-data-processing-cpu16 whole sample head in /tmp/out/opt_mistral_cpu16/sample/head-3\nmistral-small-4-data-processing-cpu16: base db5cca3f2f52, head 181f163653b8\nCPU only: 16 map workers on CPUs 0-15\npoint                          base rows/s         head rows/s  speedup  checks\nwhole sample                       2,836.9           224,215.2   79.036  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok\ngain (geometric mean over 1 of 1 points): 79.036 (+7803.6%, 1 points outside noise)\n[compare] wrote /tmp/out/opt_mistral_cpu16/result.json\n"
+}

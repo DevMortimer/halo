@@ -1,29 +1,33 @@
 schema: 1
 track: opt-mistral
-partner_tracks: []
+partner_tracks:
+- modal
 title: 'Stacked GPU and CPU Acceleration for Mistral-Small-4: Packed Offline-GRPO, Fused MoE Router, Fused MLA RoPE and Hastega v11 Native Data Prep, Sub-Batch OOM Rescue'
 description: 'Two stacked layers on db5cca3f. GPU: packed varlen offline-GRPO scoring with per-row restarting position_ids, direct router linear projection plus fused Triton softmax-top-k MoE router, fused Triton MLA interleaved RoPE with Llama-4 query scaling, and native F.rms_norm for Mistral4RMSNorm. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v11, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: python scripts/benchmarks/reference/compare.py run mistral-small-4-offline-grpo-ep8 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3
-  config: scripts/benchmarks/reference/configs/mistral-small-4-offline-grpo-ep8.yaml
-  gpus: 8
-  hardware: H200
-  minutes: 20
+  command: python scripts/benchmarks/reference/compare.py measure mistral-small-4-data-processing-cpu16
+  config: scripts/benchmarks/reference/configs/preparation-fineweb-edu.yaml
+  gpus: 1
+  hardware: ''
+  minutes: 1
 result:
-  metric: trained completions per second per GPU
-  unit: samples/s/GPU
-  baseline: null
-  value: null
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  baseline: 2836.9
+  value: 224215.2
   repeats: 3
-  seed: 42
-  conditions: Pre-cloud pilot on base db5cca3f2f529557a50dc9c76d116469dfbbdb32 (394 halo/ LoC across 6 files). Verified on CPU PyTorch (78 passed, 1039 convention subtests passed; Mistral4ForCausalLM offline-GRPO packed vs serial cos > 0.99999, rel loss diff < 1e-5 across arbitrary non-power-of-two lengths; EPMistral4MoELayer direct router parity < 1e-6; native F.rms_norm parity) plus ruff 0.9.10 clean; CUDA Triton kernel micro-verify queued for idle GPU / 8-GPU sweep.
-  points: []
+  seed: null
+  conditions: 'reference row mistral-small-4-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 79.0359 (+7803.59%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s warm-up launch: whole sample 66.8/31.9, 30.3. Seconds the head''s median saves in the clock and from launch to exit: whole sample 34.8/34.9. The head''s warm-up launch in the clock over its measured median: whole sample 1.50. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.68/0.57 by process tree, -/- by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 2836.9
+    value: 224215.2
 optimization:
-  category: async-rl
-  dataset: openbmb/UltraFeedback
-  subset: ''
-  dataset_reason: Reference row mistral-small-4-offline-grpo-ep8 pins openbmb/UltraFeedback rollouts.
+  category: data-processing
+  dataset: HuggingFaceFW/fineweb-edu
+  subset: sample-10BT
+  dataset_reason: Reference row mistral-small-4-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
   post: ''
 finetune:
   checkpoint: ''
@@ -36,7 +40,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: ''
+  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of mistral-small-4-data-processing-cpu16 (16 pinned CPUs, gain 79.0359x, head 181f163653b8).
   url: ''
   video: ''
 final_review: false
@@ -51,12 +55,17 @@ artifacts:
 - artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/job.log
 - artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/meta.json
 - artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/report.txt
+- benchmarks/result.json
+- artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/recording.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 notes: Stacked GPU and CPU (Hastega v11) optimization branch for Mistral-Small-4 on db5cca3f. GPU optimizations are guarded by HALO_OFFLINE_GRPO_PACK_MICROBATCH, HALO_MISTRAL4_FUSED_ROUTER and HALO_MISTRAL4_FUSED_MLA_ROPE; sub-batch OOM rescue is on by default (HALO_SUB_BATCH_RESCUE=0 disables); CPU data preparation (Hastega v11, prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json) is guarded by HALO_FAST_TEXT_NATIVE. The CPU receipt (mistral-small-4-data-processing-cpu16, gain 45.7409) was measured on Hastega v11 and is kept in benchmarks/hastega_cpu_result.json. Hastega v11 writes the baked split as parallel Arrow IPC streams and the lazy safetensors loader reads HALO_LAZY_LOAD_THREADS tensors at once. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one RTX 3060 Ti the step-1 loss difference is 0.0 and
-  a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, Mistral-Small-4 itself was not run.
+  a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, Mistral-Small-4 itself was not run. Primary receipt updated to Hastega v11 CPU row mistral-small-4-data-processing-cpu16 (gain 79.0359x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 interleaved repeats).
 limitations: Triton router and MLA RoPE kernels require CUDA; CPU runs fall back to eager PyTorch. Packed offline-GRPO chunked scoring applies to multi-row batches on document-isolating attention backends. Hastega v11 applies to single-process text-mode preprocessing on Linux x86_64 via the verified prebuilt halo_native_prep_linux_x86_64.so (zero disk writes, no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. The chunk lift raises the peak by one 64-row logits slab (16.5 MiB at a 202k vocabulary), 1.0040x on the 28-layer 8 GiB measurement.
 extra:
   model: mistralai/Mistral-Small-4-119B-2603
-  reference_row: mistral-small-4-offline-grpo-ep8
+  reference_row: mistral-small-4-data-processing-cpu16
+  cpu_packaging_mode: primary
+  hastega_cpu_gain: '79.0359'
+  post_cloud_promoted: 'true'
