@@ -31,6 +31,7 @@ class ActiveTokenMeta:
     row_offsets: tuple[int, ...] = ()
     mask_all_ones: bool = False
     mask_shape: tuple[int, ...] = ()
+    has_position_ids: bool = False
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class ActiveTokenPlan:
     idx_padded: torch.Tensor | None
     mask_all_ones: bool = False
     mask_shape: tuple[int, ...] = ()
+    has_position_ids: bool = False
 
     def for_row_slice(self, start_row: int, stop_row: int) -> ActiveTokenPlan:
         if not self.row_offsets or start_row < 0 or stop_row >= len(self.row_offsets) or stop_row < start_row:
@@ -59,12 +61,12 @@ class ActiveTokenPlan:
         hi = self.row_offsets[stop_row]
         sub_k = hi - lo
         if sub_k == sub_sliced:
-            return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=True, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
+            return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=True, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, has_position_ids=self.has_position_ids)
         if sub_k == 0:
-            return ActiveTokenPlan(n_active=0, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
+            return ActiveTokenPlan(n_active=0, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=None, idx_padded=None, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, has_position_ids=self.has_position_ids)
         sub_idx_s = None if self.idx_sliced is None else self.idx_sliced[lo:hi] - (start_row * stride_s)
         sub_idx_p = None if self.idx_padded is None else self.idx_padded[lo:hi] - (start_row * self.seq_len)
-        return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=sub_idx_s, idx_padded=sub_idx_p, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, )
+        return ActiveTokenPlan(n_active=sub_k, n_sliced=sub_sliced, n_padded=sub_padded, all_supervised=False, seq_len=self.seq_len, is_shift_labels=self.is_shift_labels, row_offsets=(), idx_sliced=sub_idx_s, idx_padded=sub_idx_p, mask_all_ones=self.mask_all_ones, mask_shape=sub_mask_shape, has_position_ids=self.has_position_ids)
 
 
 def attach_active_token_meta(batch: Any) -> Any:
@@ -113,7 +115,7 @@ def attach_active_token_meta(batch: Any) -> Any:
     else:
         mask_all_ones = False
         mask_shape = ()
-    batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(n_active=n_active, n_sliced=n_sliced, n_padded=n_padded, all_supervised=all_supervised, seq_len=seq_len, is_shift_labels=is_shift, row_offsets=tuple(offsets), mask_all_ones=mask_all_ones, mask_shape=mask_shape, )
+    batch[ACTIVE_TOKEN_META_KEY] = ActiveTokenMeta(n_active=n_active, n_sliced=n_sliced, n_padded=n_padded, all_supervised=all_supervised, seq_len=seq_len, is_shift_labels=is_shift, row_offsets=tuple(offsets), mask_all_ones=mask_all_ones, mask_shape=mask_shape, has_position_ids="position_ids" in batch)
     if not all_supervised and n_active > 0:
         rc = torch.nonzero(active_mask, as_tuple=False)
         if is_shift:
@@ -154,7 +156,7 @@ def consume_active_token_plan(inputs: Any) -> ActiveTokenPlan | None:
         setattr(am, _MASK_ALL_ONES_ATTR, meta.mask_all_ones)
     idx_s = tensors.get("sliced") if isinstance(tensors, Mapping) else None
     idx_p = tensors.get("padded", idx_s) if isinstance(tensors, Mapping) else None
-    return ActiveTokenPlan(n_active=meta.n_active, n_sliced=meta.n_sliced, n_padded=meta.n_padded, all_supervised=meta.all_supervised, seq_len=meta.seq_len, is_shift_labels=meta.is_shift_labels, row_offsets=meta.row_offsets, idx_sliced=idx_s, idx_padded=idx_p, mask_all_ones=meta.mask_all_ones, mask_shape=meta.mask_shape, )
+    return ActiveTokenPlan(n_active=meta.n_active, n_sliced=meta.n_sliced, n_padded=meta.n_padded, all_supervised=meta.all_supervised, seq_len=meta.seq_len, is_shift_labels=meta.is_shift_labels, row_offsets=meta.row_offsets, idx_sliced=idx_s, idx_padded=idx_p, mask_all_ones=meta.mask_all_ones, mask_shape=meta.mask_shape, has_position_ids=meta.has_position_ids)
 
 
 def current_active_token_plan() -> ActiveTokenPlan | None:

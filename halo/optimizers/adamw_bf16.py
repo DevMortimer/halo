@@ -17,6 +17,7 @@ import triton.language as tl
 from torch import Tensor
 
 from halo.env import adamw_fused_step_enabled
+from halo.kernels.fast_launch import _fast_launch
 from halo.optimizers.param_groups import decay_groups
 from halo.optimizers.step_skip import DeviceStepSkipMixin, write_unless_skipped
 from halo.optimizers.stochastic_rounding import (
@@ -248,14 +249,23 @@ def _specialization(divisible: Iterable[tuple[bool, ...]]) -> dict[str, bool]:
     return dict(zip(_DIVISIBILITY_FLAGS, distinct.pop(), strict=True))
 
 
-def _fused_update(p: Tensor, name: str, state: dict, group: dict, *, param_index: int | None = None) -> _FusedUpdate:
-    tensors = (to_local(p), to_local(p.grad), to_local(state["exp_avg"]), to_local(state["exp_avg_sq"]))
+_PLAIN_TENSOR_TYPES = (Tensor, torch.nn.Parameter)
+
+
+def _fast_local(t: Tensor) -> Tensor:
+    return t if type(t) in _PLAIN_TENSOR_TYPES else to_local(t)
+
+
+def _fused_update(
+    p: Tensor, name: str, state: dict, group: dict, *, param_index: int | None = None, hparams: tuple | None = None
+) -> _FusedUpdate:
+    tensors = (_fast_local(p), _fast_local(p.grad), _fast_local(state["exp_avg"]), _fast_local(state["exp_avg_sq"]))
     step = state["step"]
-    # The kernel derives both noise streams from the first seed.
     resolved_index = sr_param_index(name) if param_index is None else param_index
     seed = sr_seed_pair(_SR_KEY, step, resolved_index)[0]
-    beta1, beta2 = group["betas"]
-    hparams = (*_step_hparams(group, step), 1.0 - beta1, 1.0 - beta2)
+    if hparams is None:
+        beta1, beta2 = group["betas"]
+        hparams = (*_step_hparams(group, step), 1.0 - beta1, 1.0 - beta2)
     return _FusedUpdate(p, tensors, hparams, seed, _divisibility(tensors))
 
 
@@ -305,25 +315,11 @@ def _launch_fused(
             f"{table_size} for {len(updates)} tensors"
         )
     p, grad, exp_avg, exp_avg_sq = updates[0].tensors
-    _adam_bf16_sr_kernel[(num_programs,)](
-        p,
-        grad,
-        exp_avg,
-        exp_avg_sq,
-        index,
-        hparams,
-        len(updates),
-        grad_scale if grad_scale is not None else grad,
-        skip if skip is not None else grad,
-        HAS_GRAD_SCALE=grad_scale is not None,
-        HAS_SKIP=skip is not None,
-        TABLE_SIZE=table_size,
-        BLOCKS_PER_PROGRAM=_BLOCKS_PER_PROGRAM,
-        BLOCK_SIZE=SR_BLOCK_SIZE,
-        num_warps=_ADAM_NUM_WARPS,
-        maxnreg=_ADAM_MAX_REGISTERS,
-        **_specialization(update.divisible for update in updates),
-    )
+    gs_arg, sk_arg = (grad_scale if grad_scale is not None else grad), (skip if skip is not None else grad)
+    spec_kw = _specialization(update.divisible for update in updates)
+    al = ((p.data_ptr() | grad.data_ptr() | exp_avg.data_ptr() | exp_avg_sq.data_ptr() | index.data_ptr() | hparams.data_ptr() | gs_arg.data_ptr() | sk_arg.data_ptr()) & 15) == 0
+    ck_key = (60, p.device.index, p.dtype, grad.dtype, exp_avg.dtype, exp_avg_sq.dtype, gs_arg.dtype, sk_arg.dtype, grad_scale is not None, skip is not None, table_size, updates[0].divisible) if al and p.is_cuda else None
+    _fast_launch(_adam_bf16_sr_kernel, (num_programs,), (p, grad, exp_avg, exp_avg_sq, index, hparams, len(updates), gs_arg, sk_arg), key=ck_key, HAS_GRAD_SCALE=grad_scale is not None, HAS_SKIP=skip is not None, TABLE_SIZE=table_size, BLOCKS_PER_PROGRAM=_BLOCKS_PER_PROGRAM, BLOCK_SIZE=SR_BLOCK_SIZE, num_warps=_ADAM_NUM_WARPS, maxnreg=_ADAM_MAX_REGISTERS, **spec_kw)
 
 
 @functools.cache
@@ -353,25 +349,44 @@ def _fused_adam_bf16_step(updates: Sequence[_FusedUpdate], grad_scale: Tensor | 
     if entry is None:
         if len(cache) >= 64:
             cache.clear()
-        entry = [[[torch.empty((_INDEX_ROWS, n), dtype=torch.int64, pin_memory=True), torch.empty((8, n), dtype=torch.float32, pin_memory=True), torch.empty((_INDEX_ROWS, n), dtype=torch.int64, device=device), torch.empty((8, n), dtype=torch.float32, device=device), None, None, 0] for _ in range(2)], 0]
+        ring_slots = []
+        for _ in range(2):
+            ip = torch.empty((_INDEX_ROWS, n), dtype=torch.int64, pin_memory=True)
+            hp = torch.empty((8, n), dtype=torch.float32, pin_memory=True)
+            ring_slots.append([ip, hp, torch.empty((_INDEX_ROWS, n), dtype=torch.int64, device=device), torch.empty((8, n), dtype=torch.float32, device=device), None, None, 0, ip.numpy(), hp.numpy()])
+        entry = [ring_slots, 0]
         cache[(key, n)] = entry
     ring, cur = entry
     slot = ring[cur]
     entry[1] = cur ^ 1
-    # Wait for prior H2D DMA and kernel on this ring slot before host overwrites pinned buffers.
     if slot[4] is not None:
         slot[4].synchronize()
-    layout = tuple((t.data_ptr(), t.numel(), t.is_contiguous()) for u in updates for t in u.tensors)
-    idx_pin, hp_pin, idx_dev, hp_dev = slot[0], slot[1], slot[2], slot[3]
-    if slot[5] == layout:
-        idx_pin.numpy()[_ROW_SEED.value] = [u.seed for u in updates]
-        h0 = updates[0].hparams
-        hp_pin.numpy()[:] = np.asarray(h0, dtype=np.float32)[:, None] if all(u.hparams == h0 for u in updates) else np.asarray([u.hparams for u in updates], dtype=np.float32).T
-    else:
+    static_layout = tuple((u.tensors[0].data_ptr(), u.tensors[2].data_ptr(), u.tensors[3].data_ptr(), u.tensors[0].numel()) for u in updates)
+    idx_pin, hp_pin, idx_dev, hp_dev, idx_np, hp_np = slot[0], slot[1], slot[2], slot[3], slot[7], slot[8]
+    rebuilt = False
+    if slot[5] == static_layout:
+        g0 = updates[0].tensors[1]
+        g_base, g_es = g0.data_ptr(), g0.element_size()
+        g_offs, seeds, h0, same_hp, ok_grad = [], [], updates[0].hparams, True, True
+        for u in updates:
+            g = u.tensors[1]
+            bo = g.data_ptr() - g_base
+            if not g.is_contiguous() or g.numel() != u.tensors[0].numel() or (bo % g_es) != 0:
+                ok_grad = False
+                break
+            g_offs.append(bo // g_es)
+            seeds.append(u.seed)
+            if same_hp and u.hparams != h0:
+                same_hp = False
+        if ok_grad:
+            idx_np[_ROW_SEED.value], idx_np[_ROW_GRAD.value] = seeds, g_offs
+            hp_np[:] = np.asarray(h0, dtype=np.float32)[:, None] if same_hp else np.asarray([u.hparams for u in updates], dtype=np.float32).T
+            rebuilt = True
+    if not rebuilt:
         index, hparams, num_programs = _launch_tables(updates)
         idx_pin.copy_(index)
         hp_pin.copy_(hparams)
-        slot[5], slot[6] = layout, num_programs
+        slot[5], slot[6] = static_layout, num_programs
     idx_dev.copy_(idx_pin, non_blocking=True)
     hp_dev.copy_(hp_pin, non_blocking=True)
     _launch_fused(updates, idx_dev, hp_dev, slot[6], grad_scale, skip, table_size)
@@ -480,16 +495,19 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
         chunk_counts: dict[tuple, int] = defaultdict(int)
         fused_params = []
         for group in self.param_groups:
-            # They carry the group's hyperparameters, so they live per group (and dtype).
             flagged_operands: dict[torch.dtype, tuple[Tensor, ...]] = {}
+            hp_cache: dict[int, tuple] = {}
+            tpl_cache: dict[torch.device, int] = {}
+            beta1, beta2 = group["betas"]
+            om_b1, om_b2 = 1.0 - beta1, 1.0 - beta2
             for p, name in zip(group["params"], group["param_names"], strict=True):
-                # A param with no grad counts too, so replicas whose grad presence differs agree on its seed's step.
                 state = self.state[p]
                 if not state:
                     state["step"] = 0
                     state["exp_avg"] = torch.zeros_like(p)
                     state["exp_avg_sq"] = torch.zeros_like(p)
-                state["step"] += 1
+                step = state["step"] + 1
+                state["step"] = step
                 if p.grad is None:
                     continue
 
@@ -499,12 +517,16 @@ class AdamWBF16(DeviceStepSkipMixin, torch.optim.Optimizer):
                     if param_idx is None:
                         param_idx = sr_param_index(name)
                         self._sr_param_indices[name] = param_idx
-                    update = _fused_update(p, name, state, group, param_index=param_idx)
+                    if (hp := hp_cache.get(step)) is None:
+                        hp = hp_cache[step] = (*_step_hparams(group, step), om_b1, om_b2)
+                    update = _fused_update(p, name, state, group, param_index=param_idx, hparams=hp)
                     if not update.tensors[0].numel():
                         continue
                     launch = pending[update.group_key]
                     launch.append(update)
-                    if len(launch) == _active_tensors_per_launch(update.tensors[0].device):
+                    if (lim := tpl_cache.get(dev := update.tensors[0].device)) is None:
+                        lim = tpl_cache[dev] = _active_tensors_per_launch(dev)
+                    if len(launch) == lim:
                         cid = chunk_counts[update.group_key]
                         chunk_counts[update.group_key] = cid + 1
                         _fused_adam_bf16_step(launch, grad_scale, skip, self._launch_cache, (update.group_key, cid))

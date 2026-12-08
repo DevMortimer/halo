@@ -226,7 +226,10 @@ def _glu_forward(gate: torch.Tensor, up: torch.Tensor, combine: GluCombine) -> t
     n_rows, width = gate.shape
     out = torch.empty((n_rows, width), device=gate.device, dtype=gate.dtype)
     grid, tile = _glu_launch(n_rows, width)
-    _fast_launch(_glu_fwd_kernel, grid, (gate, up, out, n_rows, width, gate.stride(0), up.stride(0)), **_kernel_args(combine), **tile)
+    sg, su = gate.stride(0), up.stride(0)
+    al = ((gate.data_ptr() | up.data_ptr() | out.data_ptr() | width | sg | su) & 15) == 0 and width > 1 and sg > 1 and su > 1
+    ck = (61, gate.device.index, gate.dtype, up.dtype, combine.activation, combine.clamp_activated, combine.up_plus_one, combine.alpha, combine.limit, tile["BLOCK_M"], tile["ROWS"]) if al and gate.is_cuda else None
+    _fast_launch(_glu_fwd_kernel, grid, (gate, up, out, n_rows, width, sg, su), key=ck, alpha=combine.alpha, limit=combine.limit, ACTIVATION=combine.activation, CLAMP_ACTIVATED=combine.clamp_activated, UP_PLUS_ONE=combine.up_plus_one, **tile)
     return out
 
 
@@ -240,7 +243,11 @@ def _glu_backward(
 ) -> None:
     n_rows, width = gate.shape
     grid, tile = _glu_launch(n_rows, width)
-    _fast_launch(_glu_bwd_kernel, grid, (gate, up, grad_out.contiguous().view(n_rows, width), dgate, dup, n_rows, width, gate.stride(0), up.stride(0), dgate.stride(0), dup.stride(0)), **_kernel_args(combine), **tile)
+    go = grad_out.view(n_rows, width) if grad_out.is_contiguous() else grad_out.contiguous().view(n_rows, width)
+    sg, su, sdg, sdu = gate.stride(0), up.stride(0), dgate.stride(0), dup.stride(0)
+    al = ((gate.data_ptr() | up.data_ptr() | go.data_ptr() | dgate.data_ptr() | dup.data_ptr() | width | sg | su | sdg | sdu) & 15) == 0 and width > 1 and sg > 1 and su > 1 and sdg > 1 and sdu > 1
+    ck = (62, gate.device.index, gate.dtype, up.dtype, go.dtype, combine.activation, combine.clamp_activated, combine.up_plus_one, combine.alpha, combine.limit, tile["BLOCK_M"], tile["ROWS"]) if al and gate.is_cuda else None
+    _fast_launch(_glu_bwd_kernel, grid, (gate, up, go, dgate, dup, n_rows, width, sg, su, sdg, sdu), key=ck, alpha=combine.alpha, limit=combine.limit, ACTIVATION=combine.activation, CLAMP_ACTIVATED=combine.clamp_activated, UP_PLUS_ONE=combine.up_plus_one, **tile)
 
 
 class _FusedGLU(torch.autograd.Function):

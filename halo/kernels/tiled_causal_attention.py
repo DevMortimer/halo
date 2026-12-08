@@ -20,16 +20,7 @@ _BLOCK_K = 1024
 
 
 @triton.jit
-def _causal_tile_softmax_fwd_kernel(
-    scores_ptr,
-    probs_ptr,
-    lse_ptr,
-    q_lo,
-    tlen,
-    q_hi,
-    scale,
-    BLOCK_K: tl.constexpr,
-):
+def _causal_tile_softmax_fwd_kernel(scores_ptr, probs_ptr, lse_ptr, q_lo, tlen, q_hi, scale, BLOCK_K: tl.constexpr):
     row = tl.program_id(0)
     local_q = row % tlen
     max_k = q_lo + local_q
@@ -52,29 +43,13 @@ def _causal_tile_softmax_fwd_kernel(
 
     for k_start in range(0, q_hi, BLOCK_K):
         k_offs = k_start + tl.arange(0, BLOCK_K)
-        in_row = k_offs < q_hi
         mask = k_offs <= max_k
         s = tl.load(scores_ptr + base + k_offs, mask=mask, other=-float("inf"))
-        p = tl.where(mask, tl.exp(s * scale - lse), 0.0)
-        tl.store(probs_ptr + base + k_offs, p.to(probs_ptr.dtype.element_ty), mask=in_row)
+        tl.store(probs_ptr + base + k_offs, tl.where(mask, tl.exp(s * scale - lse), 0.0).to(probs_ptr.dtype.element_ty), mask=k_offs < q_hi)
 
 
 @triton.jit
-def _causal_tile_softmax_bwd_kernel(
-    scores_ptr,
-    dp_ptr,
-    lse_ptr,
-    delta_ptr,
-    probs_ptr,
-    ds_ptr,
-    q_lo,
-    tlen,
-    q_hi,
-    scale,
-    WRITE_PROBS: tl.constexpr,
-    WRITE_DS: tl.constexpr,
-    BLOCK_K: tl.constexpr,
-):
+def _causal_tile_softmax_bwd_kernel(scores_ptr, dp_ptr, lse_ptr, delta_ptr, probs_ptr, ds_ptr, q_lo, tlen, q_hi, scale, WRITE_PROBS: tl.constexpr, WRITE_DS: tl.constexpr, BLOCK_K: tl.constexpr):
     row = tl.program_id(0)
     local_q = row % tlen
     max_k = q_lo + local_q

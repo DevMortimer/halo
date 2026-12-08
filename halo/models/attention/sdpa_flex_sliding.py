@@ -11,6 +11,7 @@ from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
 from halo.env import env_flag, tiled_global_attention_enabled
+from halo.kernels.active_token_flce import current_active_token_plan
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
 from halo.kernels.tiled_causal_attention import (
     tiled_causal_global_attention,
@@ -80,6 +81,8 @@ _INTERVAL_ROWS = 256
 _BLOCK_MASKS_ATTR = "_flex_sliding_block_masks"
 _UNIFORM_MASK_ATTR = "_flex_sliding_uniform_mask"
 _DOCUMENTS_ATTR = "_flex_sliding_documents"
+_causal_tril_cache: dict[tuple, torch.Tensor] = {}
+_sliding_bm_cache: dict[tuple, BlockMask] = {}
 # ``custom_mask_type`` of the mem-efficient kernel: causal from each document's first query and key.
 _CAUSAL_FROM_TOP_LEFT = 1
 
@@ -265,7 +268,7 @@ def _block_sparse_attention(
                 enable_gqa=query.shape[1] != key.shape[1],
                 kernel_options=kernel_options,
             )
-        return out[:, :, :q_len].transpose(1, 2).contiguous()
+        return (out[:, :, :q_len] if q_pad else out).transpose(1, 2).contiguous()
     rows = zip(_padded_rows(query), _padded_rows(key), _padded_rows(value), block_masks, strict=True)
     with torch.set_grad_enabled(records_grad), torch.autocast(query.device.type, enabled=False):
         out = torch.cat(
@@ -328,7 +331,13 @@ def _matmul_global_attention(
         scores.mul_(scaling)
     scores = scores.view(batch, kv_heads, group, q_len, kv_len)
     if causal:
-        allowed = torch.ones(q_len, kv_len, dtype=torch.bool, device=query.device).tril()
+        tkey = (query.device, q_len, kv_len)
+        allowed = _causal_tril_cache.get(tkey)
+        if allowed is None:
+            if len(_causal_tril_cache) >= 16:
+                _causal_tril_cache.clear()
+            allowed = torch.ones(q_len, kv_len, dtype=torch.bool, device=query.device).tril()
+            _causal_tril_cache[tkey] = allowed
     elif attention_mask is not None:
         allowed = (
             attention_mask[:, :, None]
@@ -522,6 +531,15 @@ def flex_sliding_attention(
         ):
             return tiled_causal_global_attention(query, key, value, scale), None
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
+        plan = current_active_token_plan()
+        if sliding_window is not None and plan is not None and plan.mask_all_ones and not plan.has_position_ids and attention_mask is not None and tuple(attention_mask.shape) == (plan.mask_shape[0], 1, plan.mask_shape[1], plan.mask_shape[1]):
+            skey = (query.device.index, query.shape[-2], key.shape[-2], int(sliding_window))
+            if (uniform_mask := _sliding_bm_cache.get(skey)) is None and (intervals := key_intervals(attention_mask[0, 0].to(torch.bool))) is not None:
+                if len(_sliding_bm_cache) >= 32:
+                    _sliding_bm_cache.clear()
+                uniform_mask = _sliding_bm_cache[skey] = interval_block_mask(*intervals, key.shape[-2])
+            if uniform_mask is not None:
+                return _block_sparse_attention(query, key, value, [uniform_mask] * query.shape[0], scaling, uniform_mask=uniform_mask), None
         block_masks = row_block_masks(attention_mask)
         if block_masks is not None:
             uniform_mask = getattr(attention_mask, _UNIFORM_MASK_ATTR, None)

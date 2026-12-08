@@ -14,7 +14,7 @@ def _to_bf16_rn(x):
     )
 
 
-@triton.jit
+@triton.jit(do_not_specialize=["sx_b", "sx_s", "sx_h", "sc_b", "sc_s", "ss_b", "ss_s", "so_b", "so_s", "so_h", "S", "H"])
 def _gemma4_rope_kernel(
     x_ptr, cos_ptr, sin_ptr, out_ptr,
     sx_b, sx_s, sx_h, sx_d,
@@ -86,19 +86,23 @@ def _launch_rope(
         B, H, S, D = x.shape
         sx_b, sx_h, sx_s, sx_d = x.stride()
     half = D // 2
-    out_dtype = torch.promote_types(x.dtype, torch.promote_types(cos.dtype, sin.dtype))
-    out = torch.empty(x.shape, device=x.device, dtype=out_dtype)
+    out_dtype = x.dtype if (x.dtype == cos.dtype == sin.dtype) else torch.promote_types(x.dtype, torch.promote_types(cos.dtype, sin.dtype))
     if unsqueeze_dim == 2:
+        out = torch.empty((B, H, S, D), device=x.device, dtype=out_dtype).transpose(1, 2)
         so_b, so_s, so_h, so_d = out.stride()
     else:
+        out = torch.empty(x.shape, device=x.device, dtype=out_dtype)
         so_b, so_h, so_s, so_d = out.stride()
-    c = cos.contiguous()
-    sn = sin.contiguous()
+    c = cos if cos.is_contiguous() else cos.contiguous()
+    sn = sin if sin.is_contiguous() else sin.contiguous()
     sc_b = c.stride(0) if c.shape[0] > 1 else 0
     ss_b = sn.stride(0) if sn.shape[0] > 1 else 0
     block_half = triton.next_power_of_2(half)
     match_bf16 = x.dtype == torch.bfloat16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
-    _fast_launch(_gemma4_rope_kernel, (B * S,), (x, c, sn, out, sx_b, sx_s, sx_h, sx_d, sc_b, c.stride(1), ss_b, sn.stride(1), so_b, so_s, so_h, so_d, S, H, half), MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half, num_warps=4 if block_half <= 256 else 8)
+    nw = 4 if block_half <= 256 else 8
+    al = ((x.data_ptr() | c.data_ptr() | sn.data_ptr() | out.data_ptr() | half) & 15) == 0 and sx_d == 1 and so_d == 1 and half > 1
+    ck = (70, x.device.index, x.dtype, c.dtype, sn.dtype, out_dtype, match_bf16, is_bwd, block_half, nw) if al else None
+    _fast_launch(_gemma4_rope_kernel, (B * S,), (x, c, sn, out, sx_b, sx_s, sx_h, sx_d, sc_b, c.stride(1), ss_b, sn.stride(1), so_b, so_s, so_h, so_d, S, H, half), key=ck, MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half, num_warps=nw)
     return out
 
 

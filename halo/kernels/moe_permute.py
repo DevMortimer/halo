@@ -183,8 +183,11 @@ def _row_gather(src: torch.Tensor, idx: torch.Tensor) -> torch.Tensor:
         return out
     if src.stride(-1) != 1:
         src = src.contiguous()
+    idx_c = idx if idx.is_contiguous() else idx.contiguous()
     grid = (n_rows, triton.cdiv(hidden, _BLOCK_H))
-    _fast_launch(_row_gather_kernel, grid, (src, idx.contiguous(), out, hidden, src.stride(0)), BLOCK_H=_BLOCK_H, num_warps=8)
+    al = ((src.data_ptr() | idx_c.data_ptr() | out.data_ptr() | hidden) & 15) == 0 and hidden > 1
+    ck = (63, src.device.index, src.dtype, idx_c.dtype) if al else None
+    _fast_launch(_row_gather_kernel, grid, (src, idx_c, out, hidden, src.stride(0)), key=ck, BLOCK_H=_BLOCK_H, num_warps=8)
     return out
 
 
@@ -212,9 +215,14 @@ def _gather_reduce(src: torch.Tensor, inv_map: torch.Tensor, weight: torch.Tenso
     out = torch.empty((n_out, hidden), device=src.device, dtype=src.dtype)
     if n_out == 0:
         return out
-    src = src.contiguous()
+    if not src.is_contiguous():
+        src = src.contiguous()
+    w_arg = (weight if weight.is_contiguous() else weight.contiguous()) if weight is not None else src
+    im_c = inv_map if inv_map.is_contiguous() else inv_map.contiguous()
     grid = (n_out, triton.cdiv(hidden, _BLOCK_H))
-    _fast_launch(_gather_reduce_kernel, grid, (src, weight.contiguous() if weight is not None else src, inv_map.contiguous(), out, src.shape[0], hidden), TOP_K=top_k, HAS_WEIGHT=weight is not None, BLOCK_H=_BLOCK_H, num_warps=8)
+    al = ((src.data_ptr() | w_arg.data_ptr() | im_c.data_ptr() | out.data_ptr() | hidden) & 15) == 0 and hidden > 1
+    ck = (64, src.device.index, src.dtype, w_arg.dtype, im_c.dtype, top_k, weight is not None) if al else None
+    _fast_launch(_gather_reduce_kernel, grid, (src, w_arg, im_c, out, src.shape[0], hidden), key=ck, TOP_K=top_k, HAS_WEIGHT=weight is not None, BLOCK_H=_BLOCK_H, num_warps=8)
     return out
 
 
@@ -386,7 +394,10 @@ class MoEWeightedUnpermute(torch.autograd.Function):
         grad_expert = torch.empty((n_sorted, hidden), device=grad_out.device, dtype=grad_out.dtype)
         grad_weights = torch.empty(n_sorted if ctx.weight_grad else 0, device=grad_out.device, dtype=torch.float32)
         if n_sorted:
-            _fast_launch(_weighted_unpermute_bwd_kernel, (n_sorted,), (grad_out, expert_out if ctx.weight_grad else grad_expert, weights, sorted_token_idx, grad_expert, grad_weights, hidden, grad_out.stride(0), int(ctx.weight_grad)), BLOCK_H=_BLOCK_H)
+            eo_arg = expert_out if ctx.weight_grad else grad_expert
+            al = ((grad_out.data_ptr() | eo_arg.data_ptr() | weights.data_ptr() | sorted_token_idx.data_ptr() | grad_expert.data_ptr() | grad_weights.data_ptr() | hidden) & 15) == 0 and hidden > 1
+            ck = (65, grad_out.device.index, grad_out.dtype, eo_arg.dtype, weights.dtype, sorted_token_idx.dtype) if al else None
+            _fast_launch(_weighted_unpermute_bwd_kernel, (n_sorted,), (grad_out, eo_arg, weights, sorted_token_idx, grad_expert, grad_weights, hidden, grad_out.stride(0), int(ctx.weight_grad)), key=ck, BLOCK_H=_BLOCK_H)
         return grad_expert, grad_weights.to(weights.dtype) if ctx.weight_grad else None, None, None
 
 
