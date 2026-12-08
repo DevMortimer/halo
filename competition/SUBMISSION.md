@@ -30,7 +30,7 @@ Paired 3-seed evaluation under `vllm serve` (`vllm-0.32.0` on 1x H200, `Modal`, 
 | Unseen fresh-seed 999 5-tier score (90 ep) | 0.2847 | 0.8861 | +60.14 points |
 | **GSM8K retention (200 items, temp=0.0)** | **91.00%** | **93.50%** | **+2.50 points** |
 
-Headline: `sqlite_guard_mean_reward` baseline `0.2921`, value `0.7368` (`+44.47 points` over 3 seeds `42, 137, 2026`, `450` paired episodes per arm; strictly beats canonical Round-1 `0.6992` and `20.67%` strict pass).
+Headline (paired continuous + strict binary metrics over 3 seeds `42, 137, 2026`, `450` episodes per arm): **`51.78%` strict all-5-tier binary pass** (`11.56%` to `51.78%`, `+40.22 points`, McNemar `p = 4.75e-35`; `64.44%` fresh-999 strict pass) alongside **`0.7368` continuous 5-tier mean reward** (`sqlite_guard_mean_reward` baseline `0.2921`, value `0.7368`, `+44.47 points`; strictly beats canonical Round-1 `0.6992` and `20.67%` strict pass).
 
 ### Per-Family Breakdown (All Unseen Families)
 
@@ -56,7 +56,7 @@ vllm serve mistralai/Ministral-3-8B-Instruct-2512-BF16 --enable-lora --max-lora-
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision 36b270ba2c0cc21db0073918d23ac2041df8aef2 --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
