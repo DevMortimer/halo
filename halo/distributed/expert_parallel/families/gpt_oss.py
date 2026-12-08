@@ -10,16 +10,10 @@ from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
 from halo.env import gpt_oss_wave8_enabled
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
 from halo.kernels.gpt_oss_wave8 import fused_gptoss_bias_clamped_glu, fused_gptoss_down_bias_weighted_unpermute
-from halo.kernels.grouped_mm import grouped_mm_dual, use_cached_offs_gmm
 from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute, MoEWeightedUnpermute
-from halo.kernels.triton_grouped_mm import (
-    triton_dual_grouped_mm,
-    triton_grouped_mm_enabled,
-)
 from halo.models.moe.balancing import BALANCING_BIASES_ATTR
 from halo.models.moe.expert_layout import split_interleaved_gate_up
 from halo.models.moe.family_specs import GPT_OSS
-
 
 
 class EPGptOssMoELayer(EPMoELayerBase):
@@ -164,28 +158,12 @@ class EPGptOssMoELayer(EPMoELayerBase):
         gate_bias = getattr(self, f"{gate_attr}_bias", None)
         up_bias = getattr(self, f"{up_attr}_bias", None)
         down_bias = getattr(self, "down_proj_bias", None)
-        has_gu_lora = self._expert_adapters_enabled and (
-            gate_attr in self._expert_lora_attrs or up_attr in self._expert_lora_attrs
-        )
-
         with torch.amp.autocast("cuda", dtype=output_dtype):
-            if (
-                not has_gu_lora
-                and output_dtype in (torch.bfloat16, torch.float16)
-                and triton_grouped_mm_enabled(sorted_tokens.device)
-            ):
-                gate_w = getattr(self, gate_attr).to(output_dtype)
-                up_w = getattr(self, up_attr).to(output_dtype)
-                gate_up = triton_dual_grouped_mm(sorted_tokens, gate_w, up_w, offs=offs)
-                gated = self._gptoss_glu.packed_bias_weighted(
-                    gate_up, gate_bias, up_bias, sorted_weights, sorted_expert_ids, offs
-                )
-            else:
-                gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
-                up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
-                gated = self._gptoss_glu.bias_weighted(
-                    gate, up, gate_bias, up_bias, sorted_weights, sorted_expert_ids, offs
-                )
+            gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
+            up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
+            gated = self._gptoss_glu.bias_weighted(
+                gate, up, gate_bias, up_bias, sorted_weights, sorted_expert_ids, offs
+            )
             down_out = self._expert_proj(gated.to(output_dtype), "down_proj", offs, output_dtype)
 
         if down_bias is not None:
@@ -218,14 +196,9 @@ class EPGptOssMoELayer(EPMoELayerBase):
         gate_bias = getattr(self, f"{gate_attr}_bias", None)
         up_bias = getattr(self, f"{up_attr}_bias", None)
         down_bias = getattr(self, "down_proj_bias", None)
-        has_gu_lora = self._expert_adapters_enabled and (gate_attr in self._expert_lora_attrs or up_attr in self._expert_lora_attrs)
         with torch.amp.autocast("cuda", dtype=output_dtype):
-            if self._lowp is None and not has_gu_lora and type(self)._expert_base_proj is EPMoELayerBase._expert_base_proj and use_cached_offs_gmm(sorted_tokens.device) and not triton_grouped_mm_enabled(sorted_tokens.device) and not torch.compiler.is_compiling():
-                gw, uw = getattr(self, gate_attr), getattr(self, up_attr)
-                gate, up = grouped_mm_dual(sorted_tokens, gw if gw.dtype == output_dtype else gw.to(output_dtype), uw if uw.dtype == output_dtype else uw.to(output_dtype), offs=offs)
-            else:
-                gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
-                up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
+            gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
+            up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
             gated = fused_gptoss_bias_clamped_glu(gate, up, gate_bias, up_bias, sorted_expert_ids, offs, self._gptoss_glu.alpha, self._gptoss_glu.limit)
             down_out = self._expert_proj(gated if gated.dtype == output_dtype else gated.to(output_dtype), "down_proj", offs, output_dtype)
         if down_out.dtype != output_dtype:

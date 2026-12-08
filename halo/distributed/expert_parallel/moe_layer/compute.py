@@ -19,10 +19,6 @@ from halo.kernels.lowp.frozen_bank import FrozenExpertBank
 from halo.kernels.lowp.spec import LowpSpec
 from halo.kernels.moe_permute import MoEGatherPermute, MoEUnpermute, MoEWeightedUnpermute, warm_permute_kernels
 from halo.kernels.moe_route_sort import RECEIVE_COUNTS_DISAGREE, sort_routing_by_expert, warm_route_sort_kernels
-from halo.kernels.triton_grouped_mm import (
-    triton_grouped_mm_add,
-    triton_grouped_mm_enabled,
-)
 from halo.models.moe.expert_layout import ExpertLayoutKind
 from halo.runtime.ranks import is_global_main_process
 
@@ -344,13 +340,6 @@ class EPExpertComputeMixin:
             if moe_post_router_fusion_enabled():
                 if self.expert_lora_scaling != 1.0:
                     hidden = hidden * self.expert_lora_scaling
-                if (
-                    offs is not None
-                    and out.is_cuda
-                    and out.dtype in (torch.bfloat16, torch.float16)
-                    and triton_grouped_mm_enabled(out.device)
-                ):
-                    return triton_grouped_mm_add(out, hidden, lora_b, offs=offs)
                 return out + self._grouped_mm(hidden, lora_b, offs=offs, lowp=False)
             out = out + self.expert_lora_scaling * self._grouped_mm(hidden, lora_b, offs=offs, lowp=False)
         return out
