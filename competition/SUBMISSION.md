@@ -54,7 +54,7 @@ vllm serve unsloth/gpt-oss-20b-BF16 --enable-lora --max-lora-rank 32 --lora-modu
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -99,6 +99,7 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | OpenRouter | `openai/gpt-oss-20b` through DeepInfra (bf16): Base headroom calibration of the frozen eval files, the difficulty pilots and the context-distilled training rows, 0.27 USD (`warden_v2_halo/harmonycontract/calibration_receipt.json`, `warden_v2_halo/harmonycontract/harvest_receipt.json`). |
 | Modal | Modal (1x H200 Functions): train 282 s and eval 514 s, about 1.00 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json`. |
 | Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00%) plus 3/3 HTTP 200 Tavily external-specification grounding queries (12 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200, 87.50% verifier agreement, 331.6 ms p50) and multi-track Baseten Model API receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 ## Acknowledgment
 
@@ -108,3 +109,4 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 - **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00% vs our promoted fine-tuned model at `44.44%`.
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
+- **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
