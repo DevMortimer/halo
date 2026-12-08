@@ -9,9 +9,11 @@ import torch.distributed as dist
 from torch.distributed import distributed_c10d as c10d
 
 from halo.env import nccl_timeout
+from halo.hardware import available_cpu_count
 from halo.runtime.filesystem import resolve_shared_filesystem_consensus
 from halo.runtime.ranks import (
     get_local_rank,
+    get_local_world_size,
     has_process_group,
     is_global_main_process,
     launcher_global_rank,
@@ -96,6 +98,7 @@ def init_distributed(backend: str = "nccl") -> bool:
     if "RANK" not in os.environ and world <= 1:
         return False
     if world > 1:
+        torch.set_num_threads(min(torch.get_num_threads(), max(1, available_cpu_count() // max(1, get_local_world_size()))))
         _require_rendezvous_env()
 
     kwargs = {"backend": backend, "timeout": timeout}
