@@ -56,3 +56,9 @@ Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gemma4-26b-a4b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 37.0905).
 
+## Zero-Sync Mask, Raw-Stream Triton Launch, and Cached-Offset Grouped GEMM
+
+- `halo/kernels/active_token_flce.py` precomputes `mask_all_ones` and `mask_shape` on CPU before H2D transfer and short-circuits `transformers.masking_utils` all-ones checks without GPU-to-host syncs.
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Gemma 4 RoPE, tiled causal attention, softcapped FLCE, fused GLU, and MoE permute/route-sort.
+- `halo/kernels/grouped_mm.py` caches per-expert offset slices on pre-Hopper GPUs while leaving SM90+ on native CUTLASS `F.grouped_mm`.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`, `0/160` router flips): `gemma4_moe_sft` `1.6327x` vs `db5cca3f` (`1.0448x` over prior GPU stack, 6/6 wins) and `gemma4_v262k_s512` `1.2382x` vs `db5cca3f` (`1.0502x` over prior GPU stack, 6/6 wins).

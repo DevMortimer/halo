@@ -10,6 +10,7 @@ import torch.nn.functional as F
 
 from halo.env import softcap_flce_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 # Dynamic transient [chunk, V] logit budget: 256 MiB floor preserves OOM rescue on 8 GB GPUs and 16k/32k sweeps;
@@ -202,7 +203,7 @@ def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch
     n = xc.numel()
     block = 1024
     _, scale_kernel, _ = _get_triton_kernels()
-    scale_kernel[((n + block - 1) // block,)](xc, sc, out, n, BLOCK=block)
+    _fast_launch(scale_kernel, ((n + block - 1) // block,), (xc, sc, out, n), BLOCK=block)
     return out
 
 
@@ -214,7 +215,7 @@ def _scale_inplace_if_not_one(x: torch.Tensor, scale: torch.Tensor) -> torch.Ten
     n = xc.numel()
     block = 1024
     _, _, inplace_kernel = _get_triton_kernels()
-    inplace_kernel[((n + block - 1) // block,)](xc, sc, n, BLOCK=block)
+    _fast_launch(inplace_kernel, ((n + block - 1) // block,), (xc, sc, n), BLOCK=block)
     return xc
 
 
@@ -328,23 +329,7 @@ class _RegisterFusedSoftcapFLCE(torch.autograd.Function):
             if b_work is not None:
                 lc.add_(b_work)
 
-            ce_kernel[(rows,)](
-                lc,
-                tc,
-                loss_1d[start:end],
-                pred_active[start:end] if pred_active is not None else loss_1d,
-                ce_grad_scale,
-                lc.stride(0),
-                vocab_size,
-                int(ignore_index),
-                softcap_val,
-                inv_softcap_val,
-                HAS_SOFTCAP=has_softcap,
-                NEED_GRAD=need_grad,
-                RETURN_PRED=return_predicted_tokens,
-                BLOCK_V=block_v,
-                num_warps=num_warps,
-            )
+            _fast_launch(ce_kernel, (rows,), (lc, tc, loss_1d[start:end], pred_active[start:end] if pred_active is not None else loss_1d, ce_grad_scale, lc.stride(0), vocab_size, int(ignore_index), softcap_val, inv_softcap_val), HAS_SOFTCAP=has_softcap, NEED_GRAD=need_grad, RETURN_PRED=return_predicted_tokens, BLOCK_V=block_v, num_warps=num_warps)
 
             if grad_input_active is not None:
                 torch.mm(lc, w_work, out=grad_input_active[start:end])
@@ -598,18 +583,7 @@ class _FusedSoftcapSelectiveLogSoftmax(torch.autograd.Function):
         lse = torch.empty((n_rows,), device=logits.device, dtype=torch.float32)
         block_v = 4096 if n_cols >= 4096 else max(256, 1 << (n_cols - 1).bit_length())
         if n_rows > 0:
-            fwd_kernel[(n_rows,)](
-                logits,
-                t,
-                logp,
-                lse,
-                logits.stride(0),
-                n_cols,
-                float(softcap),
-                1.0 / float(softcap),
-                BLOCK_V=block_v,
-                num_warps=8,
-            )
+            _fast_launch(fwd_kernel, (n_rows,), (logits, t, logp, lse, logits.stride(0), n_cols, float(softcap), 1.0 / float(softcap)), BLOCK_V=block_v, num_warps=8)
         ctx.save_for_backward(logits, t, lse)
         ctx.softcap = float(softcap)
         ctx.block_v = block_v
@@ -623,20 +597,7 @@ class _FusedSoftcapSelectiveLogSoftmax(torch.autograd.Function):
         n_rows, n_cols = logits.shape
         grad_out = logits if ctx.inplace_bwd else torch.empty_like(logits)
         if n_rows > 0:
-            bwd_kernel[(n_rows,)](
-                logits,
-                t,
-                lse,
-                grad_logp.contiguous(),
-                grad_out,
-                logits.stride(0),
-                grad_out.stride(0),
-                n_cols,
-                ctx.softcap,
-                1.0 / ctx.softcap,
-                BLOCK_V=ctx.block_v,
-                num_warps=8,
-            )
+            _fast_launch(bwd_kernel, (n_rows,), (logits, t, lse, grad_logp.contiguous(), grad_out, logits.stride(0), grad_out.stride(0), n_cols, ctx.softcap, 1.0 / ctx.softcap), BLOCK_V=ctx.block_v, num_warps=8)
         return grad_out, None, None, None
 
 

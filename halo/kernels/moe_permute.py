@@ -8,6 +8,7 @@ import triton
 import triton.language as tl
 
 from halo.env import moe_post_router_fusion_enabled
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.histogram import sync_free_bincount
 
 _BLOCK_H = 1024
@@ -183,15 +184,7 @@ def _row_gather(src: torch.Tensor, idx: torch.Tensor) -> torch.Tensor:
     if src.stride(-1) != 1:
         src = src.contiguous()
     grid = (n_rows, triton.cdiv(hidden, _BLOCK_H))
-    _row_gather_kernel[grid](
-        src,
-        idx.contiguous(),
-        out,
-        hidden,
-        src.stride(0),
-        BLOCK_H=_BLOCK_H,
-        num_warps=8,
-    )
+    _fast_launch(_row_gather_kernel, grid, (src, idx.contiguous(), out, hidden, src.stride(0)), BLOCK_H=_BLOCK_H, num_warps=8)
     return out
 
 
@@ -221,18 +214,7 @@ def _gather_reduce(src: torch.Tensor, inv_map: torch.Tensor, weight: torch.Tenso
         return out
     src = src.contiguous()
     grid = (n_out, triton.cdiv(hidden, _BLOCK_H))
-    _gather_reduce_kernel[grid](
-        src,
-        weight.contiguous() if weight is not None else src,
-        inv_map.contiguous(),
-        out,
-        src.shape[0],
-        hidden,
-        TOP_K=top_k,
-        HAS_WEIGHT=weight is not None,
-        BLOCK_H=_BLOCK_H,
-        num_warps=8,
-    )
+    _fast_launch(_gather_reduce_kernel, grid, (src, weight.contiguous() if weight is not None else src, inv_map.contiguous(), out, src.shape[0], hidden), TOP_K=top_k, HAS_WEIGHT=weight is not None, BLOCK_H=_BLOCK_H, num_warps=8)
     return out
 
 
@@ -319,19 +301,7 @@ class MoEBiasWeightedUnpermute(torch.autograd.Function):
             return out
         if expert_out.is_cuda:
             grid = (n_out, triton.cdiv(hidden, _BLOCK_H))
-            _gather_reduce_bias_kernel[grid](
-                expert_out,
-                down_bias_c,
-                weights_c,
-                eids_c,
-                inv_map.contiguous(),
-                out,
-                expert_out.shape[0],
-                hidden,
-                TOP_K=top_k,
-                BLOCK_H=_BLOCK_H,
-                num_warps=8,
-            )
+            _fast_launch(_gather_reduce_bias_kernel, grid, (expert_out, down_bias_c, weights_c, eids_c, inv_map.contiguous(), out, expert_out.shape[0], hidden), TOP_K=top_k, BLOCK_H=_BLOCK_H, num_warps=8)
             return out
         combined = expert_out + weights_c.unsqueeze(-1).to(expert_out.dtype) * down_bias_c.index_select(0, eids_c).to(
             expert_out.dtype
@@ -360,19 +330,7 @@ class MoEBiasWeightedUnpermute(torch.autograd.Function):
         grad_weights = torch.empty(n_sorted if ctx.weight_grad else 0, device=grad_out.device, dtype=torch.float32)
         if n_sorted:
             if ctx.weight_grad:
-                _unpermute_bias_bwd_kernel[(n_sorted,)](
-                    grad_out,
-                    down_bias,
-                    sorted_token_idx,
-                    eids,
-                    grad_expert,
-                    grad_weights,
-                    hidden,
-                    grad_out.stride(0),
-                    1,
-                    BLOCK_H=_BLOCK_H,
-                    num_warps=8,
-                )
+                _fast_launch(_unpermute_bias_bwd_kernel, (n_sorted,), (grad_out, down_bias, sorted_token_idx, eids, grad_expert, grad_weights, hidden, grad_out.stride(0), 1), BLOCK_H=_BLOCK_H, num_warps=8)
             else:
                 grad_expert = _row_gather(grad_out, sorted_token_idx)
 
@@ -384,17 +342,7 @@ class MoEBiasWeightedUnpermute(torch.autograd.Function):
                 grad_bias = torch.empty((ctx.num_experts, hidden), device=grad_out.device, dtype=ctx.bias_dtype)
                 block_h = 256
                 grid = (triton.cdiv(hidden, block_h), ctx.num_experts)
-                _weighted_segment_bias_grad_kernel[grid](
-                    grad_out,
-                    sorted_token_idx,
-                    weights,
-                    offs,
-                    grad_bias,
-                    hidden,
-                    grad_out.stride(0),
-                    BLOCK_H=block_h,
-                    num_warps=4,
-                )
+                _fast_launch(_weighted_segment_bias_grad_kernel, grid, (grad_out, sorted_token_idx, weights, offs, grad_bias, hidden, grad_out.stride(0)), BLOCK_H=block_h, num_warps=4)
         return (
             grad_expert,
             grad_bias,
@@ -438,19 +386,7 @@ class MoEWeightedUnpermute(torch.autograd.Function):
         grad_expert = torch.empty((n_sorted, hidden), device=grad_out.device, dtype=grad_out.dtype)
         grad_weights = torch.empty(n_sorted if ctx.weight_grad else 0, device=grad_out.device, dtype=torch.float32)
         if n_sorted:
-            _weighted_unpermute_bwd_kernel[(n_sorted,)](
-                grad_out,
-                # Unread without the weight gradient; grad_expert has expert_out's dtype, so the binary is the same.
-                expert_out if ctx.weight_grad else grad_expert,
-                weights,
-                sorted_token_idx,
-                grad_expert,
-                grad_weights,
-                hidden,
-                grad_out.stride(0),
-                int(ctx.weight_grad),
-                BLOCK_H=_BLOCK_H,
-            )
+            _fast_launch(_weighted_unpermute_bwd_kernel, (n_sorted,), (grad_out, expert_out if ctx.weight_grad else grad_expert, weights, sorted_token_idx, grad_expert, grad_weights, hidden, grad_out.stride(0), int(ctx.weight_grad)), BLOCK_H=_BLOCK_H)
         return grad_expert, grad_weights.to(weights.dtype) if ctx.weight_grad else None, None, None
 
 

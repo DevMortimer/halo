@@ -9,6 +9,7 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
 
 # Target cap on one tile's fp32 score matrix [B * KV, G * tile_q, seq] so peak workspace stays bounded even at 16k-32k.
@@ -121,9 +122,7 @@ class _TiledCausalAttention(torch.autograd.Function):
             scores = bmm_fp32(q_tile, k[:, :q_hi, :].transpose(1, 2))
             probs = torch.empty(scores.shape, dtype=q.dtype, device=q.device)
             lse_tile = torch.empty((batch * kv_heads * group * tlen,), dtype=torch.float32, device=q.device)
-            _causal_tile_softmax_fwd_kernel[(lse_tile.numel(),)](
-                scores, probs, lse_tile, q_lo, tlen, q_hi, scale, BLOCK_K=_BLOCK_K, num_warps=4
-            )
+            _fast_launch(_causal_tile_softmax_fwd_kernel, (lse_tile.numel(),), (scores, probs, lse_tile, q_lo, tlen, q_hi, scale), BLOCK_K=_BLOCK_K, num_warps=4)
             lse[:, :, q_lo:q_hi] = lse_tile.view(batch * kv_heads, group, tlen)
             out[:, :, q_lo:q_hi, :] = torch.bmm(probs, v[:, :q_hi, :]).view(batch * kv_heads, group, tlen, dim)
         out_4d = out.view(batch, heads, seq, dim)
@@ -163,22 +162,7 @@ class _TiledCausalAttention(torch.autograd.Function):
             ds = torch.empty(scores.shape, dtype=q.dtype, device=q.device) if want_ds else scores
             lse_slice = lse[:, :, q_lo:q_hi].contiguous()
             delta_slice = delta[:, :, q_lo:q_hi].contiguous()
-            _causal_tile_softmax_bwd_kernel[(lse_slice.numel(),)](
-                scores,
-                dp,
-                lse_slice,
-                delta_slice,
-                probs,
-                ds,
-                q_lo,
-                tlen,
-                q_hi,
-                scale,
-                WRITE_PROBS=want_probs,
-                WRITE_DS=want_ds,
-                BLOCK_K=_BLOCK_K,
-                num_warps=4,
-            )
+            _fast_launch(_causal_tile_softmax_bwd_kernel, (lse_slice.numel(),), (scores, dp, lse_slice, delta_slice, probs, ds, q_lo, tlen, q_hi, scale), WRITE_PROBS=want_probs, WRITE_DS=want_ds, BLOCK_K=_BLOCK_K, num_warps=4)
             del scores
             if want_ds:
                 del dp
@@ -217,21 +201,6 @@ def warm_tiled_causal_attention_kernels(*, dtype: torch.dtype, device: torch.dev
     lse = torch.zeros((4,), dtype=torch.float32, device=device)
     probs = torch.empty((4, 64), dtype=dtype, device=device)
     ds = torch.empty((4, 64), dtype=dtype, device=device)
-    _causal_tile_softmax_fwd_kernel[(4,)](scores, probs, lse, 0, 4, 64, 1.0, BLOCK_K=_BLOCK_K, num_warps=4)
+    _fast_launch(_causal_tile_softmax_fwd_kernel, (4,), (scores, probs, lse, 0, 4, 64, 1.0), BLOCK_K=_BLOCK_K, num_warps=4)
     for write_probs, write_ds in ((True, True), (False, True), (True, False)):
-        _causal_tile_softmax_bwd_kernel[(4,)](
-            scores,
-            scores,
-            lse,
-            lse,
-            probs,
-            ds,
-            0,
-            4,
-            64,
-            1.0,
-            WRITE_PROBS=write_probs,
-            WRITE_DS=write_ds,
-            BLOCK_K=_BLOCK_K,
-            num_warps=4,
-        )
+        _fast_launch(_causal_tile_softmax_bwd_kernel, (4,), (scores, scores, lse, lse, probs, ds, 0, 4, 64, 1.0), WRITE_PROBS=write_probs, WRITE_DS=write_ds, BLOCK_K=_BLOCK_K, num_warps=4)

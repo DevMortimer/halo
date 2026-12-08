@@ -4,6 +4,8 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.kernels.fast_launch import _fast_launch
+
 
 @triton.jit
 def _to_bf16_rn(x):
@@ -96,15 +98,7 @@ def _launch_rope(
     ss_b = sn.stride(0) if sn.shape[0] > 1 else 0
     block_half = triton.next_power_of_2(half)
     match_bf16 = x.dtype == torch.bfloat16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
-    _gemma4_rope_kernel[(B * S,)](
-        x, c, sn, out,
-        sx_b, sx_s, sx_h, sx_d,
-        sc_b, c.stride(1), ss_b, sn.stride(1),
-        so_b, so_s, so_h, so_d,
-        S, H, half,
-        MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half,
-        num_warps=4 if block_half <= 256 else 8,
-    )
+    _fast_launch(_gemma4_rope_kernel, (B * S,), (x, c, sn, out, sx_b, sx_s, sx_h, sx_d, sc_b, c.stride(1), ss_b, sn.stride(1), so_b, so_s, so_h, so_d, S, H, half), MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half, num_warps=4 if block_half <= 256 else 8)
     return out
 
 
