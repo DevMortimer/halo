@@ -79,7 +79,7 @@ def main() -> int:
     ap.add_argument("--per-family", type=int, default=44, help="rows kept per family: 18 x 44 = 792")
     ap.add_argument("--max-usd", type=float, default=0.45)
     ap.add_argument("--workers", type=int, default=12)
-    ap.add_argument("--env-file", type=Path, default=Path.home() / "workbench/halo-private/.env")
+    ap.add_argument("--env-file", type=Path, default=Path(__file__).resolve().parents[2] / ".env")
     ap.add_argument("--out", type=Path, default=HERE / "sft.jsonl")
     ap.add_argument("--receipt", type=Path, default=HERE / "harvest_receipt.json")
     args = ap.parse_args()

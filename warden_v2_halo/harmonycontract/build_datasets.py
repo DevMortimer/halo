@@ -12,6 +12,7 @@ import argparse
 import datetime
 import glob
 import json
+import os
 import random
 import statistics
 import sys
@@ -26,8 +27,8 @@ from generator import DIFFICULTY, EFFORT, Difficulty, apply_units, fix_text, mak
 from verifier import verify_completion  # noqa: E402
 
 OUT_DIR = Path(__file__).resolve().parent
-TEMPLATE = Path.home() / "workbench/halo-private/jinja-templates/gpt-oss/gpt-oss-harmony.jinja"
-TOKENIZER_GLOB = str(Path.home() / ".cache/huggingface/hub/models--openai--gpt-oss-20b/snapshots/*/tokenizer.json")
+TEMPLATE = Path(__file__).resolve().parents[2] / "jinja-templates/gpt-oss/gpt-oss-harmony.jinja"
+TOKENIZER_GLOB = str(Path(os.environ.get("HF_HOME") or (Path.home() / ".cache/huggingface")) / "hub/models--openai--gpt-oss-20b/snapshots/*/tokenizer.json")
 MAX_ROW_TOKENS = 2048
 MAX_PROMPT_TOKENS = 800
 MAX_OUTPUT_TOKENS = 500
