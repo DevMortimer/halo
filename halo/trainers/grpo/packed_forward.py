@@ -5,7 +5,16 @@ from typing import NamedTuple
 
 import torch
 
-from halo.models.segment_markers import SegmentMarkers, packed_row_segment_kwargs
+from halo.models.attention.sdpa_flex_sliding import SDPA_FLEX_SLIDING
+from halo.models.attention.selection import effective_attn_implementation
+from halo.models.moe.family_specs import attention_reads_row_positions
+from halo.models.segment_markers import (
+    SegmentMarkers,
+    find_unmarked_sequence_mixer,
+    has_dense_packing_leak,
+    packed_row_segment_kwargs,
+    packing_isolation_is_measured,
+)
 
 
 class PackedRows(NamedTuple):
@@ -42,4 +51,17 @@ def build_packed_rows(
         positions.to(device, non_blocking=True),
         {key: moved.get(id(value), value) for key, value in kwargs.items()},
         hidden_index.to(device, non_blocking=True),
+    )
+
+
+def packs_rows_by_position_ids(model_config) -> bool:
+    """Whether a batch's rows may run as one packed row on this model. ``sdpa_flex_sliding`` builds its masks from the
+    row's ``position_ids``, so each document keeps its own causal and sliding window; a family whose attention reads the
+    row index, or whose mixers carry state across documents, stays padded."""
+    return (
+        effective_attn_implementation(model_config) == SDPA_FLEX_SLIDING
+        and packing_isolation_is_measured(model_config)
+        and not has_dense_packing_leak(model_config)
+        and not attention_reads_row_positions(model_config)
+        and find_unmarked_sequence_mixer(model_config) is None
     )

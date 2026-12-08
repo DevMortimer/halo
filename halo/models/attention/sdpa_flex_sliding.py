@@ -10,9 +10,13 @@ from torch.nn.attention.flex_attention import BlockMask, flex_attention
 from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, sdpa_mask
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
-from halo.env import env_flag
-from halo.hardware import is_blackwell_gpu
+from halo.env import env_flag, tiled_global_attention_enabled
+from halo.kernels.active_token_flce import current_active_token_plan
 from halo.kernels.fp32_matmul import bmm_fp32, to_autocast_dtype
+from halo.kernels.tiled_causal_attention import (
+    tiled_causal_global_attention,
+    warm_tiled_causal_attention_kernels,
+)
 from halo.log import warn_once
 from halo.models.attention.gpt_oss_sinks import uses_gpt_oss_sinks
 from halo.models.attention.layout import AttentionCall, attention_call, attention_calls, has_sliding_window_layers
@@ -36,8 +40,8 @@ _SAVED_BYTES_PER_SCORE = 6
 # 16 heads at 4,096 tokens per row; past it a global layer moves to mem-efficient SDPA.
 MATMUL_GLOBAL_BUDGET_BYTES = 2 * 2**30
 
-# Tuned on Gemma 4's head_dim-256 sliding layers on SM100+. A length-dependent choice would be a guard the compiled
-# kernel recompiles on.
+# Tuned on Gemma 4's head_dim-256 sliding layers on SM100 (compute capability 10.x). A length-dependent choice would be
+# a guard the compiled kernel recompiles on.
 _SM100_SLIDING_KERNEL_OPTIONS = {
     "BLOCK_M": 128,
     "BLOCK_N": 64,
@@ -47,6 +51,21 @@ _SM100_SLIDING_KERNEL_OPTIONS = {
     "BLOCK_N2": 32,
     "num_warps": 8,
     "num_stages": 2,
+}
+# The 99 KiB of shared memory per block of compute capability 8.6, 8.9 and 12.x, which neither SM100's tiles nor
+# FlexAttention's defaults fit at head_dim 256; these do: torch's own SM120 forward tiles and a 32-wide backward.
+_COMPACT_SHARED_MEMORY_BYTES = 99 * 1024
+_COMPACT_SLIDING_KERNEL_OPTIONS = {
+    "BLOCK_M": 32,
+    "BLOCK_N": 64,
+    "fwd_num_warps": 4,
+    "fwd_num_stages": 2,
+    "BLOCK_M1": 32,
+    "BLOCK_N1": 32,
+    "BLOCK_M2": 32,
+    "BLOCK_N2": 32,
+    "bwd_num_warps": 8,
+    "bwd_num_stages": 2,
 }
 _TUNED_HEAD_DIM = 256
 
@@ -60,13 +79,17 @@ _INTERVAL_ROWS = 256
 
 # On the dense mask (empty for a mask SDPA serves), so every layer of a forward shares them and they are freed with it.
 _BLOCK_MASKS_ATTR = "_flex_sliding_block_masks"
+_UNIFORM_MASK_ATTR = "_flex_sliding_uniform_mask"
 _DOCUMENTS_ATTR = "_flex_sliding_documents"
+_causal_tril_cache: dict[tuple, torch.Tensor] = {}
+_sliding_bm_cache: dict[tuple, BlockMask] = {}
 # ``custom_mask_type`` of the mem-efficient kernel: causal from each document's first query and key.
 _CAUSAL_FROM_TOP_LEFT = 1
 
 # Every call has one shape family per attention signature (one padded row, a block mask, autocast off, all
 # inputs requiring grad or none), so it compiles twice, a training and a forward-only graph, both at warm-up.
 _compiled_flex = torch.compile(flex_attention, dynamic=True)
+_compiled_flex_batched = torch.compile(flex_attention, dynamic=True)
 
 # The deterministic-algorithms mode the warm-up compiled under, ``None`` in a process that ran none.
 _warmed_deterministic: bool | None = None
@@ -132,14 +155,26 @@ def row_block_masks(attention_mask: torch.Tensor) -> list[BlockMask] | None:
     if masks is not None:
         return masks or None
     kv_len = attention_mask.shape[-1]
-    masks = []
-    for row in attention_mask.to(torch.bool):
-        intervals = key_intervals(row[0])
+    bool_mask = attention_mask.to(torch.bool)
+    batch = bool_mask.shape[0]
+    uniform_mask: BlockMask | None = None
+    if batch > 1 and bool((bool_mask == bool_mask[:1]).all().item()):
+        intervals = key_intervals(bool_mask[0, 0])
         if intervals is None:
             masks = []
-            break
-        masks.append(interval_block_mask(*intervals, kv_len))
+        else:
+            uniform_mask = interval_block_mask(*intervals, kv_len)
+            masks = [uniform_mask] * batch
+    else:
+        masks = []
+        for row in bool_mask:
+            intervals = key_intervals(row[0])
+            if intervals is None:
+                masks = []
+                break
+            masks.append(interval_block_mask(*intervals, kv_len))
     setattr(attention_mask, _BLOCK_MASKS_ATTR, masks)
+    setattr(attention_mask, _UNIFORM_MASK_ATTR, uniform_mask)
     return masks or None
 
 
@@ -177,12 +212,36 @@ def _padded_rows(tensor: torch.Tensor) -> list[torch.Tensor]:
     ]
 
 
+def _resolve_sliding_kernel_options(query: torch.Tensor) -> dict | None:
+    """The tiles of a 16-bit head_dim-256 call on this process's GPU, ``None`` for FlexAttention's defaults, which fit
+    above 99 KiB of shared memory per block (SM80, SM90). Raises ``RuntimeError`` on a GPU with less than 99 KiB."""
+    if (
+        query.dtype not in (torch.bfloat16, torch.float16)
+        or query.shape[-1] != _TUNED_HEAD_DIM
+        or not torch.cuda.is_available()
+    ):
+        return None
+    if torch.cuda.get_device_capability()[0] == 10:
+        return _SM100_SLIDING_KERNEL_OPTIONS
+    shared_memory = torch.cuda.get_device_properties().shared_memory_per_block_optin
+    if shared_memory > _COMPACT_SHARED_MEMORY_BYTES:
+        return None
+    if shared_memory < _COMPACT_SHARED_MEMORY_BYTES:
+        raise RuntimeError(
+            f"{SDPA_FLEX_SLIDING}: this GPU allows {shared_memory} B of shared memory per block, under the "
+            f"{_COMPACT_SHARED_MEMORY_BYTES} B its smallest FlexAttention tiles at head_dim {_TUNED_HEAD_DIM} are "
+            "sized for. Set HALO_FLEX_SLIDING=0 to run these layers on plain SDPA."
+        )
+    return _COMPACT_SLIDING_KERNEL_OPTIONS
+
+
 def _block_sparse_attention(
     query: torch.Tensor,
     key: torch.Tensor,
     value: torch.Tensor,
     block_masks: list[BlockMask],
     scaling: float | None,
+    uniform_mask: BlockMask | None = None,
 ) -> torch.Tensor:
     """Returns ``[B, S, H, D]``."""
     q_len = query.shape[-2]
@@ -192,10 +251,24 @@ def _block_sparse_attention(
     if records_grad:
         # A frozen input joins as a detached leaf, so the graph never depends on which projections train.
         query, key, value = (t if t.requires_grad else t.detach().requires_grad_() for t in (query, key, value))
-    tuned = (
-        query.dtype in (torch.bfloat16, torch.float16) and query.shape[-1] == _TUNED_HEAD_DIM and is_blackwell_gpu()
-    )
-    kernel_options = _SM100_SLIDING_KERNEL_OPTIONS if tuned else None
+    kernel_options = _resolve_sliding_kernel_options(query)
+    if uniform_mask is not None and query.shape[0] > 1:
+        q_pad = _pad_to_tile(q_len)
+        kv_pad = _pad_to_tile(key.shape[-2])
+        q_in = torch.nn.functional.pad(query, (0, 0, 0, q_pad)) if q_pad else query.contiguous()
+        k_in = torch.nn.functional.pad(key, (0, 0, 0, kv_pad)) if kv_pad else key.contiguous()
+        v_in = torch.nn.functional.pad(value, (0, 0, 0, kv_pad)) if kv_pad else value.contiguous()
+        with torch.set_grad_enabled(records_grad), torch.autocast(query.device.type, enabled=False):
+            out = _compiled_flex_batched(
+                q_in,
+                k_in,
+                v_in,
+                block_mask=uniform_mask,
+                scale=scaling,
+                enable_gqa=query.shape[1] != key.shape[1],
+                kernel_options=kernel_options,
+            )
+        return (out[:, :, :q_len] if q_pad else out).transpose(1, 2).contiguous()
     rows = zip(_padded_rows(query), _padded_rows(key), _padded_rows(value), block_masks, strict=True)
     with torch.set_grad_enabled(records_grad), torch.autocast(query.device.type, enabled=False):
         out = torch.cat(
@@ -258,7 +331,13 @@ def _matmul_global_attention(
         scores.mul_(scaling)
     scores = scores.view(batch, kv_heads, group, q_len, kv_len)
     if causal:
-        allowed = torch.ones(q_len, kv_len, dtype=torch.bool, device=query.device).tril()
+        tkey = (query.device, q_len, kv_len)
+        allowed = _causal_tril_cache.get(tkey)
+        if allowed is None:
+            if len(_causal_tril_cache) >= 16:
+                _causal_tril_cache.clear()
+            allowed = torch.ones(q_len, kv_len, dtype=torch.bool, device=query.device).tril()
+            _causal_tril_cache[tkey] = allowed
     elif attention_mask is not None:
         allowed = (
             attention_mask[:, :, None]
@@ -438,16 +517,33 @@ def flex_sliding_attention(
         and (query.shape[-1] > FLASH_MAX_HEAD_DIM or not torch.backends.cuda.flash_sdp_enabled())
     )
     scale = query.shape[-1] ** -0.5 if scaling is None else scaling
-    if (
-        mem_efficient_only
-        and query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES
-    ):
+    if mem_efficient_only:
         causal = module.is_causal if is_causal is None else is_causal
-        return _matmul_global_attention(query, key, value, attention_mask, scale, causal), None
+        if query.shape[:-1].numel() * key.shape[-2] * _SAVED_BYTES_PER_SCORE <= MATMUL_GLOBAL_BUDGET_BYTES:
+            return _matmul_global_attention(query, key, value, attention_mask, scale, causal), None
+        if (
+            tiled_global_attention_enabled()
+            and attention_mask is None
+            and causal
+            and query.shape[-2] == key.shape[-2]
+            and query.shape[-2] > 1
+            and query.dtype in (torch.bfloat16, torch.float16)
+        ):
+            return tiled_causal_global_attention(query, key, value, scale), None
     if eligible and _flex_serves(module, query, key, value, attention_mask, sliding_window, scaling):
+        plan = current_active_token_plan()
+        if sliding_window is not None and plan is not None and plan.mask_all_ones and not plan.has_position_ids and attention_mask is not None and tuple(attention_mask.shape) == (plan.mask_shape[0], 1, plan.mask_shape[1], plan.mask_shape[1]):
+            skey = (query.device.index, query.shape[-2], key.shape[-2], int(sliding_window))
+            if (uniform_mask := _sliding_bm_cache.get(skey)) is None and (intervals := key_intervals(attention_mask[0, 0].to(torch.bool))) is not None:
+                if len(_sliding_bm_cache) >= 32:
+                    _sliding_bm_cache.clear()
+                uniform_mask = _sliding_bm_cache[skey] = interval_block_mask(*intervals, key.shape[-2])
+            if uniform_mask is not None:
+                return _block_sparse_attention(query, key, value, [uniform_mask] * query.shape[0], scaling, uniform_mask=uniform_mask), None
         block_masks = row_block_masks(attention_mask)
         if block_masks is not None:
-            return _block_sparse_attention(query, key, value, block_masks, scaling), None
+            uniform_mask = getattr(attention_mask, _UNIFORM_MASK_ATTR, None)
+            return _block_sparse_attention(query, key, value, block_masks, scaling, uniform_mask=uniform_mask), None
     if mem_efficient_only and _varlen_serves(query, key, attention_mask):
         documents = causal_documents(attention_mask)
         if documents is not None:
@@ -509,11 +605,13 @@ def warm_flex_sliding_kernels(
     global _warmed_deterministic
     if effective_attn_implementation(model.config) != SDPA_FLEX_SLIDING:
         return
+    if device is None:
+        device = torch.device(f"cuda:{torch.cuda.current_device()}")
+    if tiled_global_attention_enabled() and has_head_dim_beyond_flash(model.config):
+        warm_tiled_causal_attention_kernels(dtype=dtype, device=device)
     calls = flex_attention_calls(model)
     if not calls:  # no graph for a later mode to miss
         return
-    if device is None:
-        device = torch.device(f"cuda:{torch.cuda.current_device()}")
     for call in sorted(calls, key=str):
         span = max(call.window or 0, _TILE)
         seq = 2 * span + 3  # past the window and a tile, off the tile edge (the padded path)
@@ -523,15 +621,19 @@ def warm_flex_sliding_kernels(
         if call.window:
             mask &= positions[:, None] - positions[None] < call.window
         block_masks = row_block_masks(mask[None, None])
-        q_shape, k_shape = (1, call.heads, seq, call.head_dim), (1, call.kv_heads, seq, call.head_dim)
-        v_shape = (1, call.kv_heads, seq, call.v_head_dim)
-        for records_grad in (True, False):
-            q = torch.zeros(q_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            k = torch.zeros(k_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            v = torch.zeros(v_shape, device=device, dtype=dtype, requires_grad=records_grad)
-            out = _block_sparse_attention(q, k, v, block_masks, call.scaling)
-            if records_grad:
-                out.sum().backward()
+        for warm_b in (1, 2):
+            q_shape = (warm_b, call.heads, seq, call.head_dim)
+            k_shape = (warm_b, call.kv_heads, seq, call.head_dim)
+            v_shape = (warm_b, call.kv_heads, seq, call.v_head_dim)
+            for records_grad in (True, False):
+                q = torch.zeros(q_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                k = torch.zeros(k_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                v = torch.zeros(v_shape, device=device, dtype=dtype, requires_grad=records_grad)
+                out = _block_sparse_attention(
+                    q, k, v, block_masks * warm_b, call.scaling, uniform_mask=block_masks[0] if warm_b > 1 else None
+                )
+                if records_grad:
+                    out.sum().backward()
     _warmed_deterministic = torch.are_deterministic_algorithms_enabled()
     logger.info(
         f"Compiled the {SDPA_FLEX_SLIDING} FlexAttention kernels of {len(calls)} call(s) (training and forward-only)"

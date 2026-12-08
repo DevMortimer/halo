@@ -15,12 +15,16 @@ import torch.nn.functional as F
 from torch import nn
 from trl import GRPOTrainer
 from trl.extras.profiling import profiling_decorator
+from trl.trainer.utils import selective_log_softmax
 
 from halo.distributed.context_parallel.sequence_chunks import cp_shift_against_full_labels
 from halo.distributed.context_parallel.ulysses_model import find_ulysses_model
 from halo.distributed.expert_parallel.deepep.capacity import bump_forward_generation
 from halo.distributed.tensor_parallel.hf_plan import plan_shards_param
 from halo.distributed.tensor_parallel.local_linears import runs_local_forward
+from halo.env import packed_offline_grpo_enabled
+from halo.kernels.gemma4_softcap_flce import fused_softcap_selective_log_softmax, gemma_softcap_flce_enabled
+from halo.kernels.logprobs import checkpointed_chunks, logit_chunk_rows
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.selection import effective_attn_implementation
 from halo.models.forward_capture import capturing_forward_outputs
@@ -33,8 +37,8 @@ from halo.models.segment_markers import segment_markers_for
 from halo.runtime.collectives import barrier
 from halo.runtime.consensus import rank_consensus
 from halo.runtime.ranks import is_global_main_process
-from halo.trainers.full_logits_memory import LogitsWidth, verify_full_logits_fit
-from halo.trainers.grpo.packed_forward import build_packed_rows
+from halo.trainers.full_logits_memory import LogitsWidth, logits_fit_easily, verify_full_logits_fit
+from halo.trainers.grpo.packed_forward import build_packed_rows, packs_rows_by_position_ids
 from halo.trainers.head_projection import HeadProjector, OutputEmbedding, resolve_output_embedding
 from halo.trainers.hidden_state_forward import HiddenStateForwardMixin
 
@@ -130,6 +134,29 @@ def _completion_window(parts: Sequence[torch.Tensor], width: int) -> torch.Tenso
     return torch.stack([F.pad(part, (0, 0) * (part.dim() - 1) + (0, width - part.size(0))) for part in parts])
 
 
+def completion_widths(attention_mask: torch.Tensor, completion_width: int) -> list[int]:
+    """Each row's real completion tokens, at least 1 so a row keeps its autograd link, when the mask holds them as one
+    leading run of the window (right-padded completions); the whole window for every row otherwise. One host read."""
+    window = attention_mask[:, -completion_width:].bool()
+    counts = window.sum(dim=1)
+    leading = torch.arange(completion_width, device=window.device) < counts.unsqueeze(1)
+    counts, holes = torch.stack([counts, (window != leading).sum(dim=1)]).cpu().tolist()
+    return [completion_width] * len(counts) if any(holes) else [max(count, 1) for count in counts]
+
+
+def host_scoring_tables(prompt_mask: torch.Tensor, completion_mask: torch.Tensor):
+    """The completion widths and row spans of a batch's host masks, keyed by the shapes they were read for, so a scoring
+    forward reads them off the host instead of off the device mask. The spans are ``None`` when some row has no real
+    token or a hole in them, which a packed row cannot carry."""
+    batch_size, width = completion_mask.shape
+    widths = ((batch_size, width), completion_widths(completion_mask, width))
+    full_mask = torch.cat([prompt_mask, completion_mask], dim=1)
+    table = row_spans_on_device(full_mask, width)
+    if table[:, RowSpan.MALFORMED].any():
+        return widths, None
+    return widths, ((batch_size, full_mask.size(1), width), host_row_spans(table))
+
+
 def rows_forward_densely(model, batch_size: int) -> bool:
     """Mandatory under FA4 (exact RoPE positions and rank-uniform collective counts) and where attention reads row
     indices (:func:`attention_reads_row_positions`); at ``batch_size == 1`` a padded row otherwise costs its rank's
@@ -182,6 +209,8 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
     # Set by a trainer whose train-mode rows reach the backbone as flattened micro-batches (a packed varlen call per
     # call of the scorer) instead of one call per row.
     _packs_microbatches = False
+    # Set once a model's head turns out to be one :meth:`_head_logps` cannot reproduce, so no later call retries it.
+    _head_scoring_unsupported = False
     _full_logits_bytes_per_logit = FULL_LOGITS_BYTES_PER_LOGIT
     # Armed by :meth:`_scoring_with_completion_term` around one loss forward.
     _armed_completion_term: CompletionTerm | None = None
@@ -189,6 +218,8 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
     _armed_row_spans: torch.Tensor | None = None
     # Rows whose armed span disagreed with the mask the forward read, summed on the device.
     _row_span_mismatches: torch.Tensor | None = None
+    # Set by a trainer for one batch: ``host_scoring_tables``' spans, keyed by the shapes they were read for.
+    _prepared_row_spans: tuple[tuple[int, int, int], tuple[list[tuple[int, int]], list[int]]] | None = None
     # Set by :meth:`_scoring_with_row_spans`: the host spans of the one mask the next scoring call reads.
     _given_row_spans: tuple[list[tuple[int, int]], list[int]] | None = None
     # Set by :meth:`_scoring_with_candidates`: the ``[rows, completion_width, K]`` candidate ids the next scoring call
@@ -365,6 +396,19 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
             targets = self._scored_targets(completion_ids, rows)
             if not dense:
                 hidden = self._backbone_hidden_state(unwrapped_model, ids, mask, logits_to_keep)  # (b, ltk, H)
+                if term is None and targets.dim() == 2 and not head.adapters:
+                    # The head pays the rows' real tokens, not the padded window; the zero tail is masked downstream.
+                    widths = completion_widths(mask, logits_to_keep)
+                    hidden = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
+                    row_targets = torch.cat([row[:width] for row, width in zip(targets, widths, strict=True)])
+                    logps, entropies = head.logprobs(
+                        head.head_inputs(hidden), row_targets, self.temperature, compute_entropy
+                    )
+                    all_logps.append(_completion_window(logps.split(widths), logits_to_keep))
+                    all_entropies.append(
+                        _completion_window(entropies.split(widths), logits_to_keep) if compute_entropy else None
+                    )
+                    continue
                 inputs = head.head_inputs(hidden)
                 logps, entropies = head.logprobs(inputs, targets, self.temperature, compute_entropy)
                 all_logps.append(logps)
@@ -390,6 +434,68 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         logps = torch.cat(all_logps, dim=0)
         entropies = torch.cat(all_entropies, dim=0) if compute_entropy else None
         return logps, entropies, torch.cat(term_values) if term is not None else None
+
+    def _head_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
+        """``[B, logits_to_keep]`` log-probs of the completion tokens as the model's own forward and
+        ``selective_log_softmax`` give them, from the backbone's hidden state and the head, over the rows' real tokens,
+        so the ``[B, K, V]`` logits never exist. One head product where the real tokens' logits fit easily in the free
+        device memory (:func:`logits_fit_easily`), as a checkpoint's backward computes each chunk's product again;
+        else chunks of ``logit_chunk_rows`` under checkpoint. The logits round as the forward rounds them (the family's
+        head transform included), so a real token's value is the full-logits path's; the padded tail is zero, which
+        the loss masks. ``None`` for a head this projection does not reproduce."""
+        try:
+            head = self._resolve_output_embedding(unwrapped_model).projector()
+        except ValueError as error:
+            self._head_scoring_unsupported = True
+            logger.warning(
+                f"Scoring through the model's own forward, its head is not one the projection reproduces: {error}"
+            )
+            return None
+        if head.adapters:
+            self._head_scoring_unsupported = True
+            return None
+        if packed_offline_grpo_enabled() and packs_rows_by_position_ids(unwrapped_model.config):
+            # One [1, N] row of the real tokens, so no pad token is routed, projected or attended. A loader that already
+            # placed the masks on the device leaves no host spans, which the span read here takes with one D2H.
+            spans = self._row_spans_for(attention_mask, logits_to_keep)
+            widths = [max(n_comp, 1) for n_comp in spans[1]]
+            packed = build_packed_rows(input_ids, spans[0], widths, segment_markers_for(unwrapped_model.config))
+            rows = self._packed_hidden_state(unwrapped_model, packed)
+        else:
+            prepared = getattr(self, "_prepared_completion_widths", None)
+            if prepared is not None and prepared[0] == (attention_mask.size(0), logits_to_keep):
+                widths = prepared[1]
+            else:
+                widths = completion_widths(attention_mask, logits_to_keep)
+            hidden = self._backbone_hidden_state(unwrapped_model, input_ids, attention_mask, logits_to_keep)
+            rows = torch.cat([row[:width] for row, width in zip(hidden, widths, strict=True)])
+        completion_ids = input_ids[:, -logits_to_keep:]
+        targets = torch.cat([row[:width] for row, width in zip(completion_ids, widths, strict=True)])
+
+        use_fused_softcap = (
+            rows.is_cuda
+            and head.transform.softcap is not None
+            and head.transform.logit_scale is None
+            and gemma_softcap_flce_enabled()
+        )
+
+        def score(chunk: torch.Tensor, chunk_targets: torch.Tensor) -> torch.Tensor:
+            if use_fused_softcap:
+                raw_logits = F.linear(head.transform.scale_hidden(chunk), head.weight, head.bias)
+                return fused_softcap_selective_log_softmax(
+                    raw_logits, chunk_targets, softcap=head.transform.softcap, inplace_bwd=True
+                )
+            logits = head.project(head.transform.scale_hidden(chunk))
+            return selective_log_softmax(logits.unsqueeze(0), chunk_targets.unsqueeze(0)).squeeze(0)
+
+        # Fused softcap overwrites raw_logits in-place in backward (1 bf16 plane vs 4+ unfused planes).
+        bytes_per_logit = FULL_LOGITS_BYTES_PER_LOGIT if use_fused_softcap else 2 * FULL_LOGITS_BYTES_PER_LOGIT
+        if logits_fit_easily(rows.size(0), head.width, rows.device, bytes_per_logit=bytes_per_logit):
+            scored = score(rows, targets)
+        else:
+            chunks = checkpointed_chunks(score, rows, targets, chunk_rows=logit_chunk_rows(head.width))
+            scored = torch.cat(list(chunks))
+        return _completion_window(scored.split(widths), logits_to_keep)
 
     def _packed_logps(self, unwrapped_model, input_ids, attention_mask, logits_to_keep, compute_entropy, head):
         """All rows handed in as one flattened varlen backbone call (their ``batch_size`` chunking ignored: the caller
@@ -421,6 +527,13 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
         ).last_hidden_state
         return hidden[0, rows.hidden_index]
 
+    def _prepared_spans_for(self, attention_mask, logits_to_keep) -> tuple[list[tuple[int, int]], list[int]] | None:
+        """The row spans :func:`host_scoring_tables` read off the host masks of this batch, if they are its."""
+        prepared = self._prepared_row_spans
+        if prepared is not None and prepared[0] == (attention_mask.size(0), attention_mask.size(1), logits_to_keep):
+            return prepared[1]
+        return None
+
     def _row_spans_for(self, attention_mask, logits_to_keep) -> tuple[list[tuple[int, int]], list[int]]:
         """:func:`dense_row_spans` of the whole batch, the spans a caller gave (:meth:`_scoring_with_row_spans`), or the
         armed table of a loss forward, whose agreement with the mask read here is tallied on the device and refused at
@@ -435,7 +548,9 @@ class LogprobScoringMixin(HiddenStateForwardMixin):
             return given
         armed = self._armed_row_spans
         if armed is None:
-            return dense_row_spans(attention_mask, logits_to_keep)
+            return self._prepared_spans_for(attention_mask, logits_to_keep) or dense_row_spans(
+                attention_mask, logits_to_keep
+            )
         rows, width = attention_mask.shape
         if armed.device.type != "cpu":
             raise RuntimeError(

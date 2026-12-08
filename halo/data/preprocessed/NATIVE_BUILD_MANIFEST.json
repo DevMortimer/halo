@@ -1,9 +1,9 @@
 {
   "binary": "halo_native_prep_linux_x86_64.so",
-  "binary_sha256": "b13210ca752f37ae8130dc10a508052304d0918b6fb1327e7dc800ee5ca69c6d",
-  "binary_size_bytes": 381224,
+  "binary_sha256": "5d91546610994ab4c59954a444ca600727749016d185af7a8b4a8837ffecc1ec",
+  "binary_size_bytes": 405808,
   "build_command": "g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so",
   "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
   "source": "native_engine.cpp",
-  "source_sha256": "b45c145285ede16c3ee8d6b922dde476318035b380be1373136cdb22f66d82e8"
+  "source_sha256": "fd84877376d775bf9aa540cb1d31134d20dcd7f1ca3dd71e24e55b0a914b8baa"
 }

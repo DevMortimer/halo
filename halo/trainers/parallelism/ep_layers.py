@@ -127,6 +127,7 @@ class EPLayersMixin:
         # Explicit where nothing forces reentrancy too: the PP stage's checkpoint takes the value as given.
         gc_kwargs = {**gc_kwargs, "use_reentrant": bool(use_reentrant)}
         enable_scoped_gradient_checkpointing(self.model, gradient_checkpointing_kwargs=gc_kwargs)
+        self._ep_gradient_checkpointing_enabled = True
         # TRL's disable_gradient_checkpointing context manager re-enables GC from these kwargs on exit. Left on,
         # transformers' Trainer re-installs a bare checkpoint in train().
         apply_checkpointing_args(self.args, gc_kwargs, enabled=False)

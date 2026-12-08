@@ -46,7 +46,7 @@ def env_flag(name: str, default: bool = False) -> bool:
     """Boolean env var, any case: ``1/true/yes/on`` → True, ``0/false/no/off`` → False, unset → ``default``. Any other
     value warns once per name and falls back to ``default``, so a typo cannot flip a default-on knob off."""
     raw = os.environ.get(name)
-    if not _is_set(raw):
+    if raw is None or not _is_set(raw):
         return default
     value = parse_flag(raw)
     if value is not None:
@@ -133,6 +133,11 @@ def fast_text_native_enabled() -> bool:
     return env_flag("HALO_FAST_TEXT_NATIVE", True)
 
 
+def lazy_load_threads() -> int:
+    """Checkpoint tensors a lazy safetensors load reads at once: ``HALO_LAZY_LOAD_THREADS=1`` reads them one by one."""
+    return max(1, env_non_negative_int("HALO_LAZY_LOAD_THREADS", 4))
+
+
 def watchdog_bounded_seconds() -> float:
     """Longest a rank may block in one rollout call, since every peer waits at the next collective."""
     return nccl_timeout().total_seconds() * WATCHDOG_WARN_FRACTION
@@ -191,3 +196,81 @@ def is_accelerate_fsdp_launch() -> bool:
 def is_accelerate_launch() -> bool:
     """``accelerate launch`` sets ``ACCELERATE_MIXED_PRECISION`` for every config; torchrun never does."""
     return env_str("ACCELERATE_MIXED_PRECISION") is not None or is_accelerate_fsdp_launch()
+
+
+def softcap_flce_enabled() -> bool:
+    return env_flag("HALO_SOFTCAP_FLCE", default=True)
+
+
+def fast_offline_grpo_enabled() -> bool:
+    """Whether offline GRPO scores completions from the backbone's hidden state and the head in chunks over real tokens,
+    with the logits plane of a full forward never built; ``HALO_FAST_OFFLINE_GRPO=0`` takes the model's own forward."""
+    return env_flag("HALO_FAST_OFFLINE_GRPO", True)
+
+
+def packed_offline_grpo_enabled() -> bool:
+    """Whether offline GRPO runs a batch's real tokens as one packed ``[1, N]`` row where the model's attention keeps the
+    documents apart; ``HALO_PACKED_OFFLINE_GRPO=0`` runs the padded rows."""
+    return env_flag("HALO_PACKED_OFFLINE_GRPO", True)
+
+
+def fused_wrapper_loss_enabled() -> bool:
+    """Whether a Gemma 4 multimodal wrapper's SFT forward scores its labels through the fused head loss."""
+    return env_flag("HALO_FUSED_WRAPPER_LOSS", True)
+
+
+def sub_batch_rescue_enabled() -> bool:
+    """Whether a micro-batch that does not fit in memory in the first optimizer steps is trained as row slices;
+    ``HALO_SUB_BATCH_RESCUE=0`` trains it whole."""
+    return env_flag("HALO_SUB_BATCH_RESCUE", True)
+
+
+def dynamic_gc_guard_enabled() -> bool:
+    """Whether SFT runs a dynamic ``mem_get_info`` selective gradient-checkpointing guard when ``gradient_checkpointing``
+    is off; ``HALO_DYNAMIC_GC_GUARD=0`` disables it."""
+    return env_flag("HALO_DYNAMIC_GC_GUARD", True)
+
+
+def moe_post_router_fusion_enabled() -> bool:
+    """``HALO_MOE_POST_ROUTER_FUSION=0`` disables weighted-GLU commutation, bias fusion, and fast permute."""
+    return env_flag("HALO_MOE_POST_ROUTER_FUSION", True)
+
+
+def moe_triton_grouped_mm_mode() -> str:
+    """Resolved ``HALO_MOE_TRITON_GROUPED_MM`` setting: ``"auto"`` (SM < 90), ``"on"``, or ``"off"``."""
+    raw = (env_str("HALO_MOE_TRITON_GROUPED_MM") or "auto").strip().lower()
+    if raw == "auto":
+        return "auto"
+    parsed = parse_flag(raw)
+    return "on" if parsed else "off"
+
+
+def active_token_flce_enabled() -> bool:
+    """Whether fused linear cross-entropy slices to supervised tokens using CPU-precomputed indices;
+    ``HALO_ACTIVE_TOKEN_FLCE=0`` scores all positions including ignored prompt and padding tokens."""
+    return env_flag("HALO_ACTIVE_TOKEN_FLCE", True)
+
+
+def selective_uncheckpoint_enabled() -> bool:
+    """Whether worst-case-guarded selective activation uncheckpointing is enabled;
+    ``HALO_SELECTIVE_UNCHECKPOINT=0`` keeps full gradient checkpointing on every layer."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT", True)
+
+
+def selective_uncheckpoint_multirank_enabled() -> bool:
+    """Multi-rank selective activation uncheckpointing with rank-synchronized worst-case probing;
+    enabled by default and opt-out via ``HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK=0``."""
+    return env_flag("HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK", True)
+
+
+def adamw_fused_step_enabled() -> bool:
+    """Whether multi-tensor AdamWBF16 launches on Ampere through Blackwell GPUs and single-rank deferred
+    gradient-clipping scale handoff are enabled; ``HALO_ADAMW_FUSED_STEP=0`` falls back to per-tensor launches
+    and eager in-place gradient clipping."""
+    return env_flag("HALO_ADAMW_FUSED_STEP", True)
+
+
+def tiled_global_attention_enabled() -> bool:
+    """Whether wide-head global causal layers past the full-score budget run Q-tiled TensorCore attention
+    instead of mem-efficient SDPA; ``HALO_TILED_GLOBAL_ATTENTION=0`` restores stock SDPA."""
+    return env_flag("HALO_TILED_GLOBAL_ATTENTION", True)

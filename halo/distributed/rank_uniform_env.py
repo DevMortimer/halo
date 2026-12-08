@@ -17,7 +17,28 @@ from halo.distributed.expert_parallel.deepep.settings import (
     EP_CAPACITY_DEDUP,
 )
 from halo.distributed.grad_reduce import GRAD_BUCKET_MB
-from halo.env import fs_probe_timeout, nccl_timeout, store_timeout, weight_sync_gather_ahead
+from halo.env import (
+    active_token_flce_enabled,
+    adamw_fused_step_enabled,
+    dynamic_gc_guard_enabled,
+    fast_offline_grpo_enabled,
+    fast_text_gigatoken_enabled,
+    fast_text_native_enabled,
+    fs_probe_timeout,
+    fused_wrapper_loss_enabled,
+    lazy_load_threads,
+    moe_post_router_fusion_enabled,
+    moe_triton_grouped_mm_mode,
+    nccl_timeout,
+    packed_offline_grpo_enabled,
+    selective_uncheckpoint_enabled,
+    selective_uncheckpoint_multirank_enabled,
+    softcap_flce_enabled,
+    store_timeout,
+    sub_batch_rescue_enabled,
+    tiled_global_attention_enabled,
+    weight_sync_gather_ahead,
+)
 from halo.model_loading.dtype import resolved_float32_matmul_precision
 from halo.models.attention.sdpa_flex_sliding import flex_sliding_enabled
 from halo.models.attention.selection import FLASH_ATTENTION_DETERMINISTIC_ENV, flash_attention_deterministic
@@ -52,6 +73,22 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_FP32_MATMUL_PRECISION": resolved_float32_matmul_precision(),
         "HALO_WEIGHT_SYNC_GATHER_AHEAD": weight_sync_gather_ahead(),
         "HALO_WEIGHT_SYNC_PARITY_PROBE": resolve_parity_probe_mode(),
+        "HALO_ACTIVE_TOKEN_FLCE": active_token_flce_enabled(),
+        "HALO_ADAMW_FUSED_STEP": adamw_fused_step_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT": selective_uncheckpoint_enabled(),
+        "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
+        "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
+        "HALO_TILED_GLOBAL_ATTENTION": tiled_global_attention_enabled(),
+        "HALO_MOE_POST_ROUTER_FUSION": moe_post_router_fusion_enabled(),
+        "HALO_MOE_TRITON_GROUPED_MM": moe_triton_grouped_mm_mode(),
+        "HALO_DYNAMIC_GC_GUARD": dynamic_gc_guard_enabled(),
+        "HALO_FAST_OFFLINE_GRPO": fast_offline_grpo_enabled(),
+        "HALO_FAST_TEXT_GIGATOKEN": fast_text_gigatoken_enabled(),
+        "HALO_FAST_TEXT_NATIVE": fast_text_native_enabled(),
+        "HALO_FUSED_WRAPPER_LOSS": fused_wrapper_loss_enabled(),
+        "HALO_LAZY_LOAD_THREADS": lazy_load_threads(),
+        "HALO_PACKED_OFFLINE_GRPO": packed_offline_grpo_enabled(),
+        "HALO_SOFTCAP_FLCE": softcap_flce_enabled(),
     }
 
 
@@ -74,10 +111,15 @@ def agree_rank_uniform_env() -> None:
         "DIST_NCCL_TIMEOUT_MINUTES / DIST_STORE_TIMEOUT_HOURS decide which rank gives up on a join "
         "first, DIST_FS_PROBE_TIMEOUT_SECONDS how long every rank looks for the filesystem probe's file, "
         "FLASH_ATTENTION_DETERMINISTIC which attention backend a head_dim-256 model loads (FA4 or its "
-        "fallback), HALO_FLEX_SLIDING which one an SDPA run of a sliding-window model loads, "
+        "fallback), HALO_FLEX_SLIDING and HALO_TILED_GLOBAL_ATTENTION which kernels an SDPA run of a sliding-window or wide-head model loads, "
         "HALO_FP32_MATMUL_PRECISION whether a rank's fp32 matmuls round through TF32, "
         "HALO_WEIGHT_SYNC_GATHER_AHEAD the order in which the RL weight sync issues its expert gathers, "
-        "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, and the rest are wire "
+        "HALO_WEIGHT_SYNC_PARITY_PROBE whether a rank runs the first push's probe forward, "
+        "HALO_SUB_BATCH_RESCUE whether a rank joins the pre-forward slice-count vote, "
+        "HALO_SELECTIVE_UNCHECKPOINT and HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK whether ranks selectively uncheckpoint decoder layers, "
+        "HALO_ADAMW_FUSED_STEP whether ranks use multi-tensor AdamWBF16 launches and deferred gradient clipping, "
+        "HALO_MOE_POST_ROUTER_FUSION and HALO_MOE_TRITON_GROUPED_MM which MoE expert fusion and "
+        "grouped-GEMM kernels every rank launches, and the rest are wire "
         "parameters shared by both ends of the all-to-all.",
     )
     # Agreed by now, so a refused count raises on every rank before a save's first gather.

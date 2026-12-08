@@ -13,7 +13,10 @@ from trl import SFTTrainer
 from trl.trainer.utils import entropy_from_logits
 
 from halo.distributed.context_parallel.sequence_chunks import cp_local_targets, cp_shift_against_full_labels
+from halo.env import dynamic_gc_guard_enabled, fused_wrapper_loss_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
+from halo.model_loading.liger.dispatch import fused_loss_applied
+from halo.model_loading.liger.multimodal_loss import WRAPPER_FUSED_LOSS_ATTR, install_fused_wrapper_loss
 from halo.model_loading.tokenizer_setup import resolve_tokenizer
 from halo.models.attention.tree_plan import TREE_ATTENTION_KEY
 from halo.models.introspection.unwrapping import base_transformers_model
@@ -25,6 +28,11 @@ from halo.trainers.construction.ctor_slots import get_ctor_arg, get_ctor_config,
 from halo.trainers.construction.trainer_rules import reject_cp_packed_collator, reject_multi_document_collator
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
+from halo.trainers.vram_gc_guard import DynamicVRAMGCGuard
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +125,7 @@ def _record_loss_metrics(
 class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
     SUPPORTS_CP = True
     SUPPORTS_HYBRID_CP = True
+    SUPPORTS_SUB_BATCHING = True
     # Canonical last-stage loss; the PP-incompatible knobs are rejected in _split_pipeline_stage.
     PP_REFUSAL = None
     SUPPORTS_LOWP_PRECISION = True
@@ -129,6 +138,9 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
     # False for a subclass whose own loss records none of the loss metrics below: their per-log flush would be a
     # world collective carrying nothing.
     RECORDS_LOSS_METRICS: ClassVar[bool] = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
+    # A host built without ``__init__`` still reads it in the sub-batch memory estimate and the forward.
+    _vram_gc_guard: DynamicVRAMGCGuard | None = None
 
     def __init__(self, *args, **kwargs):
         _replace_chunked_nll_loss_type(get_ctor_config(args, kwargs, _CTOR_POSITIONS))
@@ -146,8 +158,55 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             # The CP loss is its own mean: HF's num_items_in_batch scaling would inflate it cp_size x.
             self.model_accepts_loss_kwargs = False
         self._configure_distributed_modes()
+        self._fused_wrapper_loss = self._maybe_install_fused_wrapper_loss()
+        self._vram_gc_guard = self._maybe_install_vram_gc_guard()
 
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
+        )
         self._loss_metrics = {"train": WorldMetrics(), "eval": WorldMetrics()}
+
+    def _maybe_install_vram_gc_guard(self) -> DynamicVRAMGCGuard | None:
+        """Install the dynamic ``mem_get_info`` selective GC guard when ``gradient_checkpointing`` is off."""
+        config = self.parallelism_config
+        if (
+            self.args.gradient_checkpointing
+            or getattr(self, "_ep_gradient_checkpointing_enabled", False)
+            or not dynamic_gc_guard_enabled()
+            or config.pp_size > 1
+            or self._pp_runner is not None
+            or getattr(self.args, "torch_compile", False)
+        ):
+            return None
+        guard = DynamicVRAMGCGuard(self.model, ep_size=config.ep_size)
+        return guard if guard._num_layers > 0 else None
+
+    def _maybe_install_fused_wrapper_loss(self) -> bool:
+        """Score a multimodal wrapper's training forward through the fused head loss, so its ``[B, S, vocab]`` logits and
+        softcap planes never exist (:mod:`halo.model_loading.liger.multimodal_loss`)."""
+        config = self.parallelism_config
+        if (
+            self.LOSS_READS_LOGITS
+            or not fused_wrapper_loss_enabled()
+            or config.tp_size > 1
+            or config.cp_size > 1
+            or config.pp_size > 1
+            or self._pp_runner is not None
+            or self.label_smoother is not None
+            or self.compute_loss_func is not None
+            or getattr(self.args, "loss_type", None) == "dft"
+        ):
+            return False
+        base = base_transformers_model(self.model)
+        installed = install_fused_wrapper_loss(base)
+        if installed and is_global_main_process():
+            logger.info(f"Installed the fused head loss on {type(base).__name__}.")
+        return installed
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """Under CP, the wrapper's loss on this rank's chunk. Metrics are recorded for the once-per-log flush, where
@@ -166,6 +225,16 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             loss, outputs = Trainer.compute_loss(self, model, inputs, return_outputs=True)
         else:
             self._add_trl_forward_inputs(inputs, prediction_loss_only)
+            if self._vram_gc_guard is not None and model.training:
+                base_cfg = getattr(base_transformers_model(model), "config", None)
+                self._vram_gc_guard.before_forward(
+                    inputs,
+                    fused_head_loss=bool(
+                        self._fused_wrapper_loss or (base_cfg is not None and fused_loss_applied(base_cfg))
+                    ),
+                )
+            if self._selective_uncheckpoint is not None and model.training:
+                self._selective_uncheckpoint.before_forward(model, inputs, self.state.global_step)
             tree_plan = inputs.get(TREE_ATTENTION_KEY)
             with expert_load_token_weights(None if tree_plan is None else tree_plan["leaf_count"]):
                 loss, outputs = Trainer.compute_loss(
@@ -183,7 +252,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         Liger, the skip-logits verdict, token accuracy and DFT's token scaling."""
         if self.aux_loss_enabled:
             inputs["output_router_logits"] = True
-        if self.args.use_liger_kernel:
+        if self.args.use_liger_kernel or getattr(self, "_fused_wrapper_loss", False):
             inputs["skip_logits"] = (
                 self.model.training
                 or self.args.prediction_loss_only
@@ -194,7 +263,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
                 )
             )
             inputs["return_token_accuracy"] = True
-            inputs["use_token_scaling"] = self.args.loss_type == "dft"
+            if self.args.use_liger_kernel:
+                inputs["use_token_scaling"] = self.args.loss_type == "dft"
 
     def _pad_to_cp_multiple(self, inputs) -> None:
         """Pad sequence columns in place to a multiple of ``cp_size``, with the tokenizer's pad id (never vocabulary
@@ -226,7 +296,9 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             return loss
         weighted = require_router_aux_loss_coef(base_transformers_model(model).config) * aux.to(loss.dtype)
         forward_added = weighted if self.label_smoother is None and self.compute_loss_func is None else 0.0
-        target = weighted / self.current_gradient_accumulation_steps if model.training else weighted
+        target = (
+            weighted * self._sub_batch_share / self.current_gradient_accumulation_steps if model.training else weighted
+        )
         # The factor Trainer.compute_loss multiplies a loss by on the num_items_in_batch path.
         if not self.args.average_tokens_across_devices:
             hf_loss_scale = 1
@@ -262,6 +334,8 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
         """Whether forward was patched with Liger ``lce_forward``; read at the first eval step, so both the class-level
         patch and TRL's instance-level re-application are visible."""
         model = self._top_level_model()
+        if getattr(base_transformers_model(model), WRAPPER_FUSED_LOSS_ATTR, False):
+            return True
         try:
             return "skip_logits" in inspect.signature(model.forward).parameters
         except (TypeError, ValueError):
@@ -274,7 +348,7 @@ class DistributedSFTTrainer(DistributedTrainerMixin, SFTTrainer):
             prediction_loss_only
             and not self.LOSS_READS_LOGITS
             and not self.parallelism_config.is_cp_mode
-            and self.args.use_liger_kernel
+            and (self.args.use_liger_kernel or getattr(self, "_fused_wrapper_loss", False))
             and "skip_logits" not in inputs
             and inputs.get("labels") is not None
             and self._forward_accepts_skip_logits

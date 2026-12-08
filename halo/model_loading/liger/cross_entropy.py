@@ -10,14 +10,17 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from liger_kernel.transformers import LigerCrossEntropyLoss
-from liger_kernel.transformers.functional import liger_fused_linear_cross_entropy
+from liger_kernel.transformers.functional import CrossEntropyOutput, liger_fused_linear_cross_entropy
+from liger_kernel.transformers.model import loss_utils as liger_loss_utils
 from liger_kernel.transformers.model.loss_utils import LigerForCausalLMLoss, unpack_cross_entropy_result
 from liger_kernel.transformers.model.output_classes import LigerMoeCausalLMOutputWithPast
 from transformers.loss import loss_utils
 
+from halo.kernels.gemma4_softcap_flce import gemma_softcap_flce_enabled, register_fused_softcap_flce
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, chunked_token_sum, cross_entropy_sum, logit_chunk_rows
 from halo.models.head_transform import HeadTransform, resolve_head_transform, resolve_head_transform_spec
 from halo.models.introspection.config_access import get_config_field
+from halo.models.introspection.model_classes import transformers_model_class
 from halo.models.introspection.unwrapping import base_transformers_model
 from halo.models.upstream.upstream_guard import resolve_cache_name, takes_legacy_cache_names
 
@@ -92,6 +95,75 @@ def patch_loss_utils_cross_entropy() -> None:
     loss_utils.nn = _LOSS_UTILS_NN
 
 
+_UNSCORED_SOFTCAP_KWARGS = ("use_token_scaling", "ce_weight", "label_smoothing", "lse_square_scale", "return_z_loss")
+
+
+def _softcap_aware_fused_linear_cross_entropy(
+    input: torch.Tensor,
+    weight: torch.Tensor,
+    target: torch.Tensor,
+    bias: torch.Tensor | None = None,
+    **kwargs,
+):
+    softcap = kwargs.get("softcap")
+    reduction = kwargs.get("reduction", "mean")
+    ignore_index = int(kwargs.get("ignore_index", LABEL_IGNORE_INDEX))
+    want_accuracy = bool(kwargs.get("return_token_accuracy", False))
+    want_tokens = bool(kwargs.get("return_predicted_tokens", False))
+    if (
+        softcap is not None
+        and gemma_softcap_flce_enabled()
+        and input.is_cuda
+        and not input.is_meta
+        and not target.is_meta
+        and reduction in ("sum", "mean")
+        and not any(kwargs.get(name) for name in _UNSCORED_SOFTCAP_KWARGS)
+    ):
+        loss, preds = register_fused_softcap_flce(
+            input,
+            weight,
+            target,
+            bias,
+            softcap=float(softcap),
+            ignore_index=ignore_index,
+            reduction=reduction,
+            return_predicted_tokens=want_accuracy or want_tokens,
+        )
+        if not (want_accuracy or want_tokens):
+            return loss
+        accuracy = None
+        if want_accuracy and preds is not None:
+            valid = target != ignore_index
+            accuracy = ((preds == target) & valid).sum().float() / valid.sum().clamp_min(1).float()
+        return CrossEntropyOutput(
+            loss=loss, z_loss=None, token_accuracy=accuracy, predicted_tokens=preds if want_tokens else None
+        )
+    return liger_fused_linear_cross_entropy(input, weight, target, bias, **kwargs)
+
+
+functools.update_wrapper(_softcap_aware_fused_linear_cross_entropy, liger_fused_linear_cross_entropy)
+
+_LIGER_LOSS_UTILS_F = _AttributeOverride(
+    liger_loss_utils.F, liger_fused_linear_cross_entropy=_softcap_aware_fused_linear_cross_entropy
+)
+
+
+def patch_upstream_fused_linear_cross_entropy() -> None:
+    """Route upstream Liger's softcapped ``LigerForCausalLMLoss`` through ``register_fused_softcap_flce``. Idempotent."""
+    liger_loss_utils.F = _LIGER_LOSS_UTILS_F
+
+
+def head_transform_of(model: nn.Module) -> HeadTransform:
+    model_cls = transformers_model_class(model) or type(model)
+    return resolve_head_transform_spec(model_cls).transform(model.config)
+
+
+def fused_head_supported(transform: HeadTransform) -> bool:
+    """Whether the fused loss reproduces this head: a softcap only through the softcap kernel (``HALO_SOFTCAP_FLCE``),
+    never a vocabulary cut."""
+    return transform.vocab_size is None and (transform.softcap is None or gemma_softcap_flce_enabled())
+
+
 def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_labels: bool) -> tuple[bool, HeadTransform]:
     """Whether a forward scores through the fused loss (unset, a training forward with labels does), and the family's
     head transform; checked before the backbone runs."""
@@ -99,8 +171,8 @@ def _resolve_fused_scoring(model: nn.Module, skip_logits: bool | None, has_label
         raise ValueError("skip_logits is True, but labels and shift_labels are None")
     if skip_logits is None:
         skip_logits = model.training and has_labels
-    transform = resolve_head_transform_spec(type(model)).transform(model.config)
-    if skip_logits and (transform.softcap is not None or transform.vocab_size is not None):
+    transform = head_transform_of(model)
+    if skip_logits and not fused_head_supported(transform):
         raise ValueError(
             f"Liger fused_linear_cross_entropy cannot reproduce the head of {type(model).__name__} "
             f"({transform}): the fused loss contracts the hidden states with lm_head.weight directly, "
@@ -144,6 +216,34 @@ def _fused_causal_lm_loss(
     fused_hidden_states = transform.scale_hidden(hidden_states)
     if transform.logit_scale is not None:
         fused_hidden_states = fused_hidden_states * transform.logit_scale
+    if transform.softcap is not None and gemma_softcap_flce_enabled():
+        if shift_labels is None:
+            flat_hidden = fused_hidden_states[:, :-1, :].reshape(-1, fused_hidden_states.shape[-1])
+            flat_targets = labels[:, 1:].reshape(-1).to(flat_hidden.device)
+        else:
+            flat_hidden = fused_hidden_states.reshape(-1, fused_hidden_states.shape[-1])
+            flat_targets = shift_labels.reshape(-1).to(flat_hidden.device)
+        ignore_index = int(kwargs.get("ignore_index", LABEL_IGNORE_INDEX))
+        num_items_in_batch = kwargs.get("num_items_in_batch")
+        return_acc = bool(kwargs.get("return_token_accuracy", False))
+        reduction = "sum" if num_items_in_batch is not None else "mean"
+        loss, preds = register_fused_softcap_flce(
+            flat_hidden,
+            model.lm_head.weight,
+            flat_targets,
+            None,
+            softcap=transform.softcap,
+            ignore_index=ignore_index,
+            reduction=reduction,
+            denom=num_items_in_batch,
+            return_predicted_tokens=return_acc,
+        )
+        token_accuracy = None
+        if return_acc and preds is not None:
+            valid = flat_targets != ignore_index
+            valid_n = valid.sum().clamp_min(1)
+            token_accuracy = ((preds == flat_targets) & valid).sum().float() / valid_n.float()
+        return loss, token_accuracy
     result = LigerForCausalLMLoss(
         hidden_states=fused_hidden_states,
         lm_head_weight=model.lm_head.weight,
@@ -216,19 +316,23 @@ def build_lce_forward(router_aux_loss_in_head: bool = False, fp32_logits: bool =
                     logits=logits, labels=labels, shift_labels=shift_labels, vocab_size=logits.shape[-1], **kwargs
                 )
 
-        # Liger's own output class: TRL reads token_accuracy off it whenever use_liger_kernel is on.
-        return LigerMoeCausalLMOutputWithPast(
-            loss=loss,
-            aux_loss=None,
-            token_accuracy=token_accuracy,
-            logits=logits,
-            cache=getattr(outputs, cache_name),
-            hidden_states=outputs.hidden_states,
-            attentions=outputs.attentions,
-            router_logits=getattr(outputs, "router_logits", None),
-        )
+        return fused_causal_lm_output(loss, token_accuracy, logits, outputs, getattr(outputs, cache_name))
 
     return lce_forward
+
+
+def fused_causal_lm_output(loss, token_accuracy, logits, outputs, cache) -> LigerMoeCausalLMOutputWithPast:
+    """Liger's own output class, built here alone: TRL reads token_accuracy off it whenever use_liger_kernel is on."""
+    return LigerMoeCausalLMOutputWithPast(
+        loss=loss,
+        aux_loss=None,
+        token_accuracy=token_accuracy,
+        logits=logits,
+        cache=cache,
+        hidden_states=outputs.hidden_states,
+        attentions=outputs.attentions,
+        router_logits=getattr(outputs, "router_logits", None),
+    )
 
 
 class FusedHeadLossUnavailable(ValueError):
@@ -254,6 +358,18 @@ def fused_head_ce_sum(
     fused_hidden = transform.scale_hidden(hidden)
     if transform.logit_scale is not None:
         fused_hidden = fused_hidden * transform.logit_scale
+    if transform.softcap is not None and fused_hidden.is_cuda and gemma_softcap_flce_enabled():
+        loss, predicted = register_fused_softcap_flce(
+            fused_hidden,
+            weight,
+            targets,
+            bias,
+            softcap=transform.softcap,
+            ignore_index=LABEL_IGNORE_INDEX,
+            reduction="sum",
+            return_predicted_tokens=True,
+        )
+        return loss, predicted
     result = liger_fused_linear_cross_entropy(
         fused_hidden,
         weight,
