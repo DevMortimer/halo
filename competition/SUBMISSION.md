@@ -97,8 +97,15 @@ TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirel
 |---|---|
 | Modal (1x H200 Functions) | train 176 s and eval_earlier 413 s and eval 270 s, about 1.08 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`. |
 
-No other partner platform scored or trained the submitted adapter. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
+Nebius Token Factory and Tavily provided live untuned frontier calibration and official-specification grounding for TemplateGuard. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-04
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `48.44%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs) grounding track invariants against official specifications.
+- **Public Google IFEval capability retention (100 prompts, `warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json`):** Base `80.00%` strict prompt (`87.12%` instruction) vs Adapter `79.00%` strict prompt (`85.89%` instruction) under matched NF4 precision.

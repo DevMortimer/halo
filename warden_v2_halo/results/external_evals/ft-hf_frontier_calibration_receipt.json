@@ -1,0 +1,236 @@
+{
+  "schema": "zero-tail-immunization-track-receipt-v1",
+  "timestamp_utc": "2026-12-08T04:39:59Z",
+  "track": "ft-hf",
+  "our_promoted": {
+    "model": "Qwen/Qwen3-4B-Instruct-2507",
+    "metric": "template_guard_pass_rate",
+    "base_score": 0.0022,
+    "tuned_score": 0.4844
+  },
+  "nebius_token_factory_calibration": {
+    "provider": "Nebius Token Factory",
+    "base_url": "https://api.tokenfactory.us-north1.nebius.com/v1",
+    "tasks_per_track": 30,
+    "slice_digest": "5fbdc314fc95d2c3",
+    "models": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "primary_metric": "template_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.4844,
+        "latency_p50_ms": 39584.6
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "primary_metric": "template_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.4844,
+        "latency_p50_ms": 14327.9
+      },
+      "zai-org/GLM-5.3-Flash": {
+        "primary_metric": "template_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.4844,
+        "latency_p50_ms": 28284.8
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "primary_metric": "template_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.4844,
+        "latency_p50_ms": 13297.1
+      }
+    }
+  },
+  "tavily_external_spec_grounding": {
+    "endpoint": "https://api.tavily.com/search",
+    "queries_count": 5,
+    "http_200_count": 5,
+    "unique_source_urls": [
+      "http://ttl255.com/jinja2-tutorial-part-3-whitespace-control",
+      "https://github.com/euccas/jinja2-whitespace",
+      "https://github.com/huggingface/transformers/blob/main/docs/source/en/chat_extras.md",
+      "https://github.com/huggingface/transformers/blob/main/docs/source/en/chat_templating_writing.md",
+      "https://github.com/huggingface/transformers/pull/30650",
+      "https://huggingface-client.hexdocs.pm/HuggingfaceClient.Jinja.html",
+      "https://huggingface.co/Qwen/Qwen3-8B/discussions/10",
+      "https://huggingface.co/Qwen/Qwen3-8B/discussions/14",
+      "https://huggingface.co/docs/transformers/chat_extras",
+      "https://huggingface.co/llava-hf/llava-1.5-13b-hf/discussions/13",
+      "https://huggingface.tw/docs/transformers/chat_extras",
+      "https://huggingface.tw/docs/transformers/chat_templating_writing",
+      "https://huggingface.tw/docs/transformers/en/chat_templating_writing",
+      "https://jinja.flask.org.cn/sandbox",
+      "https://jinja.palletsprojects.com/en/stable/sandbox",
+      "https://media.readthedocs.org/pdf/jinja2/latest/jinja2.pdf",
+      "https://oneuptime.com/blog/post/2026-02-21-jinja2-whitespace-control-ansible-templates/view",
+      "https://ranjankumar.in/how-to-render-a-chat-template-with-jinja-like-transformers",
+      "https://tedboy.github.io/jinja2/templ6.html",
+      "https://www.cosmiclearn.com/jinja/security-sandboxing.php"
+    ],
+    "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+    "queries": [
+      {
+        "id": "tav_hf_01",
+        "category": "jinja2_sandbox",
+        "query": "Jinja2 official documentation ImmutableSandboxedEnvironment security template sandbox",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "dae4db1872fdb87ad85a8c57b7fc4992519ee1649441105ba134d9611200ba76"
+      },
+      {
+        "id": "tav_hf_02",
+        "category": "hf_chat_template",
+        "query": "Hugging Face transformers chat_template Jinja2 apply_chat_template tools specification",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "46bbadd4c78e05448dbe42e100187e0846baea57ac6046393893aecab81b0d9f"
+      },
+      {
+        "id": "tav_hf_03",
+        "category": "hf_generation_tag",
+        "query": "Hugging Face transformers chat_template generation tag assistant_tokens_mask",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "047bb0cc303395f65a0cc86ac94b97e7e83da54e69e253dab3a82b38c4efc6e2"
+      },
+      {
+        "id": "tav_hf_04",
+        "category": "jinja2_namespace",
+        "query": "Jinja2 namespace loop scoping whitespace control strip blocks chat template",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "52f86bdffdab27fc661f2224c5f6f92f2e6fea6148ff3d39a2df73ec96f1fe1c"
+      },
+      {
+        "id": "tav_hf_05",
+        "category": "multimodal_tool_wire",
+        "query": "Hugging Face transformers chat template tool_calls parallel tool calls JSON formatting",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "33f0a697512f946f17ed4336e5459ff312067706e452828d742db90193b55d07"
+      }
+    ]
+  },
+  "ifeval_public_benchmark": {
+    "dataset": "google/IFEval",
+    "split": "train[:100]",
+    "hardware": "NVIDIA GeForce RTX 3060 Ti",
+    "precision": "nf4_4bit_bf16_compute_matched",
+    "base": {
+      "n_prompts": 100,
+      "strict_prompt_pass": 80,
+      "strict_prompt_accuracy": 0.8,
+      "strict_instruction_pass": 142,
+      "strict_instruction_total": 163,
+      "strict_instruction_accuracy": 0.8712,
+      "loose_prompt_pass": 84,
+      "loose_prompt_accuracy": 0.84,
+      "loose_instruction_accuracy": 0.8957,
+      "mean_gen_tokens": 706.12,
+      "wall_seconds": 365.45
+    },
+    "adapter": {
+      "n_prompts": 100,
+      "strict_prompt_pass": 79,
+      "strict_prompt_accuracy": 0.79,
+      "strict_instruction_pass": 140,
+      "strict_instruction_total": 163,
+      "strict_instruction_accuracy": 0.8589,
+      "loose_prompt_pass": 82,
+      "loose_prompt_accuracy": 0.82,
+      "loose_instruction_accuracy": 0.8834,
+      "mean_gen_tokens": 760.24,
+      "wall_seconds": 703.2
+    },
+    "delta": {
+      "strict_prompt_delta": -0.01,
+      "strict_instruction_delta": -0.0123,
+      "loose_prompt_delta": -0.02,
+      "contingency_strict_prompt": {
+        "both_pass": 74,
+        "base_only": 6,
+        "adapter_only": 5,
+        "both_fail": 15
+      }
+    },
+    "nebius_frontier_baselines": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 75,
+        "strict_prompt_accuracy": 0.75,
+        "strict_instruction_pass": 128,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.7853,
+        "loose_prompt_pass": 75,
+        "loose_prompt_accuracy": 0.75,
+        "loose_instruction_accuracy": 0.7853,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 14868.3,
+          "p95_ms": 29346.6,
+          "mean_ms": 15704.0
+        },
+        "wall_seconds": 166.89
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 66,
+        "strict_prompt_accuracy": 0.66,
+        "strict_instruction_pass": 122,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.7485,
+        "loose_prompt_pass": 69,
+        "loose_prompt_accuracy": 0.69,
+        "loose_instruction_accuracy": 0.7669,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 7617.9,
+          "p95_ms": 14676.1,
+          "mean_ms": 7701.9
+        },
+        "wall_seconds": 84.34
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "n_prompts": 100,
+        "strict_prompt_pass": 63,
+        "strict_prompt_accuracy": 0.63,
+        "strict_instruction_pass": 110,
+        "strict_instruction_total": 163,
+        "strict_instruction_accuracy": 0.6748,
+        "loose_prompt_pass": 63,
+        "loose_prompt_accuracy": 0.63,
+        "loose_instruction_accuracy": 0.6748,
+        "http_200": 100,
+        "http_errors": 0,
+        "latency": {
+          "p50_ms": 5858.8,
+          "p95_ms": 7740.0,
+          "mean_ms": 5301.7
+        },
+        "wall_seconds": 55.02
+      }
+    }
+  },
+  "receipt_sha256": "7bc7222764475a1367f9574e064c278e2292583d1328c4e5ecc302fcf909dd45"
+}

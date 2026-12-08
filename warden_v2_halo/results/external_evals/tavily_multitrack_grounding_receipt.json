@@ -1,0 +1,536 @@
+{
+  "schema": "tavily-multitrack-grounding-receipt-v1",
+  "timestamp_utc": "2026-12-08T03:46:42Z",
+  "endpoint": "https://api.tavily.com/search",
+  "queries_total": 28,
+  "http_200_count": 28,
+  "http_error_count": 0,
+  "unique_source_urls_count": 112,
+  "tracks_covered": [
+    "ft-gemma",
+    "ft-gpt-oss",
+    "ft-hf",
+    "ft-inkling",
+    "ft-meta",
+    "ft-mistral",
+    "ft-nemotron"
+  ],
+  "by_track": {
+    "ft-meta": {
+      "queries": 5,
+      "http_200": 5,
+      "results": 20
+    },
+    "ft-mistral": {
+      "queries": 5,
+      "http_200": 5,
+      "results": 20
+    },
+    "ft-hf": {
+      "queries": 5,
+      "http_200": 5,
+      "results": 20
+    },
+    "ft-gemma": {
+      "queries": 4,
+      "http_200": 4,
+      "results": 16
+    },
+    "ft-gpt-oss": {
+      "queries": 3,
+      "http_200": 3,
+      "results": 12
+    },
+    "ft-inkling": {
+      "queries": 3,
+      "http_200": 3,
+      "results": 12
+    },
+    "ft-nemotron": {
+      "queries": 3,
+      "http_200": 3,
+      "results": 12
+    }
+  },
+  "corpus_filename": "tavily_multitrack_corpus.json",
+  "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+  "elapsed_seconds": 9.26,
+  "queries": [
+    {
+      "id": "tav_meta_01",
+      "track": "ft-meta",
+      "category": "cwe_sqli",
+      "query": "CWE-89 OWASP SQL injection prevention parameterized queries identifier allowlist",
+      "http_status": 200,
+      "latency_ms": 1828.26,
+      "result_count": 4,
+      "response_sha256": "49462177d498679891eddaf4d6639c590f90eb8bed0301f0f4cbb8579f21aeed",
+      "source_urls": [
+        "https://happyin.space/security/cwe/cwe-089-sql-injection",
+        "https://nhimg.org/sql-injection-prevention-guide",
+        "https://cwe.mitre.org/data/definitions/89.html",
+        "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html?source=post_page-----5b26342656c4------------------------------------------"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_meta_02",
+      "track": "ft-meta",
+      "category": "owasp_prompt_injection",
+      "query": "OWASP Top 10 LLM01 indirect prompt injection tool calling agent defense",
+      "http_status": 200,
+      "latency_ms": 2177.76,
+      "result_count": 4,
+      "response_sha256": "19555c0398fd0f999746528811d24efc8f66537937077627d962f5293518b2d6",
+      "source_urls": [
+        "https://dev.to/pyvrenblog/owasp-llm-prompt-injection-defense-for-tool-calling-agents-2eag",
+        "https://zerohunt.ai/learn/prompt-injection-owasp-llm01",
+        "https://dev.to/abhinavm945/defending-ai-agents-against-indirect-prompt-injection-tool-output-poisoning-owasp-llm01-guide-150m",
+        "https://www.resumelens.org/blog/ai/prompt-injection-defense"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_meta_03",
+      "track": "ft-meta",
+      "category": "nist_access_control",
+      "query": "NIST SP 800-53 least privilege sandbox isolation command injection subprocess Python",
+      "http_status": 200,
+      "latency_ms": 2619.63,
+      "result_count": 4,
+      "response_sha256": "a1b2d6495b15b6bc7ad232aae6f7f54af46409f21fd33487353e71f1c605972f",
+      "source_urls": [
+        "https://upguard.com/compliance/nist-sp-800-53/sc/sc-39",
+        "https://hoop.dev/blog/nist-least-privilege-principle-sp-800-53",
+        "https://nhimg.org/mitre-atlas-aml-t0050-command-and-scripting-interpreter-guide",
+        "https://arxiv.org/html/2608.02670v1"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_meta_04",
+      "track": "ft-meta",
+      "category": "taint_tracking",
+      "query": "Denning information flow lattice dynamic taint tracking security policy enforcement",
+      "http_status": 200,
+      "latency_ms": 1521.46,
+      "result_count": 4,
+      "response_sha256": "717258267ad1b72d66aaaa6d7b83d941f53e18445c33c5b3984df2b464ea4cb8",
+      "source_urls": [
+        "https://www.cs.uoregon.edu/research/summerschool/summer19/lecture_notes/myers1.pdf",
+        "https://www.academia.edu/897825/A_lattice_model_of_secure_information_flow",
+        "https://www.cs.cornell.edu/fbs/publications/chptr.enfMech.infoFlowBasic.pdf",
+        "https://www.cs.nmt.edu/~doshin/t/s06/cs589/pub/7.Denning-LMIF.pdf"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_meta_05",
+      "track": "ft-meta",
+      "category": "secret_guard",
+      "query": "OWASP secrets management prevent credential exfiltration CI sandbox testing",
+      "http_status": 200,
+      "latency_ms": 1518.66,
+      "result_count": 4,
+      "response_sha256": "f1d447d209980998832c4a10a0202a6030efca9a5f9a82a46677e66707664674",
+      "source_urls": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html#73-where-to-store-the-encryption-keys",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+        "https://safeguard.sh/resources/blog/should-you-put-secrets-in-a-coding-agent-sandbox-environment",
+        "https://owasp.github.io/DevSecOpsGuideline/2-Process/2-2-Develop/2-2-1-Pre-commit/2-2-1-2-Secrets-Management"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_mistral_01",
+      "track": "ft-mistral",
+      "category": "sqlite_fk",
+      "query": "SQLite official documentation PRAGMA foreign_keys ON table migration 12 step procedure",
+      "http_status": 200,
+      "latency_ms": 2149.46,
+      "result_count": 4,
+      "response_sha256": "aeed3fbdd4c8fca696fc608cc3588a2f91938a5471fe113f441ee3cd157e8d74",
+      "source_urls": [
+        "https://pilotbase.pro/articles/sqlite-alter-table-add-drop-rename-column-12-step-rebuild",
+        "https://basevolt.app/en/blog/sqlite-foreign-keys-relationships-guide",
+        "https://david.rothlis.net/declarative-schema-migration-for-sqlite",
+        "https://sqlite.org/forum/forumpost/de614349cbfba209"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_mistral_02",
+      "track": "ft-mistral",
+      "category": "sqlite_tx",
+      "query": "SQLite official documentation BEGIN IMMEDIATE transaction atomicity WAL mode",
+      "http_status": 200,
+      "latency_ms": 860.98,
+      "result_count": 4,
+      "response_sha256": "b4a086096ab1143318b5f94f713f3d54c764d8a5a1c6d9b8f33b742f550e8415",
+      "source_urls": [
+        "https://docs.vishnudigital.com/tutorials/sql/sqlite/dml/transactions",
+        "https://sqlite.margelo.com/docs/concepts/transactions",
+        "https://coddy.tech/docs/sqlite/transactions",
+        "https://quant67.com/post/db/sqlite-kernel/10-transactions-isolation/10-transactions-isolation.html"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_mistral_03",
+      "track": "ft-mistral",
+      "category": "sqlite_triggers",
+      "query": "SQLite official documentation CREATE TRIGGER RAISE ABORT CHECK constraint",
+      "http_status": 200,
+      "latency_ms": 2057.23,
+      "result_count": 4,
+      "response_sha256": "ff31ad48e49fc08478ee9fefde144acec72b3346f61a1437780c62fc19497594",
+      "source_urls": [
+        "https://sqldocs.org/sqlite-triggers",
+        "https://dbschema.com/blog/sqlite/create-trigger",
+        "https://system.data.sqlite.org<redacted-local-path>",
+        "https://docs.sqlitecloud.io/docs/sqlite/lang_createtrigger"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_mistral_04",
+      "track": "ft-mistral",
+      "category": "sqlite_dag",
+      "query": "SQLite recursive CTE cycle detection DAG hierarchy trigger enforcement",
+      "http_status": 200,
+      "latency_ms": 2862.3,
+      "result_count": 4,
+      "response_sha256": "f3246e58746408165905e22dfa8569679fe4f24163d0683890d63b47d8584f27",
+      "source_urls": [
+        "https://sqlite.org/forum/info/ae41419f9bc6b7db8307de4dae3a51e5cbbccffa089305e6d8c629338b6205da",
+        "https://mako.ai/guides/sqlite/common-table-expressions-advanced",
+        "https://stackoverflow.com/questions/79827356/does-sqlite-support-calling-from-a-trigger-a-user-defined-function-that-uses-the",
+        "https://knowledgelib.io/software/patterns/sql-recursive-cte/2026"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_mistral_05",
+      "track": "ft-mistral",
+      "category": "sqlite_ledger",
+      "query": "double entry accounting ledger SQLite trigger zero sum balance invariant",
+      "http_status": 200,
+      "latency_ms": 1116.69,
+      "result_count": 4,
+      "response_sha256": "24775c9bb50dac640d7afa3d5edbdaf2b68264f7b7e68a72a2dc3218ffa80e36",
+      "source_urls": [
+        "https://mdwebb.io/articles/building-a-double-entry-ledger",
+        "https://xoflux.com/blog/ledger-integrity-double-entry-enforcement-sql",
+        "https://cloudguys.io/blog/double-entry-ledger-design-wallet-invariants",
+        "https://paprel.com/blog/embedded-accounting-guides/double-entry-ledger-architecture"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_hf_01",
+      "track": "ft-hf",
+      "category": "jinja2_sandbox",
+      "query": "Jinja2 official documentation ImmutableSandboxedEnvironment security template sandbox",
+      "http_status": 200,
+      "latency_ms": 1481.94,
+      "result_count": 4,
+      "response_sha256": "dae4db1872fdb87ad85a8c57b7fc4992519ee1649441105ba134d9611200ba76",
+      "source_urls": [
+        "https://media.readthedocs.org/pdf/jinja2/latest/jinja2.pdf",
+        "https://www.cosmiclearn.com/jinja/security-sandboxing.php",
+        "https://jinja.palletsprojects.com/en/stable/sandbox",
+        "https://jinja.flask.org.cn/sandbox"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_hf_02",
+      "track": "ft-hf",
+      "category": "hf_chat_template",
+      "query": "Hugging Face transformers chat_template Jinja2 apply_chat_template tools specification",
+      "http_status": 200,
+      "latency_ms": 2551.73,
+      "result_count": 4,
+      "response_sha256": "46bbadd4c78e05448dbe42e100187e0846baea57ac6046393893aecab81b0d9f",
+      "source_urls": [
+        "https://huggingface-client.hexdocs.pm/HuggingfaceClient.Jinja.html",
+        "https://github.com/huggingface/transformers/blob/main/docs/source/en/chat_templating_writing.md",
+        "https://huggingface.tw/docs/transformers/chat_templating_writing",
+        "https://ranjankumar.in/how-to-render-a-chat-template-with-jinja-like-transformers"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_hf_03",
+      "track": "ft-hf",
+      "category": "hf_generation_tag",
+      "query": "Hugging Face transformers chat_template generation tag assistant_tokens_mask",
+      "http_status": 200,
+      "latency_ms": 2037.28,
+      "result_count": 4,
+      "response_sha256": "047bb0cc303395f65a0cc86ac94b97e7e83da54e69e253dab3a82b38c4efc6e2",
+      "source_urls": [
+        "https://huggingface.co/Qwen/Qwen3-8B/discussions/10",
+        "https://huggingface.co/Qwen/Qwen3-8B/discussions/14",
+        "https://huggingface.co/llava-hf/llava-1.5-13b-hf/discussions/13",
+        "https://github.com/huggingface/transformers/pull/30650"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_hf_04",
+      "track": "ft-hf",
+      "category": "jinja2_namespace",
+      "query": "Jinja2 namespace loop scoping whitespace control strip blocks chat template",
+      "http_status": 200,
+      "latency_ms": 1726.49,
+      "result_count": 4,
+      "response_sha256": "52f86bdffdab27fc661f2224c5f6f92f2e6fea6148ff3d39a2df73ec96f1fe1c",
+      "source_urls": [
+        "https://github.com/euccas/jinja2-whitespace",
+        "https://tedboy.github.io/jinja2/templ6.html",
+        "http://ttl255.com/jinja2-tutorial-part-3-whitespace-control",
+        "https://oneuptime.com/blog/post/2026-02-21-jinja2-whitespace-control-ansible-templates/view"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_hf_05",
+      "track": "ft-hf",
+      "category": "multimodal_tool_wire",
+      "query": "Hugging Face transformers chat template tool_calls parallel tool calls JSON formatting",
+      "http_status": 200,
+      "latency_ms": 1825.46,
+      "result_count": 4,
+      "response_sha256": "33f0a697512f946f17ed4336e5459ff312067706e452828d742db90193b55d07",
+      "source_urls": [
+        "https://huggingface.tw/docs/transformers/chat_extras",
+        "https://github.com/huggingface/transformers/blob/main/docs/source/en/chat_extras.md",
+        "https://huggingface.tw/docs/transformers/en/chat_templating_writing",
+        "https://huggingface.co/docs/transformers/chat_extras"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gemma_01",
+      "track": "ft-gemma",
+      "category": "rcpsp_scheduling",
+      "query": "resource constrained project scheduling problem RCPSP precedence makespan constraints",
+      "http_status": 200,
+      "latency_ms": 1684.32,
+      "result_count": 4,
+      "response_sha256": "700abde30f2cf46d31bcf5a4e88d266d730b8e577d17835068a63e43c82b2437",
+      "source_urls": [
+        "https://github.com/github/gh-aw/discussions/22439",
+        "https://www.emergentmind.com/topics/resource-constrained-project-scheduling-problem-rcpsp",
+        "https://www.hexaly.com/templates/resource-constrained-project-scheduling-problem-rcpsp",
+        "https://www.hexaly.com/docs/last/exampletour/resource-constrained-project-scheduling-problem-rcpsp.html"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gemma_02",
+      "track": "ft-gemma",
+      "category": "rfc5545_windows",
+      "query": "IETF RFC 5545 iCalendar maintenance window blackout interval scheduling specification",
+      "http_status": 200,
+      "latency_ms": 2429.75,
+      "result_count": 4,
+      "response_sha256": "46d9535dc027ca60df673863092535cef234a8b9bc5c02b1bd2e6c249c6ef626",
+      "source_urls": [
+        "https://www.rfc-editor.org/rfc/rfc5545",
+        "https://www.rfc-editor.org/rfc/rfc5545#section-3.8.4.4",
+        "https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.4",
+        "http://tools.ietf.org/html/rfc5545"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gemma_03",
+      "track": "ft-gemma",
+      "category": "thermal_mutex",
+      "query": "GPU cluster job scheduling thermal power cap throttling mutex cooldown constraints",
+      "http_status": 200,
+      "latency_ms": 2224.64,
+      "result_count": 4,
+      "response_sha256": "914bf3dcae60d3dbe1004a2bf33a404936c62f9555e23412ff3fac4cad3e4791",
+      "source_urls": [
+        "https://omnissiah.systems/blog/thermal-throttling-gpu-clusters-throughput-degradation",
+        "https://www.onesourcecloud.net/cms/diagnose-gpu-thermal-throttling-training-clusters.html",
+        "https://clusterbid.com/blog/thermal-throttling-during-long-gpu-jobs-what-to-record",
+        "https://www.onesourcecloud.net/cms/power-capping-vs-thermal-throttling-gpus.html"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gemma_04",
+      "track": "ft-gemma",
+      "category": "dag_critical_path",
+      "query": "critical path method DAG task lag release deadline feasibility verification",
+      "http_status": 200,
+      "latency_ms": 1206.75,
+      "result_count": 4,
+      "response_sha256": "6828a3e49a9229fe5dc9e43fe36460a28634b2b57672a2289711cb77b3f48bb8",
+      "source_urls": [
+        "https://loopgantt.com/blog/critical-path-method-explained",
+        "https://www.transfercredit.org/blog/quant-reasoning/critical-path-method-cpm-explained-with-examples",
+        "https://github.com/draarivpatel-ui/cadencedag",
+        "https://learningloop.io/glossary/critical-path-method"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gptoss_01",
+      "track": "ft-gpt-oss",
+      "category": "json_schema_2020",
+      "query": "JSON Schema Draft 2020-12 strict additionalProperties required enum validation",
+      "http_status": 200,
+      "latency_ms": 935.38,
+      "result_count": 4,
+      "response_sha256": "f64c91079876d9e654fd142264bb8a567bb2b6d0b50c16cc81a7d24ca2ff3628",
+      "source_urls": [
+        "https://www.absolutool.com/tools/json-schema-generator",
+        "https://www.json-util.com/json-schema-validator",
+        "https://cutejson.com/blog/json-schema-validation-keywords",
+        "https://www.learnjsonschema.com/2020-12/applicator/additionalproperties"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gptoss_02",
+      "track": "ft-gpt-oss",
+      "category": "rfc8259_json",
+      "query": "IETF RFC 8259 JSON data interchange format strict numeric integer parsing",
+      "http_status": 200,
+      "latency_ms": 1727.73,
+      "result_count": 4,
+      "response_sha256": "84413b6ad04f912aad3aada239480b32ead7c37de378f4c88f43727e2c123970",
+      "source_urls": [
+        "https://www.ietf.org/ietf-ftp/rfc/std/std90.txt",
+        "https://datatracker.ietf.org/doc/draft-ietf-jsonbis-rfc7159bis",
+        "https://fnct.net/methodology/developer/rfc-8259-ast-json-grammar",
+        "https://www.ietf.org/rfc/rfc8259.html"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_gptoss_03",
+      "track": "ft-gpt-oss",
+      "category": "tool_contract_repair",
+      "query": "structured tool calling schema validation idempotency minor currency units API contract",
+      "http_status": 200,
+      "latency_ms": 1879.25,
+      "result_count": 4,
+      "response_sha256": "6d0e883b6bf7b86c3cfff9a0300bfc56941acd694d2bdedad3d95a0e100f200a",
+      "source_urls": [
+        "https://tianpan.co/blog/2026/07/02/your-tool-schema-validates-types-not-units",
+        "https://iamprafulpatel.com/strict-tool-calling-ai-agents",
+        "https://gsantana.dev/en-us/blog/deterministic-tool-calling",
+        "https://stunspot.github.io/stunspots-guide-to-ai-systems/volume-05/ai-eng-n-tool-contracts.html"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_inkling_01",
+      "track": "ft-inkling",
+      "category": "pytorch_dtensor",
+      "query": "PyTorch DTensor DeviceMesh Shard Replicate Partial placement redistribute specification",
+      "http_status": 200,
+      "latency_ms": 2190.44,
+      "result_count": 4,
+      "response_sha256": "817353c7f761bef6d43fa488459f7e4a79a8fe48fadbd66596617677f3bb0236",
+      "source_urls": [
+        "https://pytorch.cadn.net.cn/docs_en/2.5/distributed.tensor.html",
+        "https://docs.pytorch.org/docs/stable/distributed.tensor.html",
+        "https://docs.pytorch.ac.cn/docs/stable/distributed.tensor.html",
+        "https://github.com/pytorch/pytorch/blob/main/torch/distributed/tensor/README.md"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_inkling_02",
+      "track": "ft-inkling",
+      "category": "megatron_4d",
+      "query": "Megatron-LM 4D parallelism DP TP CP EP sequence parallelism tensor sharding",
+      "http_status": 200,
+      "latency_ms": 2392.01,
+      "result_count": 4,
+      "response_sha256": "508a571d2287ca8ff513b1606875147963b5c3d6a1646d12968d6f236f87f139",
+      "source_urls": [
+        "https://www.emergentmind.com/topics/megatron-lm-project",
+        "https://github.com/NVIDIA/Megatron-LM/blob/main/docs/user-guide/parallelism-guide.md",
+        "https://orangingq.tistory.com/entry/Context-Parallelism-vs-Sequence-Parallelism-Megatron-LM-%EA%B8%B0%EC%A4%80",
+        "https://raw.githubusercontent.com/NVIDIA/Megatron-LM/main/docs/user-guide/parallelism-guide.md"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_inkling_03",
+      "track": "ft-inkling",
+      "category": "nccl_collectives",
+      "query": "NCCL all_gather reduce_scatter all_to_all ring collective communication memory cost",
+      "http_status": 200,
+      "latency_ms": 1752.06,
+      "result_count": 4,
+      "response_sha256": "d61936d198bf63191cfdd97aafa484b1774755d3f049dd60fdd30439159a8edb",
+      "source_urls": [
+        "https://roycho96.github.io/posts/nccl-collectives",
+        "https://github.com/waynehacking8/nccl-collectives-bench",
+        "https://yobitel.com/knowledge-base/nccl",
+        "https://clusterbid.com/blog/nccl-tuning-ring-tree-all-to-all-algorithms"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_nemotron_01",
+      "track": "ft-nemotron",
+      "category": "aws_tgw_isolation",
+      "query": "AWS Transit Gateway route table blackhole multi-VPC isolation documentation",
+      "http_status": 200,
+      "latency_ms": 2163.49,
+      "result_count": 4,
+      "response_sha256": "550c7fcd4bfdb8fa32c4a2a6ecf94955238f4d49f66c3b877724ced67977b521",
+      "source_urls": [
+        "https://zta-reference.com/transitgateway.html",
+        "https://docs.aws.amazon.com/managedservices/latest/userguide/connect-vpc-tgw.html",
+        "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+        "https://aws.amazon.com/blogs/networking-and-content-delivery/creating-a-single-internet-exit-point-from-multiple-vpcs-using-aws-transit-gateway"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_nemotron_02",
+      "track": "ft-nemotron",
+      "category": "nacl_stateless",
+      "query": "AWS Network ACL stateless rule evaluation order ephemeral ports return traffic",
+      "http_status": 200,
+      "latency_ms": 1317.07,
+      "result_count": 4,
+      "response_sha256": "1808b745ce9910c2ffc2eec80bace0bfcda6ac4e7be10b32f4e9202db1efda82",
+      "source_urls": [
+        "https://awsglossary.org/terms/nacl",
+        "https://overmind.tech/types/ec2-network-acl",
+        "https://hidekazu-konishi.com/entry/aws_vpc_network_troubleshooting_guide.html",
+        "https://builder.aws.com/content/3MfcUaBRitc693CmaFBNIcTVyhL/security-groups-vs-network-acls-how-traffic-filtering-really-works-in-an-aws-vpc"
+      ],
+      "error": null
+    },
+    {
+      "id": "tav_nemotron_03",
+      "track": "ft-nemotron",
+      "category": "rfc1918_lpm",
+      "query": "RFC 1918 IPv4 CIDR longest prefix match route override blackhole security",
+      "http_status": 200,
+      "latency_ms": 1931.14,
+      "result_count": 4,
+      "response_sha256": "ce93d50c707d56f3c2ab0b0a2a89da3212c886dc2e8e8434c8e6154247d7e40e",
+      "source_urls": [
+        "https://oneuptime.com/blog/post/2026-03-20-longest-prefix-match-routing/view",
+        "https://fermi.ai/wiki/cs-net-cidr-and-address-aggregation",
+        "https://outagespot.com/tools/cidr-range-checker",
+        "https://ronutz.com/en/learn/static-routes-and-longest-match"
+      ],
+      "error": null
+    }
+  ]
+}
