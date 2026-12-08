@@ -17,6 +17,7 @@ import threading
 import unicodedata
 import zlib
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -30,145 +31,32 @@ from halo.env import fast_text_native_enabled
 logger = logging.getLogger(__name__)
 
 # Zlib-compressed 2-stage Unicode 16.0 category + NFC_QC table (4352 stage1 uint16 + 144x128B stage2 pages).
-_UNICODE_TBL_B64 = (
-    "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"
-)
+_UNICODE_TBL_B64 = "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"
 
 _lib_lock = threading.Lock()
 _native_lib: ctypes.CDLL | None = None
 _native_init_attempted = False
+# One output stream per 64 MiB written by its own thread: a single writer is bound by one core's copy into the page cache.
+_WRITE_SHARD_BYTES = 64 << 20
+_WRITE_MAX_SHARDS = 8
 _unicode_keepalive: tuple[np.ndarray, np.ndarray] | None = None
 
 
-class _ParquetChunkDesc(ctypes.Structure):
-    _fields_ = [
-        ("data_off", ctypes.c_uint64),
-        ("data_len", ctypes.c_uint64),
-        ("off_index", ctypes.c_uint64),
-        ("val_off", ctypes.c_uint64),
-        ("num_rows", ctypes.c_int32),
-        ("null_count", ctypes.c_int32),
-    ]
+_VP, _I32, _I64, _U64 = ctypes.c_void_p, ctypes.c_int32, ctypes.c_int64, ctypes.c_uint64
 
 
-class _ParquetChunkedResult(ctypes.Structure):
-    _fields_ = [
-        ("data_pool", ctypes.c_void_p),
-        ("data_pool_bytes", ctypes.c_uint64),
-        ("data_pool_mmap", ctypes.c_int32),
-        ("num_chunks", ctypes.c_int32),
-        ("off_pool", ctypes.c_void_p),
-        ("val_pool", ctypes.c_void_p),
-        ("chunks", ctypes.POINTER(_ParquetChunkDesc)),
-        ("num_rows", ctypes.c_int64),
-        ("status", ctypes.c_int32),
-    ]
+def _cstruct(name: str, fields: list[tuple[str, Any]]) -> type[ctypes.Structure]:
+    return type(name, (ctypes.Structure,), {"_fields_": fields})
 
 
-class _InputChunkDesc(ctypes.Structure):
-    _fields_ = [
-        ("offsets_ptr", ctypes.c_void_p),
-        ("data_ptr", ctypes.c_void_p),
-        ("validity_ptr", ctypes.c_void_p),
-        ("array_offset", ctypes.c_int64),
-        ("num_rows", ctypes.c_int64),
-        ("is_large", ctypes.c_int32),
-        ("_pad", ctypes.c_int32),
-    ]
-
-
-class _OutputListChunkDesc(ctypes.Structure):
-    _fields_ = [
-        ("offsets_ptr", ctypes.c_void_p),
-        ("values_ptr", ctypes.c_void_p),
-        ("num_rows", ctypes.c_int64),
-        ("num_tokens", ctypes.c_int64),
-    ]
-
-
-class _SlabDesc(ctypes.Structure):
-    _fields_ = [
-        ("ptr", ctypes.c_void_p),
-        ("bytes", ctypes.c_uint64),
-        ("is_mmap", ctypes.c_int32),
-        ("_pad", ctypes.c_int32),
-    ]
-
-
-class _BpeChunkedResult(ctypes.Structure):
-    _fields_ = [
-        ("chunks", ctypes.POINTER(_OutputListChunkDesc)),
-        ("slabs", ctypes.POINTER(_SlabDesc)),
-        ("off_pool", ctypes.c_void_p),
-        ("nfc_rows_ptr", ctypes.c_void_p),
-        ("num_chunks", ctypes.c_int32),
-        ("num_slabs", ctypes.c_int32),
-        ("total_rows", ctypes.c_int64),
-        ("total_tokens", ctypes.c_int64),
-        ("nfc_count", ctypes.c_int64),
-        ("status", ctypes.c_int32),
-    ]
-
-
-class _ListChunkDesc(ctypes.Structure):
-    _fields_ = [
-        ("offsets_ptr", ctypes.c_void_p),
-        ("values_ptr", ctypes.c_void_p),
-        ("array_offset", ctypes.c_int64),
-        ("num_rows", ctypes.c_int64),
-        ("is_large", ctypes.c_int32),
-        ("_pad", ctypes.c_int32),
-    ]
-
-
-class _BfdPackResult(ctypes.Structure):
-    _fields_ = [
-        ("ids_offsets_ptr", ctypes.c_void_p),
-        ("ids_values_ptr", ctypes.c_void_p),
-        ("ids_values_bytes", ctypes.c_uint64),
-        ("ids_values_mmap", ctypes.c_int32),
-        ("large_offsets", ctypes.c_int32),
-        ("sl_offsets_ptr", ctypes.c_void_p),
-        ("sl_values_ptr", ctypes.c_void_p),
-        ("num_bins", ctypes.c_int64),
-        ("total_tokens", ctypes.c_int64),
-        ("total_docs", ctypes.c_int64),
-        ("status", ctypes.c_int32),
-    ]
+_ParquetChunkDesc = _cstruct("_ParquetChunkDesc", [("data_off", _U64), ("data_len", _U64), ("off_index", _U64), ("val_off", _U64), ("num_rows", _I32), ("null_count", _I32)])
+_ParquetChunkedResult = _cstruct("_ParquetChunkedResult", [("data_pool", _VP), ("data_pool_bytes", _U64), ("data_pool_mmap", _I32), ("num_chunks", _I32), ("off_pool", _VP), ("val_pool", _VP), ("chunks", ctypes.POINTER(_ParquetChunkDesc)), ("num_rows", _I64), ("status", _I32)])
+_InputChunkDesc = _cstruct("_InputChunkDesc", [("offsets_ptr", _VP), ("data_ptr", _VP), ("validity_ptr", _VP), ("array_offset", _I64), ("num_rows", _I64), ("is_large", _I32), ("_pad", _I32)])
+_OutputListChunkDesc = _cstruct("_OutputListChunkDesc", [("offsets_ptr", _VP), ("values_ptr", _VP), ("num_rows", _I64), ("num_tokens", _I64)])
+_SlabDesc = _cstruct("_SlabDesc", [("ptr", _VP), ("bytes", _U64), ("is_mmap", _I32), ("_pad", _I32)])
+_BpeChunkedResult = _cstruct("_BpeChunkedResult", [("chunks", ctypes.POINTER(_OutputListChunkDesc)), ("slabs", ctypes.POINTER(_SlabDesc)), ("off_pool", _VP), ("nfc_rows_ptr", _VP), ("num_chunks", _I32), ("num_slabs", _I32), ("total_rows", _I64), ("total_tokens", _I64), ("nfc_count", _I64), ("status", _I32)])
+_ListChunkDesc = _cstruct("_ListChunkDesc", [("offsets_ptr", _VP), ("values_ptr", _VP), ("array_offset", _I64), ("num_rows", _I64), ("is_large", _I32), ("_pad", _I32)])
+_BfdPackResult = _cstruct("_BfdPackResult", [("ids_offsets_ptr", _VP), ("ids_values_ptr", _VP), ("ids_values_bytes", _U64), ("ids_values_mmap", _I32), ("large_offsets", _I32), ("sl_offsets_ptr", _VP), ("sl_values_ptr", _VP), ("num_bins", _I64), ("total_tokens", _I64), ("total_docs", _I64), ("status", _I32)])
 
 
 class _NativeBufOwner:
@@ -339,7 +227,6 @@ def load_native_parquet_table(path: str, num_threads: int | None = None) -> pa.T
                 return None
     except Exception:
         return None
-
     workers = _pinned_thread_limit(num_threads or 64)
     path_b = os.fsencode(path)
     cols: list[pa.ChunkedArray] = []
@@ -526,7 +413,6 @@ def load_native_text_tokenizer(
     handle = lib.halo_bpe_load_auto(os.fsencode(str(tj)), workers)
     if not handle:
         return None
-
     eos_token: str | None = None
     pad_token: str | None = None
     bos_token: str | None = None
@@ -548,7 +434,6 @@ def load_native_text_tokenizer(
     except Exception:
         lib.halo_bpe_free(handle)
         return None
-
     eos_id: int | None = None
     if eos_token is not None:
         enc = eos_token.encode("utf-8")
@@ -557,7 +442,6 @@ def load_native_text_tokenizer(
             lib.halo_bpe_free(handle)
             return None
         eos_id = int(tid)
-
     vocab_size = int(lib.halo_bpe_vocab_size(handle))
     content_sig = f"{int(lib.halo_bpe_content_hash(handle)):016x}"
     return NativeTextTokenizer(
@@ -617,24 +501,13 @@ def encode_text_column_native(
     )
     if rc != 0:
         return None
-
-    # Exact NFC fallback if any flagged row is actually not in NFC
     if res.nfc_count > 0 and res.nfc_rows_ptr:
-        nfc_rows = np.ctypeslib.as_array(
-            ctypes.cast(res.nfc_rows_ptr, ctypes.POINTER(ctypes.c_int64)), shape=(res.nfc_count,)
-        )
-        needs_norm = False
-        for r in nfc_rows:
-            try:
-                s = text_col[int(r)].as_py()
-            except UnicodeDecodeError:  # not text at all: the reference path decides what happens to it
-                needs_norm = True
-                break
-            if isinstance(s, str) and not unicodedata.is_normalized("NFC", s):
-                needs_norm = True
-                break
+        raw_nfc = ctypes.string_at(res.nfc_rows_ptr, int(res.nfc_count))
+        try:
+            needs_norm = not unicodedata.is_normalized("NFC", raw_nfc.decode("utf-8"))
+        except UnicodeDecodeError:
+            needs_norm = True
         if needs_norm:
-            # Free current result and fall back cleanly to NFC-normalized input
             for s in range(res.num_slabs):
                 sl = res.slabs[s]
                 lib.halo_free_huge(sl.ptr, sl.bytes, sl.is_mmap)
@@ -643,10 +516,8 @@ def encode_text_column_native(
             lib.halo_free_buf(res.off_pool or 0)
             lib.halo_free_buf(ctypes.cast(res.nfc_rows_ptr, ctypes.c_void_p).value or 0)
             return None
-
     if res.nfc_rows_ptr:
         lib.halo_free_buf(ctypes.cast(res.nfc_rows_ptr, ctypes.c_void_p).value or 0)
-
     huges = [(res.slabs[s].ptr, res.slabs[s].bytes, res.slabs[s].is_mmap) for s in range(res.num_slabs)]
     bufs = [
         res.off_pool or 0,
@@ -654,10 +525,8 @@ def encode_text_column_native(
         ctypes.cast(res.slabs, ctypes.c_void_p).value or 0,
     ]
     owner = _NativeBufOwner(lib, bufs, huges)
-
     if res.total_rows == 0:
         return None
-
     id_chunks: list[pa.Array] = []
     mask_chunks: list[pa.Array] = []
     for k in range(res.num_chunks):
@@ -718,7 +587,6 @@ def pack_bfd_native(
         val_buf = val_arr.buffers()[1]
         val_addr = (val_buf.address + val_arr.offset * 4) if val_buf is not None else 0
         descs[i] = _ListChunkDesc(off_buf.address, val_addr, arr.offset, len(arr), is_large, 0)
-
     nthreads = _pinned_thread_limit(workers)
     res = _BfdPackResult()
     rc = lib.halo_bfd_pack_arrow_chunked(
@@ -726,7 +594,6 @@ def pack_bfd_native(
     )
     if rc != 0:
         return None
-
     owner = _NativeBufOwner(
         lib,
         [res.ids_offsets_ptr or 0, res.sl_offsets_ptr or 0, res.sl_values_ptr or 0],
@@ -742,7 +609,6 @@ def pack_bfd_native(
     )
     list_cls = pa.LargeListArray if res.large_offsets else pa.ListArray
     ids_arr = list_cls.from_arrays(ids_off_arr, ids_val_arr)
-
     sl_off_arr = pa.Array.from_buffers(
         pa.int32(), res.num_bins + 1, [None, pa.foreign_buffer(res.sl_offsets_ptr, (res.num_bins + 1) * 4, base=owner)]
     )
@@ -751,6 +617,21 @@ def pack_bfd_native(
     )
     sl_arr = pa.ListArray.from_arrays(sl_off_arr, sl_val_arr)
     return pa.Table.from_arrays([ids_arr, sl_arr], names=["input_ids", "seq_lengths"])
+
+
+def _write_arrow_shards(table: pa.Table, split_dir: str) -> list[str]:
+    """Writes ``table`` as parallel Arrow IPC streams, one per ``_WRITE_SHARD_BYTES``, and returns their names in row order."""
+    count = max(1, min(_WRITE_MAX_SHARDS, table.nbytes // _WRITE_SHARD_BYTES, table.num_rows))
+    names = [f"data-{i:05d}-of-{count:05d}.arrow" for i in range(count)]
+
+    def write(i: int) -> None:
+        part = table.slice(table.num_rows * i // count, table.num_rows * (i + 1) // count - table.num_rows * i // count)
+        with pa.OSFile(os.path.join(split_dir, names[i]), "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
+            writer.write_table(part, max_chunksize=1024)
+
+    with ThreadPoolExecutor(count) as pool:
+        list(pool.map(write, range(count)))
+    return names
 
 
 def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> None:
@@ -762,9 +643,7 @@ def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> No
         table = ds.data.table
         if ds._indices is not None:
             table = table.take(ds._indices.column(0).combine_chunks())
-        arrow_path = os.path.join(split_dir, "data-00000-of-00001.arrow")
-        with pa.OSFile(arrow_path, "wb") as sink, pa.ipc.new_stream(sink, table.schema) as writer:
-            writer.write_table(table, max_chunksize=1024)
+        data_files = _write_arrow_shards(table, split_dir)
         info = {
             "citation": "",
             "description": "",
@@ -775,7 +654,7 @@ def write_dataset_dict_direct(splits: dict[str, Dataset], output_dir: str) -> No
         with open(os.path.join(split_dir, "dataset_info.json"), "w", encoding="utf-8") as f:
             json.dump(info, f)
         state = {
-            "_data_files": [{"filename": "data-00000-of-00001.arrow"}],
+            "_data_files": [{"filename": name} for name in data_files],
             "_fingerprint": ds._fingerprint,
             "_format_columns": ds.format["columns"] if ds.format["type"] is not None else None,
             "_format_kwargs": ds.format["format_kwargs"],

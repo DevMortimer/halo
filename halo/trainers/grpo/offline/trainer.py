@@ -44,11 +44,19 @@ from halo.data.collators.offline_grpo import (
 )
 from halo.distributed.context_parallel.sequence_chunks import cp_chunk_bounds, cp_sum_rows
 from halo.distributed.parallelism_config import ParallelismConfig
+from halo.env import mistral4_fused_mla_rope_enabled, offline_grpo_pack_microbatch_enabled
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
+from halo.models.attention.selection import effective_attn_implementation, is_document_isolating_attn_implementation
+from halo.models.introspection.config_access import model_type_matches
 from halo.models.introspection.context_window import is_bounded_length
+from halo.models.segment_markers import (
+    find_unmarked_sequence_mixer,
+    has_dense_packing_leak,
+    packing_isolation_is_measured,
+)
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
@@ -78,6 +86,10 @@ from halo.trainers.grpo.offline.offline_rules import (
 from halo.trainers.grpo.offline.pipeline_loss import OfflineGRPOPipelineMixin
 from halo.trainers.grpo.offline.reference import OfflineGRPOReferenceMixin
 from halo.trainers.metrics.world_metrics import WorldMetrics
+from halo.trainers.selective_uncheckpoint import (
+    SelectiveUncheckpointGuard,
+    build_selective_uncheckpoint_guard,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +111,8 @@ class OfflineGRPOTrainer(
     # is scored by the shared reference sweep before training.
     PP_REFUSAL = None
     SUPPORTS_CP = True
+    SUPPORTS_SUB_BATCHING = True
+    _selective_uncheckpoint: SelectiveUncheckpointGuard | None = None
     POLICY_GRADIENT_LOSS = True
     # Each micro-batch divides by its share of the step's denominator, so the parent's grad-accum division stands.
     LOSS_IS_OWN_MEAN = True
@@ -224,6 +238,14 @@ class OfflineGRPOTrainer(
             **dist_kwargs,
         )
         self._finish_offline_init(train_dataset, eval_dataset)
+        self._selective_uncheckpoint = build_selective_uncheckpoint_guard(
+            self.model,
+            self.args,
+            self.parallelism_config,
+            pipelined=self._pp_runner is not None,
+            callbacks=getattr(getattr(self, "callback_handler", None), "callbacks", ()),
+            ep_gradient_checkpointing=getattr(self, "_ep_gradient_checkpointing_enabled", False),
+        )
 
     def _configure_objective(self, args: OfflineGRPOConfig, tokenizer) -> None:
         """The loss-type and PG dispatches branch on these strings, so they are refused here rather than at the first
@@ -348,6 +370,8 @@ class OfflineGRPOTrainer(
         if self.parallelism_config.is_cp_mode:
             return self._compute_cp_loss_inner(model, inputs, normalizer)
         input_ids, attention_mask, logits_to_keep = self._joined_rows(inputs)
+        if self._selective_uncheckpoint is not None and model.training:
+            self._selective_uncheckpoint.before_forward(model, input_ids, self.state.global_step)
         completion_mask = inputs["completion_attention_mask"]
         advantages = inputs["advantage"]  # [B], pre-computed at tokenization (no gather needed)
         logps = self._get_per_token_logps(model, input_ids, attention_mask, logits_to_keep)
@@ -435,8 +459,61 @@ class OfflineGRPOTrainer(
             logits = logits[:, -logits_to_keep:]
             selected_logps = selective_log_softmax(logits, input_ids)
         else:
-            selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
+            if self._can_pack_chunked_microbatch(model, input_ids, logits_to_keep):
+                unwrapped = self.accelerator.unwrap_model(model)
+                selected_logps = self._chunked_forward_redirection(
+                    model,
+                    unwrapped,
+                    self._packed_chunked_logps_impl,
+                    unwrapped,
+                    input_ids,
+                    attention_mask,
+                    logits_to_keep,
+                )
+            else:
+                selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
+
+    def _can_pack_chunked_microbatch(self, model, input_ids: torch.Tensor, logits_to_keep: int) -> bool:
+        """Pack multi-row offline-GRPO chunked scoring into one varlen forward with per-row restarting
+        ``position_ids``, replacing ``B`` serial ``B=1`` backbone passes when document isolation holds."""
+        if (
+            input_ids.size(0) <= 1
+            or logits_to_keep <= 0
+            or not offline_grpo_pack_microbatch_enabled()
+            or self._armed_completion_term is not None
+            or self.parallelism_config.is_cp_mode
+            or self._pp_runner is not None
+        ):
+            return False
+        unwrapped = self.accelerator.unwrap_model(model)
+        cfg = getattr(unwrapped, "config", None)
+        if (
+            cfg is None
+            or not packing_isolation_is_measured(cfg)
+            or has_dense_packing_leak(cfg)
+            or find_unmarked_sequence_mixer(cfg) is not None
+        ):
+            return False
+        attn_impl = effective_attn_implementation(cfg)
+        if is_document_isolating_attn_implementation(attn_impl):
+            return True
+        if attn_impl == "sdpa" and model_type_matches(cfg, "mistral4", "mistral3"):
+            if not input_ids.is_cuda:
+                return True
+            # On CUDA SDPA, only pack when per-document varlen SDPA is patched in; dense [1, 1, N, N] SDPA is O(B^2).
+            if not mistral4_fused_mla_rope_enabled():
+                return False
+            # Inline: fused_modules imports fla, which a CPU host lacks.
+            from halo.model_loading.liger.fused_modules import _PATCHED_MARKER  # noqa: PLC0415
+
+            return any(getattr(type(m), _PATCHED_MARKER, None) == "mistral4_mla_rope" for m in unwrapped.modules())
+        return False
+
+    def _packed_chunked_logps_impl(self, unwrapped_model, input_ids, attention_mask, logits_to_keep):
+        head = self._head_projector(unwrapped_model)
+        logps, _ = self._packed_logps(unwrapped_model, input_ids, attention_mask, logits_to_keep, False, head)
+        return logps
 
     @property
     def _scores_full_logits(self) -> bool:
