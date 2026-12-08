@@ -6,21 +6,11 @@ partner_tracks:
 - openrouter
 - modal
 - baseten
-title: 'ChronoPlan-Guard on Gemma 4 26B-A4B-it: On-Policy SFT-Rollout Offline GRPO (40.67% to 79.78%, +39.11 points held-out,
-  +20.00 points fresh-999)'
-description: 'Post-trains google/gemma-4-26B-A4B-it with stock Halo db5cca3f Stage-1 SFT + Round-2 on-policy SFT-rollout hard-mined
-  Offline GRPO (35 steps, KL 0.05, exact r=128 fold parity max_abs_diff_fp32=9.313e-10 across 115 attention modules). Matched
-  3-seed vLLM 0.32.0 eval (enable_thinking=False, 0 API errors): held-out strict pass 40.67% to 79.78% (+39.11 points vs Base,
-  p=1.72e-39; +1.11 points vs Round-1 78.67%, p=0.5424), fresh-999 pass 10.00% to 30.00% (+20.00 points, p=2.77e-04), GSM8K
-  97.00% to 97.00% (+0.00 points).'
+title: 'ChronoPlan-Guard on Gemma 4 26B-A4B-it: On-Policy SFT-Rollout Offline GRPO (40.67% to 79.78%, +39.11 points held-out, +20.00 points fresh-999)'
+description: 'Post-trains google/gemma-4-26B-A4B-it with stock Halo db5cca3f Stage-1 SFT + Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05, exact r=128 fold parity max_abs_diff_fp32=9.313e-10 across 115 attention modules). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False, 0 API errors): held-out strict pass 40.67% to 79.78% (+39.11 points vs Base, p=1.72e-39; +1.11 points vs Round-1 78.67%, p=0.5424), fresh-999 pass 10.00% to 30.00% (+20.00 points, p=2.77e-04), GSM8K 97.00% to 97.00% (+0.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml
-    && python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py && halo run after-training/merge-peft-adapters --
-    --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged
-    --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3
-    warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora
-    --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
+  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
   config: warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml
   gpus: 1
   hardware: H200
@@ -32,13 +22,7 @@ result:
   value: 0.7978
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen schedule-repair families) at temp=0.7
-    with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs Round-2 folded_r128_r2_lora,
-    graded by exact RCPSP + mutex/thermal verifier (0 exec()). Mean reward 0.6692 to 0.9189 (+24.97 points); Pareto-dominates
-    Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11
-    points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K 97.00%;
-    fresh-999 (90 ep/arm) 10.00% to 30.00% (+20.00 points, p=2.77e-04); GSM8K (200 items, temp=0.0, enable_thinking=False)
-    97.00% to 97.00% (+0.00 points).'
+  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen schedule-repair families) at temp=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on one H200, base vs Round-2 folded_r128_r2_lora, graded by exact RCPSP + mutex/thermal verifier (0 exec()). Mean reward 0.6692 to 0.9189 (+24.97 points); Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K 97.00%; fresh-999 (90 ep/arm) 10.00% to 30.00% (+20.00 points, p=2.77e-04); GSM8K (200 items, temp=0.0, enable_thinking=False) 97.00% to 97.00% (+0.00 points).'
   points: []
 optimization:
   category: ''
@@ -49,37 +33,19 @@ optimization:
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-gemma4-26b-a4b
   recipe: warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml
-  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml
-    && python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py && halo run after-training/merge-peft-adapters --
-    --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged
-    --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3
-    warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora
-    --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
+  command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
   dataset: DevMortimer/warden-omen-v2-dataset
   dataset_code: warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py
   generated_with:
   - 'openrouter: google/gemma-4-26b-a4b-it'
   - 'nebius: google/gemma-3-27b-it'
   - 'modal: stage1_sft_lora on-policy rollouts (vllm 0.32.0)'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter
-    DevMortimer/warden-omen-v2-gemma4-26b-a4b --adapter-revision 19cefb18c118141a1f8c1357c085669767294e69 --seeds 42,137,2026
-    --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja
-    --max-model-len 8192 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --adapter-revision 19cefb18c118141a1f8c1357c085669767294e69 --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: the earlier live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json) and guard
-    A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json) stay on this branch; ChronoPlan-Guard rewards come
-    from the exact in-repo verifier. Nebius Token Factory: google/gemma-3-27b-it for cross-generation audit. OpenRouter: google/gemma-4-26b-a4b-it
-    for Round-1 offline rollout mining. Modal: 1x H200 Functions, Round-1 train 1053 s and eval 655 s (2.15 USD) plus Round-2
-    rollout 470 s and train 350 s and eval 466 s (about 1.62 USD at 4.54 USD/hr), receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma-r2.json.
-    Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017
-    100.00%, nvidia/Nemotron-3.5-Super-VL 73.33%, zai-org/GLM-5.3-Flash 100.00%, MiniMaxAI/MiniMax-M3.1-Flash 100.00%) plus
-    4 of 4 HTTP 200 Tavily official-specification grounding queries (16 unique URLs) recorded in warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json
-    and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live 3-model Model API calibration
-    on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 43.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast
-    93.33%, openai/gpt-oss-120b 80.00%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest)
-    recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json.'
+  used: 'White Circle: the earlier live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json) and guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json) stay on this branch; ChronoPlan-Guard rewards come from the exact in-repo verifier. Nebius Token Factory: google/gemma-3-27b-it for cross-generation audit. OpenRouter: google/gemma-4-26b-a4b-it for Round-1 offline rollout mining. Modal: 1x H200 Functions, Round-1 train 1053 s and eval 655 s (2.15 USD) plus Round-2 rollout 470 s and train 350 s and eval 466 s (about 1.62 USD at 4.54 USD/hr), receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma-r2.json. Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 100.00%, nvidia/Nemotron-3.5-Super-VL 73.33%, zai-org/GLM-5.3-Flash 100.00%, MiniMaxAI/MiniMax-M3.1-Flash 100.00%) plus 4 of 4 HTTP 200 Tavily official-specification grounding queries (16 unique URLs) recorded
+    in warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live 3-model Model API calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 43.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 93.33%, openai/gpt-oss-120b 80.00%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest) recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json.'
   url: ''
   video: ''
 final_review: false
@@ -114,12 +80,8 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05) + exact r=128 fold (max_abs_diff_fp32=9.313e-10
-  across 115 attention modules). Pareto-dominates Round-1 without a statistically significant paired difference between the
-  two rounds: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to
-  30.00% (+5.56 points, p=0.0625), GSM8K 97.00%.'
-limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200
-  with a single training recipe per track; see SUBMISSION.md for what got worse.'
+notes: 'Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05) + exact r=128 fold (max_abs_diff_fp32=9.313e-10 across 115 attention modules). Pareto-dominates Round-1 without a statistically significant paired difference between the two rounds: held-out 78.67% to 79.78% (+1.11 points, McNemar p=0.5424), mean reward 0.9126 to 0.9189, fresh-999 24.44% to 30.00% (+5.56 points, p=0.0625), GSM8K 97.00%.'
+limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
   model: google/gemma-4-26B-A4B-it
   method: Halo SFT + Round-2 On-Policy Hard-Mined Offline GRPO (DAPO) + exact r=128 fold on language-tower attention

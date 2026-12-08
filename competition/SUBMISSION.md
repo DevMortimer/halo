@@ -49,7 +49,7 @@ vllm serve google/gemma-4-26B-A4B-it --enable-lora --max-lora-rank 128 --lora-mo
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --adapter-revision 19cefb18c118141a1f8c1357c085669767294e69 --seeds 42,137,2026 --temperature 0.7 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
