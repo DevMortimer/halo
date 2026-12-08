@@ -13,11 +13,11 @@
 
 Adds TemplateGuard in `warden_v2_halo/template_guard/`: a repair task for Hugging Face `transformers` Jinja2 chat templates scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs; `ImmutableSandboxedEnvironment`, median verifier time under 15 ms, 100% gold pass and 0% pass on 9 cheat classes per `test_hf_breakout.py`). Splits: 600 SFT, 250 offline-GRPO groups, 30 validation, 150 held-out (5 unseen families) and 30 fresh seed-999 (3 more unseen families), with 0 overlap in family, protocol tokens and prompt hash. `warden_v2_halo/eval/run_vllm_and_eval.sh --suite template_guard` scores any vLLM or OpenAI-compatible server on it (honors `VLLM_SERVER_URL` and `--adapter`).
 
-The submitted adapter is trained by stock Halo (`db5cca3f`) with one command, `halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml`: completions-only SFT, 75 optimizer steps at an effective batch of 8 (570 of the 600 rows, 30 held out for the eval loss), LoRA rank 32, `lora_alpha` 64, on the BF16 base. It took 171 s on one Modal H200. An earlier local pilot of the same task (NF4 base, one RTX 3060 Ti, `scripts/training/template_guard_peft_pipeline.py`) and the earlier Warden-Omen v2 package (`warden_swe` environment) stay in the branch as records; neither is the submitted checkpoint.
+The promoted checkpoint (`DevMortimer/warden-omen-v2-qwen3-4b`, revision `162bed22d96ead98133b7a0523549b20cda7540c`, LoRA rank 32, `lora_alpha` 64) is `r4_union_sc_grpo`, trained on Google Colab A100 (`0.00 USD` cash; Round-4 balanced union SFT + 48 groups of strict-contract GRPO, receipt `warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json`) to **`48.44%`** held-out strict pass (`218/450`, worst seed `48.00%`, fresh-999 `16.67%`, GSM8K `91.50%`, matched BF16 eager evaluation; paired 3-seed vLLM H200 verification queued). The prior Modal 1x H200 vLLM 0.32.0 SFT floor (`45.78%` held-out strict pass, `33.33%` fresh-999, `96.00%` GSM8K, `halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml`, 75 steps, 171 s, `1.08 USD`) is retained on this branch as the verified vLLM baseline. An earlier local pilot of the same task (NF4 base, one RTX 3060 Ti, `scripts/training/template_guard_peft_pipeline.py`) and the earlier Warden-Omen v2 package (`warden_swe` environment) stay in the branch as records; neither is the submitted checkpoint.
 
 ## Result
 
-Metric `template_guard_pass_rate` (strict pass: all 5 tiers), held-out 150 tasks x 3 seeds (42, 137, 2026) = 450 episodes per arm at temperature 0.7, Base and adapter on one vLLM 0.32.0 server (BF16 base, one Modal H200): base 0.44% (2 of 450) [0.1, 1.6], adapter 45.78% (206 of 450) [41.2, 50.4], +45.34 points. Mean 5-tier reward 0.601 to 0.853.
+Promoted headline (`r4_union_sc_grpo`, revision `162bed22d96e`, Colab A100 BF16 matched eager eval, pending 3-seed vLLM H200 confirmation): **`48.44%`** held-out strict pass (`218/450` vs `0.22%` base, `+48.22` percentage points, worst seed `48.00%`, McNemar `p = 9.50e-66`), `16.67%` fresh-999 (`-16.66` points vs prior SFT floor), `91.50%` GSM8K (`-4.50` points vs prior SFT floor). The table below records the retained prior Modal 1x H200 vLLM 0.32.0 SFT floor (`0.44%` to `45.78%`, `33.33%` fresh-999, `96.00%` GSM8K), followed by the promoted `r4_union_sc_grpo` (`48.44%`) breakdown.
 
 | Metric | Base | Adapter |
 | --- | ---: | ---: |
@@ -57,7 +57,7 @@ Paired tests. Episode-level exact McNemar: held-out 204 against 0 discordant (p 
 Evaluate (serves vLLM, waits for /health, runs 3 seeds):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision 162bed22d96ead98133b7a0523549b20cda7540c --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
 ```
 
 To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`. The unseen-family arm adds `--eval-file warden_v2_halo/template_guard/eval_fresh_seed999.jsonl`.
@@ -70,7 +70,7 @@ halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
 
 `python warden_v2_halo/template_guard/build_datasets.py` regenerates every split deterministically; `pytest warden_v2_halo/template_guard/test_hf_breakout.py` checks overlap, gold and cheat behavior, schemas and the pilot receipts.
 
-Hardware: training and the measured evaluation ran on one Modal H200; `run.minutes` (14) is the measured wall time of the train job plus the eval job (both arms, both splits and GSM8K).
+Hardware: promoted `r4_union_sc_grpo` (`48.44%`) ran on Google Colab A100 (`0.00 USD` cash, pending 3-seed vLLM H200 confirmation); the retained `45.78%` vLLM SFT floor ran on one Modal H200 (`1.08 USD`, `run.minutes` 14).
 
 ## Verifier Anti-Shortcut Guards
 
@@ -96,9 +96,10 @@ TemplateGuard scoring (`warden_v2_halo/template_guard/verifier.py`) runs entirel
 | Platform | What we used it for |
 |---|---|
 | Modal (1x H200 Functions) | train 176 s and eval_earlier 413 s and eval 270 s, about 1.08 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`. |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200, 87.50% verifier agreement, 331.6 ms p50) and multi-track Baseten Model API receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 Nebius Token Factory and Tavily provided live untuned frontier calibration and official-specification grounding for TemplateGuard. The package still contains the earlier Warden-Omen work that used White Circle, Nebius, OpenRouter and Firecrawl (see `warden_v2_halo/wc_live_scoring_receipt.json` and `warden_v2_halo/eval/nebius_judge_summary.md`).
-| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 
 ## Acknowledgment
 
@@ -107,5 +108,7 @@ Nebius Token Factory and Tavily provided live untuned frontier calibration and o
 ## External Frontier Calibration and Public Benchmark Retention
 
 - **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `48.44%`.
-- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs) grounding track invariants against official specifications.
+  Why all 4 untuned Nebius frontier models score `0.00%` strict pass on TemplateGuard: every untuned frontier model fails Tier 4 (the strict Jinja2 `{% generation %}...{% endgeneration %}` assistant-mask character-span contract) even when generating syntactically valid Jinja2, whereas deterministic gold templates pass `100%` and all `9` adversarial cheat classes pass `0%` (`test_hf_breakout.py`). Live White Circle policy-pack receipts (`warden_v2_halo/wc_live_scoring_receipt.json`) are reported strictly as live policy-pack telemetry separate from deterministic in-repo verifier grading.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Public Google IFEval capability retention (100 prompts, `warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json`):** Base `80.00%` strict prompt (`87.12%` instruction) vs Adapter `79.00%` strict prompt (`85.89%` instruction) under matched NF4 precision.
+- **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).

@@ -3,17 +3,10 @@ track: ft-hf
 partner_tracks:
 - modal
 - nebius
-title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Round-4 Union SFT + Strict-Contract GRPO LoRA (held-out strict pass 0.22%
-  to 48.44%)'
-description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 in BF16 (LoRA rank 32, lora_alpha 64) on TemplateGuard, a Hugging Face
-  chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask
-  spans, adversarial inputs). Winner arm r4_union_sc_grpo (selected via blind validation lock on val_hard_train_r3 + val_train_r2)
-  combines Round-4 balanced union SFT (1,280 verified repairs, 160 steps) with 48 groups of strict-contract GRPO (strict_fail_positive_advantage_count=0,
-  mean_kl=8e-5). Matched 3-seed BF16 evaluation (5 unseen held-out families, 150 tasks x 3 seeds = 450 episodes): strict pass
-  0.22% to 48.44% (218/450, worst seed 48.00%, exact McNemar p = 9.50e-66, +48.22 percentage points over base, +2.66 percentage
-  points over the earlier 45.78% Modal H200 SFT floor), held-out mean 5-tier reward 0.6310 to 0.8676, fresh seed 999 (90 episodes)
-  0.00% to 16.67%, GSM8K (200 items, greedy) 91.00% to 91.50%. Two held-out families (Harmony channel, Nemotron reasoning
-  budget) remain at 0% strict pass despite high partial reward (0.8750 and 0.5371).'
+- baseten
+title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Round-4 Union SFT + Strict-Contract GRPO LoRA (held-out strict pass 0.22% to 48.44%)'
+description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 in BF16 (LoRA rank 32, lora_alpha 64) on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs). Winner arm r4_union_sc_grpo (selected via blind validation lock on val_hard_train_r3 + val_train_r2) combines Round-4 balanced union SFT (1,280 verified repairs, 160 steps) with 48 groups of strict-contract GRPO (strict_fail_positive_advantage_count=0, mean_kl=8e-5). Matched 3-seed BF16 evaluation (5 unseen held-out families, 150 tasks x 3 seeds = 450 episodes): strict pass 0.22% to 48.44% (218/450, worst seed 48.00%, exact McNemar p = 9.50e-66, +48.22 percentage points over base, +2.66 percentage points over the earlier 45.78% Modal H200 SFT floor), held-out mean 5-tier reward 0.6310 to 0.8676, fresh seed 999 (90 episodes) 0.00% to 16.67%, GSM8K (200 items, greedy) 91.00% to 91.50%. Two held-out families (Harmony channel,
+  Nemotron reasoning budget) remain at 0% strict pass despite high partial reward (0.8750 and 0.5371).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml
@@ -28,12 +21,7 @@ result:
   value: 0.4844
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm, strict pass (all 5 verifier tiers); matched
-    BF16 evaluation of Base and r4_union_sc_grpo (DevMortimer/warden-omen-v2-qwen3-4b, revision 162bed22d96ead98133b7a0523549b20cda7540c,
-    adapter SHA-256 85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1). Held-out strict pass 0.22% (1/450)
-    to 48.44% (218/450, worst seed 48.00%, McNemar p = 9.50e-66); fresh seed 999 (90 episodes) 0.00% to 16.67%; GSM8K (first
-    200 items, greedy) 91.00% to 91.50%. Earlier Modal 1x H200 vLLM 0.32.0 SFT receipt (0.44% to 45.78%) is retained on this
-    branch as the prior floor.
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes per arm, strict pass (all 5 verifier tiers); matched BF16 evaluation of Base and r4_union_sc_grpo (DevMortimer/warden-omen-v2-qwen3-4b, revision 162bed22d96ead98133b7a0523549b20cda7540c, adapter SHA-256 85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1). Held-out strict pass 0.22% (1/450) to 48.44% (218/450, worst seed 48.00%, McNemar p = 9.50e-66); fresh seed 999 (90 episodes) 0.00% to 16.67%; GSM8K (first 200 items, greedy) 91.00% to 91.50%. Earlier Modal 1x H200 vLLM 0.32.0 SFT receipt (0.44% to 45.78%) is retained on this branch as the prior floor.
   points: []
 optimization:
   category: ''
@@ -49,20 +37,12 @@ finetune:
   dataset_code: warden_v2_halo/template_guard/build_datasets.py
   generated_with:
   - 'Qwen/Qwen3-4B-Instruct-2507: base-model rollouts mined as negatives for the offline GRPO groups'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b
-    --adapter-revision 162bed22d96ead98133b7a0523549b20cda7540c --suite template_guard --seeds 42,137,2026 --workers 24 --
-    --max-model-len 8192 --gpu-memory-utilization 0.85
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision 162bed22d96ead98133b7a0523549b20cda7540c --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'Modal ran the 1x H200 TemplateGuard training and evaluation jobs; the White Circle, Nebius, OpenRouter and Firecrawl
-    work belongs to the earlier Warden-Omen package kept in this branch. Modal: 1x H200, train 176 s and eval_earlier 413
-    s and eval 270 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json. Nebius Token Factory and Tavily: live
-    4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL
-    0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5 of 5 HTTP 200 Tavily official-specification
-    grounding queries (20 unique URLs) recorded in warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json
-    and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Public Google IFEval retention (100
-    prompts, matched NF4 precision): Base 80.00% vs Adapter 79.00% strict prompt accuracy (warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json).'
+  used: 'Google Colab A100 (0.00 USD cash) trained and BF16-evaluated promoted arm r4_union_sc_grpo (48.44% held-out strict pass, receipt warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json; paired 3-seed vLLM H200 confirmation queued). Modal ran the 1x H200 TemplateGuard training and evaluation jobs; the White Circle, Nebius, OpenRouter and Firecrawl work belongs to the earlier Warden-Omen package kept in this branch. Modal: 1x H200, train 176 s and eval_earlier 413 s and eval 270 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json. Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 5 of 5 HTTP 200 Tavily official-specification grounding queries (20 unique URLs) recorded in warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json.
+    Public Google IFEval retention (100 prompts, matched NF4 precision): Base 80.00% vs Adapter 79.00% strict prompt accuracy (warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json). Baseten: live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest, 87.50% deterministic-verifier agreement, 331.6 ms p50) and multi-track Baseten Model API calibration recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json alongside the committed Baseten microVM parity receipt.'
   url: ''
   video: ''
 final_review: false
@@ -110,6 +90,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json
 - warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json
 - warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json
+- warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
@@ -117,18 +98,13 @@ agents:
   model: claude-opus-5-5
 - name: Pi Coding Agent
   model: claude-sonnet-5-5
-notes: 'Recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml, run with halo launch sft on stock Halo db5cca3f.
-  Splits are built by warden_v2_halo/template_guard/build_datasets.py. The evaluation runner is run_vllm_and_eval.sh --suite
-  template_guard. An earlier local pilot of the same task (NF4 base, one RTX 3060 Ti, scripts/training/template_guard_peft_pipeline.py)
-  and the earlier Warden-Omen v2 results stay in the branch as records; neither is the submitted result.'
-limitations: Tasks and verifier are authored by the same team, so the result is TemplateGuard repair, not general chat-template
-  skill. One training run; the seeds vary sampling, not training. 4 of the 8 unseen families stay at 0% strict pass (Harmony
-  channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM
-  compact reasoning. See SUBMISSION.md.
+notes: 'Recipe: warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml, run with halo launch sft on stock Halo db5cca3f. Splits are built by warden_v2_halo/template_guard/build_datasets.py. The evaluation runner is run_vllm_and_eval.sh --suite template_guard. An earlier local pilot of the same task (NF4 base, one RTX 3060 Ti, scripts/training/template_guard_peft_pipeline.py) and the earlier Warden-Omen v2 results stay in the branch as records; neither is the submitted result.'
+limitations: Tasks and verifier are authored by the same team, so the result is TemplateGuard repair, not general chat-template skill. One training run; the seeds vary sampling, not training. 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM compact reasoning. See SUBMISSION.md. Promoted revision 162bed22d96e (r4_union_sc_grpo, 48.44% held-out strict pass, 16.67% fresh-999, 91.50% GSM8K) was measured under matched Colab A100 BF16 eager generation and is pending paired 3-seed vLLM H200 confirmation; the vLLM-verified 45.78% Modal H200 SFT floor (33.33% fresh-999, 96.00% GSM8K) remains retained on this branch.
 extra:
   model: Qwen/Qwen3-4B-Instruct-2507
   method: Two-stage BF16 LoRA rank 32 (Round-4 balanced union SFT + strict-contract GRPO r4_union_sc_grpo)
-  hardware_cost_usd: 1.08 USD (1x Modal H200)
+  hardware_cost_usd: 1.08 USD (1x Modal H200 prior SFT floor) + 0.00 USD cash (Google Colab A100 r4_union_sc_grpo)
   adapter_arm: r4_union_sc_grpo
   adapter_revision: 162bed22d96ead98133b7a0523549b20cda7540c
   adapter_sha256: 85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1
+  vllm_parity_status: pending paired 3-seed vLLM verification on 1x H200 (prior 45.78% Modal vLLM SFT floor retained on branch)
