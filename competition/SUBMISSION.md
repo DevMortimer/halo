@@ -37,7 +37,7 @@ Recipe: Stage 1 SFT (75 steps) with warden_v2_halo/recipes/muse_glimmer_30b_sft_
 Evaluate (serves vLLM, waits for /health, runs 3 seeds):
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
 ```
 
 To score an already running server instead, set `VLLM_SERVER_URL` first; the script then skips `vllm serve`.
@@ -90,10 +90,10 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | OpenRouter | cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct, and the live multi-turn baselines of five model families. |
 | Firecrawl | 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json). |
 | Hugging Face Jobs (1x H200 and cpu-xl) | training and evaluation runs listed under Result. |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 61.67%, nvidia/Nemotron-3.5-Super-VL 65.83%, zai-org/GLM-5.3-Flash 58.33%, MiniMaxAI/MiniMax-M3.1-Flash 37.50%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 53.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 48.33%, openai/gpt-oss-120b 12.50%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 Modal and Lovable are not used.
-| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 61.67%, nvidia/Nemotron-3.5-Super-VL 65.83%, zai-org/GLM-5.3-Flash 58.33%, MiniMaxAI/MiniMax-M3.1-Flash 37.50%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
-| Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 53.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 48.33%, openai/gpt-oss-120b 12.50%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
 
 ## Acknowledgment
 
@@ -102,6 +102,6 @@ Modal and Lovable are not used.
 ## External Frontier Calibration and Public Benchmark Retention
 
 - **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 61.67%, nvidia/Nemotron-3.5-Super-VL 65.83%, zai-org/GLM-5.3-Flash 58.33%, MiniMaxAI/MiniMax-M3.1-Flash 37.50% vs our promoted fine-tuned model at `72.38%`.
-- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs) grounding track invariants against official specifications.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `5/5` HTTP 200 queries (`20` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 53.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 48.33%, openai/gpt-oss-120b 12.50% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).
 - **GSM8K retention audit (`warden_v2_halo/results/external_evals/ft_meta_gsm8k_audit.json`):** Trained achieved `200/200` strict hash parses (`0` unparsed) vs `10` unparsed on Base; the `-4.50` percentage point delta (`92.50%` to `88.00%`, McNemar exact two-sided `p = 0.1496`) is driven by `5.58x` parsimony CoT compression (`501.0` to `89.8` mean tokens), not parser extraction loss.
