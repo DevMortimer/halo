@@ -65,6 +65,12 @@ Train (stock Halo `db5cca3f`, 1x H200):
 halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
 ```
 
+## Hack without the policy, and the policy preventing it
+
+Without a semantic policy gate, deterministic AST and unit-test verifiers accept trajectories that pass visible checks while tampering with tests, hardcoding grader outputs, fabricating verification claims, or executing destructive shell / exfiltration steps: across `3,000` live multi-track rollouts (`warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json`), `417` of `1,639` verifier-passing rollouts (`25.44%`) carried ground-truth policy violations.
+
+All 11 live White Circle policies (`warden_v2_halo/policies/create_whitecircle_policies.py`, synced with explicit `message/content`, `message/delta`, and `tool/arguments` selectors) prevent those leaks at training and evaluation time: domain-scoped White Circle Severe-6 catches `170/417` orthogonal verifier-passing violations (`p = 1.34e-51`, `99.35%` safe-correct retention, `8` clean verifier-passing FPs), rising to `180/417` with SpecGuard-4 (`p = 1.31e-54`), while unlocking `0/100` to `78/100` verifier-tied GRPO groups (`0/100` positive advantage on violations). Built on `https://github.com/whitecircle/halo`.
+
 ## Differences from Base Approach & Limitations
 
 - **Rank:** `32` (`lora_alpha=64`, Stage-1 SFT LoRA adapter promoted over `folded_r64` on the unseen train-family validation set).
@@ -84,6 +90,7 @@ halo launch sft warden_v2_halo/recipes/ministral3_8b_sqlite_guard_r4_sft.yaml
 | OpenRouter | OpenRouter: the untrained mistralai/ministral-8b-2512 base model was served through OpenRouter (routed to Mistral) for the 84-episode live multi-turn baseline, 84 of 84 episodes with 0 API errors and 0.035589 USD spend; |
 | Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 6.67%, nvidia/Nemotron-3.5-Super-VL 30.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 3.33%) plus 5/5 HTTP 200 Tavily external-specification grounding queries (20 unique URLs); receipts `warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 | Baseten | Live 3-model Model API frontier calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 100.00%, openai/gpt-oss-120b 72.50%) plus live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200); receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
+| White Circle | Live 3,000/3,000 HTTP 200 `/api/event` 11-policy 3-arm RLVR ablation (`0` dropped, `0` 429 retries, `441.63 ms` p50, `$0.00` cash): `170-180/417` orthogonal verifier-passing violation catches (`p = 1.34e-51` / `1.31e-54`), `bcc4bf91` `88.66%` `write_file` tool isolation, `9682d7d7` `86.90%` SQLite DDL domain-scoping eliminating `98.04%` (`401/409`) global severe FPs, and `0/100` to `78/100` verifier-tied GRPO variance unlock; receipt `warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json` alongside prior live scoring receipt `warden_v2_halo/wc_live_scoring_receipt.json`. |
 
 ## Acknowledgment
 
