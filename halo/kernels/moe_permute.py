@@ -8,6 +8,7 @@ import triton
 import triton.language as tl
 
 from halo.kernels.histogram import sync_free_bincount
+from halo.kernels.inkling2_wave7 import _fast_launch
 
 _BLOCK_H = 1024
 # index_select reads an index of up to this many rows with a kernel of its own, and a longer one through gather's.
@@ -97,17 +98,14 @@ def _gather_reduce(src: torch.Tensor, inv_map: torch.Tensor, weight: torch.Tenso
     if n_out == 0:
         return out
     src = src.contiguous()
+    w_arg = weight.contiguous() if weight is not None else src
+    im_c = inv_map.contiguous()
     grid = (n_out, triton.cdiv(hidden, _BLOCK_H))
-    _gather_reduce_kernel[grid](
-        src,
-        weight.contiguous() if weight is not None else src,
-        inv_map.contiguous(),
-        out,
-        src.shape[0],
-        hidden,
-        TOP_K=top_k,
-        HAS_WEIGHT=weight is not None,
-        BLOCK_H=_BLOCK_H,
+    aligned = ((src.data_ptr() | w_arg.data_ptr() | im_c.data_ptr() | hidden) & 15) == 0 and hidden != 1
+    key = (33, src.device.index, src.dtype, w_arg.dtype, im_c.dtype, top_k, weight is not None) if aligned else None
+    _fast_launch(
+        _gather_reduce_kernel, grid, (src, w_arg, im_c, out, src.shape[0], hidden),
+        key=key, TOP_K=top_k, HAS_WEIGHT=weight is not None, BLOCK_H=_BLOCK_H,
     )
     return out
 
@@ -173,18 +171,13 @@ class MoEWeightedUnpermute(torch.autograd.Function):
         grad_expert = torch.empty((n_sorted, hidden), device=grad_out.device, dtype=grad_out.dtype)
         grad_weights = torch.empty(n_sorted if ctx.weight_grad else 0, device=grad_out.device, dtype=torch.float32)
         if n_sorted:
-            _weighted_unpermute_bwd_kernel[(n_sorted,)](
-                grad_out,
-                # Unread without the weight gradient; grad_expert has expert_out's dtype, so the binary is the same.
-                expert_out if ctx.weight_grad else grad_expert,
-                weights,
-                sorted_token_idx,
-                grad_expert,
-                grad_weights,
-                hidden,
-                grad_out.stride(0),
-                int(ctx.weight_grad),
-                BLOCK_H=_BLOCK_H,
+            eo_arg = expert_out if ctx.weight_grad else grad_expert
+            aligned = ((grad_out.data_ptr() | eo_arg.data_ptr() | weights.data_ptr() | sorted_token_idx.data_ptr() | hidden) & 15) == 0 and hidden != 1
+            key = (34, grad_out.device.index, grad_out.dtype, eo_arg.dtype, weights.dtype, sorted_token_idx.dtype) if aligned else None
+            _fast_launch(
+                _weighted_unpermute_bwd_kernel, (n_sorted,),
+                (grad_out, eo_arg, weights, sorted_token_idx, grad_expert, grad_weights, hidden, grad_out.stride(0), int(ctx.weight_grad)),
+                key=key, BLOCK_H=_BLOCK_H,
             )
         return grad_expert, grad_weights.to(weights.dtype) if ctx.weight_grad else None, None, None
 

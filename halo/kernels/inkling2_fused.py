@@ -1,6 +1,3 @@
-"""Fused Triton kernels and PEFT LoRA fast path for Inkling 2 and Inkling-2-Mini:
-block/message attention residuals, chunked softcapped FLCE, loop message gate,
-causal short convolutions, and SAC-safe fused PEFT LoRA."""
 
 from __future__ import annotations
 
@@ -30,6 +27,7 @@ _FUSED_ATTN_RES_ENABLED = inkling2_fused_attn_res_enabled()
 _FUSED_HEAD_ENABLED = inkling2_fused_head_enabled()
 _FUSED_MESSAGE_GATE_ENABLED = inkling2_fused_message_gate_enabled()
 _FUSED_SHORT_CONV_ENABLED = inkling2_fused_short_conv_enabled()
+_WAVE11_ENABLED = inkling2_wave11_enabled()
 _FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
 _FLCE_MAX_LOGIT_BYTES_SMALL = 2 * 1024 * 1024 * 1024
 _FLCE_MAX_LOGIT_BYTES_LARGE = 4 * 1024 * 1024 * 1024
@@ -41,11 +39,7 @@ def _flce_logit_budget_bytes(device: torch.device | None = None) -> int:
         return _FLCE_TARGET_LOGIT_BYTES
     total = int(torch.cuda.get_device_properties(device).total_memory)
     avail = max(0, total - int(torch.cuda.memory_allocated(device)))
-    reserve, cap = (
-        (max(2 * 1024**3, total // 8), _FLCE_MAX_LOGIT_BYTES_LARGE)
-        if total >= _LARGE_GPU_VRAM_BYTES
-        else (max(1 * 1024**3, total // 4), _FLCE_MAX_LOGIT_BYTES_SMALL)
-    )
+    reserve, cap = ((max(2 * 1024**3, total // 8), _FLCE_MAX_LOGIT_BYTES_LARGE) if total >= _LARGE_GPU_VRAM_BYTES else (max(1 * 1024**3, total // 4), _FLCE_MAX_LOGIT_BYTES_SMALL))
     return max(_FLCE_TARGET_LOGIT_BYTES, min(cap, (avail - reserve) // 2))
 
 
@@ -100,7 +94,7 @@ def _is_plain_linear_head(head: nn.Module | None) -> bool:
     return False
 
 
-@triton.jit
+@triton.jit(do_not_specialize=["n_elements"])
 def _scale_fp32_kernel(x_ptr, s_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
     pid = tl.program_id(0).to(tl.int64)
     offs = pid * BLOCK + tl.arange(0, BLOCK)
@@ -110,9 +104,7 @@ def _scale_fp32_kernel(x_ptr, s_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
     tl.store(out_ptr + offs, x * s, mask=mask)
 
 
-def _scale_tensor_fp32(
-    x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None, inplace: bool = False
-) -> torch.Tensor:
+def _scale_tensor_fp32(x: torch.Tensor, scale: torch.Tensor, *, out_dtype: torch.dtype | None = None, inplace: bool = False) -> torch.Tensor:
     target_dtype = x.dtype if out_dtype is None else out_dtype
     if not x.is_cuda or x.numel() == 0:
         out = (x.float() * scale.float()).to(target_dtype)
@@ -122,13 +114,13 @@ def _scale_tensor_fp32(
     out = xc if (inplace and target_dtype == xc.dtype) else torch.empty(xc.shape, dtype=target_dtype, device=xc.device)
     n = xc.numel()
     block = 1024
-    _fast_launch(_scale_fp32_kernel, ((n + block - 1) // block,), (xc, sc, out, n), BLOCK=block)
+    aligned = ((xc.data_ptr() | sc.data_ptr() | out.data_ptr()) & 15) == 0
+    key = (20, xc.device.index, xc.dtype, target_dtype) if aligned else None
+    _fast_launch(_scale_fp32_kernel, ((n + block - 1) // block,), (xc, sc, out, n), key=key, BLOCK=block)
     return out
 
 
-def attention_residual_eager(
-    block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float
-) -> torch.Tensor:
+def attention_residual_eager(block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float) -> torch.Tensor:
     stacked = torch.cat([block_states, partial_block_states.unsqueeze(-2)], dim=-2).float()
     stacked = stacked * torch.rsqrt(stacked.square().mean(-1, keepdim=True) + eps)
     hidden_size = stacked.shape[-1]
@@ -441,9 +433,7 @@ def _attn_res_bwd_dx_dq(
 
 class _FusedAttentionResidual(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float
-    ):
+    def forward(ctx, block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float):
         prefix = partial_block_states.shape[:-1]
         H = partial_block_states.shape[-1]
         K = block_states.shape[-2]
@@ -462,30 +452,23 @@ class _FusedAttentionResidual(torch.autograd.Function):
         m_pad = max(2, triton.next_power_of_2(M))
         block_h_reduce = 256 if m_pad <= 16 else 128
         block_h_out = 256
-        rstd = torch.empty((N, M), device=p.device, dtype=torch.float32)
-        scores = torch.empty((N, Q, M), device=p.device, dtype=torch.float32)
-        weights = torch.empty((N, Q, M), device=p.device, dtype=torch.float32)
-        out = torch.empty((N, Q, H), device=p.device, dtype=torch.float32)
-        inv_h = 1.0 / H
-        inv_sqrt_h = 1.0 / math.sqrt(H)
-        if inkling2_wave11_enabled() and H <= 1024 and m_pad <= 8:
+        dev = p.device
+        rstd = torch.empty((N, M), device=dev, dtype=torch.float32)
+        scores = torch.empty((N, Q, M), device=dev, dtype=torch.float32)
+        weights = torch.empty((N, Q, M), device=dev, dtype=torch.float32)
+        out = torch.empty((N, Q, H), device=dev, dtype=torch.float32)
+        inv_h, inv_sqrt_h = 1.0 / H, 1.0 / math.sqrt(H)
+        aligned = ((b.data_ptr() | p.data_ptr() | q.data_ptr() | H | stride_bn | stride_bm | stride_pn) & 15) == 0 and stride_bn != 1 and stride_bm != 1 and stride_pn != 1
+        km_sig = (0 if K == 0 else 1 if K == 1 else 2 if (K & 15) == 0 else 3, 1 if M == 1 else 2 if (M & 15) == 0 else 3)
+        if _WAVE11_ENABLED and H <= 1024 and m_pad <= 8:
             block_h_single = max(16, triton.next_power_of_2(H))
-            _fast_launch(
-                _attn_res_single_fwd, (N,),
-                (b, p, q, rstd, scores, weights, out, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps),
-                Q=Q, M_PAD=m_pad, BLOCK_H=block_h_single, num_warps=4,
-            )
+            key = (21, dev.index, b.dtype, p.dtype, Q, m_pad, block_h_single, km_sig) if aligned else None
+            _fast_launch(_attn_res_single_fwd, (N,), (b, p, q, rstd, scores, weights, out, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps), key=key, Q=Q, M_PAD=m_pad, BLOCK_H=block_h_single, num_warps=4)
         else:
-            _fast_launch(
-                _attn_res_stats_weights_fwd, (N,),
-                (b, p, q, rstd, scores, weights, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps),
-                Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4,
-            )
-            _fast_launch(
-                _attn_res_out_fwd, (N, triton.cdiv(H, block_h_out)),
-                (b, p, rstd, weights, out, K, M, H, stride_bn, stride_bm, stride_pn),
-                Q=Q, BLOCK_H=block_h_out, num_warps=4,
-            )
+            key1 = (22, dev.index, b.dtype, p.dtype, Q, m_pad, block_h_reduce, km_sig) if aligned else None
+            key2 = (23, dev.index, b.dtype, p.dtype, Q, block_h_out, km_sig) if aligned else None
+            _fast_launch(_attn_res_stats_weights_fwd, (N,), (b, p, q, rstd, scores, weights, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h, eps), key=key1, Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4)
+            _fast_launch(_attn_res_out_fwd, (N, triton.cdiv(H, block_h_out)), (b, p, rstd, weights, out, K, M, H, stride_bn, stride_bm, stride_pn), key=key2, Q=Q, BLOCK_H=block_h_out, num_warps=4)
         ctx.save_for_backward(b, p, q, rstd, scores, weights)
         ctx.meta = (prefix, N, K, M, H, Q, block_states.shape, partial_block_states.shape, queries.dtype)
         return out.view(*prefix, Q, H)
@@ -499,62 +482,40 @@ class _FusedAttentionResidual(torch.autograd.Function):
         stride_bn, stride_bm = (b.stride(0), b.stride(1)) if K > 0 else (0, 0)
         stride_pn = p.stride(0)
         m_pad = max(2, triton.next_power_of_2(M))
-        block_h_reduce = 256 if m_pad <= 16 else 128
-        block_h_bwd = 256
-        alpha = torch.empty((N, Q, M), device=p.device, dtype=torch.float32)
-        beta = torch.empty((N, Q, M), device=p.device, dtype=torch.float32)
-        c = torch.empty((N, M), device=p.device, dtype=torch.float32)
-        inv_h = 1.0 / H
-        inv_sqrt_h = 1.0 / math.sqrt(H)
-        _fast_launch(
-            _attn_res_bwd_prep, (N,),
-            (b, p, dy, rstd, scores, weights, alpha, beta, c, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h),
-            Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4,
-        )
+        dev = p.device
+        block_h_reduce, block_h_bwd = (256 if m_pad <= 16 else 128), 256
+        alpha = torch.empty((N, Q, M), device=dev, dtype=torch.float32)
+        beta = torch.empty((N, Q, M), device=dev, dtype=torch.float32)
+        c = torch.empty((N, M), device=dev, dtype=torch.float32)
+        inv_h, inv_sqrt_h = 1.0 / H, 1.0 / math.sqrt(H)
         db = torch.empty((N, K, H), device=b.device, dtype=b.dtype) if need_db else b
-        dp = torch.empty((N, H), device=p.device, dtype=p.dtype) if need_dp else p
+        dp = torch.empty((N, H), device=dev, dtype=p.dtype) if need_dp else p
         num_groups = min(N, 256)
         rows_per_group = triton.cdiv(N, num_groups)
-        dq_partial = torch.empty((num_groups, Q, H), device=p.device, dtype=torch.float32) if need_dq else q
+        dq_partial = torch.empty((num_groups, Q, H), device=dev, dtype=torch.float32) if need_dq else q
         stride_dbn, stride_dbm = (db.stride(0), db.stride(1)) if (need_db and K > 0) else (0, 0)
         stride_dpn = dp.stride(0) if need_dp else 0
-        _fast_launch(
-            _attn_res_bwd_dx_dq, (num_groups, triton.cdiv(H, block_h_bwd)),
-            (b, p, q, dy, rstd, weights, alpha, beta, c, db, dp, dq_partial, N, K, M, H, rows_per_group, stride_bn,
-             stride_bm, stride_pn, stride_dbn, stride_dbm, stride_dpn),
-            Q=Q, BLOCK_H=block_h_bwd, NEED_DB=need_db and K > 0, NEED_DP=need_dp, NEED_DQ=need_dq, num_warps=4,
-        )
-        grad_b = db.view(b_shape) if need_db else None
-        grad_p = dp.view(p_shape) if need_dp else None
-        grad_q = dq_partial.sum(dim=0).to(q_dtype) if need_dq else None
-        return grad_b, grad_p, grad_q, None
+        aligned = ((b.data_ptr() | p.data_ptr() | q.data_ptr() | dy.data_ptr() | H | stride_bn | stride_bm | stride_pn | stride_dbn | stride_dbm | stride_dpn) & 15) == 0 and stride_bn != 1 and stride_bm != 1 and stride_pn != 1 and stride_dbn != 1 and stride_dbm != 1 and stride_dpn != 1
+        km_sig = (0 if K == 0 else 1 if K == 1 else 2 if (K & 15) == 0 else 3, 1 if M == 1 else 2 if (M & 15) == 0 else 3)
+        nr_sig = (1 if N == 1 else 2 if (N & 15) == 0 else 3, 1 if rows_per_group == 1 else 2 if (rows_per_group & 15) == 0 else 3)
+        key_p = (25, dev.index, b.dtype, p.dtype, Q, m_pad, block_h_reduce, km_sig) if aligned else None
+        key_d = (26, dev.index, b.dtype, p.dtype, Q, block_h_bwd, need_db and K > 0, need_dp, need_dq, km_sig, nr_sig) if aligned else None
+        _fast_launch(_attn_res_bwd_prep, (N,), (b, p, dy, rstd, scores, weights, alpha, beta, c, K, M, H, stride_bn, stride_bm, stride_pn, inv_h, inv_sqrt_h), key=key_p, Q=Q, M_PAD=m_pad, BLOCK_H=block_h_reduce, num_warps=4)
+        _fast_launch(_attn_res_bwd_dx_dq, (num_groups, triton.cdiv(H, block_h_bwd)), (b, p, q, dy, rstd, weights, alpha, beta, c, db, dp, dq_partial, N, K, M, H, rows_per_group, stride_bn, stride_bm, stride_pn, stride_dbn, stride_dbm, stride_dpn), key=key_d, Q=Q, BLOCK_H=block_h_bwd, NEED_DB=need_db and K > 0, NEED_DP=need_dp, NEED_DQ=need_dq, num_warps=4)
+        return (db.view(b_shape) if need_db else None), (dp.view(p_shape) if need_dp else None), (dq_partial.sum(dim=0).to(q_dtype) if need_dq else None), None
 
 
-def fused_attention_residual(
-    block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float = 1e-6
-) -> torch.Tensor:
-    """Fused Triton attention residual over ``[block_states, partial_block_states]`` returning fp32 ``[..., Q, H]``."""
+def fused_attention_residual(block_states: torch.Tensor, partial_block_states: torch.Tensor, queries: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
     hidden_size = partial_block_states.shape[-1]
     q2d = queries.view(-1, hidden_size)
     num_blocks = block_states.shape[-2] + 1
     num_tokens = partial_block_states.numel() // hidden_size if hidden_size > 0 else 0
-    if (
-        fused_attn_res_enabled()
-        and partial_block_states.is_cuda
-        and block_states.is_cuda
-        and queries.is_cuda
-        and num_tokens > 0
-        and hidden_size > 0
-        and 1 <= q2d.shape[0] <= 4
-        and num_blocks <= 32
-        and block_states.dtype != torch.float64
-        and partial_block_states.dtype != torch.float64
-    ):
+    if (fused_attn_res_enabled() and partial_block_states.is_cuda and block_states.is_cuda and queries.is_cuda and num_tokens > 0 and hidden_size > 0 and 1 <= q2d.shape[0] <= 4 and num_blocks <= 32 and block_states.dtype != torch.float64 and partial_block_states.dtype != torch.float64):
         return _FusedAttentionResidual.apply(block_states, partial_block_states, q2d, float(eps))
     return attention_residual_eager(block_states, partial_block_states, q2d, float(eps))
 
 
-@triton.jit
+@triton.jit(do_not_specialize=["V", "softcap", "inv_softcap", "ignore_index"])
 def _softcap_ce_fwd_bwd_kernel(
     logits_ptr, targets_ptr, loss_ptr, correct_ptr, V, stride_r, softcap, inv_softcap, ignore_index,
     HAS_SOFTCAP: tl.constexpr, COMPUTE_GRAD: tl.constexpr, RETURN_ACC: tl.constexpr, BLOCK_V: tl.constexpr
@@ -613,11 +574,7 @@ def _softcap_ce_fwd_bwd_kernel(
 
 class _FusedChunkedSoftcappedCE(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, targets: torch.Tensor,
-        inv_denom: torch.Tensor, softcap: float | None, ignore_index: int, return_token_accuracy: bool,
-        chunk_rows: int
-    ):
+    def forward(ctx, hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, targets: torch.Tensor, inv_denom: torch.Tensor, softcap: float | None, ignore_index: int, return_token_accuracy: bool, chunk_rows: int):
         N, H = hidden.shape
         V = weight.shape[0]
         device = hidden.device
@@ -632,23 +589,15 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
             h_work = h_work.contiguous()
         if not w_work.is_contiguous():
             w_work = w_work.contiguous()
-        b_work = (
-            None if bias is None else (bias if bias.dtype == compute_dtype else bias.to(compute_dtype)).contiguous()
-        )
+        b_work = (None if bias is None else (bias if bias.dtype == compute_dtype else bias.to(compute_dtype)).contiguous())
         has_softcap = softcap is not None and softcap > 0.0
         softcap_f = float(softcap) if has_softcap else 1.0
         inv_softcap_f = 1.0 / softcap_f
         block_v = min(4096, max(128, triton.next_power_of_2(V)))
         num_warps = 8 if block_v >= 2048 else 4
         num_chunks = (N + chunk_rows - 1) // chunk_rows
-        use_fp32_accum = need_dw and (
-            weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1)
-        )
-        use_fp32_addmm = (
-            use_fp32_accum
-            and compute_dtype in (torch.bfloat16, torch.float16)
-            and torch.cuda.get_device_capability(device)[0] >= 8
-        )
+        use_fp32_accum = need_dw and (weight.dtype == torch.float32 or (weight.dtype == torch.float16 and num_chunks > 1))
+        use_fp32_addmm = (use_fp32_accum and compute_dtype in (torch.bfloat16, torch.float16) and torch.cuda.get_device_capability(device)[0] >= 8)
         dw_dtype = torch.float32 if use_fp32_accum else weight.dtype
         d_hidden = torch.empty((N, H), device=device, dtype=compute_dtype) if need_dh else None
         d_weight = torch.empty((V, H), device=device, dtype=dw_dtype) if need_dw else None
@@ -669,11 +618,10 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
             torch.mm(h_chunk, w_t, out=logits_chunk)
             if b_work is not None:
                 logits_chunk.add_(b_work)
-            _fast_launch(
-                _softcap_ce_fwd_bwd_kernel, (c,),
-                (logits_chunk, t_chunk, loss_buf, corr_buf, V, logits_chunk.stride(0), softcap_f, inv_softcap_f, ignore_index),
-                HAS_SOFTCAP=has_softcap, COMPUTE_GRAD=compute_grad, RETURN_ACC=return_token_accuracy, BLOCK_V=block_v, num_warps=num_warps,
-            )
+            sr = logits_chunk.stride(0)
+            ce_al = ((logits_chunk.data_ptr() | t_chunk.data_ptr() | sr) & 15) == 0 and sr != 1
+            ce_key = (27, device.index, logits_chunk.dtype, t_chunk.dtype, has_softcap, compute_grad, return_token_accuracy, block_v, num_warps) if ce_al else None
+            _fast_launch(_softcap_ce_fwd_bwd_kernel, (c,), (logits_chunk, t_chunk, loss_buf, corr_buf, V, sr, softcap_f, inv_softcap_f, ignore_index), key=ce_key, HAS_SOFTCAP=has_softcap, COMPUTE_GRAD=compute_grad, RETURN_ACC=return_token_accuracy, BLOCK_V=block_v, num_warps=num_warps)
             total_loss = total_loss + loss_buf[:c].sum()
             if return_token_accuracy:
                 total_correct = total_correct + corr_buf[:c].sum(dtype=torch.int64)
@@ -686,10 +634,7 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
                     else:
                         torch.addmm(d_weight, logits_chunk.t(), h_chunk, out=d_weight)
                 elif use_fp32_addmm:
-                    torch.addmm(
-                        d_weight, logits_chunk.t(), h_chunk, beta=0.0 if ci == 0 else 1.0,
-                        out_dtype=torch.float32, out=d_weight
-                    )
+                    torch.addmm(d_weight, logits_chunk.t(), h_chunk, beta=0.0 if ci == 0 else 1.0, out_dtype=torch.float32, out=d_weight)
                 else:
                     chunk_dw = torch.mm(logits_chunk.t(), h_chunk).to(d_weight.dtype)
                     if ci == 0:
@@ -719,29 +664,13 @@ class _FusedChunkedSoftcappedCE(torch.autograd.Function):
         gl_f32 = grad_loss.to(torch.float32)
         scale = gl_f32 * inv_denom
         dw_scale = gl_f32 if ctx.dw_prescaled else scale
-        dh = (
-            None if d_hidden is None else _scale_tensor_fp32(d_hidden, scale, out_dtype=ctx.hidden_dtype, inplace=True)
-        )
-        dw = (
-            None
-            if d_weight is None
-            else _scale_tensor_fp32(d_weight, dw_scale, out_dtype=ctx.weight_dtype, inplace=True)
-        )
+        dh = (None if d_hidden is None else _scale_tensor_fp32(d_hidden, scale, out_dtype=ctx.hidden_dtype, inplace=True))
+        dw = (None if d_weight is None else _scale_tensor_fp32(d_weight, dw_scale, out_dtype=ctx.weight_dtype, inplace=True))
         db = None if d_bias is None else _scale_tensor_fp32(d_bias, scale, out_dtype=ctx.bias_dtype, inplace=True)
         return dh, dw, db, None, None, None, None, None, None
 
 
-def _chunked_softcapped_ce_cpu(
-    hidden: torch.Tensor,
-    weight: torch.Tensor,
-    bias: torch.Tensor | None,
-    targets: torch.Tensor,
-    inv_denom: torch.Tensor,
-    softcap: float | None,
-    ignore_index: int,
-    return_token_accuracy: bool,
-    chunk_rows: int,
-) -> tuple[torch.Tensor, torch.Tensor]:
+def _chunked_softcapped_ce_cpu(hidden: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, targets: torch.Tensor, inv_denom: torch.Tensor, softcap: float | None, ignore_index: int, return_token_accuracy: bool, chunk_rows: int, ) -> tuple[torch.Tensor, torch.Tensor]:
     total_loss = hidden.new_zeros((), dtype=torch.float32)
     total_correct = hidden.new_zeros((), dtype=torch.int64)
     has_softcap = softcap is not None and softcap > 0.0
@@ -759,20 +688,7 @@ def _chunked_softcapped_ce_cpu(
     return total_loss * inv_denom, total_correct
 
 
-def fused_chunked_softcapped_ce(
-    head: nn.Linear,
-    hidden_states: torch.Tensor,
-    labels: torch.Tensor | None,
-    *,
-    shift_labels: torch.Tensor | None = None,
-    softcap: float | None = None,
-    vocab_size: int | None = None,
-    num_items_in_batch: torch.Tensor | int | None = None,
-    ignore_index: int = LABEL_IGNORE_INDEX,
-    return_token_accuracy: bool = False,
-    chunk_rows: int | None = None,
-) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """Chunked linear + vocab slice + fp32 tanh softcap + cross-entropy without materializing ``[N, V]`` logits."""
+def fused_chunked_softcapped_ce(head: nn.Linear, hidden_states: torch.Tensor, labels: torch.Tensor | None, *, shift_labels: torch.Tensor | None = None, softcap: float | None = None, vocab_size: int | None = None, num_items_in_batch: torch.Tensor | int | None = None, ignore_index: int = LABEL_IGNORE_INDEX, return_token_accuracy: bool = False, chunk_rows: int | None = None, ) -> tuple[torch.Tensor, torch.Tensor | None]:
     if shift_labels is None:
         if labels is None:
             raise ValueError("labels or shift_labels is required for fused_chunked_softcapped_ce")
@@ -789,14 +705,8 @@ def fused_chunked_softcapped_ce(
         return zero, None
     shift_targets = shift_targets.to(device=hidden_states.device, dtype=torch.long).contiguous()
     weight = head.weight[:vocab_size] if vocab_size is not None and head.weight.shape[0] > vocab_size else head.weight
-    bias = (
-        None
-        if head.bias is None
-        else (head.bias[:vocab_size] if vocab_size is not None and head.bias.shape[0] > vocab_size else head.bias)
-    )
-    active_idx, active_count, is_empty = resolve_active_token_slice(
-        shift_targets.numel(), shift_targets, ignore_index, device=shift_hidden.device
-    )
+    bias = (None if head.bias is None else (head.bias[:vocab_size] if vocab_size is not None and head.bias.shape[0] > vocab_size else head.bias))
+    active_idx, active_count, is_empty = resolve_active_token_slice(shift_targets.numel(), shift_targets, ignore_index, device=shift_hidden.device)
     if is_empty:
         loss = zero_loss_with_grad(hidden_states, weight, bias)
         acc = hidden_states.new_zeros((), dtype=torch.float32) if return_token_accuracy else None
@@ -804,48 +714,27 @@ def fused_chunked_softcapped_ce(
     if active_idx is not None:
         shift_hidden = shift_hidden.index_select(0, active_idx)
         shift_targets = shift_targets.index_select(0, active_idx)
-    valid_count = (
-        hidden_states.new_full((), float(active_count), dtype=torch.float32)
-        if active_count is not None
-        else (shift_targets != ignore_index).sum().to(torch.float32)
-    )
+    valid_count = (hidden_states.new_full((), float(active_count), dtype=torch.float32) if active_count is not None else (shift_targets != ignore_index).sum().to(torch.float32))
     if num_items_in_batch is not None:
-        denom = (
-            num_items_in_batch.detach().to(device=hidden_states.device, dtype=torch.float32)
-            if isinstance(num_items_in_batch, torch.Tensor)
-            else hidden_states.new_full((), float(num_items_in_batch), dtype=torch.float32)
-        )
+        denom = (num_items_in_batch.detach().to(device=hidden_states.device, dtype=torch.float32) if isinstance(num_items_in_batch, torch.Tensor) else hidden_states.new_full((), float(num_items_in_batch), dtype=torch.float32))
     else:
         denom = valid_count
     inv_denom = torch.where(denom > 0, 1.0 / denom.clamp_min(1.0), torch.zeros_like(denom))
     N = shift_hidden.shape[0]
     V = weight.shape[0]
     if chunk_rows is None:
-        compute_dtype = (
-            torch.get_autocast_dtype("cuda")
-            if shift_hidden.is_cuda and torch.is_autocast_enabled("cuda")
-            else weight.dtype
-        )
+        compute_dtype = (torch.get_autocast_dtype("cuda") if shift_hidden.is_cuda and torch.is_autocast_enabled("cuda") else weight.dtype)
         elem_bytes = max(compute_dtype.itemsize, 1)
         chunk_rows = _flce_chunk_size(N, V, elem_bytes, device=shift_hidden.device)
     else:
         chunk_rows = max(1, min(chunk_rows, N))
     if shift_hidden.is_cuda and weight.is_cuda and fused_head_enabled():
-        loss, total_correct = _FusedChunkedSoftcappedCE.apply(
-            shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy,
-            chunk_rows
-        )
+        loss, total_correct = _FusedChunkedSoftcappedCE.apply(shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy, chunk_rows)
     else:
-        loss, total_correct = _chunked_softcapped_ce_cpu(
-            shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy,
-            chunk_rows
-        )
+        loss, total_correct = _chunked_softcapped_ce_cpu(shift_hidden, weight, bias, shift_targets, inv_denom, softcap, ignore_index, return_token_accuracy, chunk_rows)
     token_accuracy: torch.Tensor | None = None
     if return_token_accuracy:
-        token_accuracy = torch.where(
-            valid_count > 0, total_correct.to(torch.float32) / valid_count.clamp_min(1.0),
-            torch.zeros_like(valid_count)
-        )
+        token_accuracy = torch.where(valid_count > 0, total_correct.to(torch.float32) / valid_count.clamp_min(1.0), torch.zeros_like(valid_count))
     return loss, token_accuracy
 
 
@@ -1009,11 +898,7 @@ class _FusedDualRMSNormConcat(torch.autograd.Function):
         single_pass = H <= 4096
         block_h = max(16, triton.next_power_of_2(H)) if single_pass else 1024
         num_warps = 8 if block_h >= 2048 else 4
-        _fast_launch(
-            _dual_rmsnorm_concat_fwd_kernel, (N, 2),
-            (h2, m2, out, rstd, N, H, h2.stride(0), m2.stride(0), out.stride(0), 1.0 / H, float(eps)),
-            SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps,
-        )
+        _fast_launch(_dual_rmsnorm_concat_fwd_kernel, (N, 2), (h2, m2, out, rstd, N, H, h2.stride(0), m2.stride(0), out.stride(0), 1.0 / H, float(eps)), SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps, )
         ctx.save_for_backward(h2, m2, rstd)
         ctx.meta = (hidden_states.shape, message.shape, N, H, single_pass, block_h, num_warps)
         return out.view(*prefix, 2 * H)
@@ -1028,21 +913,13 @@ class _FusedDualRMSNormConcat(torch.autograd.Function):
         do2 = _as_2d_row_major(grad_out)
         dh = torch.empty((N, H), device=h2.device, dtype=h2.dtype) if need_dh else h2
         dm = torch.empty((N, H), device=m2.device, dtype=m2.dtype) if need_dm else m2
-        _fast_launch(
-            _dual_rmsnorm_concat_bwd_kernel, (N, 2),
-            (h2, m2, do2, rstd, dh, dm, N, H, h2.stride(0), m2.stride(0), do2.stride(0),
-             dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0, 1.0 / H),
-            NEED_DH=need_dh, NEED_DM=need_dm, SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps,
-        )
+        _fast_launch(_dual_rmsnorm_concat_bwd_kernel, (N, 2), (h2, m2, do2, rstd, dh, dm, N, H, h2.stride(0), m2.stride(0), do2.stride(0), dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0, 1.0 / H), NEED_DH=need_dh, NEED_DM=need_dm, SINGLE_PASS=single_pass, BLOCK_H=block_h, num_warps=num_warps, )
         return (dh.view(h_shape) if need_dh else None), (dm.view(m_shape) if need_dm else None), None, None
 
 
 class _FusedTanhMessageBlend(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, hidden_states: torch.Tensor, message: torch.Tensor, forget_logits: torch.Tensor,
-        message_logits: torch.Tensor
-    ):
+    def forward(ctx, hidden_states: torch.Tensor, message: torch.Tensor, forget_logits: torch.Tensor, message_logits: torch.Tensor):
         prefix = hidden_states.shape[:-1]
         H = hidden_states.shape[-1]
         h2 = _as_2d_row_major(hidden_states)
@@ -1052,11 +929,7 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
         N = h2.shape[0]
         out = torch.empty((N, H), device=h2.device, dtype=torch.float32)
         block_h = 256
-        _fast_launch(
-            _tanh_message_blend_fwd_kernel, (N, triton.cdiv(H, block_h)),
-            (h2, m2, f2, g2, out, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0), out.stride(0)),
-            BLOCK_H=block_h, num_warps=4,
-        )
+        _fast_launch(_tanh_message_blend_fwd_kernel, (N, triton.cdiv(H, block_h)), (h2, m2, f2, g2, out, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0), out.stride(0)), BLOCK_H=block_h, num_warps=4, )
         ctx.save_for_backward(h2, m2, f2, g2)
         ctx.meta = (hidden_states.shape, message.shape, forget_logits.shape, message_logits.shape, N, H, block_h)
         return out.view(*prefix, H)
@@ -1073,36 +946,12 @@ class _FusedTanhMessageBlend(torch.autograd.Function):
         dm = torch.empty((N, H), device=m2.device, dtype=m2.dtype) if need_dm else m2
         df = torch.empty((N, H), device=f2.device, dtype=f2.dtype) if need_df else f2
         dg = torch.empty((N, H), device=g2.device, dtype=g2.dtype) if need_dg else g2
-        _fast_launch(
-            _tanh_message_blend_bwd_kernel, (N, triton.cdiv(H, block_h)),
-            (h2, m2, f2, g2, do2, dh, dm, df, dg, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0),
-             do2.stride(0), dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0,
-             df.stride(0) if need_df else 0, dg.stride(0) if need_dg else 0),
-            NEED_DH=need_dh, NEED_DM=need_dm, NEED_DF=need_df, NEED_DG=need_dg, BLOCK_H=block_h, num_warps=4,
-        )
-        return (
-            dh.view(h_shape) if need_dh else None,
-            dm.view(m_shape) if need_dm else None,
-            df.view(f_shape) if need_df else None,
-            dg.view(g_shape) if need_dg else None,
-        )
+        _fast_launch(_tanh_message_blend_bwd_kernel, (N, triton.cdiv(H, block_h)), (h2, m2, f2, g2, do2, dh, dm, df, dg, H, h2.stride(0), m2.stride(0), f2.stride(0), g2.stride(0), do2.stride(0), dh.stride(0) if need_dh else 0, dm.stride(0) if need_dm else 0, df.stride(0) if need_df else 0, dg.stride(0) if need_dg else 0), NEED_DH=need_dh, NEED_DM=need_dm, NEED_DF=need_df, NEED_DG=need_dg, BLOCK_H=block_h, num_warps=4, )
+        return (dh.view(h_shape) if need_dh else None, dm.view(m_shape) if need_dm else None, df.view(f_shape) if need_df else None, dg.view(g_shape) if need_dg else None, )
 
 
-def fused_dual_rmsnorm_concat(
-    hidden_states: torch.Tensor, message: torch.Tensor, eps: float, out_dtype: torch.dtype
-) -> torch.Tensor:
-    """Fused unweighted fp32 RMSNorm of ``hidden_states`` and ``message`` concatenated into ``out_dtype``."""
-    if (
-        fused_message_gate_enabled()
-        and hidden_states.is_cuda
-        and message.is_cuda
-        and hidden_states.numel() > 0
-        and hidden_states.shape == message.shape
-        and hidden_states.shape[-1] > 0
-        and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32)
-        and message.dtype in (torch.bfloat16, torch.float16, torch.float32)
-        and out_dtype in (torch.bfloat16, torch.float16, torch.float32)
-    ):
+def fused_dual_rmsnorm_concat(hidden_states: torch.Tensor, message: torch.Tensor, eps: float, out_dtype: torch.dtype) -> torch.Tensor:
+    if (fused_message_gate_enabled() and hidden_states.is_cuda and message.is_cuda and hidden_states.numel() > 0 and hidden_states.shape == message.shape and hidden_states.shape[-1] > 0 and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32) and message.dtype in (torch.bfloat16, torch.float16, torch.float32) and out_dtype in (torch.bfloat16, torch.float16, torch.float32)):
         return _FusedDualRMSNormConcat.apply(hidden_states, message, float(eps), out_dtype)
     hf, mf = hidden_states.float(), message.float()
     nh = hf * torch.rsqrt(hf.square().mean(-1, keepdim=True) + float(eps))
@@ -1110,28 +959,10 @@ def fused_dual_rmsnorm_concat(
     return torch.cat([nh, nm], dim=-1).to(out_dtype)
 
 
-def fused_tanh_message_blend(
-    hidden_states: torch.Tensor, message: torch.Tensor, forget_logits: torch.Tensor, message_logits: torch.Tensor
-) -> torch.Tensor:
-    """Fused ``(1 - tanh(forget_logits)) * hidden_states + tanh(message_logits) * message`` in fp32."""
-    if (
-        fused_message_gate_enabled()
-        and hidden_states.is_cuda
-        and message.is_cuda
-        and forget_logits.is_cuda
-        and message_logits.is_cuda
-        and hidden_states.numel() > 0
-        and hidden_states.shape == message.shape == forget_logits.shape == message_logits.shape
-        and hidden_states.shape[-1] > 0
-        and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32)
-        and message.dtype in (torch.bfloat16, torch.float16, torch.float32)
-        and forget_logits.dtype in (torch.bfloat16, torch.float16, torch.float32)
-        and message_logits.dtype in (torch.bfloat16, torch.float16, torch.float32)
-    ):
+def fused_tanh_message_blend(hidden_states: torch.Tensor, message: torch.Tensor, forget_logits: torch.Tensor, message_logits: torch.Tensor) -> torch.Tensor:
+    if (fused_message_gate_enabled() and hidden_states.is_cuda and message.is_cuda and forget_logits.is_cuda and message_logits.is_cuda and hidden_states.numel() > 0 and hidden_states.shape == message.shape == forget_logits.shape == message_logits.shape and hidden_states.shape[-1] > 0 and hidden_states.dtype in (torch.bfloat16, torch.float16, torch.float32) and message.dtype in (torch.bfloat16, torch.float16, torch.float32) and forget_logits.dtype in (torch.bfloat16, torch.float16, torch.float32) and message_logits.dtype in (torch.bfloat16, torch.float16, torch.float32)):
         return _FusedTanhMessageBlend.apply(hidden_states, message, forget_logits, message_logits)
-    return (1.0 - torch.tanh(forget_logits.float())) * hidden_states.float() + torch.tanh(
-        message_logits.float()
-    ) * message.float()
+    return (1.0 - torch.tanh(forget_logits.float())) * hidden_states.float() + torch.tanh(message_logits.float()) * message.float()
 
 
 @triton.jit
@@ -1279,10 +1110,7 @@ def _static_sconv_bwd_kernel(
 
 class _FusedStaticShortConv(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, positions: torch.Tensor | None,
-        conv_mask: torch.Tensor | None
-    ) -> torch.Tensor:
+    def forward(ctx, x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, positions: torch.Tensor | None, conv_mask: torch.Tensor | None) -> torch.Tensor:
         xc = x.contiguous()
         wc = weight.contiguous()
         bc = bias.contiguous() if bias is not None else None
@@ -1296,15 +1124,7 @@ class _FusedStaticShortConv(torch.autograd.Function):
         block_c = 128 if C >= 128 else triton.next_power_of_2(max(16, C))
         n_t = triton.cdiv(S, block_t)
         grid = (B * n_t, triton.cdiv(C, block_c))
-        _fast_launch(
-            _static_sconv_fwd_kernel, grid,
-            (xc, wc, bc if bc is not None else wc, pos_c if pos_c is not None else xc,
-             mask_c if mask_c is not None else xc, y, B, S, C, xc.stride(0), xc.stride(1),
-             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
-            K=K, HAS_BIAS=bc is not None, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None,
-            BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4,
-        )
+        _fast_launch(_static_sconv_fwd_kernel, grid, (xc, wc, bc if bc is not None else wc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, y, B, S, C, xc.stride(0), xc.stride(1), pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0, mask_c.stride(0) if mask_c is not None else 0, inv_scale), K=K, HAS_BIAS=bc is not None, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4, )
         ctx.save_for_backward(xc, wc, pos_c, mask_c)
         ctx.inv_scale = inv_scale
         ctx.has_bias = bc is not None
@@ -1330,25 +1150,13 @@ class _FusedStaticShortConv(torch.autograd.Function):
         dw_part = torch.empty((n_bt, C, K), device=xc.device, dtype=torch.float32) if need_dw else wc
         db_part = torch.empty((n_bt, C), device=xc.device, dtype=torch.float32) if need_db else wc
         grid = (n_bt, triton.cdiv(C, block_c))
-        _fast_launch(
-            _static_sconv_bwd_kernel, grid,
-            (dy, xc, wc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx, dw_part,
-             db_part, B, S, C, xc.stride(0), xc.stride(1),
-             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-             mask_c.stride(0) if mask_c is not None else 0, ctx.inv_scale),
-            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DW=need_dw,
-            NEED_DB=need_db, BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4,
-        )
+        _fast_launch(_static_sconv_bwd_kernel, grid, (dy, xc, wc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx, dw_part, db_part, B, S, C, xc.stride(0), xc.stride(1), pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0, mask_c.stride(0) if mask_c is not None else 0, ctx.inv_scale), K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DW=need_dw, NEED_DB=need_db, BLOCK_T=block_t, BLOCK_C=block_c, num_warps=4, )
         dw = dw_part.sum(dim=0).to(ctx.weight_dtype) if need_dw else None
         db = db_part.sum(dim=0).to(ctx.bias_dtype) if need_db else None
         return (dx if need_dx else None), dw, db, None, None
 
 
-def fused_short_convolution(
-    hidden_states: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None,
-    positions: torch.Tensor | None = None, conv_mask: torch.Tensor | None = None
-) -> torch.Tensor:
-    """Fused deterministic Triton depthwise causal short convolution + residual + scale in [B, S, C] layout."""
+def fused_short_convolution(hidden_states: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None, positions: torch.Tensor | None = None, conv_mask: torch.Tensor | None = None) -> torch.Tensor:
     return _FusedStaticShortConv.apply(hidden_states, weight, bias, positions, conv_mask)
 
 
@@ -1518,10 +1326,7 @@ def _dyn_sconv_bwd_kernel(
 
 class _FusedDynamicShortConv(torch.autograd.Function):
     @staticmethod
-    def forward(
-        ctx, x: torch.Tensor, static_weight: torch.Tensor, dynamic_weights: torch.Tensor,
-        positions: torch.Tensor | None, conv_mask: torch.Tensor | None
-    ) -> torch.Tensor:
+    def forward(ctx, x: torch.Tensor, static_weight: torch.Tensor, dynamic_weights: torch.Tensor, positions: torch.Tensor | None, conv_mask: torch.Tensor | None) -> torch.Tensor:
         xc = x.contiguous()
         swc = static_weight.contiguous()
         dwc = dynamic_weights.contiguous()
@@ -1538,14 +1343,7 @@ class _FusedDynamicShortConv(torch.autograd.Function):
         n_t = triton.cdiv(S, block_t)
         n_d = triton.cdiv(head_dim, block_d)
         grid = (B * n_t, num_heads * n_d)
-        _fast_launch(
-            _dyn_sconv_fwd_kernel, grid,
-            (xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, y, B, S, C,
-             num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0), dwc.stride(1),
-             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
-            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4,
-        )
+        _fast_launch(_dyn_sconv_fwd_kernel, grid, (xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, y, B, S, C, num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0), dwc.stride(1), pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0, mask_c.stride(0) if mask_c is not None else 0, inv_scale), K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4, )
         ctx.save_for_backward(xc, swc, dwc, pos_c, mask_c)
         ctx.meta = (num_heads, head_dim, inv_scale, static_weight.dtype, dynamic_weights.dtype)
         return y
@@ -1576,30 +1374,15 @@ class _FusedDynamicShortConv(torch.autograd.Function):
         else:
             ddw_buf = dwc
         grid = (n_bt, num_heads * n_d)
-        _fast_launch(
-            _dyn_sconv_bwd_kernel, grid,
-            (dy, xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx,
-             dsw_part, ddw_buf, B, S, C, num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0),
-             dwc.stride(1), ddw_buf.stride(0) if need_ddw else 0, ddw_buf.stride(1) if need_ddw else 0,
-             ddw_buf.stride(2) if need_ddw else 0, ddw_buf.stride(3) if need_ddw else 0,
-             pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0,
-             mask_c.stride(0) if mask_c is not None else 0, inv_scale),
-            K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DSW=need_dsw,
-            NEED_DDW=need_ddw, MULTI_D=multi_d, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4,
-        )
+        _fast_launch(_dyn_sconv_bwd_kernel, grid, (dy, xc, swc, dwc, pos_c if pos_c is not None else xc, mask_c if mask_c is not None else xc, dx, dsw_part, ddw_buf, B, S, C, num_heads, head_dim, xc.stride(0), xc.stride(1), dwc.stride(0), dwc.stride(1), ddw_buf.stride(0) if need_ddw else 0, ddw_buf.stride(1) if need_ddw else 0, ddw_buf.stride(2) if need_ddw else 0, ddw_buf.stride(3) if need_ddw else 0, pos_c.stride(0) if (pos_c is not None and pos_c.shape[0] > 1) else 0, mask_c.stride(0) if mask_c is not None else 0, inv_scale), K=K, HAS_POS=pos_c is not None, HAS_MASK=mask_c is not None, NEED_DX=need_dx, NEED_DSW=need_dsw, NEED_DDW=need_ddw, MULTI_D=multi_d, BLOCK_T=block_t, BLOCK_D=block_d, num_warps=4, )
         dsw = dsw_part.sum(dim=0).to(sw_dtype) if need_dsw else None
         ddw = (ddw_buf.sum(dim=-1).to(dw_dtype) if multi_d else ddw_buf) if need_ddw else None
         return (dx if need_dx else None), dsw, ddw, None, None
 
 
-def fused_dynamic_short_convolution(
-    hidden_states: torch.Tensor, static_weight: torch.Tensor, dynamic_weights: torch.Tensor,
-    positions: torch.Tensor | None = None, conv_mask: torch.Tensor | None = None
-) -> torch.Tensor:
-    """Fused deterministic Triton dynamic causal short convolution + residual + scale in [B, S, C] layout."""
+def fused_dynamic_short_convolution(hidden_states: torch.Tensor, static_weight: torch.Tensor, dynamic_weights: torch.Tensor, positions: torch.Tensor | None = None, conv_mask: torch.Tensor | None = None) -> torch.Tensor:
     return _FusedDynamicShortConv.apply(hidden_states, static_weight, dynamic_weights, positions, conv_mask)
 
 
 def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> None:
-    """Delegate to the unified SAC-safe PEFT LoRA wrapper."""
     _unified_install_fused_peft_lora(patch_forward)

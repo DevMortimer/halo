@@ -16,6 +16,7 @@ from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS, eager_mask,
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
 from halo.env import inkling_batched_flex_enabled
+from halo.kernels.active_token_flce import current_active_token_plan
 from halo.kernels.inkling2_wave7 import fused_sink_scale_transpose
 
 logger = logging.getLogger(__name__)
@@ -158,8 +159,14 @@ def _relative_score_mod(position_bias: torch.Tensor):
 def inkling2_relative_flex_mask(batch_size: int, q_length: int, kv_length: int, **kwargs) -> torch.Tensor | None:
     """The 2D padding mask the kernel reads on a full-sequence forward, as a varlen flash kernel takes it (the documents
     come off ``position_ids``); the eager mask on a KV-cache decode step, which the eager attention runs."""
-    mask = flash_attention_mask if q_length == kv_length else eager_mask
-    return mask(batch_size=batch_size, q_length=q_length, kv_length=kv_length, **kwargs)
+    if q_length == kv_length:
+        am = kwargs.get("attention_mask")
+        if am is not None and am.ndim == 2 and am.shape[1] == kv_length:
+            plan = current_active_token_plan()
+            if plan is not None and plan.mask_all_ones and tuple(am.shape) == plan.mask_shape:
+                return None
+        return flash_attention_mask(batch_size=batch_size, q_length=q_length, kv_length=kv_length, **kwargs)
+    return eager_mask(batch_size=batch_size, q_length=q_length, kv_length=kv_length, **kwargs)
 
 
 def inkling2_relative_flex_attention(

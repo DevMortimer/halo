@@ -16,6 +16,9 @@ from halo.env import fused_lora_enabled, fused_multi_lora_enabled, inkling2_wave
 
 _len_dispatch_stack = getattr(torch.utils._python_dispatch, "_len_torch_dispatch_stack", None)
 _STRUCT_CACHE_ATTR = "_halo_lora_struct_cache"
+_FUSED_LORA_ENABLED = fused_lora_enabled()
+_FUSED_MULTI_LORA_ENABLED = fused_multi_lora_enabled()
+_WAVE11_ENABLED = inkling2_wave11_enabled()
 
 _PATCHED_ATTR = "_halo_fused_peft_lora"
 _GROUP_ATTR = "_halo_multi_lora_group"
@@ -36,7 +39,6 @@ def _in_backward_recompute() -> bool:
 
 
 def _is_plain_linear_head(module: nn.Module) -> bool:
-    """True for plain nn.Linear or FSDP2 dynamic Linear subclass with local dense weight."""
     if not isinstance(module, nn.Linear):
         return False
     cls = type(module)
@@ -53,9 +55,7 @@ def _is_plain_linear_head(module: nn.Module) -> bool:
 
 
 def _has_hooks(module: nn.Module) -> bool:
-    return bool(
-        module._forward_hooks or module._forward_pre_hooks or module._backward_hooks or module._backward_pre_hooks
-    )
+    return bool(module._forward_hooks or module._forward_pre_hooks or module._backward_hooks or module._backward_pre_hooks)
 
 
 def _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, scaling: float):
@@ -104,18 +104,16 @@ _FUSED_LORA_FWD_OP, _FUSED_MULTI_LORA_FWD_OP = _register_fused_lora_ops()
 
 
 def _direct_dispatch_safe() -> bool:
-    return inkling2_wave11_enabled() and _len_dispatch_stack is not None and _len_dispatch_stack() == 0
+    return _WAVE11_ENABLED and _len_dispatch_stack is not None and _len_dispatch_stack() == 0
 
 
 def fused_lora_forward_op(x2d: torch.Tensor, base_weight: torch.Tensor, base_bias: torch.Tensor | None, lora_a: torch.Tensor, lora_b: torch.Tensor, scaling: float) -> tuple[torch.Tensor, torch.Tensor]:
-    """Execute fused base + scaling * (x @ A.T) @ B.T as an atomic SAC-safe custom op."""
     if _direct_dispatch_safe():
         return _exec_lora_fwd(x2d, base_weight, base_bias, lora_a, lora_b, float(scaling))
     return _FUSED_LORA_FWD_OP(x2d, base_weight, base_bias, lora_a, lora_b, float(scaling))
 
 
 def fused_multi_lora_forward_op(x2d: torch.Tensor, base_weights: Sequence[torch.Tensor], active_biases: Sequence[torch.Tensor], bias_indices: Sequence[int], lora_as: Sequence[torch.Tensor], lora_bs: Sequence[torch.Tensor], scalings: Sequence[float]) -> tuple[list[torch.Tensor], torch.Tensor, torch.Tensor]:
-    """Execute grouped sibling base + scaling * (x @ A_cat.T) @ B_i.T as one SAC-safe custom op."""
     if _direct_dispatch_safe():
         return _exec_multi_lora_fwd(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings)
     res = _FUSED_MULTI_LORA_FWD_OP(x2d, list(base_weights), list(active_biases), list(bias_indices), list(lora_as), list(lora_bs), list(scalings))
@@ -174,9 +172,7 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
         lora_as = tensors[n_members : 2 * n_members]
         lora_bs = tensors[2 * n_members : 3 * n_members]
         active_biases = tensors[3 * n_members :]
-        outs, a_cat, mid_all = fused_multi_lora_forward_op(
-            x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings
-        )
+        outs, a_cat, mid_all = fused_multi_lora_forward_op(x2d, base_weights, active_biases, bias_indices, lora_as, lora_bs, scalings)
         ctx.save_for_backward(x2d, a_cat, mid_all, *base_weights, *lora_bs)
         ctx.set_materialize_grads(False)
         ctx.n_members = n_members
@@ -261,7 +257,7 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
 
 
 def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = False, check_env: bool = True):
-    if (check_env and not fused_lora_enabled()) or not ((x.is_cuda or allow_cpu) and x.numel() > 0):
+    if (check_env and not _FUSED_LORA_ENABLED) or not ((x.is_cuda or allow_cpu) and x.numel() > 0):
         return None
     if layer.disable_adapters or layer.merged:
         return None
@@ -270,19 +266,12 @@ def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = F
         return None
     adapter = active[0]
     cached = getattr(layer, _STRUCT_CACHE_ATTR, None)
-    if (
-        cached is not None and cached[0] == adapter and cached[1] is layer.base_layer and cached[2] == layer.training
-        and layer.lora_A._modules.get(adapter) is cached[4] and layer.lora_B._modules.get(adapter) is cached[5]
-        and layer.scaling.get(adapter) == cached[6]
-    ):
+    if (cached is not None and cached[0] == adapter and cached[1] is layer.base_layer and cached[2] == layer.training and layer.lora_A._modules.get(adapter) is cached[4] and layer.lora_B._modules.get(adapter) is cached[5] and layer.scaling.get(adapter) == cached[6]):
         base, lora_a, lora_b, scaling_f = cached[3], cached[4], cached[5], cached[6]
         if _has_hooks(base) or _has_hooks(lora_a) or _has_hooks(lora_b):
             return None
         bw, bb, aw, bw_l = base.weight, base.bias, lora_a.weight, lora_b.weight
-        if (
-            getattr(bw, "_local_tensor", None) is not None or getattr(aw, "_local_tensor", None) is not None
-            or getattr(bw_l, "_local_tensor", None) is not None or (bb is not None and getattr(bb, "_local_tensor", None) is not None)
-        ):
+        if (getattr(bw, "_local_tensor", None) is not None or getattr(aw, "_local_tensor", None) is not None or getattr(bw_l, "_local_tensor", None) is not None or (bb is not None and getattr(bb, "_local_tensor", None) is not None)):
             return None
     else:
         if adapter not in layer.lora_A or adapter not in layer.lora_B or adapter in getattr(layer, "lora_variant", ()):
@@ -323,7 +312,6 @@ class _SiblingLoraGroup:
 
 
 class _DiscoveryController:
-    """One-shot parent hook that partitions sibling PEFT LoRA layers by exact input tensor identity."""
     __slots__ = ("candidates", "records", "active", "handles")
 
     def __init__(self, candidates: list[nn.Module]) -> None:
@@ -353,8 +341,6 @@ class _DiscoveryController:
             seen_mods.add(mid)
             by_input.setdefault(id(x), []).append(mod)
         self.records.clear()
-        # Activate immediately outside grad (reentrant checkpoint pass 1 / eval / ref sweep); defer across
-        # non-reentrant checkpoint recompute so pass 1 and its recompute execute identical custom ops.
         activate_now = not torch.is_grad_enabled()
         for mods in by_input.values():
             if len(mods) < 2:
@@ -378,7 +364,6 @@ def _promote_pending_group(layer: nn.Module) -> tuple[_SiblingLoraGroup, int] | 
 
 
 def register_fused_multi_lora(model: nn.Module) -> int:
-    """Attach one-shot sibling discovery hooks to container modules with >= 2 PEFT LoRA projections."""
     try:
         linear_cls = importlib.import_module("peft.tuners.lora.layer").Linear
     except Exception:
@@ -391,22 +376,11 @@ def register_fused_multi_lora(model: nn.Module) -> int:
         candidates: list[nn.Module] = []
         for child in parent.children():
             if isinstance(child, linear_cls):
-                if (
-                    id(child) not in claimed
-                    and not hasattr(child, _GROUP_ATTR)
-                    and not hasattr(child, _PENDING_GROUP_ATTR)
-                    and not hasattr(child, _PROBE_ATTR)
-                ):
+                if (id(child) not in claimed and not hasattr(child, _GROUP_ATTR) and not hasattr(child, _PENDING_GROUP_ATTR) and not hasattr(child, _PROBE_ATTR)):
                     candidates.append(child)
             else:
                 inner = getattr(child, "linear", None)
-                if (
-                    isinstance(inner, linear_cls)
-                    and id(inner) not in claimed
-                    and not hasattr(inner, _GROUP_ATTR)
-                    and not hasattr(inner, _PENDING_GROUP_ATTR)
-                    and not hasattr(inner, _PROBE_ATTR)
-                ):
+                if (isinstance(inner, linear_cls) and id(inner) not in claimed and not hasattr(inner, _GROUP_ATTR) and not hasattr(inner, _PENDING_GROUP_ATTR) and not hasattr(inner, _PROBE_ATTR)):
                     candidates.append(inner)
         if len(candidates) < 2:
             continue
@@ -421,7 +395,6 @@ def register_fused_multi_lora(model: nn.Module) -> int:
 
 
 def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> None:
-    """Patch PEFT's vanilla LoRA Linear forward to use fused single- and multi-projection cuBLAS addmm."""
     try:
         linear_cls = importlib.import_module("peft.tuners.lora.layer").Linear
     except Exception:
@@ -439,7 +412,7 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
             group_info = getattr(self, _GROUP_ATTR, None)
             if group_info is None and hasattr(self, _PENDING_GROUP_ATTR):
                 group_info = _promote_pending_group(self)
-            if group_info is not None and fused_multi_lora_enabled():
+            if group_info is not None and _FUSED_MULTI_LORA_ENABLED:
                 group, idx = group_info
                 pending_map = _pending_map()
                 if idx > 0:
@@ -453,7 +426,7 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
                                 pending_map.pop(group.key, None)
                             return out
                 else:
-                    if fused_lora_enabled():
+                    if _FUSED_LORA_ENABLED:
                         resolved = [_resolve_vanilla_lora_tensors(m, x, check_env=False) for m in group.members]
                     else:
                         resolved = [None]
@@ -470,10 +443,7 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
                         lora_as = [r[2] for r in resolved]
                         lora_bs = [r[3] for r in resolved]
                         scalings = tuple(r[4] for r in resolved)
-                        outs = _FusedMultiLoraLinear.apply(
-                            x, len(resolved), tuple(bias_indices), scalings, *base_weights, *lora_as, *lora_bs,
-                            *active_biases
-                        )
+                        outs = _FusedMultiLoraLinear.apply(x, len(resolved), tuple(bias_indices), scalings, *base_weights, *lora_as, *lora_bs, *active_biases)
                         pending_map[group.key] = [x, [None, *outs[1:]], len(outs) - 1]
                         return outs[0]
                     pending_map.pop(group.key, None)

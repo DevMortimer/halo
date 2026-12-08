@@ -9,6 +9,7 @@ import triton
 import triton.language as tl
 
 from halo.kernels.histogram import sync_free_bincount
+from halo.kernels.inkling2_wave7 import _fast_launch
 from halo.kernels.moe_permute import build_inv_map
 
 # Whole rows of the padded top_k, so every slot of a row lands in the one program that builds its ``inv_map``.
@@ -150,26 +151,26 @@ class _CountingSort(torch.autograd.Function):
         sorted_expert_ids = torch.empty(n_valid, dtype=experts.dtype, device=device)
         inv_map = torch.empty((n_rows, top_k), dtype=torch.long, device=device)
         block = {"TOP_K": top_k, "K_PAD": k_pad, "ROWS": rows, "E_PAD": e_pad}
-        _histogram_kernel[(n_blocks,)](experts, hist, n_rows, num_local_experts, **block)
-        _scan_kernel[(1,)](
-            hist, offs, shift, ok, n_blocks, num_local_experts, n_valid, E_PAD=e_pad, CHUNK=max(1, _SCAN_TILE // e_pad)
+        dev = device.index
+        e_al = (experts.data_ptr() & 15) == 0
+        ne_sig = 1 if num_local_experts == 1 else (0 if (num_local_experts & 15) == 0 else 2)
+        _fast_launch(
+            _histogram_kernel, (n_blocks,), (experts, hist, n_rows, num_local_experts),
+            key=(30, dev, experts.dtype, ne_sig, top_k, k_pad, rows, e_pad) if e_al else None, **block,
+        )
+        chunk = max(1, _SCAN_TILE // e_pad)
+        _fast_launch(
+            _scan_kernel, (1,), (hist, offs, shift, ok, n_blocks, num_local_experts, n_valid),
+            key=(31, dev, ne_sig, e_pad, chunk), E_PAD=e_pad, CHUNK=chunk,
         )
         # Before the placement, as a wrong total would write past the outputs the counts sized or leave them short.
         torch._assert_async(ok, NONLOCAL_EXPERT_ID_MESSAGE if counts is None else RECEIVE_COUNTS_DISAGREE)
-        _place_kernel[(n_blocks,)](
-            experts,
-            weights,
-            shift,
-            dest,
-            sorted_token_idx,
-            sorted_weights,
-            sorted_expert_ids,
-            inv_map,
-            n_rows,
-            num_local_experts,
-            n_valid,
-            LANE_BITS=_LANE_BITS,
-            **block,
+        w_al = e_al and (weights.data_ptr() & 15) == 0
+        _fast_launch(
+            _place_kernel, (n_blocks,),
+            (experts, weights, shift, dest, sorted_token_idx, sorted_weights, sorted_expert_ids, inv_map, n_rows, num_local_experts, n_valid),
+            key=(32, dev, experts.dtype, weights.dtype, ne_sig, top_k, k_pad, rows, e_pad) if w_al else None,
+            LANE_BITS=_LANE_BITS, **block,
         )
         ctx.save_for_backward(dest)
         ctx.weights_shape = weights.shape
