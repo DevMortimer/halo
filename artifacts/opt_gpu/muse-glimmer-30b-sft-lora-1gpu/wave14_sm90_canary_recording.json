@@ -1,0 +1,13 @@
+{
+  "platform": "Modal",
+  "receipt": "modal-wave6-meta-inkling-option-b",
+  "dry_run": false,
+  "gpu_name": "NVIDIA H200",
+  "gpu_count": 1,
+  "function": "run_h200_sweep",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "app_id": "ap-tcP5e8xQziJy7TDt8ooGjV",
+  "task_id": "ta-01M9AMC9W6Y11SG7ANN39T0ZTR",
+  "seconds": 840.1,
+  "ok": true
+}
