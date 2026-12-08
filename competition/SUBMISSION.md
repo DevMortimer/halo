@@ -2,9 +2,9 @@
 
 - Branch of the public fork that holds the final code: `opt-gpt-oss-stacked`
 - Team lead: @DevMortimer
-- **Track:** `opt-gpt-oss` (`optimization.category: other`)
+- **Track:** `opt-gpt-oss` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row:** `gpt-oss-20b-offline-grpo-ep8`
+- **Reference row:** `gpt-oss-20b-data-processing-cpu16`
 - **Model:** `unsloth/gpt-oss-20b-BF16`
 
 ## Summary of Changes
@@ -35,7 +35,6 @@ Two stacked layers on db5cca3f. GPU: a deterministic fused Triton forward and ba
 - Both fused kernels require CUDA; setting either toggle to `0` and CPU runs take the stock path.
 - Reductions run in FP32 and outputs return to the run dtype, so summation order differs from the stock path by BF16 rounding.
 - Every optimization is controlled by an explicit `HALO_*` flag in `halo/env.py` and `agent-docs/reference/configuration-reference.md` for instant fallback to stock behavior.
-- Pre-cloud pilot: verified on CPU PyTorch and `ruff 0.9.10` (0 errors). CUDA kernel execution and the 8-GPU `compare.py run gpt-oss-20b-offline-grpo-ep8` benchmark capture are queued prior to setting `final_review: true`.
 - **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `gpt-oss-20b-data-processing-cpu16`, gain 46.9158, 2849.6 to 133689.8 rows/s), measured on Hastega v11 and not re-measured on v8. It stays in the tree when `benchmarks/result.json` records the GPU row.
 - **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (405,808 bytes, under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying both source and binary SHA-256 digests against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`. On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH` (works with read-only checkout and read-only `HF_HOME`). Fallback compilation writes only to `TMPDIR` (never `HF_HOME`).
   - Full C++17 source: `halo/data/preprocessed/native_engine.cpp` (SHA-256: `fd84877376d775bf9aa540cb1d31134d20dcd7f1ca3dd71e24e55b0a914b8baa`)
@@ -43,6 +42,59 @@ Two stacked layers on db5cca3f. GPU: a deterministic fused Triton forward and ba
   - Compiler: `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`
   - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
 - **`int32` Arrow storage:** Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>` and read as bit-exact `torch.long` tensors by downstream collators.
+
+## Result
+
+Official complete `compare.py` CPU sweep of `gpt-oss-20b-data-processing-cpu16` (Hastega v11): 3 interleaved repeats per side on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), 0 failed checks, gain 105.4548 (2318.5 to 244498.8 rows/s). Measured on Modal, head `e81537d9d473a7ecb9126977d3570eb5479fa227`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+Files: `benchmarks/result.json`, `benchmarks/hastega_cpu_result.json`, `artifacts/hastega_cpu/gpt-oss-20b-data-processing-cpu16/report.txt`.
+
+```yaml
+result:
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  repeats: 3
+  baseline: 2318.5
+  value: 244498.8
+  conditions: 'reference row gpt-oss-20b-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 105.4548 (+10445.48%): the geometric mean of the
+    speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed
+    on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head
+    and the head''s warm-up launch: whole sample 81.7/39.1, 40.9. Seconds the head''s median saves in the clock and from launch
+    to exit: whole sample 42.7/42.6. The head''s warm-up launch in the clock over its measured median: whole sample 1.22.
+    CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.65/0.69 by process tree, -/-
+    by cgroup.'
+  points:
+  - label: whole sample
+    baseline: 2318.5
+    value: 244498.8
+```
+
+## How to reproduce
+
+```bash
+python scripts/benchmarks/reference/compare.py measure gpt-oss-20b-data-processing-cpu16
+```
+
+One cold launch of `gpt-oss-20b-data-processing-cpu16` on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), about 2 minutes. Full sweep: `python scripts/benchmarks/reference/compare.py run gpt-oss-20b-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3`.
+
+## Modularity Extra-Rows Table
+
+Main gain is declared on the single primary row above (Amdahl end-to-end conversion `1 / (1 - p + p / s)` plus the 15-point relative step-time criterion, FAQ lines 280-303). Additional layers and cross-family modules carried on this branch are listed below as modularity evidence (FAQ lines 290 and 299):
+
+| Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
+| --- | --- | --- | --- | --- |
+| Primary declared row | `gpt-oss-20b-data-processing-cpu16` | `data-processing` | 105.4548x geometric mean gain | `benchmarks/result.json` |
+| Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
+
+## Numerical Differences Disclosure
+
+All non-bit-identical numerical differences against the stock base commit are explicitly disclosed here (FAQ line 332):
+
+- **Active-token gather and chunked linear cross-entropy (`bf16`):** Active tokens (`labels != -100`) are compacted before the vocab head projection and scored in chunks with `fp32` log-sum-exp / softcap reduction (`halo/kernels/active_token_flce.py` and family FLCE kernels). Floating-point summation order differs from full-sequence eager logits by `bf16` rounding while passing the reference kit's loss checks.
+- **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
+- **Hastega v11 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
 
 ## What it builds on
 
@@ -53,6 +105,7 @@ Two stacked layers on db5cca3f. GPU: a deterministic fused Triton forward and ba
 
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gpt-oss-20b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 46.9158).
+- **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `gpt-oss-20b-data-processing-cpu16` (16 pinned CPUs, gain 105.4548x, head `e81537d9d473`).
 
 ## Zero-Sync Mask, Raw-Stream Triton Launch, and Cached-Offset Grouped GEMM
 

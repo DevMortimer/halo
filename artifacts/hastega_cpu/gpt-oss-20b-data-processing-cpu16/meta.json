@@ -1,1 +1,17 @@
-{"row":"gpt-oss-20b-data-processing-cpu16","branch":"opt-gpt-oss-stacked","head_sha":"0a5c65f43f7f5ce59a9710fb1a7aafd1444bcbe2","base_sha":"db5cca3f2f529557a50dc9c76d116469dfbbdb32","repeats":3,"elapsed_s":347,"compare_rc":0,"report_rc":0,"cpu_model":"AMD EPYC 7R13 Processor"}
+{
+  "tag": "opt_gpt_oss_cpu16",
+  "row": "gpt-oss-20b-data-processing-cpu16",
+  "branch": "opt-gpt-oss-brev-ready",
+  "sha": "e81537d9d473a7ecb9126977d3570eb5479fa227",
+  "base": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "repeats": 3,
+  "points": "all",
+  "run_rc": 0,
+  "report_rc": 0,
+  "seconds": 609.8,
+  "gpu_info": "",
+  "cpu_model": "unknown",
+  "cpu_count": 16,
+  "modal_task_id": "ta-01M9AKEC53VZZ9T657PQF7EKGR",
+  "log_tail": "[compare] scratch root /tmp/local_ref (from --root)\n[compare] gpt-oss-20b-data-processing-cpu16: 6 measured launches and 2 discarded warm-up launches, each a cold data-processing run over the whole sample on 16 pinned CPUs. A launch an earlier run of the same base, head and kit finished is read back.\n\nFetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]\nFetching 9 files:  11%|\u2588         | 1/9 [00:00<00:01,  6.14it/s]\nFetching 9 files:  78%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258a  | 7/9 [00:00<00:00, 31.27it/s]\nFetching 9 files: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 9/9 [00:00<00:00, 10.66it/s]\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample head in /tmp/out/opt_gpt_oss_cpu16/sample/warm-up-head\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample base in /tmp/out/opt_gpt_oss_cpu16/sample/warm-up-base\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample base in /tmp/out/opt_gpt_oss_cpu16/sample/base-1\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample head in /tmp/out/opt_gpt_oss_cpu16/sample/head-1\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample head in /tmp/out/opt_gpt_oss_cpu16/sample/head-2\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample base in /tmp/out/opt_gpt_oss_cpu16/sample/base-2\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample base in /tmp/out/opt_gpt_oss_cpu16/sample/base-3\n[compare] gpt-oss-20b-data-processing-cpu16 whole sample head in /tmp/out/opt_gpt_oss_cpu16/sample/head-3\ngpt-oss-20b-data-processing-cpu16: base db5cca3f2f52, head e81537d9d473\nCPU only: 16 map workers on CPUs 0-15\npoint                          base rows/s         head rows/s  speedup  checks\nwhole sample                       2,318.5           244,498.8  105.455  inputs ok, batch_digests ok, cold_launches ok, whole_launch ok\ngain (geometric mean over 1 of 1 points): 105.455 (+10445.5%, 1 points outside noise)\n[compare] wrote /tmp/out/opt_gpt_oss_cpu16/result.json\n"
+}
