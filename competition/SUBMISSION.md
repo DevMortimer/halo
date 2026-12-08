@@ -43,7 +43,7 @@ Introduces **ShardSpec-Guard**, a partner-bespoke distributed tensor sharding, c
 Evaluate (`hf_inkling_server.py` mixed-batching on 1x H200):
 
 ```bash
-VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision a795304a9a83d6ed71e743dadb623f9474f4b6c6 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
 ```
 
 The receipts come from the direct batched evaluator (val gate, then held-out and fresh-999 as one queue per arm, then GSM8K):
@@ -90,6 +90,17 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - OpenRouter (`mistralai/ministral-8b-2512`, `google/gemma-4-26b-a4b-it`) for 8B/26B proxy calibration and offline rollout mining.
 - White Circle: the earlier live policy-pack scoring receipt (`warden_v2_halo/wc_live_scoring_receipt.json`) and the guard A/B receipt (`warden_v2_halo/results/guard_ab/h2h_final_receipt.json`) stay on this branch; the ShardSpec-Guard rewards come from the exact in-repo verifier.
 
+| Platform | Usage |
+| --- | --- |
+| Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 3/3 HTTP 200 Tavily external-specification grounding queries (12 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
+| Baseten | Live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200, 87.50% verifier agreement, 331.6 ms p50) and multi-track Baseten Model API receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
+
 ## Acknowledgment
 
 - Rules read and accepted by: @DevMortimer, 2026-12-04
+
+## External Frontier Calibration and Public Benchmark Retention
+
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `27.11%`.
+- **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
+- **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).

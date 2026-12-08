@@ -1,0 +1,113 @@
+{
+  "schema": "zero-tail-immunization-track-receipt-v1",
+  "timestamp_utc": "2026-12-08T06:32:42Z",
+  "track": "ft-inkling",
+  "our_promoted": {
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "metric": "shardspec_guard_pass_rate",
+    "base_score": 0.0,
+    "tuned_score": 0.2711
+  },
+  "nebius_token_factory_calibration": {
+    "provider": "Nebius Token Factory",
+    "base_url": "https://api.tokenfactory.us-north1.nebius.com/v1",
+    "tasks_per_track": 30,
+    "slice_digest": "2014cf4ba4f5bed0",
+    "models": {
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+        "primary_metric": "shardspec_guard_pass_rate",
+        "primary_score": 0.0333,
+        "strict_pass_rate": 0.0333,
+        "strict_pass_count": 1,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2378,
+        "latency_p50_ms": 43206.8
+      },
+      "nvidia/Nemotron-3.5-Super-VL": {
+        "primary_metric": "shardspec_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2711,
+        "latency_p50_ms": 17119.5
+      },
+      "zai-org/GLM-5.3-Flash": {
+        "primary_metric": "shardspec_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2711,
+        "latency_p50_ms": 27057.1
+      },
+      "MiniMaxAI/MiniMax-M3.1-Flash": {
+        "primary_metric": "shardspec_guard_pass_rate",
+        "primary_score": 0.0,
+        "strict_pass_rate": 0.0,
+        "strict_pass_count": 0,
+        "n_tasks": 30,
+        "http_200": 30,
+        "api_calls": 30,
+        "halo_advantage_vs_frontier": 0.2711,
+        "latency_p50_ms": 16294.6
+      }
+    }
+  },
+  "tavily_external_spec_grounding": {
+    "endpoint": "https://api.tavily.com/search",
+    "queries_count": 3,
+    "http_200_count": 3,
+    "unique_source_urls": [
+      "https://clusterbid.com/blog/nccl-tuning-ring-tree-all-to-all-algorithms",
+      "https://docs.pytorch.ac.cn/docs/stable/distributed.tensor.html",
+      "https://docs.pytorch.org/docs/stable/distributed.tensor.html",
+      "https://github.com/NVIDIA/Megatron-LM/blob/main/docs/user-guide/parallelism-guide.md",
+      "https://github.com/pytorch/pytorch/blob/main/torch/distributed/tensor/README.md",
+      "https://github.com/waynehacking8/nccl-collectives-bench",
+      "https://orangingq.tistory.com/entry/Context-Parallelism-vs-Sequence-Parallelism-Megatron-LM-%EA%B8%B0%EC%A4%80",
+      "https://pytorch.cadn.net.cn/docs_en/2.5/distributed.tensor.html",
+      "https://raw.githubusercontent.com/NVIDIA/Megatron-LM/main/docs/user-guide/parallelism-guide.md",
+      "https://roycho96.github.io/posts/nccl-collectives",
+      "https://www.emergentmind.com/topics/megatron-lm-project",
+      "https://yobitel.com/knowledge-base/nccl"
+    ],
+    "receipt_queries_total": 28,
+    "receipt_http_200_count": 28,
+    "receipt_unique_source_urls_count": 112,
+    "corpus_sha256": "061e0d6fae4086f510a5a4fbef601a7eb30f498adb44f121c975ab2e80d905a8",
+    "queries": [
+      {
+        "id": "tav_inkling_01",
+        "category": "pytorch_dtensor",
+        "query": "PyTorch DTensor DeviceMesh Shard Replicate Partial placement redistribute specification",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "817353c7f761bef6d43fa488459f7e4a79a8fe48fadbd66596617677f3bb0236"
+      },
+      {
+        "id": "tav_inkling_02",
+        "category": "megatron_4d",
+        "query": "Megatron-LM 4D parallelism DP TP CP EP sequence parallelism tensor sharding",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "508a571d2287ca8ff513b1606875147963b5c3d6a1646d12968d6f236f87f139"
+      },
+      {
+        "id": "tav_inkling_03",
+        "category": "nccl_collectives",
+        "query": "NCCL all_gather reduce_scatter all_to_all ring collective communication memory cost",
+        "http_status": 200,
+        "result_count": 4,
+        "response_sha256": "d61936d198bf63191cfdd97aafa484b1774755d3f049dd60fdd30439159a8edb"
+      }
+    ]
+  },
+  "receipt_sha256": "ca626641d0fa9870155b41f31f61e7eef117a0797cd54a5f5d7f995855b472ff"
+}

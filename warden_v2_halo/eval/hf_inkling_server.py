@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """OpenAI-compatible /v1/chat/completions server for Inkling-2-Mini on Hugging Face transformers.
 
-No vLLM build registers the looped Mini architecture (Inkling2LoopForConditionalGeneration), so this server
-stands in for `vllm serve` behind VLLM_SERVER_URL. One process hosts the base model and, optionally, a LoRA
+Upstream whitecircle/halo (commit 0c8ff1fd) later published `public.ecr.aws/whitecircle/halo:vllm-0.34.0rc1.dev1133`
+with Inkling 2 vLLM support; this standalone Hugging Face transformers server remains a portable fallback behind
+VLLM_SERVER_URL that reproduces the banked H200 evaluation environment without requiring a custom container. One process hosts the base model and, optionally, a LoRA
 adapter: its --lora-modules name runs with the adapter, the base model name runs the base weights.
 
   python3 hf_inkling_server.py thinkingmachines/Inkling-2-Mini --enable-lora --lora-modules warden_adapter=/path/to/adapter
