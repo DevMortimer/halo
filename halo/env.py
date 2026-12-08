@@ -4,6 +4,7 @@ stdlib-only, but importing it runs ``halo/__init__.py``."""
 
 import logging
 import os
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -177,7 +178,17 @@ def env_pinned(name: str, value: str) -> Iterator[None]:
 
 
 # Toolkit scratch only (HF caches follow HF_HOME); ``or`` stops an exported-empty value resolving against the cwd.
-HALO_DATA_ROOT = env_str("HALO_DATA_ROOT") or os.path.join(os.path.expanduser("~"), ".cache", "halo")
+def _default_data_root() -> str:
+    home_cache = os.path.join(os.path.expanduser("~"), ".cache", "halo")
+    probe = os.path.abspath(home_cache)
+    while not os.path.lexists(probe):
+        probe = os.path.dirname(probe)
+    if os.path.isdir(probe) and os.access(probe, os.W_OK | os.X_OK):
+        return home_cache
+    return os.path.join(tempfile.gettempdir(), "halo")
+
+
+HALO_DATA_ROOT = env_str("HALO_DATA_ROOT") or _default_data_root()
 
 
 def data_path(*parts: str) -> str:
