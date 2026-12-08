@@ -136,7 +136,12 @@ class GradientClippingMixin:
             if deferred is None:
                 return base_clip(params, max_norm, norm_type)
             shards = local_grad_shards(params)
-            total_norm = local_grad_norm_sq(shards, device=current_device()).sqrt()
+            dev = current_device()
+            total_norm = (
+                torch.linalg.vector_norm(torch.stack(torch._foreach_norm(shards, dtype=torch.float32))).to(dev)
+                if shards
+                else torch.zeros((), device=dev, dtype=torch.float32)
+            )
             if is_clipping_enabled(max_norm):
                 deferred.defer_grad_scale(clip_coefficient(float(max_norm), total_norm))
             return total_norm

@@ -28,28 +28,7 @@ def _get_triton_kernels():
     tl = importlib.import_module("triton.language")
 
     @triton.jit
-    def _sink_rescale_fwd_kernel(
-        out_ptr,
-        lse_ptr,
-        sink_ptr,
-        out_new_ptr,
-        lse_new_ptr,
-        seq_len,
-        head_dim_size,
-        stride_ob,
-        stride_os,
-        stride_oh,
-        stride_lb,
-        stride_lh,
-        stride_ls,
-        stride_onb,
-        stride_ons,
-        stride_onh,
-        stride_lnb,
-        stride_lnh,
-        stride_lns,
-        BLOCK_D: tl.constexpr,
-    ):
+    def _sink_rescale_fwd_kernel(out_ptr, lse_ptr, sink_ptr, out_new_ptr, lse_new_ptr, seq_len, head_dim_size, stride_ob, stride_os, stride_oh, stride_lb, stride_lh, stride_ls, stride_onb, stride_ons, stride_onh, stride_lnb, stride_lnh, stride_lns, BLOCK_D: tl.constexpr):
         pid_t = tl.program_id(0).to(tl.int64)
         pid_h = tl.program_id(1).to(tl.int64)
         b = pid_t // seq_len
@@ -73,44 +52,7 @@ def _get_triton_kernels():
         tl.store(out_new_ptr + on_off, o * gate, mask=mask)
 
     @triton.jit
-    def _sink_rescale_bwd_kernel(
-        dout_ptr,
-        dlse_ptr,
-        out_ptr,
-        lse_ptr,
-        sink_ptr,
-        din_out_ptr,
-        din_lse_ptr,
-        dsink_partial_ptr,
-        n_tokens,
-        seq_len,
-        head_dim_size,
-        tokens_per_chunk,
-        stride_dob,
-        stride_dos,
-        stride_doh,
-        stride_dlb,
-        stride_dlh,
-        stride_dls,
-        stride_ob,
-        stride_os,
-        stride_oh,
-        stride_lb,
-        stride_lh,
-        stride_ls,
-        stride_diob,
-        stride_dios,
-        stride_dioh,
-        stride_dilb,
-        stride_dilh,
-        stride_dils,
-        stride_dsp_chunk,
-        HAS_DLSE: tl.constexpr,
-        NEED_DOUT: tl.constexpr,
-        NEED_DLSE: tl.constexpr,
-        NEED_DSINK: tl.constexpr,
-        BLOCK_D: tl.constexpr,
-    ):
+    def _sink_rescale_bwd_kernel(dout_ptr, dlse_ptr, out_ptr, lse_ptr, sink_ptr, din_out_ptr, din_lse_ptr, dsink_partial_ptr, n_tokens, seq_len, head_dim_size, tokens_per_chunk, stride_dob, stride_dos, stride_doh, stride_dlb, stride_dlh, stride_dls, stride_ob, stride_os, stride_oh, stride_lb, stride_lh, stride_ls, stride_diob, stride_dios, stride_dioh, stride_dilb, stride_dilh, stride_dils, stride_dsp_chunk, HAS_DLSE: tl.constexpr, NEED_DOUT: tl.constexpr, NEED_DLSE: tl.constexpr, NEED_DSINK: tl.constexpr, BLOCK_D: tl.constexpr):
         pid_c = tl.program_id(0).to(tl.int64)
         pid_h = tl.program_id(1).to(tl.int64)
         cols = tl.arange(0, BLOCK_D).to(tl.int64)
@@ -129,31 +71,16 @@ def _get_triton_kernels():
             lse_v = tl.load(lse_ptr + b * stride_lb + pid_h * stride_lh + s * stride_ls).to(tl.float32)
             gate = tl.sigmoid(lse_v - sink_v)
 
-            do = tl.load(dout_ptr + b * stride_dob + s * stride_dos + pid_h * stride_doh + cols, mask=mask, other=0.0).to(
-                tl.float32
-            )
+            do = tl.load(dout_ptr + b * stride_dob + s * stride_dos + pid_h * stride_doh + cols, mask=mask, other=0.0).to(tl.float32)
             if NEED_DOUT:
-                tl.store(
-                    din_out_ptr + b * stride_diob + s * stride_dios + pid_h * stride_dioh + cols,
-                    do * gate,
-                    mask=mask,
-                )
-
+                tl.store(din_out_ptr + b * stride_diob + s * stride_dios + pid_h * stride_dioh + cols, do * gate, mask=mask)
             if NEED_DLSE or NEED_DSINK:
-                o = tl.load(out_ptr + b * stride_ob + s * stride_os + pid_h * stride_oh + cols, mask=mask, other=0.0).to(
-                    tl.float32
-                )
+                o = tl.load(out_ptr + b * stride_ob + s * stride_os + pid_h * stride_oh + cols, mask=mask, other=0.0).to(tl.float32)
                 dot = tl.sum(do * o, axis=0)
                 dgate_dlse = dot * gate * (1.0 - gate)
-                if HAS_DLSE:
-                    dlse_v = tl.load(dlse_ptr + b * stride_dlb + pid_h * stride_dlh + s * stride_dls).to(tl.float32)
-                else:
-                    dlse_v = 0.0
+                dlse_v = tl.load(dlse_ptr + b * stride_dlb + pid_h * stride_dlh + s * stride_dls).to(tl.float32) if HAS_DLSE else 0.0
                 if NEED_DLSE:
-                    tl.store(
-                        din_lse_ptr + b * stride_dilb + pid_h * stride_dilh + s * stride_dils,
-                        dlse_v * gate + dgate_dlse,
-                    )
+                    tl.store(din_lse_ptr + b * stride_dilb + pid_h * stride_dilh + s * stride_dils, dlse_v * gate + dgate_dlse)
                 if NEED_DSINK:
                     dsink_acc += dlse_v * (1.0 - gate) - dgate_dlse
 
@@ -243,27 +170,9 @@ class _FusedSinkRescale(torch.autograd.Function):
         return grad_out, grad_lse, grad_sink, None
 
 
-def fused_sink_rescale(
-    out: torch.Tensor,
-    lse: torch.Tensor,
-    sink: torch.Tensor,
-    head_dim: int,
-) -> tuple[torch.Tensor, torch.Tensor]:
+def fused_sink_rescale(out: torch.Tensor, lse: torch.Tensor, sink: torch.Tensor, head_dim: int) -> tuple[torch.Tensor, torch.Tensor]:
     """Fused Triton equivalent of ``_rescale`` for dense (head_dim=1) and varlen (head_dim=0) layouts."""
-    if (
-        not fused_sink_rescale_enabled()
-        or not out.is_cuda
-        or not lse.is_cuda
-        or not sink.is_cuda
-        or out.numel() == 0
-        or head_dim not in (0, 1)
-        or out.ndim != (3 if head_dim == 0 else 4)
-        or lse.ndim != (2 if head_dim == 0 else 3)
-        or out.dtype not in _SUPPORTED_DTYPES
-        or lse.dtype not in _SUPPORTED_DTYPES
-        or sink.dtype not in _SUPPORTED_DTYPES
-        or out.shape[-1] > 1024
-    ):
+    if not fused_sink_rescale_enabled() or not out.is_cuda or not lse.is_cuda or not sink.is_cuda or out.numel() == 0 or head_dim not in (0, 1) or out.ndim != (3 if head_dim == 0 else 4) or lse.ndim != (2 if head_dim == 0 else 3) or out.dtype not in _SUPPORTED_DTYPES or lse.dtype not in _SUPPORTED_DTYPES or sink.dtype not in _SUPPORTED_DTYPES or out.shape[-1] > 1024:
         sink_r = sink.float().reshape([-1 if d == head_dim else 1 for d in range(lse.dim())])
         gate = torch.sigmoid(lse - sink_r)
         out_r = (out * gate.movedim(head_dim, -1).unsqueeze(-1)).to(out.dtype)

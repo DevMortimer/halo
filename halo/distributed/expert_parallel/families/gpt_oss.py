@@ -10,6 +10,7 @@ from halo.distributed.expert_parallel.moe_layer.layer import EPMoELayerBase
 from halo.env import gpt_oss_wave8_enabled
 from halo.kernels.fused_glu import GluCombine, fused_glu_enabled
 from halo.kernels.gpt_oss_wave8 import fused_gptoss_bias_clamped_glu, fused_gptoss_down_bias_weighted_unpermute
+from halo.kernels.grouped_mm import grouped_mm_dual, use_cached_offs_gmm
 from halo.kernels.moe_permute import MoEBiasWeightedUnpermute, MoEExpertBiasGather, MoEUnpermute, MoEWeightedUnpermute
 from halo.kernels.triton_grouped_mm import (
     triton_dual_grouped_mm,
@@ -124,7 +125,7 @@ class EPGptOssMoELayer(EPMoELayerBase):
                 experts, weights = self._replay_router_choice(logits, experts.long(), weights.float())
 
         result = self._dispatch_compute_combine(flat, experts, weights, input_dtype)
-        return result.view(B, S, H), logits.to(input_dtype)
+        return result.view(B, S, H), (logits if logits.dtype == input_dtype else logits.to(input_dtype))
 
     def _expert_forward(self, idx: int, x: torch.Tensor) -> torch.Tensor:
         """One local expert from this rank's layout: ETP keeps gate/up de-interleaved, every other mode interleaved."""
@@ -218,19 +219,24 @@ class EPGptOssMoELayer(EPMoELayerBase):
         gate_bias = getattr(self, f"{gate_attr}_bias", None)
         up_bias = getattr(self, f"{up_attr}_bias", None)
         down_bias = getattr(self, "down_proj_bias", None)
+        has_gu_lora = self._expert_adapters_enabled and (gate_attr in self._expert_lora_attrs or up_attr in self._expert_lora_attrs)
         with torch.amp.autocast("cuda", dtype=output_dtype):
-            gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
-            up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
-            gated = fused_gptoss_bias_clamped_glu(
-                gate, up, gate_bias, up_bias, sorted_expert_ids, offs, self._gptoss_glu.alpha, self._gptoss_glu.limit
-            )
-            down_out = self._expert_proj(gated.to(output_dtype), "down_proj", offs, output_dtype)
-        w_cast = sorted_weights.to(output_dtype)
+            if self._lowp is None and not has_gu_lora and type(self)._expert_base_proj is EPMoELayerBase._expert_base_proj and use_cached_offs_gmm(sorted_tokens.device) and not triton_grouped_mm_enabled(sorted_tokens.device) and not torch.compiler.is_compiling():
+                gw, uw = getattr(self, gate_attr), getattr(self, up_attr)
+                gate, up = grouped_mm_dual(sorted_tokens, gw if gw.dtype == output_dtype else gw.to(output_dtype), uw if uw.dtype == output_dtype else uw.to(output_dtype), offs=offs)
+            else:
+                gate = self._expert_proj(sorted_tokens, gate_attr, offs, output_dtype)
+                up = self._expert_proj(sorted_tokens, up_attr, offs, output_dtype)
+            gated = fused_gptoss_bias_clamped_glu(gate, up, gate_bias, up_bias, sorted_expert_ids, offs, self._gptoss_glu.alpha, self._gptoss_glu.limit)
+            down_out = self._expert_proj(gated if gated.dtype == output_dtype else gated.to(output_dtype), "down_proj", offs, output_dtype)
+        if down_out.dtype != output_dtype:
+            down_out = down_out.to(output_dtype)
+        if not down_out.is_contiguous():
+            down_out = down_out.contiguous()
+        w_cast = sorted_weights if sorted_weights.dtype == output_dtype else sorted_weights.to(output_dtype)
         if down_bias is not None:
-            return fused_gptoss_down_bias_weighted_unpermute(
-                down_out.to(output_dtype).contiguous(), down_bias, w_cast, sorted_token_idx, sorted_expert_ids, inv_map, offs
-            )
-        return MoEWeightedUnpermute.apply(down_out.to(output_dtype).contiguous(), w_cast, sorted_token_idx, inv_map)
+            return fused_gptoss_down_bias_weighted_unpermute(down_out, down_bias, w_cast, sorted_token_idx, sorted_expert_ids, inv_map, offs)
+        return MoEWeightedUnpermute.apply(down_out, w_cast, sorted_token_idx, inv_map)
 
     def _grouped_expert_ffn(
         self,
