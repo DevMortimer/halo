@@ -39,11 +39,31 @@ A_SUFFIX = ".lora_A.weight"
 B_SUFFIX = ".lora_B.weight"
 
 
+def resolve_adapter_dir(adapter_dir: Path) -> Path:
+    """Resolve adapter_dir or its latest numeric checkpoint-<N> subdirectory."""
+    if (adapter_dir / CONFIG).is_file() and (adapter_dir / ADAPTER).is_file():
+        return adapter_dir
+    if adapter_dir.is_dir():
+        ckpts: list[tuple[int, Path]] = []
+        for child in adapter_dir.iterdir():
+            if child.is_dir() and child.name.startswith("checkpoint-"):
+                suffix = child.name.split("-", 1)[1]
+                if suffix.isdigit() and (child / CONFIG).is_file() and (child / ADAPTER).is_file():
+                    ckpts.append((int(suffix), child))
+        if ckpts:
+            ckpts.sort(key=lambda pair: pair[0])
+            return ckpts[-1][1]
+    raise FileNotFoundError(
+        f"{adapter_dir}: expected {CONFIG} and {ADAPTER} at root or under checkpoint-<N>/"
+    )
+
+
 def load_adapter(adapter_dir: Path) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
-    cfg = json.loads((adapter_dir / CONFIG).read_text(encoding="utf-8"))
+    resolved = resolve_adapter_dir(adapter_dir)
+    cfg = json.loads((resolved / CONFIG).read_text(encoding="utf-8"))
     if cfg.get("use_dora") or cfg.get("use_rslora") or cfg.get("lora_bias"):
-        raise ValueError(f"{adapter_dir}: dora, rslora and lora_bias adapters are not foldable")
-    with safe_open(str(adapter_dir / ADAPTER), framework="pt") as f:
+        raise ValueError(f"{resolved}: dora, rslora and lora_bias adapters are not foldable")
+    with safe_open(str(resolved / ADAPTER), framework="pt") as f:
         return {k: f.get_tensor(k) for k in f.keys()}, cfg
 
 

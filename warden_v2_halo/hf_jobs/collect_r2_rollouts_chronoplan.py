@@ -5,8 +5,8 @@ Serves google/gemma-4-26B-A4B-it + stage1_sft_lora on vLLM 0.32.0 (enable_thinki
 prompt on fresh disjoint ChronoPlan-Guard train-family tasks, grades with the exact <0.1 ms RCPSP + mutex/thermal
 verifier, and mines the hardest non-degenerate 4-completion contrastive groups (prioritizing on-policy power_cap,
 cpu_cap, mutex_cooldown, and makespan near-misses). Writes:
-  - <root>/out/rollouts/offline_grpo_r2.jsonl
-  - <root>/out/rollouts/rollout_manifest_r2.json
+  - warden_v2_halo/chronoplan_guard/offline_grpo_r2.jsonl
+  - warden_v2_halo/results/ft-gemma/ft-gemma_rollout_manifest_r2.json
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -255,12 +256,54 @@ def load_forbidden_hashes(suite_dir: Path) -> set[str]:
     return hashes
 
 
+def _resolve_adapter_dir(adapter_dir: Path) -> Path:
+    """Resolve adapter_dir or its latest numeric checkpoint-<N> subdirectory."""
+    if (adapter_dir / "adapter_model.safetensors").is_file():
+        return adapter_dir
+    if adapter_dir.is_dir():
+        ckpts: list[tuple[int, Path]] = []
+        for child in adapter_dir.iterdir():
+            if child.is_dir() and child.name.startswith("checkpoint-"):
+                suffix = child.name.split("-", 1)[1]
+                if suffix.isdigit() and (child / "adapter_model.safetensors").is_file():
+                    ckpts.append((int(suffix), child))
+        if ckpts:
+            ckpts.sort(key=lambda pair: pair[0])
+            return ckpts[-1][1]
+    raise FileNotFoundError(
+        f"Missing Stage-1 SFT adapter at {adapter_dir} (or checkpoint-<N>/)"
+    )
+
+
 def main() -> int:
+    repo_root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser(description="Collect on-policy Stage-1 SFT rollouts for ft-gemma-r2 Offline GRPO.")
-    ap.add_argument("--root", type=Path, default=Path("/bench/ft_gemma_chronoplan_guard"))
-    ap.add_argument("--work-dir", type=Path, default=Path("/tmp/gemma_cp_r2_rollout"))
-    ap.add_argument("--base-url", default="", help="Optional existing vLLM /v1 URL; skips launching local vLLM server")
+    ap.add_argument("--root", type=Path, default=repo_root, help="Repository root containing warden_v2_halo/ and jinja-templates/")
+    ap.add_argument("--work-dir", type=Path, default=None, help="Optional scratch directory (defaults to a fresh tempdir)")
+    ap.add_argument(
+        "--base-url",
+        default=os.environ.get("VLLM_SERVER_URL", "").strip(),
+        help="Optional existing vLLM /v1 URL (or set VLLM_SERVER_URL); skips launching local vLLM server",
+    )
+    ap.add_argument(
+        "--adapter-dir",
+        type=Path,
+        default=None,
+        help="Stage-1 SFT LoRA directory (defaults to <root>/checkpoints/ft-gemma-chronoplan-guard-sft-lora)",
+    )
     ap.add_argument("--adapter-name", default="stage1_sft_lora")
+    ap.add_argument(
+        "--output-jsonl",
+        type=Path,
+        default=None,
+        help="Output JSONL path (defaults to <root>/warden_v2_halo/chronoplan_guard/offline_grpo_r2.jsonl)",
+    )
+    ap.add_argument(
+        "--manifest-json",
+        type=Path,
+        default=None,
+        help="Output manifest JSON path (defaults to <root>/warden_v2_halo/results/ft-gemma/ft-gemma_rollout_manifest_r2.json)",
+    )
     ap.add_argument("--n-tasks", type=int, default=160)
     ap.add_argument("--target-groups", type=int, default=100)
     ap.add_argument("--n-completions", type=int, default=6)
@@ -272,17 +315,23 @@ def main() -> int:
     args = ap.parse_args()
 
     t_all = time.time()
-    pkg = args.work_dir / "pkg"
-    out_rollouts = args.root / "out/rollouts"
-    logs_dir = args.root / "logs"
-    out_rollouts.mkdir(parents=True, exist_ok=True)
-    logs_dir.mkdir(parents=True, exist_ok=True)
-    if args.work_dir.exists():
-        shutil.rmtree(args.work_dir)
-    args.work_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(args.root / "pkg", pkg)
+    repo_root = args.root.resolve()
+    suite_dir = repo_root / "warden_v2_halo/chronoplan_guard"
+    out_jsonl = (args.output_jsonl or (suite_dir / "offline_grpo_r2.jsonl")).resolve()
+    manifest_json = (
+        args.manifest_json or (repo_root / "warden_v2_halo/results/ft-gemma/ft-gemma_rollout_manifest_r2.json")
+    ).resolve()
+    out_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    manifest_json.parent.mkdir(parents=True, exist_ok=True)
 
-    suite_dir = pkg / "warden_v2_halo/chronoplan_guard"
+    temp_ctx = None
+    if args.work_dir is None:
+        temp_ctx = tempfile.TemporaryDirectory(prefix="gemma_cp_r2_rollout_")
+        work_dir = Path(temp_ctx.name)
+    else:
+        work_dir = args.work_dir.resolve()
+        work_dir.mkdir(parents=True, exist_ok=True)
+
     sys.path.insert(0, str(suite_dir))
     from families_train import generate_train_tasks  # noqa: PLC0415
     from verifier import make_structured_negatives, verify_completion  # noqa: PLC0415
@@ -293,28 +342,28 @@ def main() -> int:
     assert len(tasks) == args.n_tasks, f"only {len(tasks)} disjoint R2 tasks generated"
 
     server: subprocess.Popen | None = None
-    vlog = args.work_dir / "vllm_r2_rollout.log"
+    vlog = work_dir / "vllm_r2_rollout.log"
     serve_url = args.base_url.rstrip("/")
+    if serve_url and not serve_url.endswith("/v1"):
+        serve_url = f"{serve_url}/v1"
     model_id = "sft_only"
 
     try:
         if not serve_url:
-            halo_tpl = args.work_dir / "halo_tpl"
-            halo_tpl.mkdir(exist_ok=True)
-            subprocess.run(
-                ["tar", "-xzf", str(pkg / "halo-db5cca3f.tar.gz"), "-C", str(halo_tpl), CHAT_TEMPLATE_REL],
-                check=True,
-            )
-            src_adapter = args.root / "out/checkpoints" / args.adapter_name
-            assert (src_adapter / "adapter_model.safetensors").is_file(), f"Missing Stage-1 SFT adapter at {src_adapter}"
-            local_adapter = args.work_dir / "sft_only"
+            chat_template = repo_root / CHAT_TEMPLATE_REL
+            assert chat_template.is_file(), f"Missing Gemma chat template at {chat_template}"
+            default_adapter = repo_root / "checkpoints/ft-gemma-chronoplan-guard-sft-lora"
+            src_adapter = _resolve_adapter_dir((args.adapter_dir or default_adapter).resolve())
+            local_adapter = work_dir / "sft_only"
+            if local_adapter.exists():
+                shutil.rmtree(local_adapter)
             shutil.copytree(src_adapter, local_adapter)
             cmd = [
                 "vllm", "serve", BASE_MODEL,
                 "--host", "127.0.0.1", "--port", "8000",
                 "--enable-lora", "--max-lora-rank", "128", "--max-loras", "1",
                 "--lora-modules", f"sft_only={local_adapter}",
-                "--chat-template", str(halo_tpl / CHAT_TEMPLATE_REL),
+                "--chat-template", str(chat_template),
                 *VLLM_ARGS,
             ]
             print("[r2_rollout]", " ".join(cmd), flush=True)
@@ -365,7 +414,6 @@ def main() -> int:
         selected = candidates[: min(args.target_groups, len(candidates))]
         selected.sort(key=lambda pair: pair[0]["task_id"])
 
-        out_jsonl = out_rollouts / "offline_grpo_r2.jsonl"
         out_jsonl.write_text("".join(json.dumps(g, ensure_ascii=True) + "\n" for g, _ in selected), encoding="utf-8")
         check = validate_r2_dataset(out_jsonl, forbidden_hashes=forbidden)
 
@@ -390,7 +438,7 @@ def main() -> int:
             "mining_tiers": dict(sorted(tier_counts.items())),
             "top_mined_fail_cats": dict(fail_cat_counts.most_common(10)),
         }
-        (out_rollouts / "rollout_manifest_r2.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        manifest_json.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(manifest, indent=2), flush=True)
         return 0
     finally:
@@ -400,9 +448,8 @@ def main() -> int:
                 server.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 os.killpg(os.getpgid(server.pid), signal.SIGKILL)
-        if vlog.is_file():
-            shutil.copy2(vlog, logs_dir / "ft-gemma-r2_rollout_vllm.log")
-
+        if temp_ctx is not None:
+            temp_ctx.cleanup()
 
 if __name__ == "__main__":
     raise SystemExit(main())
