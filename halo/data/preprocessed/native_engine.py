@@ -76,12 +76,101 @@ class _NativeBufOwner:
                 self._lib.halo_free_buf(ptr)
 
 
-def _pinned_thread_limit(requested: int) -> int:
+_CGROUP_ROOT = Path("/sys/fs/cgroup")
+_PROC_SELF_CGROUP = Path("/proc/self/cgroup")
+
+
+def _read_cgroup_text(path: Path) -> str | None:
     try:
-        avail = len(os.sched_getaffinity(0))
-    except AttributeError:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+
+
+def _v2_cpu_max_limit(directory: Path) -> int | None:
+    raw = _read_cgroup_text(directory / "cpu.max")
+    if not raw:
+        return None
+    parts = raw.split()
+    if len(parts) < 2 or parts[0] == "max":
+        return None
+    try:
+        quota, period = int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+    return max(1, quota // period) if quota > 0 and period > 0 else None
+
+
+def _v1_cfs_limit(directory: Path) -> int | None:
+    q_raw = _read_cgroup_text(directory / "cpu.cfs_quota_us")
+    p_raw = _read_cgroup_text(directory / "cpu.cfs_period_us")
+    if not q_raw or not p_raw:
+        return None
+    try:
+        quota, period = int(q_raw), int(p_raw)
+    except ValueError:
+        return None
+    return max(1, quota // period) if quota > 0 and period > 0 else None
+
+
+def _cgroup_ancestors(root: Path, rel: str) -> list[Path]:
+    parts = [p for p in rel.split("/") if p]
+    return [root.joinpath(*parts[:depth]) for depth in range(len(parts), 0, -1)]
+
+
+def _cgroup_cpu_limit() -> int | None:
+    limits: list[int] = []
+    for val in (
+        _v2_cpu_max_limit(_CGROUP_ROOT),
+        _v1_cfs_limit(_CGROUP_ROOT / "cpu"),
+        _v1_cfs_limit(_CGROUP_ROOT / "cpu,cpuacct"),
+    ):
+        if val is not None:
+            limits.append(val)
+    proc_cg = _read_cgroup_text(_PROC_SELF_CGROUP)
+    if proc_cg:
+        for line in proc_cg.splitlines():
+            parts = line.split(":", 2)
+            if len(parts) != 3:
+                continue
+            _, controllers, rel = parts
+            if not controllers:
+                for d in _cgroup_ancestors(_CGROUP_ROOT, rel):
+                    val = _v2_cpu_max_limit(d)
+                    if val is not None:
+                        limits.append(val)
+            elif "cpu" in controllers.split(","):
+                for base in (_CGROUP_ROOT / "cpu", _CGROUP_ROOT / "cpu,cpuacct"):
+                    for d in _cgroup_ancestors(base, rel):
+                        val = _v1_cfs_limit(d)
+                        if val is not None:
+                            limits.append(val)
+    return min(limits) if limits else None
+
+
+def _env_thread_override() -> int | None:
+    raw = os.environ.get("HASTEGA_THREADS", "").strip()
+    if not raw:
+        return None
+    try:
+        val = int(raw)
+    except ValueError:
+        return None
+    return min(val, 256) if val > 0 else None
+
+
+def _pinned_thread_limit(requested: int | None) -> int:
+    env_t = _env_thread_override()
+    if env_t is not None:
+        return max(1, min(requested, env_t)) if requested is not None else env_t
+    try:
+        avail = max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
         avail = os.cpu_count() or 1
-    return max(1, min(requested, avail))
+    quota = _cgroup_cpu_limit()
+    if quota is not None:
+        avail = min(avail, quota)
+    return max(1, min(requested or 64, avail))
 
 
 _MANIFEST_NAME = "NATIVE_BUILD_MANIFEST.json"
@@ -227,7 +316,7 @@ def load_native_parquet_table(path: str, num_threads: int | None = None) -> pa.T
                 return None
     except Exception:
         return None
-    workers = _pinned_thread_limit(num_threads or 64)
+    workers = _pinned_thread_limit(num_threads)
     path_b = os.fsencode(path)
     cols: list[pa.ChunkedArray] = []
     names: list[str] = []
@@ -409,7 +498,7 @@ def load_native_text_tokenizer(
     tc_path = base / "tokenizer_config.json"
     if not tj.is_file():
         return None
-    workers = _pinned_thread_limit(num_threads or 64)
+    workers = _pinned_thread_limit(num_threads)
     handle = lib.halo_bpe_load_auto(os.fsencode(str(tj)), workers)
     if not handle:
         return None
