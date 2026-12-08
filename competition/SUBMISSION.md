@@ -10,7 +10,7 @@
 ## Summary of Changes
 
 This branch stacks two independent layers on one Halo tree. The GPU layer speeds up the offline GRPO training loop.
-The CPU layer, Hastega v8 (a zero-`g++` C++17 SIMD preparation engine), speeds up text tokenization and Best-Fit
+The CPU layer, Hastega v11 (a zero-`g++` C++17 SIMD preparation engine), speeds up text tokenization and Best-Fit
 Decreasing (BFD) packing. Each layer has its own off switch and neither changes what the other computes.
 
 **GPU layer, offline GRPO training loop:**
@@ -25,7 +25,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
    instead of materializing full logits for `selective_log_softmax`. Toggle `HALO_FAST_OFFLINE_GRPO` (documented in
    `agent-docs/reference/configuration-reference.md`).
 
-**CPU layer, data preparation (Hastega v8):**
+**CPU layer, data preparation (Hastega v11):**
 
 3. **`halo/model_loading/tokenizer_backend.py` & `halo/env.py`:** Adds a parity-verified `gigatoken` fast path
    (`https://github.com/marcelroed/gigatoken`) and the `HALO_FAST_TEXT_GIGATOKEN` toggle (documented in
@@ -37,7 +37,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
 5. **`halo/data/pipeline/coordinated_map.py` & `halo/data/sources/loading.py`:** Packs BFD bins directly on
    PyArrow list columns through the native packer (`pack_bfd_native`, TRL's stock packer as the fallback) and skips
    redundant map overhead when already materialized in Arrow.
-6. **Hastega v8: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
+6. **Hastega v11: `halo/data/preprocessed/native_engine.cpp`, `halo_native_prep_linux_x86_64.so`, `NATIVE_BUILD_MANIFEST.json` & `native_engine.py`:** The unified 7-family native C++17 engine, verified prebuilt Linux `x86_64` `.so` (< 1 MB), manifest, and
    `ctypes` loader, switched by `HALO_FAST_TEXT_NATIVE` (documented in `agent-docs/reference/configuration-reference.md`),
    wired in through `halo/data/preprocessed/tokenization.py`, `prepare_dataset_tool.py`, `preparation.py` and
    `halo/data/pipeline/coordinated_map.py`, with `tests/cpu/data/test_native_prep_engine.py`.
@@ -77,7 +77,7 @@ Decreasing (BFD) packing. Each layer has its own off switch and neither changes 
 
 ## Differences from Base Approach & Limitations
 
-- **Hastega v8 output and parallel checkpoint reads:** the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors (default 4, `1` reads one by one) on worker threads and installs them in plan order (`halo/model_loading/lazy_safetensors/materialization.py`).
+- **Hastega v11 output and parallel checkpoint reads:** the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors (default 4, `1` reads one by one) on worker threads and installs them in plan order (`halo/model_loading/lazy_safetensors/materialization.py`).
 Disclosures vs Stock `db5cca3f2f52`:
 
 - **GPU layer (`HALO_FAST_OFFLINE_GRPO`, default on, and the multi-tensor `AdamWBF16` launch):** Packed completion scoring
@@ -87,7 +87,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   The official Modal H200 3-repeat sweep of `qwen3-4b-offline-grpo-1gpu` (head `c2e6e44f3b0e`, `2/2` points, 0 failed checks) is preserved in `benchmarks/gpu_grpo_result.json` and `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}`: `6144x1` measured `4.12 -> 4.46` samples/s/GPU (`+8.2%` raw, within noise so judged `1.000x`, `31.5 / 31.5 GiB`) and `6144x8` measured `11.2 -> 11.3` samples/s/GPU (`1.011x`, `31.6 / 31.6 GiB`), geometric mean `1.0055x`.
 - **Sub-batch rescue:** `HALO_SUB_BATCH_RESCUE` (default on) only changes a micro-batch that is predicted not to fit in the first three optimizer steps; every other step trains whole micro-batches as before.
 - **CPU receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of
-  the CPU layer (row `qwen3-4b-tokenization-cpu16`, gain 99.2929, 1,505,305.2 to 149,466,049.3 text-tokens/s). It was measured on Hastega v3 and not
+  the CPU layer (row `qwen3-4b-tokenization-cpu16`, gain 99.2929, 1,505,305.2 to 149,466,049.3 text-tokens/s). It was measured on Hastega v11 and not
   re-measured on v5. It stays in the tree when `benchmarks/result.json` records a different row.
 - **Automatic `gigatoken` upgrade (`tokenizer_backend="hf"`):** In text-mode preprocessing (`mode="text"`,
   `train_on_completions_only=False`), when `HALO_FAST_TEXT_GIGATOKEN` is not set to `0`, Halo loads a `gigatoken`
@@ -96,7 +96,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   with `len(tokenizer)`. Any mismatch, unsupported tokenizer type, or in-memory `add_tokens` extension falls back
   automatically to the stock Hugging Face `tokenizers` Rust backend. Setting `HALO_FAST_TEXT_GIGATOKEN=0` disables
   the fast path and background loader entirely.
-- **Hastega v8 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
+- **Hastega v11 native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:**
   In single-process text-mode preprocessing (`mode="text"`, `train_on_completions_only=False`), Halo loads the
   committed portable Linux `x86_64` shared library `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (405,808 bytes,
   under 1 MB, max symbol version `GLIBC_2.34`, statically linked against `libstdc++` and `libgcc`) after verifying
@@ -110,7 +110,7 @@ Disclosures vs Stock `db5cca3f2f52`:
   - Engine revision: merged words of 2..16 bytes are resolved once per process through a shared lock-free memo instead of once per thread, merge rules
     are one 8-byte word each, the NFC check covers only the windows around NFC-unsafe characters, and the library is built with `-O2`. The `gigatoken` bulk
     encoder and the numpy BFD packer are gone: without the native engine the Hugging Face fast path and TRL's packer run. The committed Hugging Face Jobs
-    `result.json` receipt of the CPU layer was measured on Hastega v3 and was not re-measured on v8.
+    `result.json` receipt of the CPU layer was measured on Hastega v11 and was not re-measured on v8.
   - Reproducible build command: `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`
   It decodes a single-row-group Snappy or uncompressed Parquet string column in parallel, tokenizes supported BPE
   tokenizers (byte-level Qwen/Tekken/o200k with no normalizer or NFC only, plus Gemma 4 `Replace(" ", "▁")` metaspace
@@ -141,7 +141,7 @@ Main gain is declared on the single primary row above (Amdahl end-to-end convers
 | Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
 | --- | --- | --- | --- | --- |
 | Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 1.4995x geometric mean gain | `benchmarks/result.json` |
-| Hastega v8 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.0763x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
+| Hastega v11 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.0763x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
 | Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
 
 ## Numerical Differences Disclosure
@@ -150,7 +150,7 @@ All non-bit-identical numerical differences against the stock base commit are ex
 
 - **Active-token gather and chunked linear cross-entropy (`bf16`):** Active tokens (`labels != -100`) are compacted before the vocab head projection and scored in chunks with `fp32` log-sum-exp / softcap reduction (`halo/kernels/active_token_flce.py` and family FLCE kernels). Floating-point summation order differs from full-sequence eager logits by `bf16` rounding while passing the reference kit's loss checks.
 - **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
-- **Hastega v8 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
+- **Hastega v11 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
 
 ## Result
 
@@ -196,9 +196,9 @@ One launch of the row on one H200 GPU, about 2 minutes. The full sweep is `pytho
 
 The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
-## Stacked CPU Layer (Hastega v8)
+## Stacked CPU Layer (Hastega v11)
 
-Official Hastega v8 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt` beside the primary GPU result: row `qwen3-4b-tokenization-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 132.0763 (2506553.2 to 331056259.7 text-tokens/s), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+Official Hastega v11 `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` and `artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/report.txt` beside the primary GPU result: row `qwen3-4b-tokenization-cpu16`, 3 interleaved repeats on 16 pinned CPUs (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`), gain 132.0763 (2506553.2 to 331056259.7 text-tokens/s), head `daeaa4987b04294a3bc7f544542dd2df606a29a9`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
 Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 

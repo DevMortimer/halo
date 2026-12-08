@@ -13,7 +13,6 @@ from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.upstream.upstream_guard import verify_upstream_parameters
 from halo.runtime.ranks import is_global_main_process
 
-_QWEN3_WAVE9_ENABLED = qwen3_wave9_enabled()
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +31,7 @@ def _patch_qwen3_attention() -> None:
     @functools.wraps(original_forward)
     def forward(self, hidden_states, position_embeddings, attention_mask, cache=None, **kwargs):
         if (
-            _QWEN3_WAVE9_ENABLED
+            qwen3_wave9_enabled()
             and hidden_states.is_cuda
             and hidden_states.numel() > 0
             and hidden_states.dtype in _SUPPORTED_DTYPES
@@ -97,7 +96,7 @@ def _patch_qwen3_rmsnorm() -> None:
     @functools.wraps(original_forward)
     def forward(self, hidden_states):
         if (
-            _QWEN3_WAVE9_ENABLED
+            qwen3_wave9_enabled()
             and hidden_states.is_cuda
             and hidden_states.numel() > 0
             and hidden_states.ndim >= 2
@@ -118,7 +117,7 @@ def _patch_qwen3_mlp() -> None:
     @functools.wraps(original_forward)
     def forward(self, x):
         if (
-            _QWEN3_WAVE9_ENABLED
+            qwen3_wave9_enabled()
             and x.is_cuda
             and x.numel() > 0
             and x.dtype in _SUPPORTED_DTYPES

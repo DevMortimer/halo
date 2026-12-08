@@ -16,8 +16,6 @@ from halo.env import fused_lora_enabled, fused_multi_lora_enabled
 
 _len_dispatch_stack = getattr(torch.utils._python_dispatch, "_len_torch_dispatch_stack", None)
 _STRUCT_CACHE_ATTR = "_halo_lora_struct_cache"
-_FUSED_LORA_ENABLED = fused_lora_enabled()
-_FUSED_MULTI_LORA_ENABLED = fused_multi_lora_enabled()
 
 _PATCHED_ATTR = "_halo_fused_peft_lora"
 _GROUP_ATTR = "_halo_multi_lora_group"
@@ -256,7 +254,7 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
 
 
 def _resolve_vanilla_lora_tensors(layer, x: torch.Tensor, *, allow_cpu: bool = False, check_env: bool = True):
-    if (check_env and not _FUSED_LORA_ENABLED) or not ((x.is_cuda or allow_cpu) and x.numel() > 0):
+    if (check_env and not fused_lora_enabled()) or not ((x.is_cuda or allow_cpu) and x.numel() > 0):
         return None
     if layer.disable_adapters or layer.merged:
         return None
@@ -411,7 +409,7 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
             group_info = getattr(self, _GROUP_ATTR, None)
             if group_info is None and hasattr(self, _PENDING_GROUP_ATTR):
                 group_info = _promote_pending_group(self)
-            if group_info is not None and _FUSED_MULTI_LORA_ENABLED:
+            if group_info is not None and fused_multi_lora_enabled():
                 group, idx = group_info
                 pending_map = _pending_map()
                 if idx > 0:
@@ -425,7 +423,7 @@ def install_fused_peft_lora(patch_forward: Callable[[type, Callable], None]) -> 
                                 pending_map.pop(group.key, None)
                             return out
                 else:
-                    if _FUSED_LORA_ENABLED:
+                    if fused_lora_enabled():
                         resolved = [_resolve_vanilla_lora_tensors(m, x, check_env=False) for m in group.members]
                     else:
                         resolved = [None]

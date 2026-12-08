@@ -20,13 +20,18 @@ from halo.distributed.grad_reduce import GRAD_BUCKET_MB
 from halo.env import (
     active_token_flce_enabled,
     adamw_fused_step_enabled,
+    dynamic_grpo_gc_enabled,
     exact_step_enabled,
     fast_offline_grpo_enabled,
+    fast_text_gigatoken_enabled,
+    fast_text_native_enabled,
     fs_probe_timeout,
     fused_lora_enabled,
     fused_multi_lora_enabled,
     grpo_shared_prefix_kv_enabled,
+    lazy_load_threads,
     nccl_timeout,
+    qwen3_wave9_enabled,
     selective_uncheckpoint_enabled,
     selective_uncheckpoint_multirank_enabled,
     store_timeout,
@@ -79,6 +84,11 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_SELECTIVE_UNCHECKPOINT_MULTIRANK": selective_uncheckpoint_multirank_enabled(),
         "HALO_SUB_BATCH_RESCUE": sub_batch_rescue_enabled(),
         "HALO_ZERO_SYNC_STEP": zero_sync_step_enabled(),
+        "HALO_DYNAMIC_GRPO_GC": dynamic_grpo_gc_enabled(),
+        "HALO_FAST_TEXT_GIGATOKEN": fast_text_gigatoken_enabled(),
+        "HALO_FAST_TEXT_NATIVE": fast_text_native_enabled(),
+        "HALO_LAZY_LOAD_THREADS": lazy_load_threads(),
+        "HALO_QWEN3_WAVE9": qwen3_wave9_enabled(),
     }
 
 
