@@ -8,6 +8,7 @@ import importlib
 import torch
 
 from halo.env import gpt_oss_fused_sink_rescale_enabled
+from halo.kernels.fast_launch import _fast_launch
 
 _SUPPORTED_DTYPES = (torch.bfloat16, torch.float16, torch.float32)
 
@@ -190,29 +191,7 @@ class _FusedSinkRescale(torch.autograd.Function):
 
         block_d = max(16, triton.next_power_of_2(d_head))
         num_warps = 2 if block_d <= 64 else (4 if block_d <= 256 else 8)
-        fwd_kernel[(n_tokens, n_heads)](
-            out4,
-            lse3,
-            sink1,
-            out_new,
-            lse_new,
-            seq_len,
-            d_head,
-            out4.stride(0),
-            out4.stride(1),
-            out4.stride(2),
-            lse3.stride(0),
-            lse3.stride(1),
-            lse3.stride(2),
-            out_new.stride(0),
-            out_new.stride(1),
-            out_new.stride(2),
-            lse_new.stride(0),
-            lse_new.stride(1),
-            lse_new.stride(2),
-            BLOCK_D=block_d,
-            num_warps=num_warps,
-        )
+        _fast_launch(fwd_kernel, (n_tokens, n_heads), (out4, lse3, sink1, out_new, lse_new, seq_len, d_head, out4.stride(0), out4.stride(1), out4.stride(2), lse3.stride(0), lse3.stride(1), lse3.stride(2), out_new.stride(0), out_new.stride(1), out_new.stride(2), lse_new.stride(0), lse_new.stride(1), lse_new.stride(2)), BLOCK_D=block_d, num_warps=num_warps)
         ctx.save_for_backward(out4, lse3, sink1)
         ctx.head_dim = head_dim
         ctx.sink_shape = sink.shape
@@ -256,45 +235,7 @@ class _FusedSinkRescale(torch.autograd.Function):
 
         block_d = max(16, triton.next_power_of_2(d_head))
         num_warps = 2 if block_d <= 64 else (4 if block_d <= 256 else 8)
-        bwd_kernel[(n_chunks, n_heads)](
-            dout4,
-            dlse3,
-            out4,
-            lse3,
-            sink1,
-            din_out,
-            din_lse,
-            dsink_partial,
-            n_tokens,
-            seq_len,
-            d_head,
-            tokens_per_chunk,
-            dout4.stride(0),
-            dout4.stride(1),
-            dout4.stride(2),
-            dlse3.stride(0),
-            dlse3.stride(1),
-            dlse3.stride(2),
-            out4.stride(0),
-            out4.stride(1),
-            out4.stride(2),
-            lse3.stride(0),
-            lse3.stride(1),
-            lse3.stride(2),
-            din_out.stride(0) if need_dout else 0,
-            din_out.stride(1) if need_dout else 0,
-            din_out.stride(2) if need_dout else 0,
-            din_lse.stride(0) if need_dlse else 0,
-            din_lse.stride(1) if need_dlse else 0,
-            din_lse.stride(2) if need_dlse else 0,
-            dsink_partial.stride(0) if need_dsink else 0,
-            HAS_DLSE=has_dlse,
-            NEED_DOUT=need_dout,
-            NEED_DLSE=need_dlse,
-            NEED_DSINK=need_dsink,
-            BLOCK_D=block_d,
-            num_warps=num_warps,
-        )
+        _fast_launch(bwd_kernel, (n_chunks, n_heads), (dout4, dlse3, out4, lse3, sink1, din_out, din_lse, dsink_partial, n_tokens, seq_len, d_head, tokens_per_chunk, dout4.stride(0), dout4.stride(1), dout4.stride(2), dlse3.stride(0), dlse3.stride(1), dlse3.stride(2), out4.stride(0), out4.stride(1), out4.stride(2), lse3.stride(0), lse3.stride(1), lse3.stride(2), din_out.stride(0) if need_dout else 0, din_out.stride(1) if need_dout else 0, din_out.stride(2) if need_dout else 0, din_lse.stride(0) if need_dlse else 0, din_lse.stride(1) if need_dlse else 0, din_lse.stride(2) if need_dlse else 0, dsink_partial.stride(0) if need_dsink else 0), HAS_DLSE=has_dlse, NEED_DOUT=need_dout, NEED_DLSE=need_dlse, NEED_DSINK=need_dsink, BLOCK_D=block_d, num_warps=num_warps)
 
         grad_out = (din_out.squeeze(0) if head_dim == 0 else din_out) if need_dout else None
         grad_lse = (din_lse.squeeze(0) if head_dim == 0 else din_lse) if need_dlse else None

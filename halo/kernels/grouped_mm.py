@@ -1,5 +1,4 @@
-"""``torch.nn.functional.grouped_mm`` with a backward that materializes the broadcast (zero-stride) grads SM100+
-rejects (``"Invalid strides/sizes, got [0, 0, 0]"``) and offsets cast to the int32 the kernel requires."""
+"""Grouped GEMM with SM100+ broadcast-grad materialization and cached-offset <SM90 dispatch."""
 
 import torch
 import torch.nn.functional as F
@@ -7,20 +6,38 @@ from torch.autograd import Function
 
 from halo.kernels.triton_grouped_mm import triton_grouped_mm, triton_grouped_mm_enabled
 
-# torch's grouped GEMM reads every operand's trailing stride as a multiple of this; a rank or width below it is refused
-# with a stride error at the first matmul, not at construction.
 GROUPED_MM_STRIDE_ALIGNMENT_BYTES = 16
-# torch's bf16 grouped GEMM (GroupMM.cu, SM 9.x and 10.x) takes a small CUTLASS tile where the rows per group (for the
-# weight gradient, the weight's input width) or the output width is at most this, else a large one: two per layout.
 GROUPED_MM_SMALL_TILE_DIM = 128
+_CACHED_OFFS_CAP: dict[int, bool] = {}
+
+
+def use_cached_offs_gmm(device: torch.device) -> bool:
+    if device.type != "cuda":
+        return False
+    idx = device.index
+    use = _CACHED_OFFS_CAP.get(idx)
+    if use is None:
+        use = torch.cuda.get_device_capability(idx)[0] < 9
+        _CACHED_OFFS_CAP[idx] = use
+    return use
+
+
+def _cached_offs_slices(offs: torch.Tensor, m_rows: int) -> tuple[tuple[int, int, int], ...] | None:
+    ver = offs._version
+    cached = getattr(offs, "_halo_cached_slices", None)
+    if cached is not None and cached[0] == ver:
+        return cached[1]
+    ol = offs.tolist()
+    if (not ol and m_rows != 0) or (ol and ol[-1] != m_rows):
+        return None
+    slices = tuple((e, s, end) for e, (s, end) in enumerate(zip((0, *ol[:-1]), ol, strict=True)) if end > s) if ol else ()
+    offs._halo_cached_slices = (ver, slices)
+    return slices
 
 
 def grouped_mm_grads(mat_a, mat_b, grad_output, offs, needs_a: bool, needs_b: bool):
-    """``grad_output`` and the operands must already share a dtype, as mixed-dtype ``grouped_mm`` raises."""
     if any(s == 0 for s in grad_output.stride()):
         if grad_output.numel() == 0:
-            # ``contiguous()`` keeps a 0-element broadcast grad's [0, 0] strides, and the kernel validates strides even
-            # at M == 0, which an EP rank routed zero tokens reaches.
             grad_output = torch.empty(grad_output.shape, dtype=grad_output.dtype, device=grad_output.device)
         else:
             grad_output = grad_output.contiguous()
@@ -30,12 +47,9 @@ def grouped_mm_grads(mat_a, mat_b, grad_output, offs, needs_a: bool, needs_b: bo
 
 
 class _GroupedMMFunction(Function):
-    """``aten::_grouped_mm`` registers no autocast kernel, so the output carries ``mat_a``'s dtype even
-    inside the expert compute's ``autocast`` scope, and ``backward`` hands ``grad_output`` on uncast."""
-
     @staticmethod
     def forward(ctx, mat_a, mat_b, offs):
-        if offs is not None:
+        if offs is not None and offs.dtype != torch.int32:
             offs = offs.to(torch.int32)
         ctx.save_for_backward(mat_a, mat_b, offs)
         return F.grouped_mm(mat_a, mat_b, offs=offs)
@@ -49,13 +63,42 @@ class _GroupedMMFunction(Function):
         return grad_mat_a, grad_mat_b, None
 
 
+class _CachedOffsGMM(Function):
+    @staticmethod
+    def forward(ctx, mat_a, mat_b, slices):
+        out = torch.empty((mat_a.shape[0], mat_b.shape[-1]), device=mat_a.device, dtype=mat_a.dtype)
+        for e, s, end in slices:
+            torch.mm(mat_a[s:end], mat_b[e], out=out[s:end])
+        ctx.save_for_backward(mat_a, mat_b)
+        ctx.slices = slices
+        return out
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        mat_a, mat_b = ctx.saved_tensors
+        if any(st == 0 for st in grad_output.stride()):
+            grad_output = grad_output.contiguous() if grad_output.numel() else torch.empty(grad_output.shape, dtype=grad_output.dtype, device=grad_output.device)
+        need_a, need_b = ctx.needs_input_grad[0], ctx.needs_input_grad[1]
+        grad_a = torch.empty_like(mat_a) if need_a else None
+        grad_b = torch.zeros_like(mat_b) if need_b else None
+        for e, s, end in ctx.slices:
+            if grad_a is not None:
+                torch.mm(grad_output[s:end], mat_b[e].t(), out=grad_a[s:end])
+            if grad_b is not None:
+                torch.mm(mat_a[s:end].t(), grad_output[s:end], out=grad_b[e])
+        return grad_a, grad_b, None
+
+
 def grouped_mm(mat_a, mat_b, *, offs=None):
-    if (
-        offs is not None
-        and mat_a.is_cuda
-        and mat_a.dtype in (torch.bfloat16, torch.float16)
-        and mat_b.dtype == mat_a.dtype
-        and triton_grouped_mm_enabled(mat_a.device)
-    ):
-        return triton_grouped_mm(mat_a, mat_b, offs=offs)
+    if offs is not None and mat_a.is_cuda and mat_a.ndim == 2 and mat_b.ndim == 3 and mat_a.dtype == mat_b.dtype:
+        if mat_a.dtype in (torch.bfloat16, torch.float16) and triton_grouped_mm_enabled(mat_a.device):
+            return triton_grouped_mm(mat_a, mat_b, offs=offs)
+        if use_cached_offs_gmm(mat_a.device) and not torch.compiler.is_compiling() and mat_b.shape[0] <= 8:
+            slices = _cached_offs_slices(offs, mat_a.shape[0])
+            if slices is not None:
+                return _CachedOffsGMM.apply(mat_a, mat_b, slices)
     return _GroupedMMFunction.apply(mat_a, mat_b, offs)
+
+
+def grouped_mm_cached_offs(mat_a, mat_b, slices: tuple[tuple[int, int, int], ...]):
+    return _CachedOffsGMM.apply(mat_a, mat_b, slices)

@@ -4,6 +4,8 @@ import torch
 import triton
 import triton.language as tl
 
+from halo.kernels.fast_launch import _fast_launch
+
 
 @triton.jit
 def _to_bf16_rn(x):
@@ -73,16 +75,7 @@ def _launch_gptoss_rope(q: torch.Tensor, k: torch.Tensor, cos: torch.Tensor, sin
     block_half = max(16, triton.next_power_of_2(half))
     match_bf16 = q.dtype == torch.bfloat16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
     if B * S > 0:
-        _gptoss_rope_qk_kernel[(B * S, HQ + HK)](
-            q, k, c, sn, qo, ko,
-            q.stride(0), q.stride(1), q.stride(2), q.stride(3),
-            k.stride(0), k.stride(1), k.stride(2), k.stride(3),
-            qo.stride(0), qo.stride(1), qo.stride(2), qo.stride(3),
-            ko.stride(0), ko.stride(1), ko.stride(2), ko.stride(3),
-            sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, half,
-            MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half,
-            num_warps=2 if block_half <= 64 else 4,
-        )
+        _fast_launch(_gptoss_rope_qk_kernel, (B * S, HQ + HK), (q, k, c, sn, qo, ko, q.stride(0), q.stride(1), q.stride(2), q.stride(3), k.stride(0), k.stride(1), k.stride(2), k.stride(3), qo.stride(0), qo.stride(1), qo.stride(2), qo.stride(3), ko.stride(0), ko.stride(1), ko.stride(2), ko.stride(3), sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, half), MATCH_BF16=match_bf16, OUT_BF16=out_dtype == torch.bfloat16, IS_BWD=is_bwd, BLOCK_HALF=block_half, num_warps=2 if block_half <= 64 else 4)
     return qo, ko
 
 
@@ -193,10 +186,7 @@ class _FusedGptOssBiasClampedGLU(torch.autograd.Function):
             gb = gate_bias.contiguous() if has_bias else g2
             ub = up_bias.contiguous() if has_bias else g2
             ec = eids.contiguous() if has_bias else g2
-            _bias_clamped_glu_fwd_kernel[grid](
-                g2, u2, gb, ub, ec, out, n_rows, width, g2.stride(0), u2.stride(0), float(alpha), float(limit),
-                HAS_BIAS=has_bias, OUT_BF16=g2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows,
-            )
+            _fast_launch(_bias_clamped_glu_fwd_kernel, grid, (g2, u2, gb, ub, ec, out, n_rows, width, g2.stride(0), u2.stride(0), float(alpha), float(limit)), HAS_BIAS=has_bias, OUT_BF16=g2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows)
         ctx.save_for_backward(g2, u2, gate_bias if has_bias else None, up_bias if has_bias else None, eids if has_bias else None, offs if has_bias else None)
         ctx.meta = (float(alpha), float(limit), has_bias, gate_bias.shape[0] if has_bias else 0, gate_bias.dtype if has_bias else g2.dtype)
         return out
@@ -214,10 +204,7 @@ class _FusedGptOssBiasClampedGLU(torch.autograd.Function):
             gb = gate_bias.contiguous() if has_bias else g2
             ub = up_bias.contiguous() if has_bias else g2
             ec = eids.contiguous() if has_bias else g2
-            _bias_clamped_glu_bwd_kernel[grid](
-                g2, u2, grad_out.contiguous(), gb, ub, ec, dg, du, n_rows, width, g2.stride(0), u2.stride(0), alpha, limit,
-                HAS_BIAS=has_bias, OUT_BF16=g2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows,
-            )
+            _fast_launch(_bias_clamped_glu_bwd_kernel, grid, (g2, u2, grad_out.contiguous(), gb, ub, ec, dg, du, n_rows, width, g2.stride(0), u2.stride(0), alpha, limit), HAS_BIAS=has_bias, OUT_BF16=g2.dtype == torch.bfloat16, BLOCK_M=bm, ROWS=rows)
         dgb = dub = None
         if has_bias and (ctx.needs_input_grad[2] or ctx.needs_input_grad[3]):
             onehot = (torch.arange(num_experts, device=eids.device).unsqueeze(1) == eids).to(dg.dtype)
@@ -290,9 +277,7 @@ class _FusedPostBiasWeightedUnpermute(torch.autograd.Function):
         hidden = sc.shape[-1]
         out = torch.empty((n_out, hidden), device=sc.device, dtype=sc.dtype)
         if n_out > 0:
-            _post_bias_weighted_unpermute_fwd_kernel[(n_out, triton.cdiv(hidden, 1024))](
-                sc, bc, wc, ec, ic, out, sc.shape[0], hidden, TOP_K=top_k, OUT_BF16=sc.dtype == torch.bfloat16, BLOCK_H=1024, num_warps=8,
-            )
+            _fast_launch(_post_bias_weighted_unpermute_fwd_kernel, (n_out, triton.cdiv(hidden, 1024)), (sc, bc, wc, ec, ic, out, sc.shape[0], hidden), TOP_K=top_k, OUT_BF16=sc.dtype == torch.bfloat16, BLOCK_H=1024, num_warps=8)
         ctx.save_for_backward(sc, bc, wc, token_idx.contiguous(), ec, offs)
         return out
 
@@ -305,10 +290,7 @@ class _FusedPostBiasWeightedUnpermute(torch.autograd.Function):
         grad_w = torch.empty((n_src,), device=sc.device, dtype=torch.float32) if need_w else wc
         gc = grad_out if grad_out.stride(-1) == 1 else grad_out.contiguous()
         if n_src > 0:
-            _post_bias_weighted_unpermute_bwd_kernel[(n_src,)](
-                gc, sc, bc, wc, token_idx, ec, grad_src, grad_w, hidden, gc.stride(0), int(need_w),
-                OUT_BF16=sc.dtype == torch.bfloat16, BLOCK_H=1024,
-            )
+            _fast_launch(_post_bias_weighted_unpermute_bwd_kernel, (n_src,), (gc, sc, bc, wc, token_idx, ec, grad_src, grad_w, hidden, gc.stride(0), int(need_w)), OUT_BF16=sc.dtype == torch.bfloat16, BLOCK_H=1024)
         grad_b = None
         if ctx.needs_input_grad[1]:
             num_experts = bc.shape[0]

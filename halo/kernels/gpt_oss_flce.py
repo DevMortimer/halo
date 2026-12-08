@@ -11,6 +11,7 @@ import torch.nn as nn
 
 from halo.env import gpt_oss_flce_enabled
 from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss_with_grad
+from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ def _scale_tensor_fp32(
     n = xc.numel()
     block = 1024
     grid = ((n + block - 1) // block,)
-    _get_scale_fp32_kernel()[grid](xc, sc, out, n, BLOCK=block)
+    _fast_launch(_get_scale_fp32_kernel(), grid, (xc, sc, out, n), BLOCK=block)
     return out
 
 
@@ -618,16 +619,7 @@ class _FusedSelectiveLogSoftmax(torch.autograd.Function):
         lse = torch.empty((n_rows,), device=logits.device, dtype=torch.float32)
         block_v = 4096 if n_cols >= 4096 else max(256, 1 << (n_cols - 1).bit_length())
         if n_rows > 0:
-            fwd_kernel[(n_rows,)](
-                logits,
-                t,
-                logp,
-                lse,
-                logits.stride(0),
-                n_cols,
-                BLOCK_V=block_v,
-                num_warps=8,
-            )
+            _fast_launch(fwd_kernel, (n_rows,), (logits, t, logp, lse, logits.stride(0), n_cols), BLOCK_V=block_v, num_warps=8)
         ctx.save_for_backward(logits, t, lse)
         ctx.block_v = block_v
         ctx.inplace_bwd = bool(inplace_bwd) and (logits is raw_logits)
@@ -640,18 +632,7 @@ class _FusedSelectiveLogSoftmax(torch.autograd.Function):
         n_rows, n_cols = logits.shape
         grad_out = logits if ctx.inplace_bwd else torch.empty_like(logits)
         if n_rows > 0:
-            bwd_kernel[(n_rows,)](
-                logits,
-                t,
-                lse,
-                grad_logp.contiguous(),
-                grad_out,
-                logits.stride(0),
-                grad_out.stride(0),
-                n_cols,
-                BLOCK_V=ctx.block_v,
-                num_warps=8,
-            )
+            _fast_launch(bwd_kernel, (n_rows,), (logits, t, lse, grad_logp.contiguous(), grad_out, logits.stride(0), grad_out.stride(0), n_cols), BLOCK_V=ctx.block_v, num_warps=8)
         return grad_out, None, None
 
 

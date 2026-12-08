@@ -54,3 +54,9 @@ Two stacked layers on db5cca3f. GPU: a deterministic fused Triton forward and ba
 - Local CPU workstation (PyTorch, `pytest`, `ruff 0.9.10`) for unit and Halo convention verification at `$0.00` cloud spend.
 - **Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM):** Ran the official 3-repeat `compare.py` CPU benchmark for `gpt-oss-20b-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 46.9158).
 
+## Zero-Sync Mask, Raw-Stream Triton Launch, and Cached-Offset Grouped GEMM
+
+- `halo/kernels/active_token_flce.py` precomputes `mask_all_ones` and `mask_shape` on CPU before H2D transfer and short-circuits `transformers.masking_utils` all-ones checks without GPU-to-host syncs.
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across GPT-OSS RoPE, sink rescale, bias-clamped GLU, FLCE, and MoE permute/route-sort.
+- `halo/kernels/grouped_mm.py` caches per-expert offset slices for up to 8 local experts on pre-Hopper GPUs while leaving SM90+ on native CUTLASS `F.grouped_mm`.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`, `0/128` router flips): `gpt_oss_v201k_s512` `1.9560x` vs `db5cca3f` (`1.1332x` over prior GPU stack, 6/6 wins) and `gpt_oss_moe_sft` `1.7280x` vs `db5cca3f` (`1.0209x` over prior GPU stack, 6/6 wins).
