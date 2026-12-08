@@ -27,7 +27,6 @@ from halo.models.upstream.upstream_guard import (
 )
 from halo.runtime.ranks import is_global_main_process
 
-_MUSE_WAVE8_ENABLED = muse_wave8_enabled()
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +78,7 @@ def apply_muse_glimmer_patches() -> None:
             k_raw = self.k_proj(hidden_states).view(hidden_shape)
             value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
 
-            if _MUSE_WAVE8_ENABLED and (position_embeddings is None or (not position_embeddings[0].requires_grad and not position_embeddings[1].requires_grad)):
+            if muse_wave8_enabled() and (position_embeddings is None or (not position_embeddings[0].requires_grad and not position_embeddings[1].requires_grad)):
                 cos, sin = position_embeddings if position_embeddings is not None else (None, None)
                 query_states = fused_muse_qk_norm_rope_transpose(q_raw, qk_eps, self.qk_scale_factor, cos, sin)
                 key_states = fused_muse_qk_norm_rope_transpose(k_raw, qk_eps, 1.0, cos, sin)

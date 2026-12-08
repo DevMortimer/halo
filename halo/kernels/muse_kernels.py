@@ -11,7 +11,6 @@ from halo.env import muse_kernels_enabled
 from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.muse_wave8 import _cast_out, _to_bf16_rn
 
-_MUSE_KERNELS_ENABLED = muse_kernels_enabled()
 
 
 def _as_rows(tensor: torch.Tensor) -> torch.Tensor:
@@ -89,7 +88,7 @@ class _FusedSigmoidMul(torch.autograd.Function):
 
 
 def fused_sigmoid_mul(x: torch.Tensor, gate: torch.Tensor) -> torch.Tensor:
-    if _MUSE_KERNELS_ENABLED and x.is_cuda and gate.is_cuda and x.shape == gate.shape:
+    if muse_kernels_enabled() and x.is_cuda and gate.is_cuda and x.shape == gate.shape:
         return _FusedSigmoidMul.apply(x, gate)
     return x * torch.sigmoid(gate)
 
@@ -153,7 +152,7 @@ class _FusedSiluMul(torch.autograd.Function):
 
 
 def fused_silu_mul(gate: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
-    if _MUSE_KERNELS_ENABLED and gate.is_cuda and up.is_cuda and gate.shape == up.shape:
+    if muse_kernels_enabled() and gate.is_cuda and up.is_cuda and gate.shape == up.shape:
         return _FusedSiluMul.apply(gate, up)
     return F.silu(gate) * up
 
@@ -217,7 +216,7 @@ class _FusedWeightlessRMSNorm(torch.autograd.Function):
 
 
 def fused_weightless_rms_norm(x: torch.Tensor, eps: float, scale: float = 1.0) -> torch.Tensor:
-    if _MUSE_KERNELS_ENABLED and x.is_cuda and x.shape[-1] <= 8192:
+    if muse_kernels_enabled() and x.is_cuda and x.shape[-1] <= 8192:
         return _FusedWeightlessRMSNorm.apply(x, float(eps), float(scale))
     out = F.rms_norm(x, (x.shape[-1],), None, eps)
     return out if scale == 1.0 else out * scale
@@ -328,7 +327,7 @@ def fused_muse_centered_rms_norm(
     x: torch.Tensor, weight: torch.Tensor, eps: float, *, weight_dtype_add: bool = False
 ) -> torch.Tensor:
     if (
-        _MUSE_KERNELS_ENABLED
+        muse_kernels_enabled()
         and x.is_cuda
         and weight.is_cuda
         and x.shape[-1] <= 8192

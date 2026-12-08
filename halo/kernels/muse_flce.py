@@ -18,7 +18,6 @@ from halo.kernels.active_token_flce import resolve_active_token_slice, zero_loss
 from halo.kernels.fast_launch import _fast_launch
 from halo.kernels.logprobs import LABEL_IGNORE_INDEX
 
-_MUSE_FLCE_ENABLED = muse_flce_enabled()
 # 256 MiB caps [chunk, V=202048] bf16 logits at 640 rows aligned to 128-row cuBLAS tiles.
 _FLCE_TARGET_LOGIT_BYTES = 256 * 1024 * 1024
 _MUSE_SFT_PATCHED_ATTR = "_halo_muse_sft_flce"
@@ -517,7 +516,7 @@ def _config_router_logits(config: object) -> bool:
 
 def install_muse_sft_flce(model: nn.Module, *, base: nn.Module | None = None, transform: object | None = None) -> bool:
     """Bind chunked MuseHeadTransform FLCE onto a Muse Glimmer or Muse Spark SFT model instance."""
-    if not _MUSE_FLCE_ENABLED or transform is None:
+    if not muse_flce_enabled() or transform is None:
         return False
     base = model if base is None else base
     if getattr(base, _MUSE_SFT_PATCHED_ATTR, False):
