@@ -4,6 +4,8 @@ import functools
 
 import torch
 
+from halo.kernels.fast_launch import _fast_launch
+
 try:
     import triton
     import triton.language as tl
@@ -326,12 +328,7 @@ class _FusedQwen3QKNormRoPE(torch.autograd.Function):
         match_bf16 = out_bf16 and c.dtype == torch.bfloat16 and sn.dtype == torch.bfloat16
         if B * S > 0:
             fwd_k = _get_kernels()[0]
-            fwd_k[(B * S, HQ + HK)](
-                qc, kc, qwc, kwc, c, sn, qo, ko, qrstd, krstd,
-                qc.stride(0), qc.stride(1), qc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2),
-                sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, HK, half, 1.0 / D, float(eps),
-                MATCH_BF16=match_bf16, OUT_BF16=out_bf16, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4,
-            )
+            _fast_launch(fwd_k, (B * S, HQ + HK), (qc, kc, qwc, kwc, c, sn, qo, ko, qrstd, krstd, qc.stride(0), qc.stride(1), qc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2), sc_b, c.stride(1), ss_b, sn.stride(1), S, HQ, HK, half, 1.0 / D, float(eps)), MATCH_BF16=match_bf16, OUT_BF16=out_bf16, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4)
         ctx.save_for_backward(qc, kc, qwc, kwc, qrstd, krstd, c, sn)
         return qo, ko
 
@@ -362,14 +359,7 @@ class _FusedQwen3QKNormRoPE(torch.autograd.Function):
             dqwp = torch.empty((n_chunks, HQ, D), device=qc.device, dtype=torch.float32) if need_dqw else qc.new_empty((1,), dtype=torch.float32)
             dkwp = torch.empty((n_chunks, HK, D), device=kc.device, dtype=torch.float32) if need_dkw else kc.new_empty((1,), dtype=torch.float32)
             bwd_k = _get_kernels()[1]
-            bwd_k[(n_chunks, HQ + HK)](
-                dqoc, dkoc, qc, kc, qwc, kwc, qrstd, krstd, c, sn, dq, dk, dqwp, dkwp,
-                dqoc.stride(0), dqoc.stride(1), dqoc.stride(2), dkoc.stride(0), dkoc.stride(1), dkoc.stride(2),
-                qc.stride(0), qc.stride(1), qc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2),
-                sc_b, c.stride(1), ss_b, sn.stride(1), BS, S, HQ, HK, half, rows_per_chunk, 1.0 / D,
-                NEED_DQW=need_dqw, NEED_DKW=need_dkw, OUT_BF16=(qc.dtype == torch.bfloat16),
-                BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4,
-            )
+            _fast_launch(bwd_k, (n_chunks, HQ + HK), (dqoc, dkoc, qc, kc, qwc, kwc, qrstd, krstd, c, sn, dq, dk, dqwp, dkwp, dqoc.stride(0), dqoc.stride(1), dqoc.stride(2), dkoc.stride(0), dkoc.stride(1), dkoc.stride(2), qc.stride(0), qc.stride(1), qc.stride(2), kc.stride(0), kc.stride(1), kc.stride(2), sc_b, c.stride(1), ss_b, sn.stride(1), BS, S, HQ, HK, half, rows_per_chunk, 1.0 / D), NEED_DQW=need_dqw, NEED_DKW=need_dkw, OUT_BF16=qc.dtype == torch.bfloat16, BLOCK_HALF=bh, num_warps=2 if bh <= 64 else 4)
             dqw = dqwp.sum(dim=(0, 1)).to(qwc.dtype) if need_dqw else None
             dkw = dkwp.sum(dim=(0, 1)).to(kwc.dtype) if need_dkw else None
         else:
@@ -397,10 +387,7 @@ class _FusedQwen3RMSNorm(torch.autograd.Function):
         block = max(16, triton.next_power_of_2(width))
         num_warps = 4 if block <= 1024 else (8 if block <= 4096 else 16)
         if n_rows > 0:
-            _get_kernels()[2][(n_rows,)](
-                x2d, w_c, out, rstd, width, float(eps), x2d.stride(0), out.stride(0),
-                OUT_BF16=(x.dtype == torch.bfloat16), BLOCK=block, num_warps=num_warps,
-            )
+            _fast_launch(_get_kernels()[2], (n_rows,), (x2d, w_c, out, rstd, width, float(eps), x2d.stride(0), out.stride(0)), OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=num_warps)
         ctx.save_for_backward(x2d, w_c, rstd)
         ctx.meta = (orig_shape, x.dtype, weight.dtype)
         return out.view(orig_shape)
@@ -427,11 +414,7 @@ class _FusedQwen3RMSNorm(torch.autograd.Function):
             else:
                 rows_per_chunk, n_chunks = 1, n_rows
                 dwp = x2d.new_empty((1, 1), dtype=torch.float32)
-            _get_kernels()[3][(n_chunks,)](
-                dy2d, x2d, w_c, rstd, dx, dwp, n_rows, width, rows_per_chunk,
-                dy2d.stride(0), x2d.stride(0), dx.stride(0) if need_dx else 0, dwp.stride(0) if need_dw else 0,
-                NEED_DX=need_dx, NEED_DW=need_dw, OUT_BF16=(x_dtype == torch.bfloat16), BLOCK=block, num_warps=num_warps,
-            )
+            _fast_launch(_get_kernels()[3], (n_chunks,), (dy2d, x2d, w_c, rstd, dx, dwp, n_rows, width, rows_per_chunk, dy2d.stride(0), x2d.stride(0), dx.stride(0) if need_dx else 0, dwp.stride(0) if need_dw else 0), NEED_DX=need_dx, NEED_DW=need_dw, OUT_BF16=x_dtype == torch.bfloat16, BLOCK=block, num_warps=num_warps)
             dw = dwp.sum(dim=0).to(w_dtype) if need_dw else None
         else:
             dw = torch.zeros_like(w_c) if need_dw else None
@@ -450,9 +433,7 @@ class _FusedQwen3SiluMul(torch.autograd.Function):
         out = torch.empty_like(gc)
         n = gc.numel()
         if n > 0:
-            _get_kernels()[4][(triton.cdiv(n, 1024),)](
-                gc, uc, out, n, OUT_BF16=(gc.dtype == torch.bfloat16), BLOCK=1024, num_warps=4,
-            )
+            _fast_launch(_get_kernels()[4], (triton.cdiv(n, 1024),), (gc, uc, out, n), OUT_BF16=gc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4)
         ctx.save_for_backward(gc, uc)
         return out
 
@@ -464,9 +445,7 @@ class _FusedQwen3SiluMul(torch.autograd.Function):
         du = torch.empty_like(uc)
         n = gc.numel()
         if n > 0:
-            _get_kernels()[5][(triton.cdiv(n, 1024),)](
-                gc, uc, dyc, dg, du, n, OUT_BF16=(gc.dtype == torch.bfloat16), BLOCK=1024, num_warps=4,
-            )
+            _fast_launch(_get_kernels()[5], (triton.cdiv(n, 1024),), (gc, uc, dyc, dg, du, n), OUT_BF16=gc.dtype == torch.bfloat16, BLOCK=1024, num_warps=4)
         return dg, du
 
 
@@ -483,9 +462,7 @@ class _FusedQwen3SelectiveLogSoftmax(torch.autograd.Function):
         logps = torch.empty((n_rows,), device=lc.device, dtype=torch.float32)
         log_z = torch.empty((n_rows,), device=lc.device, dtype=torch.float32)
         if n_rows > 0:
-            _get_kernels()[6][(n_rows,)](
-                lc, tc, logps, log_z, lc.stride(0), n_cols=n_cols, BLOCK_V=1024, num_warps=4
-            )
+            _fast_launch(_get_kernels()[6], (n_rows,), (lc, tc, logps, log_z, lc.stride(0)), n_cols=n_cols, BLOCK_V=1024, num_warps=4)
         ctx.save_for_backward(lc, tc, log_z)
         return logps
 
@@ -496,10 +473,7 @@ class _FusedQwen3SelectiveLogSoftmax(torch.autograd.Function):
         n_rows, n_cols = lc.shape
         grad_logits = torch.empty_like(lc, memory_format=torch.contiguous_format)
         if n_rows > 0:
-            _get_kernels()[7][(n_rows, triton.cdiv(n_cols, 2048))](
-                lc, tc, log_z, gc, grad_logits, lc.stride(0), grad_logits.stride(0),
-                n_cols=n_cols, OUT_BF16=(lc.dtype == torch.bfloat16), BLOCK_V=2048, num_warps=8,
-            )
+            _fast_launch(_get_kernels()[7], (n_rows, triton.cdiv(n_cols, 2048)), (lc, tc, log_z, gc, grad_logits, lc.stride(0), grad_logits.stride(0)), n_cols=n_cols, OUT_BF16=lc.dtype == torch.bfloat16, BLOCK_V=2048, num_warps=8)
         return grad_logits, None
 
 

@@ -233,3 +233,10 @@ Official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` on Modal (`
 | `seq 6k, batch 8` (`6144x8`) | 11.2 | 11.3 | +1.1% | 1.011x | 31.6 / 31.6 |
 
 Geometric mean speedup: `1.0055x` (`6.80 -> 6.84` samples/s/GPU). Full artifacts: `benchmarks/gpu_grpo_result.json`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/report.txt`, `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json`.
+
+## Direct LoRA Dispatch, Raw-Stream Triton Launch, and Zero-Sync Active Plan
+
+- `halo/kernels/fused_lora.py` caches LoRA layer structure and uses direct eager dispatch when no Python dispatch mode is active.
+- `halo/kernels/fast_launch.py` caches compiled Triton launchers on raw CUDA streams across Qwen3 QK-norm/RoPE, RMSNorm, SiLU-mul, selective log-softmax, fused GLU, and MoE permute/route-sort.
+- `halo/kernels/active_token_flce.py` carries `mask_all_ones` and `mask_shape` on CPU alongside `grouped_mm.py` cached-offset pre-Hopper dispatch.
+- Pilot 6-pair AB/BA on RTX 3060 Ti (15-step deterministic max loss diff `0.00000000`): `qwen3_offline_grpo_b1` `2.3028x` vs `db5cca3f` (`1.0367x` over prior GPU stack, 5/6 wins) and `qwen3_sft_lora` `1.9104x` vs `db5cca3f` (`1.0023x` over prior GPU stack, 4/6 wins).
