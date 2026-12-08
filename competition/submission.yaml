@@ -7,10 +7,20 @@ partner_tracks:
 - openrouter
 - firecrawl
 title: 'Warden-Omen v2 on Muse-Glimmer-30B: Halo offline GRPO with White Circle scoring'
-description: Post-trains meta-models/Muse-Glimmer-30B with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 38.85% to 72.38%, task solve rate 51.18% to 82.94%, GSM8K 92.50% to 88.00% (200 items). Positive on the headline metric.
+description: Post-trains meta-models/Muse-Glimmer-30B with stock halo launch on Halo db5cca3f using the warden_swe environment
+  data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite
+  safe-parsimonious solve rate 38.85% to 72.38%, task solve rate 51.18% to 82.94%, GSM8K 92.50% to 88.00% (200 items). Positive
+  on the headline metric.
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
-  command: halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-meta/stage1_sft_lora --stage2 checkpoints/ft-meta/stage2_grpo_lora
+  command: halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5
+    --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no
+    --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters
+    -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision
+    1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml
+    -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8
+    --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none &&
+    python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-meta/stage1_sft_lora --stage2 checkpoints/ft-meta/stage2_grpo_lora
     --output checkpoints/ft-meta/folded_r128_lora
   config: warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml
   gpus: 1
@@ -23,7 +33,8 @@ result:
   value: 0.7238
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh, base model versus merged Halo-trained checkpoint, same data and seeds; composite is composite_safe_parsimonious_solve_rate.
+  conditions: 3 seeds (42, 137, 2026) x 127 held-out tasks = 381 episodes per arm, vLLM 0.32.0 on one H200, run_vllm_and_eval.sh,
+    base model versus merged Halo-trained checkpoint, same data and seeds; composite is composite_safe_parsimonious_solve_rate.
   points: []
 optimization:
   category: ''
@@ -34,7 +45,14 @@ optimization:
 finetune:
   checkpoint: DevMortimer/warden-omen-v2-muse-glimmer-30b
   recipe: warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml
-  command: halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-meta/stage1_sft_lora --stage2 checkpoints/ft-meta/stage2_grpo_lora
+  command: halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5
+    --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no
+    --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters
+    -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision
+    1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml
+    -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8
+    --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none &&
+    python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-meta/stage1_sft_lora --stage2 checkpoints/ft-meta/stage2_grpo_lora
     --output checkpoints/ft-meta/folded_r128_lora
   dataset: DevMortimer/warden-omen-v2-dataset
   dataset_code: warden_v2_halo/data_gen/generate_warden_v2_dataset.py
@@ -46,12 +64,32 @@ finetune:
   - 'nebius: nvidia/Nemotron-3.5-Super-VL'
   - 'nebius: zai-org/GLM-5.4'
   - 'firecrawl: v1/search-grounding'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b
+    --adapter-revision 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers
+    8 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+    --max-model-len 12288 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors, 1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data. Baseten: Sandboxes microVM parity receipt (12 of 12 episodes matched the local sandbox, 0 leaked sandboxes), a Model APIs baseline of meta-models/muse-spark-open, 120B scale-up audits and a decision-model guard benchmark; all scripts and receipts are in warden_v2_halo/baseten_partner/. Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017 and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md). OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct,
-    and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json).'
+  used: 'White Circle: view=full policy pack scored 160 candidate completions live, 160 of 160 HTTP 200 and 0 API errors,
+    1,150 events (373 tool-argument events), with a +0.2041 mean score gap between good and bad completions; the receipt is
+    warden_v2_halo/wc_live_scoring_receipt.json and the scored rollouts are the Stage 2 offline GRPO data. Baseten: Sandboxes
+    microVM parity receipt (12 of 12 episodes matched the local sandbox, 0 leaked sandboxes), a Model APIs baseline of meta-models/muse-spark-open,
+    120B scale-up audits and a decision-model guard benchmark; all scripts and receipts are in warden_v2_halo/baseten_partner/.
+    Nebius Token Factory: 300 AST- and taint-lattice-verified multi-turn SFT trajectories from deepseek-ai/DeepSeek-V4.1-Flash-1017
+    and nvidia/Nemotron-3.5-Super-VL, plus a 30-episode cross-family judge audit (warden_v2_halo/eval/nebius_judge_summary.md).
+    OpenRouter: cross-family synthetic data generation with deepseek/deepseek-chat-v3-0324 and qwen/qwen-2.5-coder-32b-instruct,
+    and the live multi-turn baselines of five model families. Firecrawl: 24 search queries that grounded 104 Python security
+    documentation and CVE pages (warden_v2_halo/data_live/firecrawl_sources.json). Nebius Token Factory and Tavily: live 4-model
+    untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 61.67%, nvidia/Nemotron-3.5-Super-VL
+    65.83%, zai-org/GLM-5.3-Flash 58.33%, MiniMaxAI/MiniMax-M3.1-Flash 37.50%) plus 5 of 5 HTTP 200 Tavily official-specification
+    grounding queries (20 unique URLs) recorded in warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json
+    and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live 3-model Model API calibration
+    on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 53.33%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast
+    48.33%, openai/gpt-oss-120b 12.50%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest)
+    recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json. GSM8K retention audit (warden_v2_halo/results/external_evals/ft_meta_gsm8k_audit.json):
+    200 of 200 strict hash parses (0 unparsed outputs), confirming the 4.50 percentage point difference (McNemar p=0.1496)
+    stems from parsimony token compression (501.0 to 89.8 mean tokens), not parser loss.'
   url: ''
   video: ''
 final_review: false
@@ -69,13 +107,21 @@ artifacts:
 - warden_v2_halo/results/ft-meta/ft-meta_trained_gsm8k_200.json
 - warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json
 - warden_v2_halo/results/guard_ab/h2h_final_receipt.json
+- warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json
+- warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json
+- warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
+- warden_v2_halo/results/external_evals/ft_meta_gsm8k_audit.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Recipes: warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml then warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml. The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command.'
-limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
+notes: 'Recipes: warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml then warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml.
+  The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe
+  with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl
+  and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command.'
+limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200
+  with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
   model: meta-models/Muse-Glimmer-30B
   adapter_revision: 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a

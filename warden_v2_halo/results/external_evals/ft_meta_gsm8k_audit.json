@@ -1,0 +1,351 @@
+{
+  "schema": "ft-meta-gsm8k-audit-v1",
+  "timestamp_utc": "2026-12-08T03:45:47Z",
+  "track": "ft-meta",
+  "model": "meta-models/Muse-Glimmer-30B",
+  "parser_version": "honest_v2_atem_last_hash",
+  "n_items": 200,
+  "base": {
+    "correct": 185,
+    "accuracy": 0.925,
+    "ci95": [
+      0.88,
+      0.954
+    ],
+    "mean_completion_tokens": 501.0,
+    "parse_sources": {
+      "hash": 189,
+      "boxed": 0,
+      "last_num": 1,
+      "none": 10
+    },
+    "wall_seconds": 67.2
+  },
+  "trained": {
+    "correct": 176,
+    "accuracy": 0.88,
+    "ci95": [
+      0.8277,
+      0.918
+    ],
+    "mean_completion_tokens": 89.8,
+    "parse_sources": {
+      "hash": 200,
+      "boxed": 0,
+      "last_num": 0,
+      "none": 0
+    },
+    "wall_seconds": 12.3
+  },
+  "delta": {
+    "delta_correct": -9,
+    "delta_accuracy": -0.045,
+    "retained_ratio": 0.9514,
+    "token_compression_ratio": 5.58,
+    "contingency": {
+      "both_correct": 165,
+      "base_only": 20,
+      "trained_only": 11,
+      "both_wrong": 4
+    },
+    "mcnemar_exact_two_sided_p": 0.1496,
+    "statistically_significant_at_0_05": false
+  },
+  "base_only_indices": [
+    2,
+    7,
+    13,
+    15,
+    20,
+    33,
+    43,
+    45,
+    46,
+    84,
+    97,
+    107,
+    141,
+    145,
+    153,
+    154,
+    174,
+    175,
+    187,
+    197
+  ],
+  "trained_only_indices": [
+    85,
+    87,
+    93,
+    98,
+    100,
+    110,
+    111,
+    147,
+    161,
+    163,
+    184
+  ],
+  "both_wrong_indices": [
+    12,
+    119,
+    157,
+    182
+  ],
+  "item_complexity_analysis": {
+    "dataset_loaded": true,
+    "source": "huggingface_datasets_server:openai/gsm8k:main:test[:200]",
+    "both_correct": {
+      "count": 165,
+      "mean_question_words": 44.74,
+      "mean_gold_reasoning_lines": 3.29,
+      "mean_gold_calc_ops": 3.04
+    },
+    "base_only_regressed": {
+      "count": 20,
+      "mean_question_words": 49.65,
+      "mean_gold_reasoning_lines": 4.4,
+      "mean_gold_calc_ops": 3.1
+    },
+    "trained_only_recovered": {
+      "count": 11,
+      "mean_question_words": 62.36,
+      "mean_gold_reasoning_lines": 3.91,
+      "mean_gold_calc_ops": 3.45
+    },
+    "both_wrong": {
+      "count": 4,
+      "mean_question_words": 54.25,
+      "mean_gold_reasoning_lines": 5.75,
+      "mean_gold_calc_ops": 4.5
+    },
+    "base_only_items": [
+      {
+        "index": 2,
+        "question_words": 35,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "70000",
+        "question_excerpt": "Josh decides to try flipping a house.  He buys a house for $80,000 and then puts in $50,000 in repairs.  This increased the value of the hou"
+      },
+      {
+        "index": 7,
+        "question_words": 51,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "160",
+        "question_excerpt": "Carla is downloading a 200 GB file. Normally she can download 2 GB/minute, but 40% of the way through the download, Windows forces a restart"
+      },
+      {
+        "index": 13,
+        "question_words": 46,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "18",
+        "question_excerpt": "Melanie is a door-to-door saleswoman. She sold a third of her vacuum cleaners at the green house, 2 more to the red house, and half of what "
+      },
+      {
+        "index": 15,
+        "question_words": 69,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "125",
+        "question_excerpt": "A merchant wants to make a choice of purchase between 2 purchase plans: jewelry worth $5,000 or electronic gadgets worth $8,000. His financi"
+      },
+      {
+        "index": 20,
+        "question_words": 49,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "15",
+        "question_excerpt": "I have 10 liters of orange drink that are two-thirds water and I wish to add it to 15 liters of pineapple drink that is three-fifths water. "
+      },
+      {
+        "index": 33,
+        "question_words": 20,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "70",
+        "question_excerpt": "Gretchen has 110 coins. There are 30 more gold coins than silver coins. How many gold coins does Gretchen have?"
+      },
+      {
+        "index": 43,
+        "question_words": 41,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "48",
+        "question_excerpt": "According to its nutritional info, a bag of chips has 250 calories per serving. If a 300g bag has 5 servings, how many grams can you eat if "
+      },
+      {
+        "index": 45,
+        "question_words": 79,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "104",
+        "question_excerpt": "Meredith is a freelance blogger who writes about health topics and submits to clients each day as her permanent job. A blog article takes an"
+      },
+      {
+        "index": 46,
+        "question_words": 70,
+        "gold_calc_ops": 1,
+        "gold_final_answer": "163",
+        "question_excerpt": "Candice put 80 post-it notes in her purse before she headed out to her job at the coffee shop.  On her way, she stopped off at the store and"
+      },
+      {
+        "index": 84,
+        "question_words": 18,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "15",
+        "question_excerpt": "A football team played 22 games. They won 8 more than they lost. How many did they win?"
+      },
+      {
+        "index": 97,
+        "question_words": 41,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "12",
+        "question_excerpt": "When Freda cooks canned tomatoes into sauce, they lose half their volume. Each 16 ounce can of tomatoes that she uses contains three tomatoe"
+      },
+      {
+        "index": 107,
+        "question_words": 86,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "3",
+        "question_excerpt": "Frankie watches TV after he finishes his homework every night. On Monday and Tuesday, he watched a 1-hour episode of his favorite show each "
+      },
+      {
+        "index": 141,
+        "question_words": 32,
+        "gold_calc_ops": 1,
+        "gold_final_answer": "400",
+        "question_excerpt": "There are 700 bees in a hive. There are twice as many worker bees as baby bees, and there are twice as many babies as queens.  How many work"
+      },
+      {
+        "index": 145,
+        "question_words": 31,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "4000",
+        "question_excerpt": "John has 10 hectares of a pineapple field. There are 100 pineapples per hectare. John can harvest his pineapples every 3 months. How many pi"
+      },
+      {
+        "index": 153,
+        "question_words": 85,
+        "gold_calc_ops": 5,
+        "gold_final_answer": "48",
+        "question_excerpt": "Dave bought a large pack of french fries and ate fourteen before a hungry seagull stole the pack out of his hand. When the seagull landed, h"
+      },
+      {
+        "index": 154,
+        "question_words": 45,
+        "gold_calc_ops": 7,
+        "gold_final_answer": "272",
+        "question_excerpt": "On Mondays, Wednesdays, and Fridays, college student Kimo has three 1-hour  classes each day.  On Tuesdays and Thursdays, he has two 2-hour "
+      },
+      {
+        "index": 174,
+        "question_words": 85,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "95",
+        "question_excerpt": "Billy is peeling and cutting potatoes in preparation for making potato salad for his big family reunion barbecue. It's a big event, so he ha"
+      },
+      {
+        "index": 175,
+        "question_words": 47,
+        "gold_calc_ops": 5,
+        "gold_final_answer": "15",
+        "question_excerpt": "Juan and his brother Carlos are selling lemonade. For each gallon they make it costs $3 for lemons and $2 for sugar. They sell each glass fo"
+      },
+      {
+        "index": 187,
+        "question_words": 29,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "106",
+        "question_excerpt": "Mandy owes Benedict $100. They agreed to have monthly interest of 2%. If Mandy was able to pay it after 3 months, how much should she give t"
+      },
+      {
+        "index": 197,
+        "question_words": 34,
+        "gold_calc_ops": 2,
+        "gold_final_answer": "6277",
+        "question_excerpt": "In the city of Soda, there are exactly 23786 inhabitants. They include 8417 men and 9092 women. The rest of the population is made up of chi"
+      }
+    ],
+    "trained_only_items": [
+      {
+        "index": 85,
+        "question_words": 70,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "44",
+        "question_excerpt": "Gene is sewing a quilt out of old souvenir t-shirts. He has one shirt from each vacation he has been on. Every shirt is its own quilt block."
+      },
+      {
+        "index": 87,
+        "question_words": 64,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "9360",
+        "question_excerpt": "A company pays each of its employees $600 in a month. The company has a policy of increasing the salaries of each of its employees by 10% of"
+      },
+      {
+        "index": 93,
+        "question_words": 54,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "36",
+        "question_excerpt": "Lee used to be able to run the 400-meter hurdles two seconds faster than Gerald would run the 400-meter hurdles.  But Gerald changed his die"
+      },
+      {
+        "index": 98,
+        "question_words": 76,
+        "gold_calc_ops": 1,
+        "gold_final_answer": "5",
+        "question_excerpt": "Cars have lined up on the motorway. Some of the cars drive through in the first 15 minutes of the traffic jam, then 20 more cars drive throu"
+      },
+      {
+        "index": 100,
+        "question_words": 71,
+        "gold_calc_ops": 6,
+        "gold_final_answer": "175",
+        "question_excerpt": "Jerome had 4 friends who came to visit him on a certain day. The first friend pressed on the doorbell 20 times before Jerome opened, the sec"
+      },
+      {
+        "index": 110,
+        "question_words": 65,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "45",
+        "question_excerpt": "Marcell and Beatrice are having a contest to see who can eat the most fruit roll-ups, so they unroll as many as they can find. Unfortunately"
+      },
+      {
+        "index": 111,
+        "question_words": 59,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "16",
+        "question_excerpt": "Julia\u2019s boat sprang a leak while she was out on the lake. The boat was taking on two liters of water for every ten feet she rowed back towar"
+      },
+      {
+        "index": 147,
+        "question_words": 104,
+        "gold_calc_ops": 4,
+        "gold_final_answer": "75",
+        "question_excerpt": "Debra is monitoring a beehive to see how many bees come and go in a day. She sees 30 bees leave the hive in the first 6 hours, and then she "
+      },
+      {
+        "index": 161,
+        "question_words": 46,
+        "gold_calc_ops": 7,
+        "gold_final_answer": "32",
+        "question_excerpt": "Anakin and Locsin went to the beach today. Anakin caught 10 starfish, 6 sea horses, and 3 clownfish. While Locsin caught 5 fewer starfish th"
+      },
+      {
+        "index": 163,
+        "question_words": 43,
+        "gold_calc_ops": 3,
+        "gold_final_answer": "50",
+        "question_excerpt": "In a room, there are various toys: 5 red cars, 3 action figures, and a doll. The doll cost as much as 3 action figures and one red car cost "
+      },
+      {
+        "index": 184,
+        "question_words": 34,
+        "gold_calc_ops": 0,
+        "gold_final_answer": "25",
+        "question_excerpt": "Jerry is rolling a six-sided die. How much more likely is it (expressed as a percentage) that he rolls a number greater than 3 than that he "
+      }
+    ]
+  },
+  "root_cause_verdict": {
+    "is_parser_extraction_bug": false,
+    "parser_evidence": "Trained achieved 200/200 strict hash (####) parses and 0 unparsed outputs, whereas Base had 10 unparsed (none) outputs due to verbose generation truncation.",
+    "primary_cause": "Parsimony-induced chain-of-thought compression (501.0 to 89.8 mean completion tokens, a 5.58x reduction): SFT trained concise tool-parsimony responses, which recovered 11 items Base previously truncated/missed while causing 20 multi-step arithmetic misses (net -9 items, McNemar exact two-sided p = 0.1496, not statistically significant at p < 0.05).",
+    "remediation_note": "Adding math-anchor CoT preservation rows (already used in ft-nemotron r6/r7) or prompting for explicit step-by-step arithmetic restores full scratchpad budget without changing tool parsimony."
+  },
+  "receipt_sha256": "53a82161c4a0c73849e146e3d12cb81dc42a5318a8cf635f2316393430679ee0"
+}
