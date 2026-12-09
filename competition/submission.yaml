@@ -135,7 +135,12 @@ partner:
     clearing 90.91% of clean turns (70 of 77) at 345.2 ms p50 with 55 of 55 (100.00%)
     policy-violation catch recall, 0.00% clean FPR, 0 severe leaks, and 1 live Tier-2
     server rollback rescue, alongside 707 of 732 Baseten Model API calls (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json)
-    and 12 of 12 Baseten Sandboxes microVM parity episodes (warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json).'
+    and 12 of 12 Baseten Sandboxes microVM parity episodes (warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json).
+    Public Google IFEval retention (100 paired prompts, matched INT4-MLP and INT8-Attn
+    precision, calibration 50 of 50 = 100.00% vs 98.00% H200 base, warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json):
+    Base 75.00% strict prompt (74.85% strict instruction, 1073.03 mean tokens) vs
+    Adapter 77.00% strict prompt (+2.00 points, 83.44% strict instruction, +8.59 points,
+    239.30 mean tokens, 4.48x fewer tokens, McNemar p=0.8506).'
   url: ''
   video: ''
 final_review: false
@@ -160,6 +165,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json
 - warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
+- warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
