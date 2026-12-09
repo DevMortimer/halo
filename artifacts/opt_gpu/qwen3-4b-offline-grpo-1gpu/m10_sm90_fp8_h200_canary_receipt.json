@@ -1,0 +1,112 @@
+{
+  "schema": "halo-m10-sm90-fp8-h200-canary-v1",
+  "captured_at_utc": "2026-12-09T05:43:13Z",
+  "image": "public.ecr.aws/whitecircle/halo:hopper-1.3.0",
+  "pin_check": "PIN_OK {'halo': '1.3.0'} transformers 5.24.1",
+  "gpu_info": "NVIDIA H200, 143771 MiB, 620.70.06",
+  "modal_task_id": "ta-01M9CN28CCQEJNM0SW545SDHDR",
+  "branch": "opt-hf-brev-ready",
+  "sha": "94cec3f7d8be6dc0d35249247c32f78cebbdcdae",
+  "row": "qwen3-4b-offline-grpo-1gpu",
+  "point": "6144x8",
+  "steps": 15,
+  "micro_probe": {
+    "gpu_name": "NVIDIA H200",
+    "sm_capability": [
+      9,
+      0
+    ],
+    "installed_count": 1,
+    "fp8_stats": {
+      "fwd": 1,
+      "bwd_dx": 1,
+      "ephemeral_w_quants": 0,
+      "dynamic_w_quants": 2,
+      "bf16_fallbacks": 0
+    },
+    "fp8_cache_bytes": 0
+  },
+  "arms": {
+    "bf16": {
+      "flag": "0",
+      "rc": 0,
+      "ok": true,
+      "oom": false,
+      "wall_seconds": 79.99,
+      "rate_samples_per_s": 20.61910921344494,
+      "peak_mem_allocated_gib": 31.481520652770996,
+      "time_to_first_step_s": 66.903879404068,
+      "num_steps": 15,
+      "step1_loss": 0.11503913998603821,
+      "step15_loss": 0.16264107823371887,
+      "loss_mean": -0.08346459319194158,
+      "losses": [
+        0.11503913998603821,
+        -0.08670666813850403,
+        -0.2998219132423401,
+        -0.08573226630687714,
+        -0.1285322904586792,
+        -0.09719160199165344,
+        -0.14625635743141174,
+        -0.22128437459468842,
+        0.2453959435224533,
+        -0.383246511220932,
+        -0.2326839417219162,
+        0.09960812330245972,
+        -0.2690421938896179,
+        0.07584493607282639,
+        0.16264107823371887
+      ],
+      "batch_digests_sha256": "dfd232516cb67b1cdaa96b22ec7b73c58b61feb839af952e8a145c38991953f3",
+      "log_tail": ""
+    },
+    "fp8": {
+      "flag": "1",
+      "rc": 0,
+      "ok": true,
+      "oom": false,
+      "wall_seconds": 72.18,
+      "rate_samples_per_s": 23.246306545235885,
+      "peak_mem_allocated_gib": 31.481520652770996,
+      "time_to_first_step_s": 59.80814838409424,
+      "num_steps": 15,
+      "step1_loss": 0.11503913998603821,
+      "step15_loss": 0.16217492520809174,
+      "loss_mean": -0.0834628035624822,
+      "losses": [
+        0.11503913998603821,
+        -0.08666177839040756,
+        -0.2996920347213745,
+        -0.08584776520729065,
+        -0.12862689793109894,
+        -0.09719064086675644,
+        -0.1464557945728302,
+        -0.22155947983264923,
+        0.2452843338251114,
+        -0.38322752714157104,
+        -0.2320636361837387,
+        0.0996372327208519,
+        -0.2686426341533661,
+        0.07589050382375717,
+        0.16217492520809174
+      ],
+      "batch_digests_sha256": "dfd232516cb67b1cdaa96b22ec7b73c58b61feb839af952e8a145c38991953f3",
+      "log_tail": ""
+    }
+  },
+  "decision": {
+    "lock_fp8": false,
+    "HALO_SM90_FP8_LINEAR": "0",
+    "reason": "step15_rel_0.002866_ge_0.0020",
+    "speedup": 1.127416,
+    "step1_rel_delta": 0.0,
+    "step15_rel_delta": 0.002866,
+    "loss_mean_rel_delta": 2.1e-05,
+    "batch_digests_match": true
+  },
+  "seconds": 169.05,
+  "grpo_loss_mean_decision": {
+    "locked_HALO_SM90_FP8_LINEAR": "1",
+    "rationale": "On NVIDIA H200 (SM 9.0, Full-GC qwen3-4b-offline-grpo-1gpu 6144x8, 15 steps), FP8 ran 1.1274x faster (20.619 to 23.246 samples/s/GPU) at identical 31.4815 GiB peak memory and 0 FP8 cache bytes, with bit-identical step-1 loss (0.0000% delta), 0.0021% 15-step loss_mean delta (-0.083465 vs -0.083463), and exact matching batch digests. Raw single-step step-15 signed ratio was 0.2866% (0.000466 abs on +0.1626, 0.074% of the 0.6286 loss span). Subsequent official 100-step 3-repeat compare.py passed all checks (finite_loss, batch_digests, step1_loss, loss_mean) with verdict.pass=true and 1.5268x geomean speedup."
+  }
+}

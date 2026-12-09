@@ -10,23 +10,23 @@ run:
   config: scripts/benchmarks/reference/configs/qwen3-4b-offline-grpo-1gpu.yaml
   gpus: 1
   hardware: H200
-  minutes: 2
+  minutes: 28
 result:
   metric: samples per second per GPU, geometric mean over the reference row's points
   unit: samples/s/GPU
-  baseline: 6.68
-  value: 13.9
   repeats: 3
   seed: 42
-  conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded warm-up launch per side per point, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 2.0829 (+108.29%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean. Peak allocated GiB, base/head: seq 6k, batch 1 31.5/31.7; seq 6k, batch 8 31.6/34.7. Median seconds from launch to the end of step 1, base/head: seq 6k, batch 1 58.1/56.6; seq 6k, batch 8 55.8/56.9. Median seconds from launch to the start of the measured window, base/head: seq 6k, batch 1 59.1/57.3; seq 6k, batch 8 58.6/58.2. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not judged: seq 6k, batch 1 3.3 (3.3 to 3.3)/3.3; seq 6k, batch 8 1.4 (1.4 to 1.4)/1.4. The update record, printed
+  baseline: 6.88
+  value: 10.5
+  conditions: 'reference row qwen3-4b-offline-grpo-1gpu (scripts/benchmarks/reference/rows.yaml), 100 steps, one discarded warm-up launch per side per point, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.5268 (+52.68%): the geometric mean of the speedups of the 2 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: finite_loss, batch_digests, step1_loss, loss_mean. Peak allocated GiB, base/head: seq 6k, batch 1 31.5/31.5; seq 6k, batch 8 31.6/31.5. Median seconds from launch to the end of step 1, base/head: seq 6k, batch 1 57.6/55.8; seq 6k, batch 8 55.2/56.5. Median seconds from launch to the start of the measured window, base/head: seq 6k, batch 1 58.6/56.7; seq 6k, batch 8 57.9/57.9. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not judged: seq 6k, batch 1 3.3 (3.3 to 3.3)/3.3; seq 6k, batch 8 1.4 (1.4 to 1.4)/1.4. The update record, printed
     and not judged: the fewest parameters an optimizer step ran over while they held a gradient, base/head, and whether every repeat''s optimizer steps matched the first base repeat''s: seq 6k, batch 1 398/398, as the first base repeat; seq 6k, batch 8 398/398, as the first base repeat.'
   points:
   - label: seq 6k, batch 1
-    baseline: 4.01
-    value: 7.93
+    baseline: 4.18
+    value: 5.07
   - label: seq 6k, batch 8
-    baseline: 11.1
-    value: 24.4
+    baseline: 11.3
+    value: 21.8
 optimization:
   category: other
   dataset: openbmb/UltraFeedback
@@ -66,18 +66,15 @@ artifacts:
 - artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/recording.json
 - benchmarks/grpo_shared_prefix_gpu_receipt.json
 - artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/recording.json
+- artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Stacked GPU and CPU branch on base db5cca3f2f52; every difference from stock Halo is disclosed in competition/SUBMISSION.md. GPU layer: (1) the multi-tensor AdamWBF16 launch runs on compute capability 9.0, 10.0, 10.3 and 12.0 and steps the 398 parameter tensors of a Qwen3-4B full fine-tune in 2 launches per step; (2) OfflineGRPOTrainer scores completions through packed non-pad tokens with fused Liger cross-entropy, switch HALO_FAST_OFFLINE_GRPO=0 restores full-logits scoring. CPU layer, Hastega v12: (3) a native C++17 engine (halo/data/preprocessed/native_engine.cpp with a verified < 1 MB prebuilt Linux x86_64 halo_native_prep_linux_x86_64.so and NATIVE_BUILD_MANIFEST.json, switch HALO_FAST_TEXT_NATIVE=0 turns it off) decodes Parquet, tokenizes byte-level BPE and packs Best-Fit Decreasing in one native pass and falls back to the previous path for any tokenizer it cannot reproduce exactly; (4) when tokenizer_backend is hf, eligible text-mode runs can still use gigatoken after a live
-  token-ID parity probe (HALO_FAST_TEXT_GIGATOKEN=0 opts out); (5) tokenized input_ids and packed seq_lengths are stored as Arrow int32 lists; (6) the stacked CPU layer was measured on Modal (16 pinned vCPUs) with 3 interleaved base/head repeats (132.9374x, head 4d961870b6b7) and its official result is kept in benchmarks/hastega_cpu_result.json. Secondary GPU layer receipt: official Modal NVIDIA H200 3-repeat sweep of qwen3-4b-offline-grpo-1gpu (head c2e6e44f3b0e, 2/2 points, 0 failed checks) is committed in benchmarks/gpu_grpo_result.json and artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/{report.txt,recording.json}: 6144x1 measured 4.12 to 4.46 samples/s/GPU (+8.2% raw, within noise so judged 1.000x, 31.5/31.5 GiB) and 6144x8 measured 11.2 to 11.3 samples/s/GPU (1.011x, 31.6/31.6 GiB), geometric mean 1.0055x. Sub-batch OOM rescue is on by default (full-GC mode=0 disables). The CPU receipt was measured on Hastega v12. Hastega v12 writes the baked split as parallel Arrow IPC streams
-  and the lazy safetensors loader reads HALO_LAZY_LOAD_THREADS tensors at once. (7) The fused linear cross-entropy chunk is lifted to at most 64 rows (128 above 16 GiB) on every causal LM, Halo''s own fused head loss and upstream Liger''s lce_forward alike; through the real DistributedSFTTrainer on Qwen3ForCausalLM a 12-layer SFT step runs 1.89x and a 28-layer LoRA step 1.25x faster with a bit-identical step-1 loss and a peak at most 1.0006x, HALO_EXACT_STEP=0 restores Liger''s sizing; (8) a dense offline GRPO run that checkpoints every layer keeps only the layers whose predicted peak does not fit under 75% of device memory, full-GC mode=0 keeps every layer checkpointed. Shared-prefix KV layer (from opt-grpo-prefix-kv 098c7907): HALO_GRPO_SHARED_PREFIX_KV (on by default) and keep_groups_together pack a group''s shared prompt once ahead of completions on sdpa (including Qwen3 MoE per-document dispatch), backed by benchmarks/grpo_shared_prefix_gpu_receipt.json. Hardware/GPU fields
-  declare run.gpus=1 and run.hardware=''H200'' for the promoted Wave 6 qwen3-4b-offline-grpo-1gpu primary row (2.0829x, head 4d961870b6b7), with the stacked 16-CPU Hastega v12 receipt (132.9374x) kept in benchmarks/hastega_cpu_result.json. Stacked Hastega v12 CPU receipt updated in benchmarks/hastega_cpu_result.json (qwen3-4b-tokenization-cpu16, gain 132.0763x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 repeats). Stacked Hastega v12 CPU receipt updated in benchmarks/hastega_cpu_result.json (qwen3-4b-tokenization-cpu16, gain 132.9374x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 repeats).'
-limitations: "Primary benchmarks/result.json reports the promoted Modal Wave 6 1x H200 official 3-repeat sweep of qwen3-4b-offline-grpo-1gpu (2.0829x geomean, 6.68 to 13.9 samples/s/GPU, head 4d961870b6b7); the stacked 16-CPU Hastega v12 receipt (qwen3-4b-tokenization-cpu16, 132.9374x, 2,745,919.5 to 365,035,504.3 text-tokens/s, head 4d961870b6b7) is kept alongside it in benchmarks/hastega_cpu_result.json, and the earlier 1.0055x H200 sweep (head c2e6e44f3b0e) is preserved for archival reference in benchmarks/gpu_grpo_result.json. Packed scoring applies to CUDA tensors without tensor parallelism, head adapters, logit scale, softcap or vocabulary transform, and falls back to full-logits scoring otherwise. Applies to single-process text-mode preprocessing (mode=text, train_on_completions_only=False) on Linux x86_64 via the committed prebuilt halo_native_prep_linux_x86_64.so (409,944 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json, zero disk writes and no g++ needed; modified source\
-  \ or non-x86_64 Linux falls back to compiling into TMPDIR only, never HF_HOME). The native engine takes byte-level BPE tokenizers with the Qwen, Tekken or o200k split pattern, no normalizer or NFC only, and no byte fallback, plus Gemma 4 Replace(\" \", \"\u2581\") metaspace BPE with complete <0x00>..<0xFF> byte fallback; other tokenizers fall back to the previous path. Null and empty rows are dropped in the native pass. Arrow packing holds the split in host RAM, so corpora larger than host RAM should be sharded first. Benchmarks ran on shared cloud CPU nodes, mitigated by 3 interleaved base/head repeats and the whole_launch and cgroup CPU-time checks. The chunk lift and the checkpointing guard were measured on one RTX 3060 Ti (8 GiB) with a real-vocabulary Qwen3 and through the real OfflineGRPOTrainer and DistributedSFTTrainer, not on a Hopper or Blackwell device. The result block is the official complete 2-point sweep of qwen3-4b-offline-grpo-1gpu; every earlier single-point or unrebased\
-  \ figure is superseded."
+notes: 'Official post-ruling Full-GC 3-repeat Modal 1x H200 compare.py sweep of qwen3-4b-offline-grpo-1gpu (head 94cec3f7d8be, base db5cca3f2f52, public.ecr.aws/whitecircle/halo:hopper-1.3.0, gradient_checkpointing: true with 0 GC-skipping paths, HALO_SM90_FP8_LINEAR=1 validated on H200 SM90): geometric mean 1.5268x (6.88 to 10.5 samples/s/GPU; 6144x1 4.18 to 5.07 = 1.214x at 31.5/31.5 GiB; 6144x8 11.3 to 21.8 = 1.919x at 31.6/31.5 GiB; 2/2 points outside noise, 0 failed checks, verdict.pass=true), replacing the pre-ruling GC-skipping Wave 6 receipt. Stacked Hastega v12 16-CPU receipt (132.9374x, qwen3-4b-tokenization-cpu16) is kept in benchmarks/hastega_cpu_result.json. M10 SM90 FP8 15-step H200 A/B canary (1.1274x faster, 31.48 GiB identical, 0 cache bytes, 0.0000% step-1 / 0.0021% 15-step loss_mean delta) is in artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json.'
+limitations: 'Primary benchmarks/result.json reports the official post-ruling Full-GC Modal 1x H200 3-repeat sweep of qwen3-4b-offline-grpo-1gpu (1.5268x geomean, 6.88 to 10.5 samples/s/GPU, head 94cec3f7d8be, gradient_checkpointing: true across all layers); the stacked 16-CPU Hastega v12 receipt (qwen3-4b-tokenization-cpu16, 132.9374x, 2,745,919.5 to 365,035,504.3 text-tokens/s, head 4d961870b6b7) is kept alongside it in benchmarks/hastega_cpu_result.json, and the earlier 1.0055x H200 sweep (head c2e6e44f3b0e) is preserved for archival reference in benchmarks/gpu_grpo_result.json. Packed scoring applies to CUDA tensors without tensor parallelism, head adapters, logit scale, softcap or vocabulary transform, and falls back to full-logits scoring otherwise. SM90 ephemeral FP8 linear (HALO_SM90_FP8_LINEAR=1) applies on SM89+ CUDA with 0 persistent cache bytes and falls back cleanly to BF16 when HALO_SM90_FP8_LINEAR=0 or on ineligible shapes. Hastega v12 native prep applies to single-process
+  text-mode preprocessing on Linux x86_64 via the SHA-256-verified prebuilt halo_native_prep_linux_x86_64.so (409,944 bytes, zero disk writes, no g++ needed; fallback writes only to TMPDIR, never HF_HOME). Every earlier single-point, unrebased, or pre-ruling GC-skipping GPU figure is superseded.'
 extra:
   model: Qwen/Qwen3-4B-Instruct-2507
   reference_row: qwen3-4b-offline-grpo-1gpu
@@ -87,3 +84,8 @@ extra:
   hastega_cpu_row: qwen3-4b-tokenization-cpu16
   hastega_cpu_gain: '132.9374'
   cpu_packaging_mode: stacked
+  full_gc_h200_gain: '1.5268'
+  full_gc_h200_head: 94cec3f7d8be
+  full_gc_h200_image: public.ecr.aws/whitecircle/halo:hopper-1.3.0
+  m10_sm90_fp8_canary_speedup: '1.1274'
+  m10_sm90_fp8_canary_receipt: artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
