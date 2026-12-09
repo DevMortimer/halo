@@ -7,6 +7,7 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gemma4-26b-a4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
+- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
 
 ## Summary of Changes
 
@@ -55,7 +56,7 @@ bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model g
 Train (stock Halo `db5cca3f`, 1x H200):
 
 ```bash
-PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-gemma-chronoplan-guard-sft-lora/checkpoint-72 --output_dir checkpoints/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-gemma-chronoplan-guard-sft-lora/checkpoint-72 --stage2 checkpoints/ft-gemma-chronoplan-guard-grpo-r2-lora/checkpoint-35 --output checkpoints/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_sft.yaml && halo run after-training/merge-peft-adapters -- --adapter_dir /tmp/halo-outputs/ft-gemma-chronoplan-guard-sft-lora/checkpoint-72 --output_dir /tmp/halo-outputs/ft-gemma-chronoplan-guard-sft-merged --streaming && halo launch grpo/offline warden_v2_halo/recipes/gemma4_26b_a4b_chronoplan_offline_grpo_r2.yaml && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 /tmp/halo-outputs/ft-gemma-chronoplan-guard-sft-lora/checkpoint-72 --stage2 /tmp/halo-outputs/ft-gemma-chronoplan-guard-grpo-r2-lora/checkpoint-35 --output /tmp/halo-outputs/ft-gemma-chronoplan-guard-folded-r2-lora --verify-parity
 ```
 
 The training command consumes the committed Round-2 on-policy rollout dataset `warden_v2_halo/chronoplan_guard/offline_grpo_r2.jsonl` directly inside the stock Halo container; to regenerate those rollouts against a separate `vllm-0.32.0` server serving the Stage-1 SFT adapter, run `python3 warden_v2_halo/hf_jobs/collect_r2_rollouts_chronoplan.py --base-url "$VLLM_SERVER_URL"`.
