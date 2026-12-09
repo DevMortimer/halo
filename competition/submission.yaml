@@ -13,7 +13,7 @@ run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
   config: warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
   gpus: 1
-  hardware: A100-SXM4-40GB
+  hardware: H100
   minutes: 79
 result:
   metric: shardspec_guard_pass_rate
