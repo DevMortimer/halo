@@ -3,7 +3,7 @@ track: opt-hf
 partner_tracks:
 - modal
 title: 'Stacked GPU and CPU Offline GRPO Acceleration for Qwen3-4B: Shared-Prefix KV Packing, Multi-Tensor AdamWBF16, Hastega v12 Native Data Prep'
-description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2 launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for anything it cannot reproduce exactly.'
+description: 'Two stacked layers. GPU: multi-tensor AdamWBF16 launches on Hopper and Blackwell (398 parameter tensors in 2 launches per step) and packed completion-only log-prob scoring with fused cross-entropy in the offline GRPO loop. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path. Each layer falls back to the previous path for anything it cannot reproduce exactly.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1
