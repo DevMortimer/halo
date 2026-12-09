@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 def shell_argv(code: str, *, login: bool = False) -> list[str]:
-    """Argv for running `code` in a shell. Nix, bwrap and slim containers may have no /bin/bash, so bash is found on PATH with POSIX sh as the fallback (sh has no login mode)."""
+    """Argv for running `code` in a shell. Nix and slim containers may have no /bin/bash, so bash is found on PATH with POSIX sh as the fallback (sh has no login mode)."""
     bash = shutil.which("bash")
     if bash:
         return [bash, "-lc" if login else "-c", code]
