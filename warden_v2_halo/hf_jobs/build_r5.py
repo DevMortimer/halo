@@ -25,8 +25,8 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-PKG_NG = ROOT / "pkg/warden_v2_halo/netpolicy_guard"
-PKG_JOBS = ROOT / "pkg/warden_v2_halo/hf_jobs"
+PKG_NG = ROOT / "netpolicy_guard" if (ROOT / "netpolicy_guard").is_dir() else ROOT / "pkg/warden_v2_halo/netpolicy_guard"
+PKG_JOBS = HERE if (HERE / "harvest_r3_winners_netpolicy.py").is_file() else ROOT / "pkg/warden_v2_halo/hf_jobs"
 LAUNCH_KIT = ROOT.parent.parent / "launch-kit"
 R4_DIR = ROOT / "r4"
 _TOKENIZERS = sorted((Path.home() / ".cache/huggingface/hub/models--nvidia--NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/snapshots").glob("*/tokenizer.json"))

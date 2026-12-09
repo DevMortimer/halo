@@ -2,7 +2,7 @@
 # Uses 250 contrastive groups with real verified Nemotron-3.5-Lightning rollouts (0% degenerate groups).
 
 # --- Model (merged Stage 1 SFT checkpoint produced by halo run after-training/merge-peft-adapters --streaming) ---
-model_name_or_path: checkpoints/ft-nemotron-netpolicy-guard-sft-merged
+model_name_or_path: /tmp/halo-outputs/ft-nemotron-netpolicy-guard-sft-merged
 moe_balancing: none
 pad_token: <unk>
 
@@ -54,7 +54,7 @@ remove_unused_columns: false
 dataloader_drop_last: true
 
 # --- Output ---
-output_dir: checkpoints/ft-nemotron-netpolicy-guard-grpo-lora
+output_dir: /tmp/halo-outputs/ft-nemotron-netpolicy-guard-grpo-lora
 eval_strategy: "no"
 save_strategy: steps
 save_steps: 60

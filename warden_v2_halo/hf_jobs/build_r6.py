@@ -23,7 +23,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-for _p in (HERE, ROOT / "r5"):
+for _p in (HERE, ROOT / "netpolicy_guard", ROOT / "eval", ROOT / "r5"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 

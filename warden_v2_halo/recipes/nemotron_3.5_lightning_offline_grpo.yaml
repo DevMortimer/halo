@@ -41,7 +41,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: true
 remove_unused_columns: false
 dataloader_drop_last: true
-output_dir: checkpoints/ft-nemotron/stage2_grpo_lora
+output_dir: /tmp/halo-outputs/ft-nemotron/stage2_grpo_lora
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps

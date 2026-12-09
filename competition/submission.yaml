@@ -6,8 +6,17 @@ partner_tracks:
 - modal
 - nebius
 - baseten
-title: 'NetPolicy-Guard on Nemotron-3.5-Lightning: Round-6 Zero-Overlap SFT (r=32) (15.33% to 84.22%, +68.89 percentage points held-out, +93.33 percentage points fresh-999)'
-description: 'Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock Halo db5cca3f (Stage-1 SFT r=32, lora_alpha=64, packing=True, max_length=6144, 173 steps / 2 epochs) on 1323 simulator-verified pure-JSON Round-6 rows (325 Round-4 repair rows with 24 math anchors, 548 rows across 5 train-only families, 450 translated Round-1 rows; 0 overlap, max 5484 tokens). Matched 3-seed vLLM 0.32.0 eval on Modal 1x H200 (enable_thinking=False, 0 API errors): held-out strict pass 15.33% to 84.22% (+68.89 percentage points vs Base, p=1.59e-87; +54.44 percentage points vs Round-1 29.78%, p=2.67e-64), fresh-999 6.67% to 100.00% (+93.33 percentage points, p=1.03e-25), GSM8K 95.00% to 93.00% (-2.00 percentage points).'
+title: 'NetPolicy-Guard on Nemotron-3.5-Lightning: Round-6 Zero-Overlap SFT (r=32)
+  (15.33% to 84.22%, +68.89 percentage points held-out, +93.33 percentage points fresh-999)'
+description: 'Post-trains nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 with stock
+  Halo db5cca3f (Stage-1 SFT r=32, lora_alpha=64, packing=True, max_length=6144, 173
+  steps / 2 epochs) on 1323 simulator-verified pure-JSON Round-6 rows (325 Round-4
+  repair rows with 24 math anchors, 548 rows across 5 train-only families, 450 translated
+  Round-1 rows; 0 overlap, max 5484 tokens). Matched 3-seed vLLM 0.32.0 eval on Modal
+  1x H200 (enable_thinking=False, 0 API errors): held-out strict pass 15.33% to 84.22%
+  (+68.89 percentage points vs Base, p=1.59e-87; +54.44 percentage points vs Round-1
+  29.78%, p=2.67e-64), fresh-999 6.67% to 100.00% (+93.33 percentage points, p=1.03e-25),
+  GSM8K 95.00% to 93.00% (-2.00 percentage points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: halo launch sft warden_v2_halo/recipes/nemotron_3.5_lightning_netpolicy_guard_sft_r6.yaml
@@ -22,7 +31,14 @@ result:
   value: 0.8422
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 frozen held-out tasks = 450 episodes/arm (5 unseen families) at temperature=0.7 with chat_template_kwargs={enable_thinking: False} under vLLM 0.32.0 on Modal 1x H200, base vs Round-6 stage1_sft_r6_lora, graded by exact 4D interval-set + LPM verifier (0 API errors). Blind val_train_seed777.jsonl 30/30 (100.00%). Mean reward 0.6908 to 0.9532 (+26.24 percentage points); beats Round-1 29.78% by +54.44 percentage points (McNemar p=2.67e-64); fresh-999 6.67% to 100.00% (+93.33 percentage points, p=1.03e-25); GSM8K (200 items, temp=0.0) 95.00% to 93.00% (-2.00 percentage points).'
+  conditions: '3 seeds (42, 137, 2026) x 150 frozen held-out tasks = 450 episodes/arm
+    (5 unseen families) at temperature=0.7 with chat_template_kwargs={enable_thinking:
+    False} under vLLM 0.32.0 on Modal 1x H200, base vs Round-6 stage1_sft_r6_lora,
+    graded by exact 4D interval-set + LPM verifier (0 API errors). Blind val_train_seed777.jsonl
+    30/30 (100.00%). Mean reward 0.6908 to 0.9532 (+26.24 percentage points); beats
+    Round-1 29.78% by +54.44 percentage points (McNemar p=2.67e-64); fresh-999 6.67%
+    to 100.00% (+93.33 percentage points, p=1.03e-25); GSM8K (200 items, temp=0.0)
+    95.00% to 93.00% (-2.00 percentage points).'
   points: []
 optimization:
   category: ''
@@ -37,18 +53,56 @@ finetune:
   dataset: DevMortimer/warden-omen-v2-dataset
   dataset_code: warden_v2_halo/hf_jobs/build_r6.py
   generated_with:
-  - in-repo family generators (gold configs), all verified by the in-repo 4D packet simulator
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision 7ceed387864983265af6381b956d81ebc232d01a --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
+  - in-repo family generators (gold configs), all verified by the in-repo 4D packet
+    simulator
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard
+    --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning
+    --adapter-revision 7ceed387864983265af6381b956d81ebc232d01a --seeds 42,137,2026
+    --temperature 0.7 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype
+    float32 --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json), guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json), and live Round-6 POST /api/event telemetry (6/6 HTTP 200 OK, warden_v2_halo/results/ft-nemotron/ft-nemotron_wc_live_telemetry_r6.json) are on this branch; NetPolicy-Guard rewards come from the exact in-repo verifier. OpenRouter: nvidia/nemotron-3.5-lightning used offline for Round-1 base rollouts (0.09 USD) and Round-3 harvest (1.52 USD); Round-6 used 0.00 USD OpenRouter. Modal: 1x NVIDIA H200 Functions for Round-1 eval (926 s, 1.17 USD), Round-2 attempt (1911 s, 2.41 USD), and Round-6 training, on-policy harvest, and 3-seed eval (train_sft 1246 s, onpolicy_harvest 908 s, eval 551 s; 2706 GPU-s total, 4.75 USD actual Modal billed; receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json). Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017
-    0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 53.33%) plus 3 of 3 HTTP 200 Tavily official-specification grounding queries (12 unique URLs; 28 of 28 HTTP 200 queries and 112 unique URLs across all 7 fine-tuning tracks) recorded in warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live 3-model Model API calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest, 87.50% deterministic-verifier agreement) recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json.'
+  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json),
+    guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json), and
+    live Round-6 POST /api/event telemetry (6/6 HTTP 200 OK, warden_v2_halo/results/ft-nemotron/ft-nemotron_wc_live_telemetry_r6.json)
+    are on this branch; NetPolicy-Guard rewards come from the exact in-repo verifier.
+    OpenRouter: nvidia/nemotron-3.5-lightning used offline for Round-1 base rollouts
+    (0.09 USD) and Round-3 harvest (1.52 USD); Round-6 used 0.00 USD OpenRouter. Modal:
+    1x NVIDIA H200 Functions for Round-1 eval (926 s, 1.17 USD), Round-2 attempt (1911
+    s, 2.41 USD), and Round-6 training, on-policy harvest, and 3-seed eval (train_sft
+    1246 s, onpolicy_harvest 908 s, eval 551 s; 2706 GPU-s total, 4.75 USD actual
+    Modal billed; receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-nemotron-r6.json).
+    Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on
+    30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL
+    0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 53.33%) plus
+    3 of 3 HTTP 200 Tavily official-specification grounding queries (12 unique URLs;
+    28 of 28 HTTP 200 queries and 112 unique URLs across all 7 fine-tuning tracks)
+    recorded in warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json
+    and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json.
+    Baseten: live 3-model Model API calibration on 30 frozen held-out tasks (nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B
+    100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b
+    60.00%) plus live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest,
+    87.50% deterministic-verifier agreement) recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json.
+    White Circle 3,000-event 11-policy 3-arm RLVR ablation (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json):
+    3,000 of 3,000 live HTTP 200 /api/event calls catching 170 of 417 orthogonal verifier-passing
+    violations under domain-scoped Severe-6 (McNemar exact p=1.34e-51, 99.35% safe-correct
+    retention) and 180 of 417 with SpecGuard-4 (p=1.31e-54), unlocking 0/100 to 78/100
+    verifier-tied offline GRPO groups. Expanded Tavily and Nebius Token Factory ledger
+    (warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json):
+    140 of 140 new live HTTP 200 Tavily queries (20 new queries on this track, 23
+    total combining 3 prior + 20 new; 168 of 168 combined live HTTP 200 Tavily queries
+    and 652 unique verified URLs across all 7 fine-tuning tracks) paired with 1,324
+    of 1,324 live HTTP 200 Nebius Token Factory API calls. Field Note 021 Baseten
+    System One Two-Tier Speculative Guard (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json):
+    195 live HTTP 200 decision-models/baseten-mammoth-27b-latest calls plus 20 of
+    20 fail-closed chaos probes, fast-clearing 90.91% (70 of 77) of clean turns at
+    345.2 ms p50 with 55 of 55 (100.00%) violation catch recall and 0.00% clean FPR.'
   url: ''
   video: ''
 final_review: false
 trajectories:
-- competition/trajectories/ft-nemotron.tar.gz
+- https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-nemotron.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 writeup: ''
@@ -74,16 +128,29 @@ artifacts:
 - warden_v2_halo/results/external_evals/ft-nemotron_frontier_calibration_receipt.json
 - warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json
 - warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
+- warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json
+- warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
+- warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: Round-6 trains from Base on Modal 1x H200 (packing=True, max_length=6144, 173 steps / 2 epochs) on 1323 pure-JSON simulator-verified rows (0 overlap, max 5484 Nemotron tokens). On-policy harvest achieved 86.67% sample pass rate (182/240 tasks solved 4/4, 32 contrast groups); Stage-1 SFT adapter shipped under the 5.00 USD per-run guard (4.86 USD billed) and strictly beats Round-1 (29.78% to 84.22%, +54.44 percentage points, p=2.67e-64) with fresh-999 100.00% and GSM8K 93.00%.
-limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
+notes: Round-6 trains from Base on Modal 1x H200 (packing=True, max_length=6144, 173
+  steps / 2 epochs) on 1323 pure-JSON simulator-verified rows (0 overlap, max 5484
+  Nemotron tokens). On-policy harvest achieved 86.67% sample pass rate (182/240 tasks
+  solved 4/4, 32 contrast groups); Stage-1 SFT adapter shipped under the 5.00 USD
+  per-run guard (4.86 USD billed) and strictly beats Round-1 (29.78% to 84.22%, +54.44
+  percentage points, p=2.67e-64) with fresh-999 100.00% and GSM8K 93.00%.
+limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution
+  isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md
+  for what got worse.'
 extra:
   model: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-  method: Halo Stage-1 SFT (r=32, lora_alpha=64) on a zero-overlap Round-6 simulator-verified pure-JSON corpus
-  hardware_cost_usd: 10.36 USD historical total; Round-6 Modal 4.75 USD billed (0.00 USD OpenRouter)
+  method: Halo Stage-1 SFT (r=32, lora_alpha=64) on a zero-overlap Round-6 simulator-verified
+    pure-JSON corpus
+  hardware_cost_usd: 10.36 USD historical total; Round-6 Modal 4.75 USD billed (0.00
+    USD OpenRouter)
   adapter_revision: 7ceed387864983265af6381b956d81ebc232d01a
   adapter_sha256: 5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e
+  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0

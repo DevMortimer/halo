@@ -34,7 +34,7 @@ gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: true
 remove_unused_columns: false
-output_dir: checkpoints/ft-nemotron-netpolicy-guard-sft-r6-lora
+output_dir: /tmp/halo-outputs/ft-nemotron-netpolicy-guard-sft-r6-lora
 eval_strategy: 'no'
 save_strategy: steps
 save_steps: 173
