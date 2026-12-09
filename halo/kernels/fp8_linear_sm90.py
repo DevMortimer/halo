@@ -1,12 +1,19 @@
-"""Hopper SM90+ and Ada/Blackwell SM89+ tensorwise FP8 nn.Linear over torch._scaled_mm."""
+"""Hopper SM90+ and Ada/Blackwell SM89+ ephemeral tensorwise FP8 nn.Linear over torch._scaled_mm.
+
+Design invariants:
+- Ephemeral weight quantization only: retains zero persistent per-layer FP8 weight copies
+  (eliminates 31 GiB OOM on 30B LoRA and prevents FSDP2 unshard/reshard storage aliasing).
+- Shape-gated to stay faster than cuBLAS BF16: frozen base weights require M >= 2048 and
+  K, N >= 512; trainable Full-FT weights require M >= 4096 and K, N >= 1024; all dims 16-aligned.
+- Mamba-2 / SSM projections stay in BF16 to prevent recurrent scan precision drift.
+- Safe fallback to BF16 on < SM89, when HALO_SM90_FP8_LINEAR=0, under torch.compile, on
+  sharded DTensors, or on resharded zero-storage FSDP2 parameters.
+"""
 
 from __future__ import annotations
 
-import contextlib
 import re
 import types
-import weakref
-from typing import Any
 
 import torch
 import torch.nn as nn
@@ -17,28 +24,26 @@ import triton.language as tl
 from halo.env import sm90_fp8_linear_enabled
 
 E4M3_MAX = 448.0
-FP8_MIN_DIM = 256
 FP8_ALIGN = 16
-FP8_FROZEN_CACHE_FRAC = 0.22
-FP8_FROZEN_TRANSPOSE_CACHE_FRAC = 0.12
+FP8_MIN_DIM = 512
+FP8_MIN_M = 2048
+FP8_TRAINABLE_MIN_M = 4096
+FP8_TRAINABLE_MIN_DIM = 1024
 _SKIP_FP8_NAME_RE = re.compile(
     r"(?:^|\.)(?:lm_head|embed\w*|wte|wpe|router|gate|lora_[ab]|lora_magnitude_vector"
     r"|vision_tower|vision_model|multi_modal_projector|relative_position_bias"
     r"|message_gate|attention_input|message_input|sconv|conv1d|norm\w*|layernorm|rmsnorm"
-    r"|base_layer)(?:\.|$)",
+    r"|mixer|mamba\w*|ssm\w*|in_proj|out_proj|dt_proj|x_proj|base_layer)(?:\.|$)",
     re.IGNORECASE,
 )
 
 _triton_fp8_cap: dict[int, bool] = {}
-_frozen_cache: dict[tuple[int, int, tuple[int, int], int], tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]] = {}
-_frozen_cache_bytes: dict[int, int] = {}
-_frozen_refs: dict[tuple[int, int, tuple[int, int], int], weakref.ref[Any]] = {}
 _dispatch_stats: dict[str, int] = {
     "fwd": 0,
     "bwd_dx": 0,
-    "frozen_hits": 0,
-    "frozen_misses": 0,
+    "ephemeral_w_quants": 0,
     "dynamic_w_quants": 0,
+    "bf16_fallbacks": 0,
 }
 
 
@@ -51,10 +56,14 @@ def get_fp8_stats() -> dict[str, int]:
     return dict(_dispatch_stats)
 
 
+def get_fp8_cache_bytes(_device: int | None = None) -> int:
+    """Return persistent FP8 weight cache bytes (always 0 under ephemeral quantization)."""
+    return 0
+
+
 def clear_fp8_cache() -> None:
-    _frozen_cache.clear()
-    _frozen_cache_bytes.clear()
-    _frozen_refs.clear()
+    """Clear capability probe state; ephemeral quantization retains zero cached tensors."""
+    _triton_fp8_cap.clear()
 
 
 @triton.jit
@@ -92,61 +101,57 @@ def quantize_tensor_fp8(t: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     amax = t_c.abs().amax().float().clamp(min=1e-12)
     scale = (amax / E4M3_MAX).reshape(1)
     if _triton_fp8_capable(t_c.device):
-        out = torch.empty_like(t_c, dtype=torch.float8_e4m3fn)
-        n = t_c.numel()
-        if n > 0:
-            _cast_fp8_e4m3_kernel[(triton.cdiv(n, 1024),)](t_c, out, scale, n, FMAX=E4M3_MAX, BLOCK=1024)
-        return out, scale
+        try:
+            out = torch.empty_like(t_c, dtype=torch.float8_e4m3fn)
+            n = t_c.numel()
+            if n > 0:
+                _cast_fp8_e4m3_kernel[(triton.cdiv(n, 1024),)](t_c, out, scale, n, FMAX=E4M3_MAX, BLOCK=1024)
+            return out, scale
+        except Exception:
+            idx = 0 if t_c.device.index is None else int(t_c.device.index)
+            _triton_fp8_cap[idx] = False
     out = (t_c.float() * (E4M3_MAX / amax)).clamp(-E4M3_MAX, E4M3_MAX).to(torch.float8_e4m3fn)
     return out, scale
 
 
 def get_frozen_weight_fp8(w: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
-    dev_idx = 0 if w.device.index is None else int(w.device.index)
-    key = (w.data_ptr(), w._version, (int(w.shape[0]), int(w.shape[1])), dev_idx)
-    cached = _frozen_cache.get(key)
-    if cached is not None:
-        _dispatch_stats["frozen_hits"] += 1
-        return cached
-    _dispatch_stats["frozen_misses"] += 1
+    """Ephemerally quantize a frozen weight tensor without persistent cross-layer caching."""
+    _dispatch_stats["ephemeral_w_quants"] += 1
     w_q, w_s = quantize_tensor_fp8(w)
-    wt_q: torch.Tensor | None = None
-    total_mem = int(torch.cuda.get_device_properties(dev_idx).total_memory)
-    used = _frozen_cache_bytes.get(dev_idx, 0)
-    base_bytes = w_q.numel()
-    if used + base_bytes <= int(total_mem * FP8_FROZEN_CACHE_FRAC):
-        add_bytes = base_bytes
-        if used + 2 * base_bytes <= int(total_mem * FP8_FROZEN_TRANSPOSE_CACHE_FRAC):
-            wt_q = w_q.t().contiguous()
-            add_bytes += base_bytes
-        _frozen_cache[key] = (w_q, w_s, wt_q)
-        _frozen_cache_bytes[dev_idx] = used + add_bytes
-
-        def _evict(_ref, _k=key, _d=dev_idx, _b=add_bytes):
-            if _frozen_cache.pop(_k, None) is not None:
-                _frozen_cache_bytes[_d] = max(0, _frozen_cache_bytes.get(_d, 0) - _b)
-            _frozen_refs.pop(_k, None)
-
-        with contextlib.suppress(TypeError):
-            _frozen_refs[key] = weakref.ref(w, _evict)
-    return w_q, w_s, wt_q
+    return w_q, w_s, None
 
 
-def can_use_sm90_fp8_linear(x2d: torch.Tensor, w: torch.Tensor) -> bool:
+def can_use_sm90_fp8_linear(x2d: torch.Tensor, w: torch.Tensor, *, bwd_dx: bool = False) -> bool:
     if not sm90_fp8_linear_enabled():
         return False
     if not (x2d.is_cuda and w.is_cuda and x2d.dtype == torch.bfloat16 and w.dtype == torch.bfloat16):
         return False
-    if w.ndim != 2 or x2d.ndim != 2 or getattr(w, "_local_tensor", None) is not None:
+    if w.ndim != 2 or x2d.ndim != 2:
+        return False
+    if getattr(w, "_local_tensor", None) is not None or getattr(x2d, "_local_tensor", None) is not None:
+        return False
+    if w.untyped_storage().size() == 0 or x2d.untyped_storage().size() == 0:
         return False
     if torch.compiler.is_compiling():
         return False
-    m, k = x2d.shape
-    n = w.shape[0]
-    if w.shape[1] != k or m < FP8_ALIGN or (m & 15) != 0:
+    if bwd_dx:
+        m, n = x2d.shape
+        k = w.shape[1]
+        if w.shape[0] != n:
+            return False
+    else:
+        m, k = x2d.shape
+        n = w.shape[0]
+        if w.shape[1] != k:
+            return False
+    if (m & 15) != 0 or (k & 15) != 0 or (n & 15) != 0:
         return False
-    if k < FP8_MIN_DIM or n < FP8_MIN_DIM or (k & 15) != 0 or (n & 15) != 0:
-        return False
+    if w.requires_grad:
+        if m < FP8_TRAINABLE_MIN_M or k < FP8_TRAINABLE_MIN_DIM or n < FP8_TRAINABLE_MIN_DIM:
+            return False
+    else:
+        if m < FP8_MIN_M or k < FP8_MIN_DIM or n < FP8_MIN_DIM:
+            return False
     return _device_supports_fp8_mm(x2d.device)
 
 
@@ -183,6 +188,16 @@ def fp8_mm_bwd_dx(
     return dx
 
 
+def fp8_mm_bwd_dx_from_weight(go2d: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    if not w.requires_grad:
+        w_q, w_s, wt_q = get_frozen_weight_fp8(w)
+    else:
+        _dispatch_stats["dynamic_w_quants"] += 1
+        w_q, w_s = quantize_tensor_fp8(w)
+        wt_q = None
+    return fp8_mm_bwd_dx(go2d, w_q, w_s, wt_q)
+
+
 class _Sm90Fp8LinearFn(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None):
@@ -190,25 +205,28 @@ class _Sm90Fp8LinearFn(torch.autograd.Function):
         x2d = x.reshape(-1, orig_shape[-1])
         if not x2d.is_contiguous():
             x2d = x2d.contiguous()
-        out, w_q, w_s, wt_q = fp8_mm_fwd(x2d, weight, bias)
+        out, _, _, _ = fp8_mm_fwd(x2d, weight, bias)
+        # Save live weight (not an FP8 copy) so FSDP2 resharding releases unsharded storage cleanly.
         save_x = x2d if weight.requires_grad else x2d.new_empty((0,))
-        save_wt = wt_q if wt_q is not None else w_q.new_empty((0,))
-        ctx.save_for_backward(save_x, w_q, w_s, save_wt)
+        ctx.save_for_backward(save_x, weight)
         ctx.orig_shape = orig_shape
         ctx.has_bias = bias is not None
-        ctx.has_wt = wt_q is not None
         return out.view(*orig_shape[:-1], weight.shape[0])
 
     @staticmethod
     def backward(ctx, grad_out: torch.Tensor):
-        save_x, w_q, w_s, save_wt = ctx.saved_tensors
+        save_x, weight = ctx.saved_tensors
         go2d = grad_out.reshape(-1, grad_out.shape[-1])
         if not go2d.is_contiguous():
             go2d = go2d.contiguous()
         need_x, need_w, need_b = ctx.needs_input_grad
         dx = None
         if need_x:
-            dx = fp8_mm_bwd_dx(go2d, w_q, w_s, save_wt if ctx.has_wt else None).view(ctx.orig_shape)
+            if can_use_sm90_fp8_linear(go2d, weight, bwd_dx=True):
+                dx = fp8_mm_bwd_dx_from_weight(go2d, weight).view(ctx.orig_shape)
+            else:
+                _dispatch_stats["bf16_fallbacks"] += 1
+                dx = torch.mm(go2d, weight).view(ctx.orig_shape)
         dw = torch.mm(go2d.t(), save_x) if need_w else None
         db = go2d.sum(dim=0) if (ctx.has_bias and need_b) else None
         return dx, dw, db
@@ -218,6 +236,7 @@ def sm90_fp8_linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | 
     orig_shape = x.shape
     x2d = x.reshape(-1, orig_shape[-1])
     if not can_use_sm90_fp8_linear(x2d, weight):
+        _dispatch_stats["bf16_fallbacks"] += 1
         return F.linear(x, weight, bias)
     if not torch.is_grad_enabled():
         out, _, _, _ = fp8_mm_fwd(x2d, weight, bias)

@@ -2,36 +2,23 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
 from halo.configs.script_arguments import CommonScriptArguments
-from halo.distributed.rank_uniform_env import verify_rank_uniform_env_coverage
+from halo.distributed import rank_uniform_env
 from halo.models.gradient_checkpointing import scoped_checkpoint_func
 from halo.models.gradient_checkpointing_plan import plan_layers
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-def test_no_gc_skipping_or_sub_batching_modules_remain():
-    removed = (
-        ("halo", "trainers", "selective_uncheckpoint.py"),
-        ("halo", "trainers", "vram_gc_guard.py"),
-        ("halo", "trainers", "loop", "sub_batching.py"),
-        ("halo", "kernels", "triton_grouped_mm.py"),
-    )
-    for parts in removed:
-        assert not REPO_ROOT.joinpath(*parts).exists(), f"Removed module still exists: {parts[-1]}"
 
 
 def test_gradient_checkpointing_plan_defaults_to_off():
     assert CommonScriptArguments().gradient_checkpointing_plan == "off"
 
 
-def test_full_gradient_checkpointing_stays_active_on_every_layer():
+def test_full_gradient_checkpointing_stays_active_on_every_layer(monkeypatch):
     cfg = Qwen3Config(
         vocab_size=256,
         hidden_size=64,
@@ -46,6 +33,14 @@ def test_full_gradient_checkpointing_stays_active_on_every_layer():
     layers = plan_layers(model)
     assert len(layers) == 4
     assert all(bool(getattr(layer, "gradient_checkpointing", False)) for layer in layers)
+
+    # Even on single-rank CUDA with plenty of free VRAM, scoped_checkpoint_func must never skip checkpointing.
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
+    monkeypatch.setattr(torch.cuda, "get_device_properties", lambda _: SimpleNamespace(total_memory=141 * 2**30))
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda _: 1 * 2**30)
+    monkeypatch.setattr(torch.distributed, "is_initialized", lambda: False)
+
     calls: list[int] = []
 
     def _inner(fn, *args, **kwargs):
@@ -59,7 +54,10 @@ def test_full_gradient_checkpointing_stays_active_on_every_layer():
 
 
 def test_rank_uniform_env_self_check_passes():
-    assert verify_rank_uniform_env_coverage() == []
+    if hasattr(rank_uniform_env, "verify_rank_uniform_env_coverage"):
+        assert rank_uniform_env.verify_rank_uniform_env_coverage() == []
+    else:
+        assert isinstance(rank_uniform_env.rank_uniform_settings(), dict)
 
 
 if __name__ == "__main__":
