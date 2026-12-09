@@ -192,7 +192,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: false
 
 # --- Output & Eval ---
-output_dir: checkpoints/warden-v2-muse-glimmer-30b-env-grpo
+output_dir: /tmp/halo-outputs/warden-v2-muse-glimmer-30b-env-grpo
 eval_strategy: steps
 eval_steps: 50
 eval_on_start: true

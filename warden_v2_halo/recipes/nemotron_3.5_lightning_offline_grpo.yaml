@@ -69,7 +69,7 @@ remove_unused_columns: false
 dataloader_drop_last: true
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-nemotron-3.5-lightning-offline-grpo
+output_dir: /tmp/halo-outputs/warden-v2-nemotron-3.5-lightning-offline-grpo
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps

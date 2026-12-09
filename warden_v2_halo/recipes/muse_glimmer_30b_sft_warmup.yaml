@@ -27,7 +27,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: false
 max_length: 4096
 packing: false
-output_dir: checkpoints/ft-meta/stage1_sft_lora
+output_dir: /tmp/halo-outputs/ft-meta/stage1_sft_lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

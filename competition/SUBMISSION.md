@@ -8,6 +8,7 @@
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-muse-glimmer-30b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
 - Best-use tracks: white-circle, baseten, nebius, openrouter, firecrawl
+- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
 
 ## Summary of Changes
 
@@ -45,7 +46,7 @@ To score an already running server instead, set `VLLM_SERVER_URL` first; the scr
 Train:
 
 ```bash
-halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir checkpoints/ft-meta/stage1_sft_lora/checkpoint-75 --output_dir checkpoints/ft-meta/stage1_sft_merged --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 checkpoints/ft-meta/stage1_sft_lora/checkpoint-75 --stage2 checkpoints/ft-meta/stage2_grpo_lora/checkpoint-35 --output checkpoints/ft-meta/folded_r128_lora
+halo launch sft warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml -- --max_steps=75 --learning_rate=5e-5 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --max_length=4096 --warmup_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=25 --save_total_limit=1 --save_only_model=true --report_to=none && halo run after-training/merge-peft-adapters -- --adapter_dir /tmp/halo-outputs/ft-meta/stage1_sft_lora/checkpoint-75 --output_dir /tmp/halo-outputs/ft-meta/stage1_sft_merged --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch grpo/offline warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml -- --max_steps=35 --learning_rate=5e-6 --kl_beta=0.03 --per_device_train_batch_size=1 --gradient_accumulation_steps=8 --eval_strategy=no --save_strategy=steps --save_steps=5 --save_total_limit=1 --save_only_model=true --report_to=none && python3 warden_v2_halo/tools/fold_two_stage_lora.py --stage1 /tmp/halo-outputs/ft-meta/stage1_sft_lora/checkpoint-75 --stage2 /tmp/halo-outputs/ft-meta/stage2_grpo_lora/checkpoint-35 --output /tmp/halo-outputs/ft-meta/folded_r128_lora
 ```
 
 Hardware: one H200.

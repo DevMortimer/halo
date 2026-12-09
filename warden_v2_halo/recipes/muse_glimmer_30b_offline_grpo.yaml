@@ -1,4 +1,4 @@
-model_name_or_path: checkpoints/ft-meta/stage1_sft_merged
+model_name_or_path: /tmp/halo-outputs/ft-meta/stage1_sft_merged
 use_liger_kernel: false
 chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
 force_chat_template: true
@@ -33,7 +33,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: false
 remove_unused_columns: false
 dataloader_drop_last: true
-output_dir: checkpoints/ft-meta/stage2_grpo_lora
+output_dir: /tmp/halo-outputs/ft-meta/stage2_grpo_lora
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps
