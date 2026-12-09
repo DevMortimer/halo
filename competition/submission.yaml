@@ -45,7 +45,7 @@ partner:
   video: ''
 final_review: false
 trajectories:
-- competition/trajectories/opt-mistral.tar.gz
+- https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-mistral.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
@@ -60,8 +60,8 @@ artifacts:
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
-notes: Stacked GPU and CPU (Hastega v12) optimization branch for Mistral-Small-4 on db5cca3f. GPU optimizations are guarded by HALO_OFFLINE_GRPO_PACK_MICROBATCH, HALO_MISTRAL4_FUSED_ROUTER and HALO_MISTRAL4_FUSED_MLA_ROPE; all optimizations run under strict full gradient checkpointing (no activation-checkpoint skipping or micro-batch slicing); CPU data preparation (Hastega v12, prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json) is guarded by HALO_FAST_TEXT_NATIVE. The CPU receipt (mistral-small-4-data-processing-cpu16, gain 45.7409) was measured on Hastega v12 and is kept in benchmarks/hastega_cpu_result.json. Hastega v12 writes the baked split as parallel Arrow IPC streams and the lazy safetensors loader reads HALO_LAZY_LOAD_THREADS tensors at once. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one RTX 3060 Ti the step-1 loss difference is 0.0 and
-  a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, Mistral-Small-4 itself was not run. Primary receipt updated to Hastega v12 CPU row mistral-small-4-data-processing-cpu16 (gain 79.0359x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 interleaved repeats).
+notes: Stacked GPU and CPU (Hastega v12) optimization branch for Mistral-Small-4 on db5cca3f. GPU optimizations are guarded by HALO_OFFLINE_GRPO_PACK_MICROBATCH, HALO_MISTRAL4_FUSED_ROUTER and HALO_MISTRAL4_FUSED_MLA_ROPE; all optimizations run under strict full gradient checkpointing (no activation-checkpoint skipping or micro-batch slicing); CPU data preparation (Hastega v12, prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json) is guarded by HALO_FAST_TEXT_NATIVE. The CPU receipt (mistral-small-4-data-processing-cpu16, gain 45.7409) was measured on Hastega v12 and is kept in benchmarks/hastega_cpu_result.json. Hastega v12 writes the baked split as parallel Arrow IPC streams and the lazy safetensors loader reads HALO_LAZY_LOAD_THREADS tensors at once. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one
+  RTX 3060 Ti the step-1 loss difference is 0.0 and a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, Mistral-Small-4 itself was not run. Primary receipt updated to Hastega v12 CPU row mistral-small-4-data-processing-cpu16 (gain 79.0359x on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class), 3 interleaved repeats).
 limitations: Triton router and MLA RoPE kernels require CUDA; CPU runs fall back to eager PyTorch. Packed offline-GRPO chunked scoring applies to multi-row batches on document-isolating attention backends. Hastega v12 applies to single-process text-mode preprocessing on Linux x86_64 via the verified prebuilt halo_native_prep_linux_x86_64.so (zero disk writes, no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. The chunk lift raises the peak by one 64-row logits slab (16.5 MiB at a 202k vocabulary), 1.0040x on the 28-layer 8 GiB measurement.
 extra:
   model: mistralai/Mistral-Small-4-119B-2603
