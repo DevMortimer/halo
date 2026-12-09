@@ -5,9 +5,9 @@
   "split": "train[:100]",
   "n_prompts": 100,
   "cash_cost_usd": 0.0,
-  "guix_hardware": "NVIDIA GeForce RTX 3060 Ti",
-  "guix_elapsed_seconds": 2952.26,
-  "guix_local_tracks": {
+  "local_gpu_hardware": "NVIDIA GeForce RTX 3060 Ti",
+  "local_gpu_elapsed_seconds": 2952.26,
+  "local_gpu_tracks": {
     "ft-hf": {
       "track": "ft-hf",
       "base_model": "Qwen/Qwen3-4B-Instruct-2507",
@@ -576,5 +576,5 @@
       "wall_seconds": 55.02
     }
   },
-  "receipt_sha256": "a834b0269668276b9d0e856a84e1a7d31f720c93cdecc16842e4866089dd2750"
+  "receipt_sha256": "d864c165fd4702daa4e9b804690b00a8c9b12f76a6c2895d06489a8890b36f80"
 }
