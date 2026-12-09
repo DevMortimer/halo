@@ -56,7 +56,7 @@ finetune:
   - 'openrouter: google/gemma-4-26b-a4b-it'
   eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py"
     bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model
-    thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini
+    thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 44fde1761dd9b0e6dbf738c5d7fa29c799350a1f
     --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort
     none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
@@ -153,6 +153,6 @@ extra:
   method: Halo Round-6 SFT (48 steps, r=32, alpha=64) on Inkling-2-Mini text-tower
     attention
   hardware_cost_usd: 3.66 USD (1x Modal H200)
-  adapter_revision: staged-local-r6-step48
+  adapter_revision: 44fde1761dd9b0e6dbf738c5d7fa29c799350a1f
   adapter_sha256: 0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36
   eval_image: public.ecr.aws/whitecircle/halo:hopper-1.3.0
