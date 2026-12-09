@@ -39,7 +39,7 @@ finetune:
   generated_with:
   - 'openrouter: mistralai/ministral-8b-2512'
   - 'openrouter: google/gemma-4-26b-a4b-it'
-  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 44fde1761dd9b0e6dbf738c5d7fa29c799350a1f --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -74,12 +74,12 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Promoted Round-6 Stage-1 SFT (48 steps, r=32, alpha=64, 1,920 deduplicated canonical op0..opN rows built by warden_v2_halo/shardspec_guard/build_datasets_r6.py into warden_v2_halo/shardspec_guard/sft_r6.jsonl) on Inkling-2-Mini text-tower attention, selected strictly on blind validation (val_canonical_train_r6.jsonl: 53.33% vs 5.00% banked Round-2, McNemar p=2.98e-08). Promoted checkpoint 44fde176 was trained on 1x NVIDIA A100-SXM4-40GB (4719.7 s / 79 min, INT4 group-64 MoE dequantized standalone PEFT, cosine warmup=12 / horizon=150 stopped at step 48, LR ~1.26e-4) and scored at max_new_tokens=1024; the aligned stock Halo BF16 recipe warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml and --max-tokens 1024 eval wrapper are committed on this branch for 1x H200 Halo reproduction.'
+notes: 'Promoted Round-6 Stage-1 SFT (48 steps, r=32, alpha=64, 1,920 deduplicated canonical op0..opN rows built by warden_v2_halo/shardspec_guard/build_datasets_r6.py into warden_v2_halo/shardspec_guard/sft_r6.jsonl) on Inkling-2-Mini text-tower attention, selected strictly on blind validation (val_canonical_train_r6.jsonl: 53.33% vs 5.00% banked Round-2, McNemar p=2.98e-08). Promoted checkpoint 39280a41 was trained on 1x NVIDIA A100-SXM4-40GB (4719.7 s / 79 min, INT4 group-64 MoE dequantized standalone PEFT, cosine warmup=12 / horizon=150 stopped at step 48, LR ~1.26e-4) and scored at max_new_tokens=1024; the aligned stock Halo BF16 recipe warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml and --max-tokens 1024 eval wrapper are committed on this branch for 1x H200 Halo reproduction.'
 limitations: 'Task-specific gain on distributed sharding and collective-redistribution plans, measured on the unseen held-out and fresh-999 tasks only at max_new_tokens=1024; GSM8K retention is reported at matched max_tokens=1536. One Round-6 training run on one NVIDIA A100-SXM4-40GB (79 min, standalone PEFT with INT4 group-64 MoE dequantization; stock Halo BF16 1x H200 retrain and served hf_inkling_server.py verification are staged for the H200 verification window): seeds vary sampling, not training. Static verification complements but does not replace live multi-node NCCL testing.'
 extra:
   model: thinkingmachines/Inkling-2-Mini
   method: Round-6 SFT (48 steps, r=32, alpha=64, 1x A100-SXM4-40GB 79 min, aligned stock Halo BF16 recipe) on Inkling-2-Mini text-tower attention
   hardware_cost_usd: 0.00 USD cash (1x Colab A100-SXM4-40GB, 79 min; prior Round-2 Modal H200 baseline cost 3.66 USD)
-  adapter_revision: 44fde1761dd9b0e6dbf738c5d7fa29c799350a1f
+  adapter_revision: 39280a41e33e47d105daf8ece6fd1f52b524a405
   adapter_sha256: 0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36
   eval_image: public.ecr.aws/whitecircle/halo:hopper-1.3.0
