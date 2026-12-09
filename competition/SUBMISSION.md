@@ -4,10 +4,13 @@
 - Team lead: @DevMortimer
 - **Track:** `opt-meta` (`optimization.category: sft-step-time`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row:** `muse-glimmer-30b-sft-lora-1gpu`
+- **Reference row (currently committed receipt):** `muse-glimmer-30b-sft-lora-1gpu`
+- **Wave 18 Full-GC target row (pending 8x H200 3-repeat sweep):** `muse-glimmer-30b-offline-grpo-fsdp2`
 - **Model:** `meta-models/Muse-Glimmer-30B`
 
 ## Summary of Changes
+
+Wave 18 Full-GC offline-GRPO FSDP2 layer (`muse-glimmer-30b-offline-grpo-fsdp2`, 8x H200): adds packed completion-only offline-GRPO log-prob scoring and a fused chunked selective log-prob head (`halo/kernels/offline_grpo_fused_head.py`, `halo/kernels/head_logprobs.py`, `halo/trainers/grpo/logprob_scoring.py`, `halo/trainers/grpo/offline/trainer.py`) under strict full gradient checkpointing. Currently committed `benchmarks/result.json` remains the prior 1-GPU `muse-glimmer-30b-sft-lora-1gpu` sweep until the fresh 8x H200 `compare.py` sweep is packaged.
 
 Two stacked layers on `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. GPU: only the cohesive SFT optimization modules that actively engage during `muse-glimmer-30b-sft-lora-1gpu`, with zero dead sparse weight-sync, shared-prefix GRPO, or unrelated family code. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, plus threaded lazy safetensors reads:
 
@@ -35,7 +38,7 @@ Numerical and precision disclosures vs stock `db5cca3f2f52`:
 - **Hastega v12 output and parallel checkpoint reads:** the committed 2,477-line C++17 engine and `.so` are Hastega v12, which adds cgroup CFS quota clamping and the sharded output: the native engine writes the baked split as parallel Arrow IPC streams, one per 64 MiB and at most 8, keeping row order (`data-0000N-of-0000M.arrow`, `halo/data/preprocessed/native_engine.py`); the lazy safetensors loader reads the next `HALO_LAZY_LOAD_THREADS` tensors on worker threads and installs them in plan order.
 - **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (409,944 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d` and binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
 - **Automatic `gigatoken` fallback (`HALO_FAST_TEXT_GIGATOKEN`, default on) and `int32` Arrow storage:** Text-mode preprocessing probes live token-ID parity against the HF tokenizer across multilingual/code/punctuation inputs and every special/added token, falling back automatically on any mismatch. Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>`.
-- **Checkpointing:** `gradient_checkpointing_plan: auto` already picks the lightest checkpointing policy (every layer, every 2nd, off) that a measured step predicts to fit; every policy replays the same forward, so losses and gradients are bitwise those of full checkpointing.
+- **Checkpointing:** Full gradient checkpointing stays enabled on every transformer layer across every step (zero activation-checkpoint skipping or micro-batch row slicing).
 
 ## Result
 
