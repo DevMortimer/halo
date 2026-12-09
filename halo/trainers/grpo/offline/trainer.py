@@ -48,14 +48,39 @@ from halo.kernels.logprobs import LABEL_IGNORE_INDEX, loss_token_counts_per_row
 from halo.model_loading.parallel.frozen_models import place_and_freeze
 from halo.model_loading.parallel.peft_setup import peft_bf16_autocast, prepare_policy_model
 from halo.model_loading.parallel.whole_model import resolve_trainer_model
-from halo.models.attention.zero_sync_mask import propagate_joined_mask_flag
+from halo.env import zero_sync_step_enabled
+from halo.kernels.offline_grpo_fused_head import (
+    fused_chunked_selective_logprobs,
+    supports_fused_chunked_selective_logprobs,
+)
+from halo.models.attention.selection import (
+    effective_attn_implementation,
+    is_document_isolating_attn_implementation,
+    is_flash_attn_implementation,
+)
+from halo.models.attention.zero_sync_mask import HostBatchMeta, compute_mask_all_ones, propagate_joined_mask_flag
+from halo.models.segment_markers import (
+    SegmentMarkers,
+    find_unmarked_sequence_mixer,
+    has_dense_packing_leak,
+    packing_isolation_is_measured,
+    segment_markers_for,
+)
 from halo.models.introspection.context_window import is_bounded_length
 from halo.runtime.collectives import all_gather_cat
 from halo.runtime.ranks import is_global_main_process
 from halo.trainers.construction.training_args_overrides import keep_all_dataset_columns
 from halo.trainers.distributed_trainer import DistributedTrainerMixin
 from halo.trainers.full_logits_memory import LogitsWidth
-from halo.trainers.grpo.logprob_scoring import LogprobScoringMixin
+from halo.trainers.grpo.logprob_scoring import (
+    LogprobScoringMixin,
+    RowSpan,
+    _completion_window,
+    completion_widths,
+    host_row_spans,
+    row_spans_on_device,
+)
+from halo.trainers.grpo.packed_forward import build_packed_rows
 from halo.trainers.grpo.objective.advantages import GROUP_ADVANTAGE_METHODS
 from halo.trainers.grpo.objective.offline_loss import (
     LOSS_TYPES,
@@ -83,6 +108,22 @@ from halo.trainers.metrics.world_metrics import WorldMetrics
 logger = logging.getLogger(__name__)
 
 
+def build_offline_grpo_host_batch_meta(batch: dict[str, Any]) -> HostBatchMeta | None:
+    """Precompute completion widths and row spans on CPU before H2D to avoid step-time D2H stalls."""
+    flags = compute_mask_all_ones(batch)
+    comp_widths = row_spans = None
+    comp_mask = batch.get("completion_attention_mask")
+    if torch.is_tensor(comp_mask) and comp_mask.device.type == "cpu" and comp_mask.dim() == 2 and comp_mask.size(1) > 0:
+        comp_widths = ((comp_mask.size(0), comp_mask.size(1)), completion_widths(comp_mask, comp_mask.size(1)))
+        prompt_mask = batch.get("prompt_attention_mask")
+        if torch.is_tensor(prompt_mask) and prompt_mask.device.type == "cpu" and prompt_mask.dim() == 2 and prompt_mask.size(0) == comp_mask.size(0):
+            full_mask = torch.cat([prompt_mask, comp_mask], dim=1)
+            table = row_spans_on_device(full_mask, comp_mask.size(1))
+            if not table[:, RowSpan.MALFORMED].any():
+                row_spans = ((full_mask.size(0), full_mask.size(1), comp_mask.size(1)), host_row_spans(table))
+    return HostBatchMeta(mask_all_ones=flags, completion_widths=comp_widths, row_spans=row_spans) if (flags or comp_widths or row_spans) else None
+
+
 class OfflineGRPOTrainer(
     LogprobScoringMixin,
     OfflineGRPOPipelineMixin,
@@ -95,6 +136,7 @@ class OfflineGRPOTrainer(
     adapters disabled; native expert LoRA uses an explicit frozen base model."""
 
     _tag_names = ["trl", "offline-grpo"]
+    _host_batch_meta_fn = staticmethod(build_offline_grpo_host_batch_meta)
 
     # Single-forward objective whose denominators come from batch metadata alone; the KL reference
     # is scored by the shared reference sweep before training.
@@ -337,12 +379,30 @@ class OfflineGRPOTrainer(
             )
         return super().training_step(model, inputs, num_items_in_batch)
 
+    def _consume_host_batch_meta(self, inputs):
+        meta = super()._consume_host_batch_meta(inputs)
+        if meta is not None and zero_sync_step_enabled():
+            self._prepared_completion_widths = meta.completion_widths
+            self._prepared_row_spans = meta.row_spans
+        return meta
+
+    def _prepare_inputs(self, inputs):
+        meta = self._consume_host_batch_meta(inputs)
+        if meta is None and isinstance(inputs, dict):
+            m = build_offline_grpo_host_batch_meta(inputs)
+            self._prepared_completion_widths = m.completion_widths if m is not None else None
+            self._prepared_row_spans = m.row_spans if m is not None else None
+        return super()._prepare_inputs(inputs)
+
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         if return_outputs:
             raise ValueError("OfflineGRPOTrainer does not support returning outputs")
-
-        with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
-            return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        try:
+            with peft_bf16_autocast(self._peft_has_been_casted_to_bf16, self.accelerator.device):
+                return self._compute_loss_inner(model, inputs, num_items_in_batch)
+        finally:
+            self._prepared_completion_widths = None
+            self._prepared_row_spans = None
 
     def _compute_loss_inner(self, model, inputs, normalizer=None):
         """``normalizer`` is the train loop's share of the step's denominator; evaluation batches normalize alone."""
@@ -427,19 +487,63 @@ class OfflineGRPOTrainer(
         propagate_joined_mask_flag(attention_mask, prompt_mask, comp_mask)
         return input_ids, attention_mask, completion_ids.size(1)
 
-    def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
-        if self._scores_full_logits:
-            # +1 because the last logit (next-token pred) is excluded below.
-            logits = model(
-                input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1
-            ).logits
-            logits = logits[:, :-1, :]  # (B, L-1, V)
+    def _can_pack_offline_microbatch(self, unwrapped, input_ids: torch.Tensor, logits_to_keep: int) -> bool:
+        if input_ids.size(0) <= 1 or logits_to_keep <= 0 or self._armed_completion_term is not None or self.parallelism_config.is_cp_mode or self._pp_runner is not None:
+            return False
+        cfg = getattr(unwrapped, "config", None)
+        return (
+            cfg is not None and packing_isolation_is_measured(cfg) and not has_dense_packing_leak(cfg)
+            and find_unmarked_sequence_mixer(cfg) is None
+            and is_document_isolating_attn_implementation(effective_attn_implementation(cfg))
+        )
 
-            input_ids = input_ids[:, -logits_to_keep:]
-            logits = logits[:, -logits_to_keep:]
-            selected_logps = selective_log_softmax(logits, input_ids)
+    def _fast_full_logps_impl(self, unwrapped, input_ids, attention_mask, logits_to_keep):
+        try:
+            head = self._head_projector(unwrapped)
+        except ValueError:
+            return None
+        if head.adapters or head.transform.vocab_size is not None or not head.weight.is_cuda or head.weight.dtype not in (torch.bfloat16, torch.float16):
+            return None
+        if self._can_pack_offline_microbatch(unwrapped, input_ids, logits_to_keep):
+            spans, n_comps = self._row_spans_for(attention_mask, logits_to_keep)
+            widths = [max(n_comp, 1) for n_comp in n_comps]
+            markers = segment_markers_for(unwrapped.config)
+            if not markers.cu_seq_lens and is_flash_attn_implementation(effective_attn_implementation(unwrapped.config)):
+                markers = SegmentMarkers(seq_idx=markers.seq_idx, cu_seq_lens=True)
+            hidden = self._packed_hidden_state(unwrapped, build_packed_rows(input_ids, spans, widths, markers))
         else:
-            selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
+            prepared = getattr(self, "_prepared_completion_widths", None)
+            widths = prepared[1] if (prepared is not None and prepared[0] == (attention_mask.size(0), logits_to_keep)) else completion_widths(attention_mask, logits_to_keep)
+            hidden_all = self._backbone_hidden_state(unwrapped, input_ids, attention_mask, logits_to_keep)
+            hidden = torch.cat([row[:w] for row, w in zip(hidden_all, widths, strict=True)])
+        targets = torch.cat([row[:w] for row, w in zip(input_ids[:, -logits_to_keep:], widths, strict=True)])
+        h_in = head.transform.scale_hidden(hidden)
+        if not supports_fused_chunked_selective_logprobs(h_in, head.weight, targets):
+            return _completion_window(head.logprobs(head.head_inputs(hidden), targets, self.temperature, False)[0].split(widths), logits_to_keep)
+        flat_logps, _ = fused_chunked_selective_logprobs(
+            h_in, head.weight, targets, head.bias,
+            logit_scale=head.transform.logit_scale, softcap=head.transform.softcap, fp32_logits=False,
+        )
+        return _completion_window(flat_logps.split(widths), logits_to_keep)
+
+    def _get_per_token_logps(self, model, input_ids, attention_mask, logits_to_keep):
+        unwrapped = self.accelerator.unwrap_model(model)
+        if self._scores_full_logits:
+            if input_ids.is_cuda and logits_to_keep > 0 and self._armed_completion_term is None and not self.parallelism_config.is_tp_mode:
+                fast = self._chunked_forward_redirection(model, unwrapped, self._fast_full_logps_impl, unwrapped, input_ids, attention_mask, logits_to_keep)
+                if fast is not None:
+                    return fast
+            logits = model(input_ids=input_ids, attention_mask=attention_mask, logits_to_keep=logits_to_keep + 1).logits
+            logits = logits[:, :-1, :][:, -logits_to_keep:]
+            return selective_log_softmax(logits, input_ids[:, -logits_to_keep:])
+        if self._can_pack_offline_microbatch(unwrapped, input_ids, logits_to_keep):
+            logps, _ = self._chunked_forward_redirection(
+                model, unwrapped,
+                lambda u, ids, m, ltk: self._packed_logps(u, ids, m, ltk, False, self._head_projector(u)),
+                unwrapped, input_ids, attention_mask, logits_to_keep,
+            )
+            return logps
+        selected_logps, _ = self._chunked_completion_logps(model, input_ids, attention_mask, logits_to_keep)
         return selected_logps
 
     @property

@@ -8,6 +8,10 @@ from dataclasses import dataclass
 import torch
 
 from halo.kernels.fp32_matmul import gemm_dtype, mm_fp32
+from halo.kernels.offline_grpo_fused_head import (
+    fused_chunked_selective_logprobs,
+    supports_fused_chunked_selective_logprobs,
+)
 
 # The working set is a few [seq, vocab] fp32 tiles (4096 × 16384 × 4 B = 256 MiB each); tiles sized well below this
 # leave the sweep launch-bound on large-vocabulary models.
@@ -434,6 +438,14 @@ def chunked_head_logprobs(
     _validate_low_rank(hidden, weight, low_rank)
     multi = targets.dim() > 1 and targets.shape[:-1] == hidden.shape[:-1]
     flat_targets = targets.reshape(-1, targets.shape[-1]) if multi else targets.reshape(-1)
+    flat_hidden = hidden.reshape(-1, hidden.shape[-1])
+    if not low_rank and not multi and supports_fused_chunked_selective_logprobs(flat_hidden, weight, flat_targets):
+        logps, ent = fused_chunked_selective_logprobs(
+            flat_hidden, weight, flat_targets, bias,
+            temperature=temperature, logit_scale=logit_scale, softcap=softcap,
+            compute_entropy=compute_entropy, fp32_logits=True,
+        )
+        return logps.reshape(targets.shape), ent.reshape(targets.shape) if compute_entropy else None
     low_rank_tensors = [
         tensor
         for delta in low_rank
