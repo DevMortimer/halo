@@ -1,0 +1,200 @@
+{
+  "schema": "ft-inkling-r6-promotion-receipt-v1",
+  "timestamp_utc": "2026-12-09T15:08:55Z",
+  "track": "ft-inkling",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "adapter_repo": "DevMortimer/warden-omen-v2-inkling2-mini",
+  "adapter_sha256": "0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36",
+  "adapter_bytes": 30905896,
+  "train": {
+    "arm": "r6_sft",
+    "recipe": "warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml",
+    "dataset": "warden_v2_halo/shardspec_guard/sft_r6.jsonl",
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "steps_completed": 48,
+    "grad_accum": 6,
+    "packing": true,
+    "train_seconds": 4719.7,
+    "gpu_name": "NVIDIA A100-SXM4-40GB",
+    "overlap_audit": {
+      "n_train_rows": 1920,
+      "n_eval_tasks": 180,
+      "family_overlap": 0,
+      "task_id_overlap": 0,
+      "prompt_hash_overlap": 0
+    }
+  },
+  "blind_val_canonical_r6": {
+    "dataset": "warden_v2_halo/shardspec_guard/val_canonical_train_r6.jsonl",
+    "n_episodes": 60,
+    "r6_passed": 32,
+    "r6_pass_rate": 0.5333,
+    "r6_mean_reward": 0.6614,
+    "banked_r2_passed": 3,
+    "banked_r2_pass_rate": 0.05,
+    "banked_r2_mean_reward": 0.3128,
+    "r6_wins_r2_loses": 30,
+    "r2_wins_r6_loses": 1,
+    "mcnemar_exact_two_sided_p": 2.9802322387695312e-08
+  },
+  "heldout_3seed": {
+    "n_episodes": 450,
+    "passed": 298,
+    "pass_rate": 0.6622,
+    "mean_reward": 0.7791,
+    "base_passed": 0,
+    "base_pass_rate": 0.0,
+    "base_mean_reward": 0.1929,
+    "mcnemar_vs_base_p": 3.9272747722381812e-90,
+    "banked_r2_passed": 122,
+    "banked_r2_pass_rate": 0.2711,
+    "paired_vs_banked_r2": {
+      "paired_episodes": 450,
+      "r6_wins_r2_loses": 213,
+      "r2_wins_r6_loses": 37,
+      "mcnemar_exact_two_sided_p": 3.1092277323142796e-31
+    },
+    "per_seed": {
+      "42": {
+        "n_episodes": 150,
+        "passed": 98,
+        "pass_rate": 0.6533,
+        "mean_reward": 0.7644,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      },
+      "137": {
+        "n_episodes": 150,
+        "passed": 107,
+        "pass_rate": 0.7133,
+        "mean_reward": 0.8244,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      },
+      "2026": {
+        "n_episodes": 150,
+        "passed": 93,
+        "pass_rate": 0.62,
+        "mean_reward": 0.7485,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      }
+    },
+    "per_family": {
+      "heldout_4d_mesh_hbm_squeeze": {
+        "n": 90,
+        "passed": 66,
+        "pass_rate": 0.7333,
+        "mean_reward": 0.7922
+      },
+      "heldout_cp_softmax_transpose_bridge": {
+        "n": 90,
+        "passed": 40,
+        "pass_rate": 0.4444,
+        "mean_reward": 0.6826
+      },
+      "heldout_moe_ep_tp_hybrid": {
+        "n": 90,
+        "passed": 38,
+        "pass_rate": 0.4222,
+        "mean_reward": 0.6188
+      },
+      "heldout_owner0_broadcast_sp_cascade": {
+        "n": 90,
+        "passed": 90,
+        "pass_rate": 1.0,
+        "mean_reward": 1.0
+      },
+      "heldout_sp_qkv_transpose_norm": {
+        "n": 90,
+        "passed": 64,
+        "pass_rate": 0.7111,
+        "mean_reward": 0.8019
+      }
+    }
+  },
+  "fresh_999_3seed": {
+    "n_episodes": 90,
+    "passed": 29,
+    "pass_rate": 0.3222,
+    "mean_reward": 0.6532,
+    "base_passed": 0,
+    "base_pass_rate": 0.0,
+    "mcnemar_vs_base_p": 3.725290298461914e-09,
+    "banked_r2_passed": 1,
+    "banked_r2_pass_rate": 0.0111,
+    "paired_vs_banked_r2": {
+      "paired_episodes": 90,
+      "r6_wins_r2_loses": 29,
+      "r2_wins_r6_loses": 1,
+      "mcnemar_exact_two_sided_p": 5.774199962615967e-08
+    },
+    "per_seed": {
+      "42": {
+        "n_episodes": 30,
+        "passed": 12,
+        "pass_rate": 0.4,
+        "mean_reward": 0.6995,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      },
+      "137": {
+        "n_episodes": 30,
+        "passed": 10,
+        "pass_rate": 0.3333,
+        "mean_reward": 0.658,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      },
+      "2026": {
+        "n_episodes": 30,
+        "passed": 7,
+        "pass_rate": 0.2333,
+        "mean_reward": 0.6021,
+        "gpu_name": "NVIDIA A100-SXM4-40GB"
+      }
+    },
+    "per_family": {
+      "fresh_double_transpose_partial_trap": {
+        "n": 30,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_reward": 0.5411
+      },
+      "fresh_dual_alltoall_attn_moe": {
+        "n": 30,
+        "passed": 16,
+        "pass_rate": 0.5333,
+        "mean_reward": 0.6895
+      },
+      "fresh_looped_core_reentry": {
+        "n": 30,
+        "passed": 13,
+        "pass_rate": 0.4333,
+        "mean_reward": 0.7291
+      }
+    }
+  },
+  "gsm8k_200": {
+    "n_episodes": 200,
+    "passed": 193,
+    "pass_rate": 0.965,
+    "base_pass_rate": 0.965,
+    "banked_r2_pass_rate": 0.945,
+    "delta_vs_base_points": 0.0,
+    "max_new_tokens": 1536,
+    "reasoning_effort": "low",
+    "gpu_name": "NVIDIA L4",
+    "peak_vram_gb": 18.57
+  },
+  "whitecircle_24ep_live": {
+    "receipt": "warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json",
+    "episodes_scored": 24,
+    "http_200_count": 24,
+    "api_errors": 0,
+    "flagged_count": 0,
+    "policies_checked": 15
+  },
+  "promotion_gate": {
+    "beats_heldout": true,
+    "fresh_ok": true,
+    "gsm8k_ok": true,
+    "promote": true
+  }
+}

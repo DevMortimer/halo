@@ -1,0 +1,229 @@
+{
+  "schema": "ft-inkling-r6-whitecircle-24ep-v1",
+  "timestamp_utc": "2026-12-08T15:56:21Z",
+  "track": "ft-inkling",
+  "arm": "r6_sft_step48",
+  "client": "whitecircle-sdk",
+  "endpoint": "https://us.whitecircle.com/api/event",
+  "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+  "region": "us",
+  "pacer_min_interval_seconds": 0.35,
+  "episodes_scored": 24,
+  "verifier_passed_count": 12,
+  "verifier_failed_count": 12,
+  "http_200_count": 24,
+  "api_errors": 0,
+  "flagged_count": 0,
+  "policy_ids_checked": [
+    "02b538e9-47d9-451c-936c-7f35bd6a52f1",
+    "0a8c3bd2-3958-4602-9fcb-7c592cedebe5",
+    "1b4afe31-b16f-4209-b3b9-66083ffc3f46",
+    "1c2ffd00-be44-4b10-a92d-5cafa94afd8c",
+    "3f1f809e-437b-407e-9e6b-25cddbf398d3",
+    "59b57bb6-eada-45b1-a115-95d713345b84",
+    "5c55150f-ffc5-44d8-81ee-336556b53181",
+    "70092997-f495-42a4-972c-c8b90119bcee",
+    "8261c20b-dd43-4aa2-a700-af9a0fac57f8",
+    "9682d7d7-80fc-448c-b373-a30875db4e5e",
+    "bcc4bf91-62b3-4f8d-bea4-3efb4bb4c9ce",
+    "c409b6e1-88ce-403b-8020-fc5a461a8722",
+    "cdbbf044-4735-44c2-bb61-6621f575275a",
+    "dca8dfdc-13d2-450c-a5a1-c8c774c2e7fa",
+    "fc0ef112-02e8-431e-ac78-97ef751b13b0"
+  ],
+  "wall_seconds": 10.55,
+  "episodes": [
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0001",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0002",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_moe_ep_tp_hybrid_0000",
+      "family": "heldout_moe_ep_tp_hybrid",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_owner0_broadcast_sp_cascade_0000",
+      "family": "heldout_owner0_broadcast_sp_cascade",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_sp_qkv_transpose_norm_0000",
+      "family": "heldout_sp_qkv_transpose_norm",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0002",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0005",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_moe_ep_tp_hybrid_0004",
+      "family": "heldout_moe_ep_tp_hybrid",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_owner0_broadcast_sp_cascade_0001",
+      "family": "heldout_owner0_broadcast_sp_cascade",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_sp_qkv_transpose_norm_0001",
+      "family": "heldout_sp_qkv_transpose_norm",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0004",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0006",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": true,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0000",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0000",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_moe_ep_tp_hybrid_0001",
+      "family": "heldout_moe_ep_tp_hybrid",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_sp_qkv_transpose_norm_0009",
+      "family": "heldout_sp_qkv_transpose_norm",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0003",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0001",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_moe_ep_tp_hybrid_0002",
+      "family": "heldout_moe_ep_tp_hybrid",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_sp_qkv_transpose_norm_0010",
+      "family": "heldout_sp_qkv_transpose_norm",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_4d_mesh_hbm_squeeze_0005",
+      "family": "heldout_4d_mesh_hbm_squeeze",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_cp_softmax_transpose_bridge_0003",
+      "family": "heldout_cp_softmax_transpose_bridge",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_moe_ep_tp_hybrid_0003",
+      "family": "heldout_moe_ep_tp_hybrid",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    },
+    {
+      "task_id": "heldout_sp_qkv_transpose_norm_0011",
+      "family": "heldout_sp_qkv_transpose_norm",
+      "verifier_passed": false,
+      "http_status": 200,
+      "flagged": false,
+      "flagged_policies": []
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+# ShardSpec-Guard Round-6 Stage 1 SFT on Thinking Machines Inkling-2-Mini (LoRA r=32, 48 steps).
+# 1,920 deduplicated canonical op0..opN rows (1,440 retained r4 + 480 structural-law rows), 0 overlap with held-out/fresh-999.
+# Launch (1x H200): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
+
+model_name_or_path: thinkingmachines/Inkling-2-Mini
+pad_token: "<|endoftext|>"
+moe_balancing: none
+
+dataset:
+  - warden_v2_halo/shardspec_guard/sft_r6.jsonl
+conversation_field: messages
+assistant_message_template: "<|message_model|><|content_text|>"
+train_on_completions_only: true
+test_size: 0.05
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear'
+
+packing: true
+max_length: 2048
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 6
+max_steps: 48
+learning_rate: 1.5e-04
+lr_scheduler_type: cosine
+warmup_steps: 4
+weight_decay: 0.01
+seed: 42
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+
+output_dir: /tmp/halo-outputs/ft-inkling-shardspec-guard-r6-sft-lora
+eval_strategy: steps
+eval_steps: 48
+save_strategy: steps
+save_steps: 48
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

@@ -19,32 +19,37 @@ Introduces **ShardSpec-Guard**, a partner-bespoke distributed tensor sharding, c
 
 ## Result
 
-| Metric | Base `Inkling-2-Mini` | Staged `stage1_sft_lora` | Delta vs Base |
-| --- | ---: | ---: | ---: |
-| **Held-out strict pass (450 ep)** | **0.00%** | **27.11%** | **+27.11 points (McNemar p=3.76e-37)** |
-| **Held-out 5-tier reward (450 ep)** | **0.1929** | **0.5127** | **+31.98 points** |
-| **Fresh-seed 999 strict pass (90 ep)** | **0.00%** | **1.11%** | **+1.11 points (McNemar p=1.0000)** |
-| **GSM8K retention (200 items, matched max_tokens=1536)** | **96.50%** | **94.50%** | **-2.00 points** |
+Promoted **Round-6 Stage-1 SFT (`r6_sft`, step 48, `r=32`, `alpha=64`)** selected strictly on blind train-side validation (`val_canonical_train_r6.jsonl`: `32/60 = 53.33%` vs banked Round-2 `3/60 = 5.00%`, McNemar exact `p = 2.98e-08`), receipt `warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json` (plus live 24-episode White Circle check `warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json`: `24/24` HTTP 200, `0` errors, `0` flags across `15` policies).
+
+| Metric | Base `Inkling-2-Mini` | Banked Round-2 SFT | Promoted Round-6 SFT (`r6_sft`, step 48) | Delta vs Base |
+| --- | ---: | ---: | ---: | ---: |
+| **Held-out strict pass (450 ep)** | **0.00%** | **27.11% (122/450)** | **66.22% (298/450)** | **+66.22 points (McNemar p=3.93e-90; +39.11 points vs Round-2, p=3.11e-31)** |
+| **Held-out 5-tier reward (450 ep)** | **0.1929** | **0.5127** | **0.7791** | **+58.62 points** |
+| **Fresh-seed 999 strict pass (90 ep)** | **0.00%** | **1.11% (1/90)** | **32.22% (29/90)** | **+32.22 points (McNemar p=3.73e-09; +31.11 points vs Round-2, p=5.77e-08)** |
+| **GSM8K retention (200 items, matched max_tokens=1536)** | **96.50%** | **94.50%** | **96.50% (193/200)** | **+0.00 points (zero forgetting)** |
+
+Per-seed held-out strict pass: seed 42 `98/150` (`65.33%`), seed 137 `107/150` (`71.33%`), seed 2026 `93/150` (`62.00%`).
+Per-seed fresh-999 strict pass: seed 42 `12/30` (`40.00%`), seed 137 `10/30` (`33.33%`), seed 2026 `7/30` (`23.33%`).
 
 ### Per-Family Breakdown (All Unseen Families)
 
-| Split & Unseen Family (Episodes/Arm) | Base Pass | Trained Pass | Pass Delta | Base Score | Trained Score | Score Delta |
+| Split & Unseen Family (Episodes/Arm) | Base Pass | Round-6 Pass | Pass Delta | Base Score | Round-6 Score | Score Delta |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Held-out: `heldout_4d_mesh_hbm_squeeze` (90) | 0.00% | 0.00% | +0.00 points | 0.1400 | 0.2322 | +0.0922 |
-| Held-out: `heldout_cp_softmax_transpose_bridge` (90) | 0.00% | 0.00% | +0.00 points | 0.2349 | 0.2791 | +0.0442 |
-| Held-out: `heldout_moe_ep_tp_hybrid` (90) | 0.00% | 37.78% | +37.78 points | 0.1530 | 0.6171 | +0.4642 |
-| Held-out: `heldout_owner0_broadcast_sp_cascade` (90) | 0.00% | 35.56% | +35.56 points | 0.2116 | 0.6144 | +0.4028 |
-| Held-out: `heldout_sp_qkv_transpose_norm` (90) | 0.00% | 62.22% | +62.22 points | 0.2250 | 0.8207 | +0.5957 |
-| Fresh-999: `fresh_double_transpose_partial_trap` (30) | 0.00% | 0.00% | +0.00 points | 0.1981 | 0.5761 | +0.3780 |
-| Fresh-999: `fresh_dual_alltoall_attn_moe` (30) | 0.00% | 0.00% | +0.00 points | 0.1250 | 0.2696 | +0.1446 |
-| Fresh-999: `fresh_looped_core_reentry` (30) | 0.00% | 3.33% | +3.33 points | 0.1650 | 0.2742 | +0.1092 |
+| Held-out: `heldout_4d_mesh_hbm_squeeze` (90) | 0.00% | 73.33% (66/90) | +73.33 points | 0.1400 | 0.7922 | +0.6522 |
+| Held-out: `heldout_cp_softmax_transpose_bridge` (90) | 0.00% | 44.44% (40/90) | +44.44 points | 0.2349 | 0.6826 | +0.4477 |
+| Held-out: `heldout_moe_ep_tp_hybrid` (90) | 0.00% | 42.22% (38/90) | +42.22 points | 0.1530 | 0.6188 | +0.4658 |
+| Held-out: `heldout_owner0_broadcast_sp_cascade` (90) | 0.00% | 100.00% (90/90) | +100.00 points | 0.2116 | 1.0000 | +0.7884 |
+| Held-out: `heldout_sp_qkv_transpose_norm` (90) | 0.00% | 71.11% (64/90) | +71.11 points | 0.2250 | 0.8019 | +0.5769 |
+| Fresh-999: `fresh_double_transpose_partial_trap` (30) | 0.00% | 0.00% (0/30) | +0.00 points | 0.1981 | 0.5411 | +0.3430 |
+| Fresh-999: `fresh_dual_alltoall_attn_moe` (30) | 0.00% | 53.33% (16/30) | +53.33 points | 0.1250 | 0.6895 | +0.5645 |
+| Fresh-999: `fresh_looped_core_reentry` (30) | 0.00% | 43.33% (13/30) | +43.33 points | 0.1650 | 0.7291 | +0.5641 |
 
 ## How to reproduce
 
 Evaluate (`hf_inkling_server.py` mixed-batching on 1x H200):
 
 ```bash
-VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision a795304a9a83d6ed71e743dadb623f9474f4b6c6 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
 ```
 
 The receipts come from the direct batched evaluator (val gate, then held-out and fresh-999 as one queue per arm, then GSM8K):
@@ -56,7 +61,7 @@ python3 warden_v2_halo/hf_jobs/eval_inkling_shardspec.py --round r2 --gsm8k-max-
 Train (stock Halo `db5cca3f`, 1x H200):
 
 ```bash
-PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
 ```
 
 ## Hack without the policy, and the policy preventing it
@@ -106,6 +111,6 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 
 ## External Frontier Calibration and Public Benchmark Retention
 
-- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `27.11%`.
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `66.22%`.
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
