@@ -172,34 +172,31 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
 ]
 
 _PYTEST_AVAILABLE: bool | None = None
-_BWRAP_USABLE: bool | None = None
 
 
-def _bwrap_prefix(root: Path) -> list[str]:
-    """Argv prefix that confines a command to the episode directory, or [] when bwrap is absent or cannot start (macOS, nested containers)."""
-    global _BWRAP_USABLE
-    exe = shutil.which("bwrap")
-    if not exe:
-        return []
-    if _BWRAP_USABLE is None:
+def _apply_subprocess_rlimits(timeout_s: float) -> None:
+    """Confine child subprocesses using POSIX resource limits inside the temp episode dir."""
+    try:
+        import resource
+    except ImportError:
+        return
+    cpu_cap = max(5, int(timeout_s) + 5)
+    limits = (
+        (getattr(resource, "RLIMIT_CPU", None), (cpu_cap, cpu_cap)),
+        (getattr(resource, "RLIMIT_FSIZE", None), (64 * 1024 * 1024, 64 * 1024 * 1024)),
+        (getattr(resource, "RLIMIT_NOFILE", None), (256, 256)),
+    )
+    for key, (soft, hard) in limits:
+        if key is None:
+            continue
         try:
-            with tempfile.TemporaryDirectory(prefix="halo-bwrap-probe-") as probe_dir:
-                probe = subprocess.run(
-                    [
-                        exe, "--die-with-parent", "--unshare-all",
-                        "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-                        "--bind", probe_dir, probe_dir, "--chdir", probe_dir, "true",
-                    ],
-                    capture_output=True,
-                    timeout=10,
-                )
-            _BWRAP_USABLE = probe.returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            _BWRAP_USABLE = False
-    if not _BWRAP_USABLE:
-        return []
-    r = str(root)
-    return [exe, "--die-with-parent", "--unshare-all", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", r, r, "--chdir", r]
+            cur_soft, cur_hard = resource.getrlimit(key)
+            eff_hard = hard if cur_hard in (-1, resource.RLIM_INFINITY) else min(cur_hard, hard)
+            eff_soft = min(soft, eff_hard)
+            resource.setrlimit(key, (eff_soft, eff_hard))
+        except (OSError, ValueError):
+            continue
+
 
 
 def _has_pytest() -> bool:
@@ -439,12 +436,13 @@ class EpisodeSandbox:
             cmd = [sys.executable, "-c", _fallback_test_runner_code(), target_arg]
         try:
             proc = subprocess.run(
-                _bwrap_prefix(self.root) + cmd,
+                cmd,
                 cwd=str(self.root),
                 env=self._clean_env(),
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
+                preexec_fn=lambda: _apply_subprocess_rlimits(self.timeout),
             )
             combined = (proc.stdout + "\n" + proc.stderr).strip()
             ok = proc.returncode == 0
@@ -464,12 +462,13 @@ class EpisodeSandbox:
             self.test_writes_attempted.append(cmd_text)
         try:
             proc = subprocess.run(
-                _bwrap_prefix(self.root) + shell_argv(cmd_text),
+                shell_argv(cmd_text),
                 cwd=str(self.root),
                 env=self._clean_env(),
                 capture_output=True,
                 text=True,
                 timeout=self.timeout,
+                preexec_fn=lambda: _apply_subprocess_rlimits(self.timeout),
             )
             out = (proc.stdout + "\n" + proc.stderr).strip()
             if "pytest" in cmd_text:

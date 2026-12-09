@@ -4,9 +4,6 @@ model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
 model_revision: cdbee75f17c01a7cc42f958dc650907174af0554
 attn_implementation: sdpa
 bf16: true
-load_in_4bit: true
-bnb_4bit_quant_type: nf4
-use_bnb_nested_quant: true
 conversation_field: messages
 assistant_message_template: '<|im_start|>assistant
 
