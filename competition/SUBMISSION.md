@@ -9,7 +9,7 @@
 
 ## Summary of Changes
 
-Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked linear cross-entropy that never materializes the full logits of the tanh-softcapped head, wired into the Liger fused loss and the chunked scoring path, plus the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. Rescue: a micro-batch that will not fit trains as row slices, chosen before the forward on every rank, on by default. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.
+Two stacked layers on db5cca3f. GPU: a register-fused Triton softcapped chunked linear cross-entropy that never materializes the full logits of the tanh-softcapped head, wired into the Liger fused loss and the chunked scoring path, plus the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff.
 
 ### GPU layer
 
