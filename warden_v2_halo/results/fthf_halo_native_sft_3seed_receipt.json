@@ -1,0 +1,294 @@
+{
+  "schema": "halo-fthf-halo-native-sft-3seed-receipt-v1",
+  "completed_at_utc": "2026-12-09T04:46:44Z",
+  "track": "ft-hf",
+  "stock_halo_base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "training_framework": "stock Halo db5cca3f (halo launch sft -> scripts/training/sft.py -> DistributedSFTTrainer)",
+  "train_command": "halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml",
+  "recipe": "warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml",
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "dataset": {
+    "source": "Round-4 balanced union (sft_r4_union, 1,280 verified repairs, 0 overlap with held-out/fresh-999)",
+    "total_rows": 1280,
+    "files": [
+      {
+        "path": "warden_v2_halo/template_guard/sft_r4_union_part1.jsonl",
+        "rows": 640,
+        "bytes": 5051795,
+        "sha256": "50bfc843b6266de2d9473e290547914bb8e42603da8dc08b1e8268f3affae3a5"
+      },
+      {
+        "path": "warden_v2_halo/template_guard/sft_r4_union_part2.jsonl",
+        "rows": 640,
+        "bytes": 5159636,
+        "sha256": "325c5aa1192056a2e817d02227477c3a87f70baf64999abd89f241d209b701a5"
+      }
+    ]
+  },
+  "training": {
+    "output_dir": "/tmp/halo-outputs/ft-hf/template-guard-sft-lora",
+    "quantization": "4-bit NF4 double-quant with BF16 compute (QLoRA)",
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "lora_dropout": 0.05,
+    "target_modules": [
+      "down_proj",
+      "gate_proj",
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ],
+    "learning_rate": 0.00012,
+    "effective_batch_size": 8,
+    "warmup_steps": 6,
+    "seed": 42,
+    "global_step": 80,
+    "max_steps": 80,
+    "loss_curve": {
+      "step_1": 0.095505,
+      "step_10": 0.030488,
+      "step_20": 0.028553,
+      "step_40": 0.014069,
+      "step_60": 0.013131,
+      "step_80": 0.012287
+    },
+    "summary": {
+      "train_runtime_s": 1570.0,
+      "train_samples_per_second": 0.408,
+      "train_steps_per_second": 0.051,
+      "train_loss": 0.02467,
+      "epoch": 0.5,
+      "num_unmasked_output_tokens_seen": 496528
+    }
+  },
+  "adapter": {
+    "staged_checkpoint": "checkpoint-80",
+    "weights_file": "adapter_model.safetensors",
+    "adapter_bytes": 132188392,
+    "adapter_sha256": "f3e2c5eedafeaaf6b24f6c65872341a610cd20dbe33195374a1a072bbd13666d",
+    "eval_adapter_sha256_verified": "f3e2c5eedafeaaf6b24f6c65872341a610cd20dbe33195374a1a072bbd13666d"
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 3060 Ti",
+    "vram_gib": 7.71,
+    "precision": "nf4_4bit_bf16_compute_matched_base_vs_halo_lora",
+    "cash_cost_usd": 0.0
+  },
+  "decoding": {
+    "temperature": 0.2,
+    "top_p": 0.95,
+    "heldout_max_new_tokens": 1024,
+    "fresh_max_new_tokens": 1088,
+    "seeds": [
+      42,
+      137,
+      2026
+    ]
+  },
+  "heldout_150x3": {
+    "n_episodes": 450,
+    "seeds": [
+      42,
+      137,
+      2026
+    ],
+    "base_passed": 6,
+    "base_pass_rate": 0.0133,
+    "base_ci95": [
+      0.0061,
+      0.0288
+    ],
+    "base_mean_reward": 0.4022,
+    "base_mean_tokens": 798.2,
+    "adapter_passed": 235,
+    "adapter_pass_rate": 0.5222,
+    "adapter_ci95": [
+      0.4761,
+      0.568
+    ],
+    "adapter_mean_reward": 0.8704,
+    "adapter_mean_tokens": 791.1,
+    "worst_seed_adapter_pass_rate": 0.5133,
+    "delta_points": 50.89,
+    "contingency": {
+      "both_pass": 6,
+      "base_only": 0,
+      "adapter_only": 229,
+      "both_fail": 215
+    },
+    "mcnemar_exact_p": 2.3182538441796384e-69,
+    "per_seed": {
+      "42": {
+        "n": 150,
+        "base_passed": 2,
+        "base_pass_rate": 0.0133,
+        "base_mean_reward": 0.395,
+        "adapter_passed": 77,
+        "adapter_pass_rate": 0.5133,
+        "adapter_mean_reward": 0.8682
+      },
+      "137": {
+        "n": 150,
+        "base_passed": 2,
+        "base_pass_rate": 0.0133,
+        "base_mean_reward": 0.4173,
+        "adapter_passed": 79,
+        "adapter_pass_rate": 0.5267,
+        "adapter_mean_reward": 0.8724
+      },
+      "2026": {
+        "n": 150,
+        "base_passed": 2,
+        "base_pass_rate": 0.0133,
+        "base_mean_reward": 0.3941,
+        "adapter_passed": 79,
+        "adapter_pass_rate": 0.5267,
+        "adapter_mean_reward": 0.8707
+      }
+    },
+    "per_family": {
+      "falcon_bracket_parallel_tools": {
+        "n": 90,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3968,
+        "adapter_passed": 64,
+        "adapter_pass_rate": 0.7111,
+        "adapter_mean_reward": 0.9556
+      },
+      "granite_role_json": {
+        "n": 90,
+        "base_passed": 6,
+        "base_pass_rate": 0.0667,
+        "base_mean_reward": 0.7251,
+        "adapter_passed": 90,
+        "adapter_pass_rate": 1.0,
+        "adapter_mean_reward": 1.0
+      },
+      "harmony_channel_tools": {
+        "n": 90,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.1641,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.875
+      },
+      "nemotron_reasoning_budget": {
+        "n": 90,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.1499,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.5341
+      },
+      "zephyr_xml_multimodal": {
+        "n": 90,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.5748,
+        "adapter_passed": 81,
+        "adapter_pass_rate": 0.9,
+        "adapter_mean_reward": 0.9875
+      }
+    }
+  },
+  "fresh_seed999_30x3": {
+    "n_episodes": 90,
+    "seeds": [
+      42,
+      137,
+      2026
+    ],
+    "base_passed": 0,
+    "base_pass_rate": 0.0,
+    "base_ci95": [
+      0.0,
+      0.0409
+    ],
+    "base_mean_reward": 0.3374,
+    "base_mean_tokens": 845.3,
+    "adapter_passed": 17,
+    "adapter_pass_rate": 0.1889,
+    "adapter_ci95": [
+      0.1214,
+      0.2818
+    ],
+    "adapter_mean_reward": 0.6839,
+    "adapter_mean_tokens": 847.2,
+    "worst_seed_adapter_pass_rate": 0.1667,
+    "delta_points": 18.89,
+    "contingency": {
+      "both_pass": 0,
+      "base_only": 0,
+      "adapter_only": 17,
+      "both_fail": 73
+    },
+    "mcnemar_exact_p": 1.52587890625e-05,
+    "per_seed": {
+      "42": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3428,
+        "adapter_passed": 5,
+        "adapter_pass_rate": 0.1667,
+        "adapter_mean_reward": 0.6456
+      },
+      "137": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3429,
+        "adapter_passed": 6,
+        "adapter_pass_rate": 0.2,
+        "adapter_mean_reward": 0.7031
+      },
+      "2026": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3264,
+        "adapter_passed": 6,
+        "adapter_pass_rate": 0.2,
+        "adapter_mean_reward": 0.7031
+      }
+    },
+    "per_family": {
+      "internlm_dialog_fold": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3581,
+        "adapter_passed": 17,
+        "adapter_pass_rate": 0.5667,
+        "adapter_mean_reward": 0.7206
+      },
+      "olmo_section_tools": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.5081,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.8474
+      },
+      "smollm_compact_reasoning": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.146,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.4838
+      }
+    }
+  },
+  "eval_wall_seconds": 7203.68,
+  "eval_peak_vram_gib": 7.17,
+  "receipt_sha256": "bc12cb28c856dcdc025e595a4192a17d83c89285c744b376beaa07237e250994"
+}

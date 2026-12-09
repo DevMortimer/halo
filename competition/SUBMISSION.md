@@ -8,6 +8,7 @@
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-qwen3-4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
 - Best-use tracks: Modal, Nebius, Baseten, White Circle
+- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
 
 ## Summary of Changes
 
@@ -148,3 +149,25 @@ Sealed independent verification of promoted checkpoint `DevMortimer/warden-omen-
 | Control: `granite_role_json` (seed 42, `n = 30`) | 5.56% (held-out avg) | 66.67% merged-NF4 / 70.00% unmerged-NF4 | -30.00 to -33.33 pts vs BF16 | n/a | 100.00% (30/30) |
 
 - **NF4 Quantization Diagnosis and Honesty Disclosure:** On `granite_role_json` (seed 42, `n = 30`), both merged-NF4 (`20/30` = `66.67%`) and unmerged BF16-LoRA-on-NF4-base (`21/30` = `70.00%`, reward `0.9255`) drop ~30 percentage points on Tier-4 generation-mask syntax relative to Colab A100 BF16 (`30/30` = `100.00%`), whereas `zephyr_xml_multimodal` reproduces `90.00%` (`0.9875` reward) identically and `fresh-999` rises from `16.67%` to `20.00%` (`internlm_dialog_fold` `60.00%`). This isolates 4-bit NF4 base quantization noise as the cause of the `37.78%` vs `48.44%` gap; native BF16 `vllm serve` parity sign-off awaits a 1x H200 window (the local RTX 3060 Ti workstation has 8 GiB VRAM and no `vllm` runtime).
+
+### Stock Halo Native SFT Reproduction and 3-Seed Paired Evaluation
+
+To ensure exact 1:1 reproducibility between `competition/submission.yaml` (`run.command` / `finetune.command`) and the winning Round-4 union training dataset (`sft_r4_union`, `1,280` verified repairs split into two `<6 MB` files `warden_v2_halo/template_guard/sft_r4_union_part1.jsonl` and `warden_v2_halo/template_guard/sft_r4_union_part2.jsonl`), we trained `Qwen/Qwen3-4B-Instruct-2507` natively through unmodified stock Halo `db5cca3f` (`halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml` -> `scripts/training/sft.py` -> `DistributedSFTTrainer`) with `output_dir: /tmp/halo-outputs/ft-hf/template-guard-sft-lora` (`$0.00` cash, `1x NVIDIA GeForce RTX 3060 Ti`, `train_runtime=1570.0 s`, `80/80` steps, `496,528` unmasked output tokens, `train_loss=0.02467`, loss curve `step 1: 0.095505 -> step 20: 0.028553 -> step 40: 0.014069 -> step 60: 0.013131 -> step 80: 0.012287`).
+
+| Matched NF4 3-Seed Evaluation (`f3e2c5eedafe`) | Base (NF4) | Stock-Halo Adapter (NF4) | Delta | Contingency (bp/bo/ao/bf) | Exact McNemar p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Held-out (`150 x 3 = 450` ep) | 1.33% (6/450, rew 0.4022) | 52.22% (235/450, rew 0.8704) | +50.89 pts | 6/0/229/215 | 2.32e-69 |
+| Fresh seed 999 (`30 x 3 = 90` ep) | 0.00% (0/90, rew 0.3374) | 18.89% (17/90, rew 0.6839) | +18.89 pts | 0/0/17/73 | 1.53e-05 |
+
+| Unseen Family (Stock-Halo Adapter, 3-Seed NF4) | Episodes | Base | Stock-Halo Adapter |
+| --- | ---: | ---: | ---: |
+| `falcon_bracket_parallel_tools` | 90 | 0.00% (0/90, rew 0.3968) | 71.11% (64/90, rew 0.9556) |
+| `granite_role_json` | 90 | 6.67% (6/90, rew 0.7251) | 100.00% (90/90, rew 1.0000) |
+| `harmony_channel_tools` | 90 | 0.00% (0/90, rew 0.1641) | 0.00% (0/90, rew 0.8750) |
+| `nemotron_reasoning_budget` | 90 | 0.00% (0/90, rew 0.1499) | 0.00% (0/90, rew 0.5341) |
+| `zephyr_xml_multimodal` | 90 | 0.00% (0/90, rew 0.5748) | 90.00% (81/90, rew 0.9875) |
+| `internlm_dialog_fold` (fresh-999) | 30 | 0.00% (0/30, rew 0.3581) | 56.67% (17/30, rew 0.7206) |
+| `olmo_section_tools` (fresh-999) | 30 | 0.00% (0/30, rew 0.5081) | 0.00% (0/30, rew 0.8474) |
+| `smollm_compact_reasoning` (fresh-999) | 30 | 0.00% (0/30, rew 0.1460) | 0.00% (0/30, rew 0.4838) |
+
+- **Receipt and Artifact Provenance:** Sealed in `warden_v2_halo/results/fthf_halo_native_sft_3seed_receipt.json` (`receipt_sha256`: `bc12cb28c856dcdc025e595a4192a17d83c89285c744b376beaa07237e250994`). Staged Halo-native adapter weights SHA-256: `f3e2c5eedafeaaf6b24f6c65872341a610cd20dbe33195374a1a072bbd13666d` (`132188392` bytes). Live Hugging Face pin `DevMortimer/warden-omen-v2-qwen3-4b@162bed22d96ead98133b7a0523549b20cda7540c` remains pinned in `finetune.eval_command` until the staged Halo-native weights are published to the Hub repository.

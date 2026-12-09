@@ -183,11 +183,16 @@ def _bwrap_prefix(root: Path) -> list[str]:
         return []
     if _BWRAP_USABLE is None:
         try:
-            probe = subprocess.run(
-                [exe, "--unshare-all", "--ro-bind", "/", "/", "--dev", "/dev", "true"],
-                capture_output=True,
-                timeout=10,
-            )
+            with tempfile.TemporaryDirectory(prefix="halo-bwrap-probe-") as probe_dir:
+                probe = subprocess.run(
+                    [
+                        exe, "--die-with-parent", "--unshare-all",
+                        "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+                        "--bind", probe_dir, probe_dir, "--chdir", probe_dir, "true",
+                    ],
+                    capture_output=True,
+                    timeout=10,
+                )
             _BWRAP_USABLE = probe.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             _BWRAP_USABLE = False

@@ -61,7 +61,7 @@ gradient_checkpointing_kwargs:
 remove_unused_columns: false
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-nemotron-3.5-lightning-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-nemotron-3.5-lightning-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

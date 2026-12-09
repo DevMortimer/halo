@@ -47,7 +47,7 @@ max_length: 8192
 packing: true
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-qwen3-4b-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-qwen3-4b-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps
