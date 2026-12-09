@@ -3,7 +3,7 @@ track: opt-inkling
 partner_tracks:
 - modal
 title: IEEE-754 PTX div.rn Fused Looped-Transformer Kernels, Router Replay, Full GC, and Fused LoRA for Inkling-2-Mini
-description: GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32, eliminating looped MoE router drift), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, single-rank memory-budget activation checkpoint skipping, and SAC-safe fused addmm PEFT LoRA.
+description: GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32, eliminating looped MoE router drift), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused addmm PEFT LoRA.
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 1024x1
