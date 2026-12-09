@@ -1,6 +1,6 @@
 # ShardSpec-Guard Round-6 Stage 1 SFT on Thinking Machines Inkling-2-Mini (LoRA r=32, 48 steps).
 # 1,920 deduplicated canonical op0..opN rows (1,440 retained r4 + 480 structural-law rows), 0 overlap with held-out/fresh-999.
-# Launch (1x H200): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
+# Launch (1x H200 or 1x A100): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
 
 model_name_or_path: thinkingmachines/Inkling-2-Mini
 pad_token: "<|endoftext|>"
@@ -26,8 +26,10 @@ per_device_eval_batch_size: 1
 gradient_accumulation_steps: 6
 max_steps: 48
 learning_rate: 1.5e-04
-lr_scheduler_type: cosine
-warmup_steps: 4
+lr_scheduler_type: cosine_with_min_lr
+lr_scheduler_kwargs:
+  min_lr_rate: 0.84
+warmup_steps: 12
 weight_decay: 0.01
 seed: 42
 gradient_checkpointing: true
