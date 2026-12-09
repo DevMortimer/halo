@@ -75,7 +75,7 @@ partner:
   video: ''
 final_review: false
 trajectories:
-- competition/trajectories/opt-inkling.tar.gz
+- https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-inkling.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
