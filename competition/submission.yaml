@@ -97,7 +97,12 @@ partner:
     System One Two-Tier Speculative Guard (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json):
     195 live HTTP 200 decision-models/baseten-mammoth-27b-latest calls plus 20 of
     20 fail-closed chaos probes, fast-clearing 90.91% (70 of 77) of clean turns at
-    345.2 ms p50 with 55 of 55 (100.00%) violation catch recall and 0.00% clean FPR.'
+    345.2 ms p50 with 55 of 55 (100.00%) violation catch recall and 0.00% clean FPR.
+    Public Google IFEval retention (100 paired prompts, matched INT4-experts and BF16
+    precision, calibration 48 of 50 = 96.00% vs 96.00% H200 base, warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json):
+    Base 72.00% strict prompt (79.75% strict instruction, 314.09 mean tokens) vs Adapter
+    74.00% strict prompt (+2.00 points, 82.21% strict instruction, +2.46 points, 304.91
+    mean tokens, McNemar p=0.7266).'
   url: ''
   video: ''
 final_review: false
@@ -131,6 +136,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json
 - warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
+- warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
