@@ -75,7 +75,7 @@ partner:
   video: ''
 final_review: false
 trajectories:
-- competition/trajectories/opt-meta.tar.gz
+- https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-meta.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
