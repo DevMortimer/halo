@@ -48,7 +48,7 @@ max_length: 4096
 packing: false
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-muse-glimmer-30b-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-muse-glimmer-30b-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

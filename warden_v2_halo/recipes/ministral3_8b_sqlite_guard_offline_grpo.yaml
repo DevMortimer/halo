@@ -2,7 +2,7 @@
 # Uses 250 contrastive groups with real verified Ministral-3-8B rollouts (0% degenerate groups).
 
 # --- Model (merged Stage 1 SFT checkpoint produced by halo run after-training/merge-peft-adapters) ---
-model_name_or_path: checkpoints/ft-mistral-sqlite-guard-sft-merged
+model_name_or_path: /tmp/halo-outputs/ft-mistral-sqlite-guard-sft-merged
 use_liger_kernel: false
 
 # --- Dataset (250 verified contrastive groups; prompt / completions / rewards) ---
@@ -47,7 +47,7 @@ remove_unused_columns: false
 dataloader_drop_last: true
 
 # --- Output ---
-output_dir: checkpoints/ft-mistral-sqlite-guard-grpo-lora
+output_dir: /tmp/halo-outputs/ft-mistral-sqlite-guard-grpo-lora
 eval_strategy: "no"
 save_strategy: steps
 save_steps: 15

@@ -7,6 +7,7 @@
 - Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-ministral3-8b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
+- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
 
 ## Summary of Changes
 

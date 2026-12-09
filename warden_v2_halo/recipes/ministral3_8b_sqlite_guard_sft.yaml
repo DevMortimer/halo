@@ -39,7 +39,7 @@ max_length: 4096
 packing: false
 
 # --- Output ---
-output_dir: checkpoints/ft-mistral-sqlite-guard-sft-lora
+output_dir: /tmp/halo-outputs/ft-mistral-sqlite-guard-sft-lora
 eval_strategy: steps
 eval_steps: 25
 save_strategy: steps
