@@ -7,6 +7,7 @@
 - Model: `unsloth/gpt-oss-20b-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gpt-oss-20b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
+- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
 
 ## Summary of Changes
 
@@ -100,6 +101,10 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 | Modal | Modal (1x H200 Functions): train 282 s and eval 514 s, about 1.00 USD at the 4.54 USD/hr planning rate; receipt `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json`. |
 | Nebius Token Factory and Tavily | Live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00%) plus 3/3 HTTP 200 Tavily external-specification grounding queries (12 unique URLs; 28/28 queries and 112 unique URLs across all 7 fine-tuning tracks); receipts `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json` and `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`. |
 | Baseten | Live `decision-models/baseten-mammoth-27b-latest` System One fast-guard probe (40/40 HTTP 200, 87.50% verifier agreement, 331.6 ms p50) and multi-track Baseten Model API receipt `warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`. |
+
+- **White Circle 3,000-event 11-policy RLVR ablation (`warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json`):** 3,000/3,000 live HTTP 200 `/api/event` calls catching `170/417` orthogonal verifier-passing violations under domain-scoped Severe-6 (`p = 1.34e-51`, `99.35%` safe-correct retention) and `180/417` with SpecGuard-4 (`p = 1.31e-54`), unlocking `0/100` to `78/100` verifier-tied GRPO groups.
+- **Tavily 150-query grounding and Nebius portfolio ledger (`warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json`):** `140/140` new live HTTP 200 Tavily queries (`20` new on this track, `23/23` total combining `3` prior + `20` new; `168/168` combined queries and `652` unique verified URLs across all 7 fine-tuning tracks) paired with `1,324/1,324` live HTTP 200 Nebius Token Factory calls.
+- **Baseten Field Note 021 System One Speculative Guard (`warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json`):** `195` live HTTP 200 `decision-models/baseten-mammoth-27b-latest` calls plus `20/20` fail-closed chaos probes, fast-clearing `90.91%` (`70/77`) of clean turns at `345.2 ms` p50 with `55/55` (`100.00%`) violation recall and `0.00%` clean FPR.
 
 ## Acknowledgment
 

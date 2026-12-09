@@ -37,7 +37,7 @@ seed: 42
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: true
-output_dir: checkpoints/ft-gpt-oss-harmonycontract-sft-lora
+output_dir: /tmp/halo-outputs/ft-gpt-oss-harmonycontract-sft-lora
 eval_strategy: steps
 eval_steps: 30
 save_strategy: steps

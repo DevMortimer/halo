@@ -56,7 +56,7 @@ packing: true
 remove_unused_columns: false
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-gemma4-26b-a4b-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-gemma4-26b-a4b-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

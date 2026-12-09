@@ -41,7 +41,7 @@ max_length: 8192
 packing: false
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-ministral3-8b-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-ministral3-8b-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

@@ -209,7 +209,7 @@ gradient_checkpointing_kwargs:
 fp32_grad_reduce: true
 
 # --- Output & Eval ---
-output_dir: checkpoints/warden-v2-gemma4-26b-a4b-env-grpo
+output_dir: /tmp/halo-outputs/warden-v2-gemma4-26b-a4b-env-grpo
 eval_strategy: steps
 eval_steps: 50
 eval_on_start: true
