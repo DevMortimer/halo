@@ -32,7 +32,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: true
 remove_unused_columns: false
 dataloader_drop_last: true
-output_dir: checkpoints/warden-v2-inkling2-mini-offline-grpo
+output_dir: /tmp/halo-outputs/warden-v2-inkling2-mini-offline-grpo
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps

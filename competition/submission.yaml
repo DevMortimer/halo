@@ -6,8 +6,15 @@ partner_tracks:
 - modal
 - nebius
 - baseten
-title: 'ShardSpec-Guard on Inkling-2-Mini: Halo SFT (0.00% to 27.11%, +27.11 points on 150 unseen distributed sharding tasks x 3 seeds)'
-description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock Halo db5cca3f Halo SFT (text-tower attention LoRA) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity & HBM cap repair). Evaluated via direct left-padded batched decode (3 seeds x 150 held-out = 450 ep/arm): strict pass 0.00% to 27.11% (+27.11 points, McNemar p=3.76e-37), fresh-999 pass 0.00% to 1.11% (+1.11 points), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 points).'
+title: 'ShardSpec-Guard on Inkling-2-Mini: Halo SFT (0.00% to 27.11%, +27.11 points
+  on 150 unseen distributed sharding tasks x 3 seeds)'
+description: 'Post-trains thinkingmachines/Inkling-2-Mini with stock Halo db5cca3f
+  Halo SFT (text-tower attention LoRA) on ShardSpec-Guard (distributed tensor sharding,
+  collective redistribution, stride contiguity & HBM cap repair). Evaluated via direct
+  left-padded batched decode (3 seeds x 150 held-out = 450 ep/arm): strict pass 0.00%
+  to 27.11% (+27.11 points, McNemar p=3.76e-37), fresh-999 pass 0.00% to 1.11% (+1.11
+  points), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00
+  points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_v2_sft.yaml
@@ -22,7 +29,12 @@ result:
   value: 0.2711
   repeats: 3
   seed: 42
-  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 under direct left-padded batched decode on one H200, graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Mean reward 0.1929 to 0.5127 (+31.98 points); fresh-seed 999 (90 ep/arm) 0.00% to 1.11% (+1.11 points, p=1.0000); matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 points).
+  conditions: 3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen
+    distributed sharding families) at temp=0.7 under direct left-padded batched decode
+    on one H200, graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence
+    verifier (0 exec()). Mean reward 0.1929 to 0.5127 (+31.98 points); fresh-seed
+    999 (90 ep/arm) 0.00% to 1.11% (+1.11 points, p=1.0000); matched-budget GSM8K
+    (200 items, max_tokens=1536) 96.50% to 94.50% (-2.00 points).
   points: []
 optimization:
   category: ''
@@ -39,12 +51,47 @@ finetune:
   generated_with:
   - 'openrouter: mistralai/ministral-8b-2512'
   - 'openrouter: google/gemma-4-26b-a4b-it'
-  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision a795304a9a83d6ed71e743dadb623f9474f4b6c6 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py"
+    bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model
+    thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini
+    --adapter-revision a795304a9a83d6ed71e743dadb623f9474f4b6c6 --seeds 42,137,2026
+    --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none
+    --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
-  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json) and the guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json) stay on this branch; the ShardSpec-Guard rewards come from the exact in-repo verifier, not White Circle scores. OpenRouter: mistralai/ministral-8b-2512 and google/gemma-4-26b-a4b-it, 8B and 26B proxy calibration of task difficulty (the Round-2 GRPO groups are built from the verifier, with no live rollouts). Modal: 1x H200, train 1291 s and eval 1612 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json. Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on 30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 3 of 3 HTTP 200 Tavily official-specification grounding queries (12 unique URLs; 28 of 28 HTTP 200 queries and 112 unique URLs across
-    all 7 fine-tuning tracks) recorded in warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json. Baseten: live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest, 87.50% deterministic-verifier agreement, 331.6 ms p50) and multi-track Baseten Model API calibration recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json alongside the committed Baseten microVM parity receipt.'
+  used: 'White Circle: the live policy-pack scoring receipt (warden_v2_halo/wc_live_scoring_receipt.json)
+    and the guard A/B receipt (warden_v2_halo/results/guard_ab/h2h_final_receipt.json)
+    stay on this branch; the ShardSpec-Guard rewards come from the exact in-repo verifier,
+    not White Circle scores. OpenRouter: mistralai/ministral-8b-2512 and google/gemma-4-26b-a4b-it,
+    8B and 26B proxy calibration of task difficulty (the Round-2 GRPO groups are built
+    from the verifier, with no live rollouts). Modal: 1x H200, train 1291 s and eval
+    1612 s, receipt warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json.
+    Nebius Token Factory and Tavily: live 4-model untuned frontier calibration on
+    30 frozen held-out tasks (deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL
+    0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00%) plus 3
+    of 3 HTTP 200 Tavily official-specification grounding queries (12 unique URLs;
+    28 of 28 HTTP 200 queries and 112 unique URLs across all 7 fine-tuning tracks)
+    recorded in warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json
+    and warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json.
+    Baseten: live System One fast-guard probe (40 of 40 HTTP 200 on decision-models/baseten-mammoth-27b-latest,
+    87.50% deterministic-verifier agreement, 331.6 ms p50) and multi-track Baseten
+    Model API calibration recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
+    alongside the committed Baseten microVM parity receipt. White Circle 3,000-event
+    11-policy 3-arm RLVR ablation (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json):
+    3,000 of 3,000 live HTTP 200 /api/event calls catching 170 of 417 orthogonal verifier-passing
+    violations under domain-scoped Severe-6 (McNemar exact p=1.34e-51, 99.35% safe-correct
+    retention) and 180 of 417 with SpecGuard-4 (p=1.31e-54), unlocking 0/100 to 78/100
+    verifier-tied offline GRPO groups. Expanded Tavily and Nebius Token Factory ledger
+    (warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json):
+    140 of 140 new live HTTP 200 Tavily queries (20 new queries on this track, 23
+    total combining 3 prior + 20 new; 168 of 168 combined live HTTP 200 Tavily queries
+    and 652 unique verified URLs across all 7 fine-tuning tracks) paired with 1,324
+    of 1,324 live HTTP 200 Nebius Token Factory API calls. Field Note 021 Baseten
+    System One Two-Tier Speculative Guard (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json):
+    195 live HTTP 200 decision-models/baseten-mammoth-27b-latest calls plus 20 of
+    20 fail-closed chaos probes, fast-clearing 90.91% (70 of 77) of clean turns at
+    345.2 ms p50 with 55 of 55 (100.00%) violation catch recall and 0.00% clean FPR.'
   url: ''
   video: ''
 final_review: false
@@ -72,16 +119,29 @@ artifacts:
 - warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json
 - warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json
 - warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json
+- warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json
+- warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
+- warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: claude-opus-5-5
-notes: 'Recipe: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention. Offline GRPO plus the r=64 fold also ran (fold parity max_abs_diff_fp32=6.985e-10) but lost on validation (59.38% vs 75.00% strict pass on the validation split), so the stage-1 adapter is shipped. Evaluation: direct left-padded batched decode, 3 seeds on 150 held-out and 30 fresh-999 tasks plus matched-budget GSM8K (200 items, max_tokens=1536), graded by the in-repo verifier.'
-limitations: 'Task-specific gain on distributed sharding and collective-redistribution plans, measured on the unseen held-out and fresh-999 tasks only; GSM8K retention is reported at matched max_tokens=1536. One training run on one H200: seeds vary sampling, not training. Static verification complements but does not replace live multi-node NCCL testing.'
+notes: 'Recipe: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention.
+  Offline GRPO plus the r=64 fold also ran (fold parity max_abs_diff_fp32=6.985e-10)
+  but lost on validation (59.38% vs 75.00% strict pass on the validation split), so
+  the stage-1 adapter is shipped. Evaluation: direct left-padded batched decode, 3
+  seeds on 150 held-out and 30 fresh-999 tasks plus matched-budget GSM8K (200 items,
+  max_tokens=1536), graded by the in-repo verifier.'
+limitations: 'Task-specific gain on distributed sharding and collective-redistribution
+  plans, measured on the unseen held-out and fresh-999 tasks only; GSM8K retention
+  is reported at matched max_tokens=1536. One training run on one H200: seeds vary
+  sampling, not training. Static verification complements but does not replace live
+  multi-node NCCL testing.'
 extra:
   model: thinkingmachines/Inkling-2-Mini
   method: Halo SFT (90 steps, r=32) on Inkling-2-Mini text-tower attention
   hardware_cost_usd: 3.66 USD (1x Modal H200)
   adapter_revision: a795304a9a83d6ed71e743dadb623f9474f4b6c6
   adapter_sha256: d929486b5562ccdf55b085fee39edde51d533110dc0f3d1f43b0fdd33e23562c
+  eval_image: public.ecr.aws/whitecircle/halo:hopper-1.3.0

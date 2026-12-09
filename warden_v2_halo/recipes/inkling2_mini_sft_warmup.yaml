@@ -45,7 +45,7 @@ gradient_checkpointing_kwargs:
   use_reentrant: true
 
 # --- Output ---
-output_dir: checkpoints/warden-v2-inkling2-mini-sft-lora
+output_dir: /tmp/halo-outputs/warden-v2-inkling2-mini-sft-lora
 eval_strategy: steps
 eval_steps: 100
 save_strategy: steps

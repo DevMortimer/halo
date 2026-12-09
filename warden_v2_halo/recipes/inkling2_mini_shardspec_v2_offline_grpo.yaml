@@ -3,7 +3,7 @@
 # collective, or one weight axis moved), each verified failing by the untouched verifier with distinct rewards.
 # Launch (1x H200): PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch grpo/offline recipes/inkling2_mini_shardspec_v2_offline_grpo.yaml -n 1
 
-model_name_or_path: checkpoints/ft-inkling-shardspec-guard-sft-merged
+model_name_or_path: /tmp/halo-outputs/ft-inkling-shardspec-guard-sft-merged
 pad_token: "<|endoftext|>"
 moe_balancing: none
 
@@ -45,7 +45,7 @@ gradient_checkpointing_kwargs:
 remove_unused_columns: false
 dataloader_drop_last: true
 
-output_dir: checkpoints/ft-inkling-shardspec-guard-grpo-lora
+output_dir: /tmp/halo-outputs/ft-inkling-shardspec-guard-grpo-lora
 eval_strategy: steps
 eval_steps: 50
 save_strategy: steps

@@ -41,7 +41,7 @@ gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: true
 
-output_dir: checkpoints/ft-inkling-shardspec-guard-sft-lora
+output_dir: /tmp/halo-outputs/ft-inkling-shardspec-guard-sft-lora
 eval_strategy: steps
 eval_steps: 90
 save_strategy: steps
