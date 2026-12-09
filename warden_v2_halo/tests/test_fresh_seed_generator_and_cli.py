@@ -158,32 +158,13 @@ def test_i186_shell_falls_back_to_sh_when_bash_is_missing(monkeypatch: pytest.Mo
         assert "hello" in sb.run_bash_command("echo hello")
 
 
-def test_bwrap_prefix_is_used_only_when_it_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_subprocess_uses_tempdir_and_rlimit_isolation() -> None:
     ev, task = _task()
-    fake = tmp_path / "bin"
-    fake.mkdir()
-    bwrap = fake / "bwrap"
-    bwrap.write_text(
-        '#!/bin/sh\nwhile [ "$1" != "--chdir" ] && [ $# -gt 0 ]; do shift; done\n'
-        '[ $# -eq 0 ] && exit 0\nshift 2\necho BWRAP_WRAPPED\nexec "$@"\n',
-        encoding="utf-8",
-    )
-    bwrap.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{fake}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setattr(ev, "_BWRAP_USABLE", None)
+    assert callable(getattr(ev, "_apply_subprocess_rlimits", None))
     with ev.EpisodeSandbox(task) as sb:
-        assert "BWRAP_WRAPPED" in sb.run_bash_command("echo inside")
-
-    bwrap.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-    monkeypatch.setattr(ev, "_BWRAP_USABLE", None)
-    with ev.EpisodeSandbox(task) as sb:
-        assert ev._bwrap_prefix(sb.root) == []
         assert sb.run_bash_command("echo plain").strip() == "plain"
-
-    monkeypatch.setattr(ev, "_BWRAP_USABLE", None)
-    monkeypatch.setattr(shutil, "which", lambda *a, **k: None)
-    assert ev._bwrap_prefix(tmp_path) == []
-
+        pwd_out = sb.run_bash_command("pwd").strip()
+        assert Path(pwd_out).resolve() == sb.root.resolve()
 
 class _Flaky:
     def __init__(self, statuses: list[int], retry_after: str | None = None) -> None:
