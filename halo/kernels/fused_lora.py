@@ -159,7 +159,7 @@ class _FusedLoraLinear(torch.autograd.Function):
             torch.addmm(d_mid, go2d, lora_b, beta=0.0, alpha=scaling, out=d_mid)
         dx = None
         if need_x:
-            if not base_weight.requires_grad and can_use_sm90_fp8_linear(go2d, base_weight):
+            if not base_weight.requires_grad and can_use_sm90_fp8_linear(go2d, base_weight, bwd_dx=True):
                 dx = fp8_mm_bwd_dx(go2d, *get_frozen_weight_fp8(base_weight))
             else:
                 dx = torch.mm(go2d, base_weight)
@@ -249,7 +249,7 @@ class _FusedMultiLoraLinear(torch.autograd.Function):
             if go_i is not None:
                 if need_x:
                     bw_i = base_weights[i]
-                    if not bw_i.requires_grad and can_use_sm90_fp8_linear(go_i, bw_i):
+                    if not bw_i.requires_grad and can_use_sm90_fp8_linear(go_i, bw_i, bwd_dx=True):
                         part = fp8_mm_bwd_dx(go_i, *get_frozen_weight_fp8(bw_i))
                         dx = part if dx is None else dx.add_(part)
                     elif dx is None:
