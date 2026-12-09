@@ -113,5 +113,5 @@ extra:
   wave14_sm90_canary_head: ec45638ae9cc
   wave14_sm90_canary_repeats: '3'
   wave18_target_row: muse-glimmer-30b-offline-grpo-fsdp2
-  wave18_target_gpus: 8
+  wave18_target_gpus: '8'
   wave18_target_command: python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-offline-grpo-fsdp2 --point 4096x8
