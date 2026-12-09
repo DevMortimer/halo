@@ -16,8 +16,6 @@ import torch.nn as nn
 from torch.utils._pytree import tree_leaves
 from transformers.modeling_layers import GradientCheckpointingLayer
 
-from halo.env import loop_budget_sac_enabled, loop_budget_sac_max_alloc_gib
-
 logger = logging.getLogger(__name__)
 
 _local = threading.local()
@@ -105,18 +103,6 @@ def counts_toward_expert_load() -> bool:
     return torch.is_grad_enabled()
 
 
-def _loop_budget_allows_skip() -> bool:
-    """Single rank only: ranks deciding on their own live memory could split between recomputing and not, and the
-    recompute's all-gathers would then have no partner in backward."""
-    if not loop_budget_sac_enabled() or not torch.is_grad_enabled() or in_backward_pass():
-        return False
-    if not torch.cuda.is_available() or (torch.distributed.is_initialized() and torch.distributed.get_world_size() > 1):
-        return False
-    device = torch.cuda.current_device()
-    total_gib = torch.cuda.get_device_properties(device).total_memory / 2**30
-    return torch.cuda.memory_allocated(device) / 2**30 < min(total_gib - 32.0, loop_budget_sac_max_alloc_gib(total_gib))
-
-
 def scoped_checkpoint_func(inner: Callable) -> Callable:
     """Wrapping the installed function keeps the checkpoint kwargs the model resolved, ``use_reentrant`` above all."""
     if getattr(inner, "_ep_scoped", False):
@@ -124,8 +110,6 @@ def scoped_checkpoint_func(inner: Callable) -> Callable:
 
     @functools.wraps(inner)
     def scoped(function: Callable, *args, **kwargs):
-        if _loop_budget_allows_skip():
-            return function(*args, **kwargs)
         scope = RecomputeScope()
 
         def in_scope(*call_args, **call_kwargs):

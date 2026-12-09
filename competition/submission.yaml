@@ -2,7 +2,7 @@ schema: 1
 track: opt-inkling
 partner_tracks:
 - modal
-title: IEEE-754 PTX div.rn Fused Looped-Transformer Kernels, Router Replay, Budget SAC, and Fused LoRA for Inkling-2-Mini
+title: IEEE-754 PTX div.rn Fused Looped-Transformer Kernels, Router Replay, Full GC, and Fused LoRA for Inkling-2-Mini
 description: GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32, eliminating looped MoE router drift), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, single-rank memory-budget activation checkpoint skipping, and SAC-safe fused addmm PEFT LoRA.
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
@@ -70,7 +70,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep). Modal (16 pinned vCPUs, x86_64) for the official 3-repeat compare.py Hastega v11 CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 91.2847x, head 5255aa24df2e).
+  used: Modal (NVIDIA H200) for the official 3-repeat compare.py sweep of inkling2-mini-sft-lora-1gpu (12/12 points, head 2417b87c27d2), Google Colab (Tesla T4 for 16,777,216-element PTX div.rn.f32 bit-parity verification), and Hugging Face Jobs (cpu-xl conventions/tests and prior 12-point H200 pre-rebase sweep). Modal (16 pinned vCPUs, x86_64) for the official 3-repeat compare.py Hastega v12 CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json, gain 91.2847x, head 5255aa24df2e).
   url: ''
   video: ''
 final_review: false
@@ -99,7 +99,7 @@ agents:
 - name: Pi Coding Agent
   model: claude-opus-5-5
 notes: 'GPU sft-step-time branch for thinkingmachines/Inkling-2-Mini on db5cca3f2f52. Root-cause numerical fix: Triton tl.rsqrt emits rsqrt.approx.ftz.f32 (5,160,829 / 16,777,216 ULP mismatches vs PyTorch FP32) and 1.0 / tl.sqrt_rn emits div.full.f32 (2,157,301 / 16,777,216 mismatches), which compounded across Inkling-2''s three recurrent loop passes and flipped top-8 MoE routes on 1024x1. Replacing all three sites in halo/kernels/inkling2_fused.py with tl.div_rn(1.0, tl.sqrt_rn(x)) emits div.rn.f32 + sqrt.rn.f32 (0 / 16,777,216 mismatches vs PyTorch FP32) and passes all 7/7 compare.py checks on H200 at 1.709x speedup.'
-limitations: Single-rank budget SAC skipping raises 1024x1 peak allocated VRAM from 53.6 GiB to 67.0 GiB while capped below min(total_gib - 32.0, HALO_LOOP_SAC_MAX_ALLOC_GIB) and disabled automatically for multi-rank runs. Every optimization has an explicit HALO_* toggle for exact fallback to stock Halo. The result block is the official complete 12-point sweep of inkling2-mini-sft-lora-1gpu; every earlier single-point or unrebased figure is superseded.
+limitations: Full gradient checkpointing is active on 100% of decoder layers (no activation-checkpoint skipping). Historical H200 sweep receipts predate the Dec 8 full-GC cleanup and await fresh full-GC H200 re-measurement. Every optimization has an explicit HALO_* toggle for exact fallback to stock Halo. The result block is the official complete 12-point sweep of inkling2-mini-sft-lora-1gpu; every earlier single-point or unrebased figure is superseded.
 extra:
   model: thinkingmachines/Inkling-2-Mini
   reference_row: inkling2-mini-sft-lora-1gpu

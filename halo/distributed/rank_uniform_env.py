@@ -27,8 +27,6 @@ from halo.env import (
     inkling2_fused_message_gate_enabled,
     inkling2_fused_short_conv_enabled,
     inkling2_router_replay_enabled,
-    loop_budget_sac_enabled,
-    loop_budget_sac_max_alloc_gib,
     nccl_timeout,
     store_timeout,
     weight_sync_gather_ahead,
@@ -74,9 +72,7 @@ def rank_uniform_settings() -> dict[str, object]:
         "HALO_INKLING2_FUSED_HEAD": inkling2_fused_head_enabled(),
         "HALO_INKLING2_FUSED_MESSAGE_GATE": inkling2_fused_message_gate_enabled(),
         "HALO_INKLING2_FUSED_SHORT_CONV": inkling2_fused_short_conv_enabled(),
-        "HALO_INKLING2_LOOP_BUDGET_SAC": loop_budget_sac_enabled(),
         "HALO_INKLING2_ROUTER_REPLAY": inkling2_router_replay_enabled(),
-        "HALO_LOOP_SAC_MAX_ALLOC_GIB": loop_budget_sac_max_alloc_gib(),
     }
 
 

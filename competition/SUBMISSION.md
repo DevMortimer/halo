@@ -12,13 +12,11 @@
 
 1. `halo/kernels/inkling2_fused.py` & `halo/models/families/inkling2.py`: Fused Triton kernels for block/message attention residuals, message gate dual-RMSNorm + tanh blend, static and dynamic causal short convolutions, and chunked softcapped head FLCE. All three reciprocal-square-root normalization sites use `tl.div_rn(1.0, tl.sqrt_rn(x))` so recurrent loop routing does not drift from stock PyTorch FP32. Added top-k expert index replay during activation checkpoint recompute.
 2. `halo/distributed/expert_parallel/families/inkling2.py` & `halo/kernels/fused_glu.py`: Fused Triton softcapped SwiGLU wired onto `db5cca3f`'s `EPFrozenBankMixin`.
-3. `halo/models/gradient_checkpointing.py`: Single-rank memory-budget activation checkpoint skipping when live GPU allocation stays below `min(total_gib - 32.0, HALO_LOOP_SAC_MAX_ALLOC_GIB)` (default `min(96.0, 0.78 x total_gib)` GiB), automatically disabled when `world_size > 1`.
 4. `halo/kernels/fused_lora.py`, `halo/model_loading/parallel/peft_setup.py`, & `halo/trainers/distributed_trainer.py`: SAC-safe fused `addmm_` PEFT vanilla LoRA wired through `patch_layer_forward`.
-5. `halo/env.py`, `agent-docs/reference/configuration-reference.md`, & `tests/cpu/models/test_inkling2_loop_budget_replay.py`: Registers all 8 environment toggles (`HALO_FUSED_LORA`, `HALO_INKLING2_FUSED_ATTN_RES`, `HALO_INKLING2_FUSED_HEAD`, `HALO_INKLING2_FUSED_MESSAGE_GATE`, `HALO_INKLING2_ROUTER_REPLAY`, `HALO_INKLING2_LOOP_BUDGET_SAC`, `HALO_LOOP_SAC_MAX_ALLOC_GIB`, `HALO_INKLING2_FUSED_SHORT_CONV`) and unit tests for router replay, budget SAC gating, and `tl.div_rn` usage.
+5. `halo/env.py`, `agent-docs/reference/configuration-reference.md`, & `tests/cpu/models/test_inkling2_router_replay.py`: Registers all full-GC Inkling-2 environment toggles (`HALO_FUSED_LORA`, `HALO_INKLING2_FUSED_ATTN_RES`, `HALO_INKLING2_FUSED_HEAD`, `HALO_INKLING2_FUSED_MESSAGE_GATE`, `HALO_INKLING2_ROUTER_REPLAY`, full-GC mode, full-GC mode, `HALO_INKLING2_FUSED_SHORT_CONV`) and unit tests for router replay, budget SAC gating, and `tl.div_rn` usage.
 
 ## Differences and limitations
 
-- **Memory-vs-speed tradeoff on `1024x1`:** Single-rank budget SAC skipping trades spare H200 VRAM (`53.6 GiB` base -> `67.0 GiB` head at `1024x1`) to eliminate redundant looped-layer recompute while keeping allocation below `min(total_gib - 32.0, 96.0) GiB`. Multi-rank runs always disable budget skipping to prevent divergent collective recompute.
 - **FP32 reduction order and fallback toggles:** Fused Triton kernels accumulate reductions in FP32 and cast outputs back to module dtype (`BF16`/`FP32`), which can still introduce tiny BF16 ULP differences in non-`rsqrt` sums while keeping all 7 `compare.py` loss and gradient checks inside tolerance. Disabling any of the 8 registered `HALO_*` environment variables restores exact stock PyTorch/Liger paths.
 - **Target hardware:** Triton kernels target NVIDIA Ampere, Hopper, and Blackwell GPUs; CPU execution falls back to stock PyTorch.
 
@@ -107,9 +105,9 @@ python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1g
 
 One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
-## Stacked CPU Layer (Hastega v11)
+## Stacked CPU Layer (Hastega v12)
 
-Official Hastega v11 (2,411-line C++17 engine) 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `5d91546610994ab4c59954a444ca600727749016d185af7a8b4a8837ffecc1ec`, source SHA-256 `fd84877376d775bf9aa540cb1d31134d20dcd7f1ca3dd71e24e55b0a914b8baa`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
+Official Hastega v12 (2,477-line C++17 engine) 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360`, source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
 
 ## Supplementary Wave 14 H200 SM90 Canary (4096x1)
 

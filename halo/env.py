@@ -219,17 +219,6 @@ def inkling2_router_replay_enabled() -> bool:
     return env_flag("HALO_INKLING2_ROUTER_REPLAY", True)
 
 
-def loop_budget_sac_enabled() -> bool:
-    """Whether single-rank training skips activation checkpointing while live GPU memory stays under budget."""
-    return env_flag("HALO_INKLING2_LOOP_BUDGET_SAC", True)
-
-
-def loop_budget_sac_max_alloc_gib(total_gib: float) -> float:
-    """Upper bound, in GiB, on live allocation under which a checkpointed layer is run uncheckpointed; unset, 78% of the
-    device's memory up to 96 GiB, so an 80 GiB card keeps headroom for the skipped layer's activations."""
-    return env_positive_float("HALO_LOOP_SAC_MAX_ALLOC_GIB", min(96.0, round(0.78 * total_gib, 1)))
-
-
 def inkling2_fused_short_conv_enabled() -> bool:
     """Whether the fused Triton short-convolution kernel for Inkling-2 is enabled."""
     return env_flag("HALO_INKLING2_FUSED_SHORT_CONV", True)
