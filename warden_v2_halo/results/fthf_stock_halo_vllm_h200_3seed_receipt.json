@@ -1,0 +1,136 @@
+{
+  "schema": "halo-fthf-stock-halo-vllm-h200-3seed-receipt-v1",
+  "captured_at_utc": "2026-12-09T06:19:08Z",
+  "track": "ft-hf",
+  "platform": "Modal",
+  "gpu_name": "NVIDIA H200",
+  "gpu_count": 1,
+  "image": "public.ecr.aws/whitecircle/halo:vllm-0.32.0",
+  "vllm_version": "0.32.0",
+  "modal_app_id": "ap-eCYHDPA2gBQ3UEc3d7WYkd",
+  "modal_task_id": "ta-01M9CQ0E9EFZEVW3H2V0508JDR",
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "adapter_sha256_verified": "f3e2c5eedafeaaf6b24f6c65872341a610cd20dbe33195374a1a072bbd13666d",
+  "adapter_training_precision": "4-bit NF4 QLoRA (stock Halo db5cca3f halo launch sft, 80 steps)",
+  "serving_precision": "BF16 base + LoRA adapter (vllm serve --enable-lora --max-lora-rank 128 --max-model-len 8192 --gpu-memory-utilization 0.85)",
+  "decoding": {
+    "temperature": 0.7,
+    "max_tokens": 960,
+    "seeds": [
+      42,
+      137,
+      2026
+    ]
+  },
+  "server_healthy_seconds": 168.19,
+  "container_wall_seconds": 285.51,
+  "paired_base_reference": "warden_v2_halo/results/ft-hf-template-guard/ft-hf_base_fresh_3seed.json (identical vllm-0.32.0 1x H200 BF16 serving config)",
+  "fresh_seed999_30x3": {
+    "status": "complete",
+    "n_episodes": 90,
+    "seeds": [
+      42,
+      137,
+      2026
+    ],
+    "errors": 0,
+    "wall_seconds": 72.3,
+    "base_passed": 0,
+    "base_pass_rate": 0.0,
+    "base_ci95": [
+      0.0,
+      0.0409
+    ],
+    "base_mean_reward": 0.4113,
+    "adapter_passed": 6,
+    "adapter_pass_rate": 0.0667,
+    "adapter_ci95": [
+      0.0309,
+      0.1379
+    ],
+    "adapter_mean_reward": 0.5319,
+    "delta_points": 6.67,
+    "tier_means": {
+      "s_syntax": 0.6667,
+      "s_basic": 0.5778,
+      "s_multi": 0.4222,
+      "s_mask": 0.5,
+      "s_adv": 0.5956
+    },
+    "contingency": {
+      "both_pass": 0,
+      "base_only": 0,
+      "adapter_only": 6,
+      "both_fail": 84
+    },
+    "mcnemar_exact_p": 0.03125,
+    "per_seed": {
+      "42": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.4458,
+        "adapter_passed": 2,
+        "adapter_pass_rate": 0.0667,
+        "adapter_mean_reward": 0.5314
+      },
+      "137": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3888,
+        "adapter_passed": 2,
+        "adapter_pass_rate": 0.0667,
+        "adapter_mean_reward": 0.5328
+      },
+      "2026": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.3992,
+        "adapter_passed": 2,
+        "adapter_pass_rate": 0.0667,
+        "adapter_mean_reward": 0.5314
+      }
+    },
+    "per_family": {
+      "internlm_dialog_fold": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.5033,
+        "adapter_passed": 6,
+        "adapter_pass_rate": 0.2,
+        "adapter_mean_reward": 0.7233
+      },
+      "olmo_section_tools": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.6532,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.8723
+      },
+      "smollm_compact_reasoning": {
+        "n": 30,
+        "base_passed": 0,
+        "base_pass_rate": 0.0,
+        "base_mean_reward": 0.0773,
+        "adapter_passed": 0,
+        "adapter_pass_rate": 0.0,
+        "adapter_mean_reward": 0.0
+      }
+    }
+  },
+  "heldout_150x3": {
+    "status": "stopped_by_360_hard_budget_cap",
+    "episodes_completed": 0,
+    "arm_rc": -9,
+    "reason": "vllm-0.32.0 cold start CUDA graph compilation consumed 168.19s of the 285.51s remaining budget window under the 3.60 USD hard cap (final actual billed 3.52 USD); fresh-999 90/90 completed cleanly in 72.3s while heldout was terminated at the hard budget deadline."
+  },
+  "precision_mismatch_finding": "The stock-Halo 4-bit NF4 QLoRA adapter (f3e2c5ee...) scored 6.67% (6/90, mean reward 0.5319) on fresh-999 when served unmerged over BF16 weights in vllm-0.32.0 (temperature=0.7), compared to 18.89% (17/90, mean reward 0.6839) under matched 4-bit NF4 evaluation (temperature=0.2), 16.67% (15/90) for the promoted BF16-trained r4_union_sc_grpo adapter (162bed22), and 33.33% (30/90) for the earlier BF16 H200 SFT adapter. NF4-trained LoRA weights exhibit quantization-basis shift when applied directly to BF16 base weights.",
+  "promotion_decision": "retain_162bed22_4844_bf16_primary",
+  "receipt_sha256": "6717bbba61fe13c687851d15d980db9a9fb9f1f73a7481ed665b9c68c0805756"
+}
