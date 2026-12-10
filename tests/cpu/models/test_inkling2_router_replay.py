@@ -3,6 +3,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 import torch
 import torch.nn as nn
 from transformers.models.inkling2.configuration_inkling2 import Inkling2TextConfig
@@ -77,3 +78,6 @@ def test_fused_kernels_use_exact_reciprocal_sqrt():
     assert "tl.rsqrt(" not in source
     assert "1.0 / tl.sqrt_rn(" not in source
     assert source.count("tl.div_rn(1.0, tl.sqrt_rn(") == 3
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))
