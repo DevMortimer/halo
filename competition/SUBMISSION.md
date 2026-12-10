@@ -157,6 +157,24 @@ Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interlea
 
 Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt`, `artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/wave14_sm90_canary_recording.json`.
 
+## Disclosed Numerical and Backend Differences from Base
+
+Every difference from base `db5cca3f` that can change a number, and the backend it runs on:
+
+- **Head losses:** supervised tokens are gathered before the vocabulary projection and scored in row chunks with an fp32 log-sum-exp. Values differ from full logits by BF16 rounding only. A batch with no supervised token scores 0 with zero gradients, as stock Liger does.
+- **Fused kernels:** Triton kernels for norms, RoPE, GLU, MoE routing and permutation, and attention helpers change summation order. Each sits behind a `HALO_*` flag in `halo/env.py`; setting it to `0` restores the base path.
+- **SM90 FP8 linear layers:** `HALO_SM90_FP8_LINEAR` defaults to `0` on this track, so linear layers run in BF16 as on base. FP8 turns on only after this architecture passes a per-architecture SM90 A/B canary (step-1 loss, loss mean, speed and peak memory against BF16); that run then sets the default to `1` in its own commit, so the recorded head states which mode was measured.
+- **AdamWBF16:** BF16 parameters take a fused multi-tensor AdamW step, so an update smaller than one BF16 unit in the last place rounds each step. Against an fp32 AdamW reference, parameters of 1 to 4,097 elements stayed within 4 BF16 units after 3 steps; a parameter with no gradient does not move.
+- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+
+## Extra Measured Reference and Training-Loop Rows
+
+Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain.
+
+| Row | What was measured | Hardware | Result |
+| --- | --- | --- | --- |
+| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 157 passed, 0 failed; cases for kernels this branch does not carry are skipped |
+
 ## What it builds on
 
 - `https://github.com/whitecircle/halo`
@@ -183,7 +201,7 @@ Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/muse-glim
 ## Wave 17 Full-GC Compliance and SM90 Hopper/Blackwell Kernels
 
 - **Full gradient checkpointing compliance:** All activation-checkpoint skipping and micro-batch slicing paths have been removed; `gradient_checkpointing: true` recomputes 100% of checkpointed layers unconditionally and `gradient_checkpointing_plan` defaults to `off`.
-- **Hardened SM90 FP8 Linear and pruned zero-sync `grouped_mm`:** `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR=1` default, catalogued in `agent-docs/reference/configuration-reference.md`) uses ephemeral weight quantization (0 persistent FP8 weight cache bytes, FSDP2 reshard-safe), gates frozen LoRA base weights at `M >= 2048` (`K, N >= 512`) and trainable Full-FT at `M >= 4096` (`K, N >= 1024`), excludes Mamba-2 SSM projections (`mixer`/`in_proj`/`out_proj`), and fixes non-square LoRA `bwd_dx` gating; `halo/kernels/grouped_mm.py` prunes dead `< SM90` fallback codepaths (`offs_conversions=0`, `layout_copies=0`), verified by `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`.
+- **Hardened SM90 FP8 Linear and pruned zero-sync `grouped_mm`:** `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR` default `0` on this track until a per-architecture SM90 A/B canary passes, catalogued in `agent-docs/reference/configuration-reference.md`) uses ephemeral weight quantization (0 persistent FP8 weight cache bytes, FSDP2 reshard-safe), gates frozen LoRA base weights at `M >= 2048` (`K, N >= 512`) and trainable Full-FT at `M >= 4096` (`K, N >= 1024`), excludes Mamba-2 SSM projections (`mixer`/`in_proj`/`out_proj`), and fixes non-square LoRA `bwd_dx` gating; `halo/kernels/grouped_mm.py` prunes dead `< SM90` fallback codepaths (`offs_conversions=0`, `layout_copies=0`), verified by `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`.
 - **Trimmed diff budget and full-GC verification:** Non-prep `halo/` footprint trimmed to `3,928 / 4,800` lines (total stacked `halo/` diff `7,510 / 8,500`, `ruff 0.9.10` 0 errors, 204/204 hosted conventions, `69/69` unit tests). Single-GPU 6-pair interleaved AB/BA full-GC check vs `db5cca3f`: `1.5926x` median speedup (`95.188 -> 59.767 ms`, `CI95=[1.5552, 1.6309]`, `6/6` wins), 15-step BF16 parity `max_abs_diff=0.0` (`router_flips=0/0`), SM90 FP8 15-step parity `step1_diff_pct=0.10316%` (`mean_2_15_diff_pct=0.00712%`), and 2/8-rank Gloo uniformity PASS. Existing official `benchmarks/result.json` and `benchmarks/hastega_cpu_result.json` receipts remain unchanged until the Wave 17 H200 sweep completes.
 
 ## Stacked Dual-Category Optimization Summary (Data-Prep + Full-GC GPU Step-Time)
