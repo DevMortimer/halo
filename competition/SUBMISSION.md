@@ -107,7 +107,7 @@ One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `pytho
 
 ## Stacked CPU Layer (Hastega v12)
 
-Official Hastega v12 (2,477-line C++17 engine) 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360`, source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
+Official 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (measured at commit `5255aa24` on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 engine with Linux cgroup v2 `cpu.max` quota clamping) (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360`, source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
 
 ## Supplementary Wave 14 H200 SM90 Canary (4096x1)
 
@@ -123,3 +123,12 @@ Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-
 | Google Colab (`Tesla T4`, CUDA 13.0, Triton 3.8.0) | Verified exhaustive `16,777,216`-element PTX `div.rn.f32` + `sqrt.rn.f32` bit parity (`0 / 16,777,216` mismatches vs PyTorch FP32, `artifacts/inkling_gpu/colab_t4_divrn_receipt.json`). |
 | Hugging Face Jobs (`cpu-xl`, `H200`) | Verified Halo conventions, unit tests, and prior pre-rebase 12-point H200 sweep. |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `inkling2-mini-sft-lora-1gpu` (12/12 points, head `2417b87c27d2`). |
+
+## Stacked Dual-Category Optimization Summary (Data-Prep + Full-GC GPU Step-Time)
+
+Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-inkling` submission branch (data preparation gain plus full-recompute GPU step-time speedup described together), `opt-inkling-gpu-sft-v2` stacks two orthogonal, independently toggleable optimization axes under strict full gradient checkpointing:
+
+| Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
+|---|---|---|---|
+| **Data Preparation & Tokenization** | 35-pt gain axis (`inkling2-small-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **91.2847x** (3,803.7 to 347,222.2 rows/s), measured at commit `5255aa24` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
+| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (100% Full-GC, 0 GC-skipping paths) | 100% Full-GC compliant GPU SFT stack committed on branch (zero GC-skipping paths): IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in benchmarks/result.json (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA, 6/6 wins, 0/180 router flips). | Committed Full-GC GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
