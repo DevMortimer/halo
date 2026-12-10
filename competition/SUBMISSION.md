@@ -66,6 +66,25 @@ One launch of the row on 8 H200 GPUs, about 6 minutes. The full sweep is `python
 The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16`.
 
 
+## Disclosed Numerical and Backend Differences from Base
+
+Every difference from base `db5cca3f` that can change a number, and the backend it runs on:
+
+- **Mamba-2 SSD scan:** the Triton scan's fp32 dot products run as TF32 on tensor cores. Against the eager fp32 einsum the output differs by about 1e-3 relative (at most 1.2e-3 measured on rows of 1 to 257 tokens); `HALO_MAMBA2_TRITON=0` restores the eager scan.
+- **Gated RMSNorm and squared ReLU:** the Triton gated group RMSNorm divides with IEEE-754 round-to-nearest and the squared ReLU is fused; both change summation order. `HALO_NEMOTRON_GATED_NORM_TRITON=0` and `HALO_NEMOTRON_RELU2_TRITON=0` restore the eager path.
+- **Offline GRPO scoring:** with `HALO_FAST_OFFLINE_GRPO`, completions are scored from the backbone's hidden state and the head in chunks over real tokens, and the full forward's logits plane is never built. This path is not covered by the short-input torture below; `0` takes the model's own forward.
+- **SM90 FP8 linear layers:** this branch carries no FP8 linear kernel and no `HALO_SM90_FP8_LINEAR` flag, so linear layers run in BF16 as on base.
+- **AdamWBF16:** this branch extends the multi-tensor launch from B200 and B300 to Hopper and workstation Blackwell. BF16 parameters take a fused multi-tensor AdamW step, so an update smaller than one BF16 unit in the last place rounds each step. Against an fp32 AdamW reference, parameters of 1 to 4,097 elements stayed within 4 BF16 units after 3 steps; a parameter with no gradient does not move. The per-element update is the same code in both launches; the check ran on an RTX 3060 Ti, which takes the single-tensor launch.
+- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+
+## Extra Measured Reference and Training-Loop Rows
+
+Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain. No training-loop row is claimed for this branch.
+
+| Row | What was measured | Hardware | Result |
+| --- | --- | --- | --- |
+| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 51 passed, 0 failed; cases for kernels this branch does not carry are skipped |
+
 ## What it builds on
 
 - `https://github.com/whitecircle/halo`
