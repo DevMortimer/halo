@@ -1,13 +1,6 @@
-"""Hopper SM90+ and Ada/Blackwell SM89+ ephemeral tensorwise FP8 nn.Linear over torch._scaled_mm.
+"""Hopper SM90+ and Ada/Blackwell SM89+ ephemeral tensorwise FP8 linear over torch._scaled_mm.
 
-Design invariants:
-- Ephemeral weight quantization only: retains zero persistent per-layer FP8 weight copies
-  (eliminates 31 GiB OOM on 30B LoRA and prevents FSDP2 unshard/reshard storage aliasing).
-- Shape-gated to stay faster than cuBLAS BF16: frozen base weights require M >= 2048 and
-  K, N >= 512; trainable Full-FT weights require M >= 4096 and K, N >= 1024; all dims 16-aligned.
-- Mamba-2 / SSM projections stay in BF16 to prevent recurrent scan precision drift.
-- Safe fallback to BF16 on < SM89, when HALO_SM90_FP8_LINEAR=0, under torch.compile, on
-  sharded DTensors, or on resharded zero-storage FSDP2 parameters.
+Shape-gated ephemeral FP8 matmul with BF16 fallback on SSMs, <SM89, compile, or sharded DTensors.
 """
 
 from __future__ import annotations
@@ -280,12 +273,12 @@ def install_sm90_fp8_linears(model: nn.Module) -> int:
         if hasattr(mod, "lora_A") and hasattr(mod, "base_layer"):
             lora_bases.add(id(mod.base_layer))
     installed = 0
-    for name, mod in model.named_modules():
-        if id(mod) in lora_bases or not _is_eligible_module(name, mod):
+    for name, module in model.named_modules():
+        if id(module) in lora_bases or not _is_eligible_module(name, module):
             continue
-        if type(mod) is nn.Linear:
-            mod.__class__ = Sm90Fp8Linear
+        if type(module) is nn.Linear:
+            module.__class__ = Sm90Fp8Linear
         else:
-            mod.forward = types.MethodType(_fsdp_fp8_forward, mod)
+            module.forward = types.MethodType(_fsdp_fp8_forward, module)
         installed += 1
     return installed
