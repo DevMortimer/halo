@@ -37,6 +37,25 @@ def test_gemma_softcap_flce_cpu_parity():
     assert (preds_got[~valid] == -1).all()
 
 
+_CUDA = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+
+
+@pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=_CUDA)])
+@pytest.mark.parametrize("reduction", ["sum", "mean"])
+def test_gemma_softcap_flce_one_token_rows_give_zero_loss(device, reduction):
+    # A batch of one-token rows leaves no shifted rows; the mean must stay 0 rather than NaN.
+    hidden = torch.randn(2, 1, 64, device=device)[:, :-1].requires_grad_(True)
+    weight = torch.randn(128, 64, device=device, requires_grad=True)
+    targets = torch.zeros(2, 0, dtype=torch.long, device=device)
+    loss, preds = register_fused_softcap_flce(
+        hidden, weight, targets, softcap=30.0, reduction=reduction, return_predicted_tokens=True
+    )
+    loss.backward()
+    assert float(loss) == 0.0
+    assert preds.shape == (0,)
+    assert weight.grad is not None and torch.count_nonzero(weight.grad) == 0
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
 @pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize("reduction", ["sum", "mean"])

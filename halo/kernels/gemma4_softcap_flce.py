@@ -339,7 +339,11 @@ def register_fused_softcap_flce(
         raise ValueError(f"Unsupported reduction {reduction!r}; expected 'sum' or 'mean'")
     flat_h = hidden.reshape(-1, hidden.shape[-1])
     flat_t = target.reshape(-1)
-    if not hidden.is_cuda or flat_h.shape[0] == 0:
+    if flat_h.shape[0] == 0:
+        # One-token rows shift to no rows: a mean over none was NaN, where stock Liger gives 0.
+        preds = flat_t.new_full((0,), -1, dtype=torch.int64) if return_predicted_tokens else None
+        return zero_loss_with_grad(flat_h, weight, bias), preds
+    if not hidden.is_cuda:
         logits = F.linear(flat_h, weight, bias)
         if softcap is not None:
             logits = logits / softcap
