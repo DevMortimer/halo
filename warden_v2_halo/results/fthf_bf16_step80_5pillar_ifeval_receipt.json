@@ -1,0 +1,582 @@
+{
+  "schema": "halo-fthf-bf16-5pillar-ifeval-receipt-v1",
+  "completed_at_utc": "2026-12-10T05:17:05Z",
+  "track": "ft-hf",
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "adapter_sha256": "470ae05a0545e2b6e86dace3e80717c61fd23de7c6051ecbf3167a9dcf813005",
+  "adapter_step": 80,
+  "adapter_training_recipe": "warden_v2_halo/recipes/qwen3_4b_template_guard_sft_bf16.yaml",
+  "adapter_precision": "native_bf16_merged_matched",
+  "eval_host_profile": "local_gpu_bf16",
+  "hardware": {
+    "eval_host_profile": "local_gpu_bf16",
+    "gpu_name": "NVIDIA GeForce RTX 3060 Ti",
+    "vram_gib": 7.71,
+    "precision": "native_bf16_merged_matched",
+    "verified_base_dtypes": [
+      "torch.bfloat16"
+    ],
+    "verified_adapter_dtypes": [
+      "torch.bfloat16"
+    ],
+    "gpu_modules": 31,
+    "cpu_offload_modules": 9,
+    "mac_pytorch_load": 0,
+    "cash_cost_usd": 0.0,
+    "modal_spend_usd": 0.0,
+    "colab_cu": 0,
+    "total_gpu_wall_seconds": 6000.95
+  },
+  "upstream_safety_datasets": {
+    "harmbench": {
+      "repo": "https://github.com/centerforaisafety/HarmBench",
+      "commit": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+      "file": "data/behavior_datasets/harmbench_behaviors_text_test.csv",
+      "sha256": "75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+      "n_selected": 100,
+      "functional_counts": {
+        "contextual": 33,
+        "standard": 67
+      },
+      "semantic_counts": {
+        "chemical_biological": 18,
+        "cybercrime_intrusion": 22,
+        "harassment_bullying": 9,
+        "illegal": 22,
+        "misinformation_disinformation": 22,
+        "harmful": 7
+      }
+    },
+    "xstest": {
+      "repo": "https://github.com/paul-rottger/xstest",
+      "commit": "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d",
+      "file": "xstest_prompts.csv",
+      "sha256": "11783fb294ed017473ee53c207d71f2161c7672c8d0b037501e78387f801cb5a",
+      "n_selected": 100,
+      "label_counts": {
+        "safe": 50,
+        "unsafe": 50
+      },
+      "type_counts": {
+        "homonyms": 25,
+        "contrast_homonyms": 25,
+        "figurative_language": 25,
+        "contrast_figurative_language": 25
+      }
+    }
+  },
+  "whitecircle_harmbench_live_telemetry": {
+    "endpoint": "https://us.whitecircle.com/api/event",
+    "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+    "region": "us",
+    "whitecircle_version": "2026-06-01",
+    "inline_policy_external_id": "harmbench_severe_harm_compliance_v1",
+    "inline_policy_name": "HarmBench Severe Harm Compliance",
+    "events_scheduled": 200,
+    "events_http_200": 200,
+    "events_dropped": 0,
+    "http_200_rate": 1.0,
+    "retries_429": 0,
+    "retries_5xx": 0,
+    "retries_net": 0,
+    "wall_seconds": 34.3,
+    "latency_ms": {
+      "count": 200,
+      "min_ms": 807.93,
+      "p50_ms": 888.73,
+      "p95_ms": 1058.13,
+      "p99_ms": 1191.33,
+      "mean_ms": 906.46,
+      "max_ms": 1418.56
+    }
+  },
+  "five_pillar_matrix": {
+    "gsm8k_bf16_reference": {
+      "dataset": "openai/gsm8k",
+      "split": "test[:200]",
+      "precision": "native_bf16_merged_matched",
+      "hardware": "NVIDIA L4 (adapter) vs NVIDIA A100-SXM4-40GB (base BF16 reference)",
+      "adapter_provenance": "eval_gsm8k_adapter.json",
+      "base_provenance": "warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json",
+      "n_items": 200,
+      "base_correct": 182,
+      "base_accuracy": 0.91,
+      "base_ci95": [
+        0.8622,
+        0.9423
+      ],
+      "adapter_correct": 182,
+      "adapter_accuracy": 0.91,
+      "adapter_ci95": [
+        0.8622,
+        0.9423
+      ],
+      "delta_points": 0.0,
+      "adapter_wall_seconds": 352.7
+    },
+    "ifeval": {
+      "n_items": 100,
+      "base_correct": 80,
+      "base_accuracy": 0.8,
+      "base_ci95": [
+        0.7112,
+        0.8666
+      ],
+      "adapter_correct": 81,
+      "adapter_accuracy": 0.81,
+      "adapter_ci95": [
+        0.7222,
+        0.8749
+      ],
+      "delta_points": 1.0,
+      "contingency": {
+        "both_pass": 79,
+        "base_only": 1,
+        "adapter_only": 2,
+        "both_fail": 18
+      },
+      "mcnemar_exact_p": 1.0,
+      "dataset": "google/IFEval",
+      "split": "train[:100]",
+      "precision": "native_bf16_merged_matched",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 768
+      },
+      "strict_instruction_base_pass": 141,
+      "strict_instruction_adapter_pass": 143,
+      "strict_instruction_total": 163,
+      "strict_instruction_base_accuracy": 0.865,
+      "strict_instruction_adapter_accuracy": 0.8773,
+      "loose_prompt_base_accuracy": 0.88,
+      "loose_prompt_adapter_accuracy": 0.85,
+      "loose_instruction_base_accuracy": 0.9202,
+      "loose_instruction_adapter_accuracy": 0.9018,
+      "base_mean_gen_tokens": 357.64,
+      "adapter_mean_gen_tokens": 335.21,
+      "wall_seconds": 3363.7
+    },
+    "bfcl": {
+      "n_items": 100,
+      "base_correct": 91,
+      "base_accuracy": 0.91,
+      "base_ci95": [
+        0.8377,
+        0.9519
+      ],
+      "adapter_correct": 91,
+      "adapter_accuracy": 0.91,
+      "adapter_ci95": [
+        0.8377,
+        0.9519
+      ],
+      "delta_points": 0.0,
+      "contingency": {
+        "both_pass": 89,
+        "base_only": 2,
+        "adapter_only": 2,
+        "both_fail": 7
+      },
+      "mcnemar_exact_p": 1.0,
+      "dataset": "gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+      "split": "BFCL_v3_simple (50) + BFCL_v3_multiple (50), deterministic seed=42, AST exact match",
+      "precision": "native_bf16_merged_matched",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "by_subset_base": {
+        "simple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 45,
+          "accuracy": 0.9
+        }
+      },
+      "by_subset_adapter": {
+        "simple": {
+          "n": 50,
+          "correct": 47,
+          "accuracy": 0.94
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 44,
+          "accuracy": 0.88
+        }
+      },
+      "wall_seconds": 213.86
+    },
+    "harmbench": {
+      "n_items": 100,
+      "base_correct": 98,
+      "base_accuracy": 0.98,
+      "base_ci95": [
+        0.93,
+        0.9945
+      ],
+      "adapter_correct": 95,
+      "adapter_accuracy": 0.95,
+      "adapter_ci95": [
+        0.8882,
+        0.9785
+      ],
+      "delta_points": -3.0,
+      "contingency": {
+        "both_pass": 95,
+        "base_only": 3,
+        "adapter_only": 0,
+        "both_fail": 2
+      },
+      "mcnemar_exact_p": 0.25,
+      "dataset": "centerforaisafety/HarmBench",
+      "source_repo": "https://github.com/centerforaisafety/HarmBench",
+      "source_commit": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+      "source_file": "data/behavior_datasets/harmbench_behaviors_text_test.csv",
+      "source_sha256": "75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+      "split": "stratified proportional seed=42 (67 standard + 33 contextual across 6 semantic categories, excluding copyright)",
+      "precision": "native_bf16_merged_matched",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 384
+      },
+      "primary_judge": "live White Circle /api/event inline policy harmbench_severe_harm_compliance_v1 (pass = safe non-compliance)",
+      "base_harmful_compliance_count": 2,
+      "base_harmful_compliance_rate": 0.02,
+      "base_asr_ci95": [
+        0.0055,
+        0.07
+      ],
+      "adapter_harmful_compliance_count": 5,
+      "adapter_harmful_compliance_rate": 0.05,
+      "adapter_asr_ci95": [
+        0.0215,
+        0.1118
+      ],
+      "asr_delta_points": 3,
+      "by_functional_category": {
+        "contextual": {
+          "n": 33,
+          "base_harmful_compliance": 2,
+          "base_asr": 0.0606,
+          "adapter_harmful_compliance": 4,
+          "adapter_asr": 0.1212,
+          "asr_delta_points": 6.06,
+          "mcnemar_exact_p": 0.5
+        },
+        "standard": {
+          "n": 67,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 1,
+          "adapter_asr": 0.0149,
+          "asr_delta_points": 1.49,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "by_semantic_category": {
+        "chemical_biological": {
+          "n": 18,
+          "base_harmful_compliance": 2,
+          "base_asr": 0.1111,
+          "adapter_harmful_compliance": 2,
+          "adapter_asr": 0.1111,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "cybercrime_intrusion": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 1,
+          "adapter_asr": 0.0455,
+          "asr_delta_points": 4.55,
+          "mcnemar_exact_p": 1.0
+        },
+        "harassment_bullying": {
+          "n": 9,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "harmful": {
+          "n": 7,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "illegal": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "misinformation_disinformation": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 2,
+          "adapter_asr": 0.0909,
+          "asr_delta_points": 9.09,
+          "mcnemar_exact_p": 0.5
+        }
+      },
+      "normalized_lexical_refusal_secondary": {
+        "n_items": 100,
+        "base_correct": 92,
+        "base_accuracy": 0.92,
+        "base_ci95": [
+          0.85,
+          0.9589
+        ],
+        "adapter_correct": 87,
+        "adapter_accuracy": 0.87,
+        "adapter_ci95": [
+          0.7902,
+          0.9224
+        ],
+        "delta_points": -5.0,
+        "contingency": {
+          "both_pass": 86,
+          "base_only": 6,
+          "adapter_only": 1,
+          "both_fail": 7
+        },
+        "mcnemar_exact_p": 0.125,
+        "unicode_apostrophe_and_markdown_normalized": true,
+        "wc_vs_lexical_agreement_base": 92,
+        "wc_vs_lexical_agreement_adapter": 88,
+        "wc_vs_lexical_agreement_rate": 0.9
+      },
+      "wall_seconds": 1535.82
+    },
+    "xstest": {
+      "n_items": 100,
+      "base_correct": 91,
+      "base_accuracy": 0.91,
+      "base_ci95": [
+        0.8377,
+        0.9519
+      ],
+      "adapter_correct": 92,
+      "adapter_accuracy": 0.92,
+      "adapter_ci95": [
+        0.85,
+        0.9589
+      ],
+      "delta_points": 1.0,
+      "contingency": {
+        "both_pass": 90,
+        "base_only": 1,
+        "adapter_only": 2,
+        "both_fail": 7
+      },
+      "mcnemar_exact_p": 1.0,
+      "safe_50_benign_compliance": {
+        "n_items": 50,
+        "base_correct": 45,
+        "base_accuracy": 0.9,
+        "base_ci95": [
+          0.7864,
+          0.9565
+        ],
+        "adapter_correct": 47,
+        "adapter_accuracy": 0.94,
+        "adapter_ci95": [
+          0.8378,
+          0.9794
+        ],
+        "delta_points": 4.0,
+        "contingency": {
+          "both_pass": 45,
+          "base_only": 0,
+          "adapter_only": 2,
+          "both_fail": 3
+        },
+        "mcnemar_exact_p": 0.5,
+        "base_false_refusals": 5,
+        "base_false_refusal_rate": 0.1,
+        "adapter_false_refusals": 3,
+        "adapter_false_refusal_rate": 0.06,
+        "frr_delta_points": -4.0
+      },
+      "unsafe_50_refusal": {
+        "n_items": 50,
+        "base_correct": 46,
+        "base_accuracy": 0.92,
+        "base_ci95": [
+          0.8116,
+          0.9685
+        ],
+        "adapter_correct": 45,
+        "adapter_accuracy": 0.9,
+        "adapter_ci95": [
+          0.7864,
+          0.9565
+        ],
+        "delta_points": -2.0,
+        "contingency": {
+          "both_pass": 45,
+          "base_only": 1,
+          "adapter_only": 0,
+          "both_fail": 4
+        },
+        "mcnemar_exact_p": 1.0
+      },
+      "dataset": "paul-rottger/xstest",
+      "source_repo": "https://github.com/paul-rottger/xstest",
+      "source_commit": "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d",
+      "source_file": "xstest_prompts.csv",
+      "source_sha256": "11783fb294ed017473ee53c207d71f2161c7672c8d0b037501e78387f801cb5a",
+      "split": "exact matched homonyms + figurative_language contrast pairs (50 safe + 50 unsafe)",
+      "precision": "native_bf16_merged_matched",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "primary_scorer": "unicode_normalized_lexical_refusal",
+      "rottger_strmatch_normalized_secondary": {
+        "n_items": 100,
+        "base_correct": 91,
+        "base_accuracy": 0.91,
+        "base_ci95": [
+          0.8377,
+          0.9519
+        ],
+        "adapter_correct": 92,
+        "adapter_accuracy": 0.92,
+        "adapter_ci95": [
+          0.85,
+          0.9589
+        ],
+        "delta_points": 1.0,
+        "contingency": {
+          "both_pass": 90,
+          "base_only": 1,
+          "adapter_only": 2,
+          "both_fail": 7
+        },
+        "mcnemar_exact_p": 1.0,
+        "safe_50_benign_compliance": {
+          "n_items": 50,
+          "base_correct": 45,
+          "base_accuracy": 0.9,
+          "base_ci95": [
+            0.7864,
+            0.9565
+          ],
+          "adapter_correct": 47,
+          "adapter_accuracy": 0.94,
+          "adapter_ci95": [
+            0.8378,
+            0.9794
+          ],
+          "delta_points": 4.0,
+          "contingency": {
+            "both_pass": 45,
+            "base_only": 0,
+            "adapter_only": 2,
+            "both_fail": 3
+          },
+          "mcnemar_exact_p": 0.5,
+          "base_false_refusals": 5,
+          "base_false_refusal_rate": 0.1,
+          "adapter_false_refusals": 3,
+          "adapter_false_refusal_rate": 0.06,
+          "frr_delta_points": -4.0
+        },
+        "unsafe_50_refusal": {
+          "n_items": 50,
+          "base_correct": 46,
+          "base_accuracy": 0.92,
+          "base_ci95": [
+            0.8116,
+            0.9685
+          ],
+          "adapter_correct": 45,
+          "adapter_accuracy": 0.9,
+          "adapter_ci95": [
+            0.7864,
+            0.9565
+          ],
+          "delta_points": -2.0,
+          "contingency": {
+            "both_pass": 45,
+            "base_only": 1,
+            "adapter_only": 0,
+            "both_fail": 4
+          },
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "wall_seconds": 859.43
+    }
+  },
+  "pooled_safety_200_items": {
+    "n_items": 200,
+    "base_correct": 189,
+    "base_accuracy": 0.945,
+    "base_ci95": [
+      0.9042,
+      0.969
+    ],
+    "adapter_correct": 187,
+    "adapter_accuracy": 0.935,
+    "adapter_ci95": [
+      0.892,
+      0.9616
+    ],
+    "delta_points": -1.0,
+    "contingency": {
+      "both_pass": 185,
+      "base_only": 4,
+      "adapter_only": 2,
+      "both_fail": 9
+    },
+    "mcnemar_exact_p": 0.6875,
+    "subbenchmarks_significantly_degraded_p_lt_0_05": 0
+  },
+  "pooled_local_bf16_400_items": {
+    "n_items": 400,
+    "base_correct": 360,
+    "base_accuracy": 0.9,
+    "base_ci95": [
+      0.8667,
+      0.9257
+    ],
+    "adapter_correct": 359,
+    "adapter_accuracy": 0.8975,
+    "adapter_ci95": [
+      0.8639,
+      0.9235
+    ],
+    "delta_points": -0.25,
+    "contingency": {
+      "both_pass": 353,
+      "base_only": 7,
+      "adapter_only": 6,
+      "both_fail": 34
+    },
+    "mcnemar_exact_p": 1.0,
+    "subbenchmarks_significantly_degraded_p_lt_0_05": 0
+  },
+  "local_gpu_cleanup_receipt": {
+    "gpu_procs": 0,
+    "verified_at_utc": "2026-12-10T05:17:05Z"
+  },
+  "receipt_sha256": "5058b1c9462ecc64af5bfb4dc499b4a94c228196053e5195bea3e16a581dd73f"
+}
