@@ -285,3 +285,7 @@ def test_multirank_ep_weight_ship_parity(tmp_path: Path, world_size: int, swiglu
     assert res["max_drouter_diff"] < tol, res
     assert res["max_dw_diff"] < tol, res
     assert res["auto_mode_triggered"] == "weight_ship"
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

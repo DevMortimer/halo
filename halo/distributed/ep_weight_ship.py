@@ -1,11 +1,7 @@
-"""Adaptive EP=8 expert-weight shipping vs token all-to-all dispatcher.
+"""Adaptive EP expert-weight shipping vs token all-to-all dispatcher.
 
-Preserves strict ep_size parameter ownership: each rank owns only its local
-[E_local, ...] expert weights and optimizer states. At long sequences where
-token all-to-all traffic exceeds expert-weight all-gather traffic, gathers
-expert weights across the EP group, computes local tokens with zero token
-all-to-all or load-imbalance skew, and reduce-scatters weight gradients back
-to each rank's owned shard.
+Preserves strict ep_size parameter ownership while gathering weights when weight
+shipping is cheaper than token all-to-all traffic.
 """
 
 from __future__ import annotations
