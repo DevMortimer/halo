@@ -618,4 +618,145 @@ def test_local_vllm_adapter_flag_enables_lora(tmp_path: Path) -> None:
     assert report["adapter"] == "warden_adapter"
     assert report["candidate"]["model"] == "warden_adapter"
     assert _wait_pid_dead(state["pid"])
+def test_submission_yaml_eval_command_adapter_rank128_plumbing(tmp_path: Path) -> None:
+    """Exact competition/submission.yaml eval_command parses --adapter/--adapter-revision and sets --max-lora-rank >= 128."""
+    import shlex
 
+    repo_root = PKG_DIR.parent
+    sub_yaml = (repo_root / "competition" / "submission.yaml").read_text(encoding="utf-8")
+    eval_cmd_str = None
+    for line in sub_yaml.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("eval_command:"):
+            eval_cmd_str = stripped.split("eval_command:", 1)[1].strip()
+            if (eval_cmd_str.startswith("'") and eval_cmd_str.endswith("'")) or (
+                eval_cmd_str.startswith('"') and eval_cmd_str.endswith('"')
+            ):
+                eval_cmd_str = eval_cmd_str[1:-1]
+            break
+    assert eval_cmd_str, "eval_command missing from competition/submission.yaml"
+
+    tokens = shlex.split(eval_cmd_str)
+    assert tokens[:2] == ["bash", "warden_v2_halo/eval/run_vllm_and_eval.sh"]
+    assert "--" in tokens
+    sep_idx = tokens.index("--")
+    runner_args = tokens[2:sep_idx]
+    extra_vllm_args = tokens[sep_idx + 1 :]
+
+    assert "--adapter" in runner_args
+    expected_adapter = runner_args[runner_args.index("--adapter") + 1]
+    assert expected_adapter == "DevMortimer/warden-omen-v2-muse-glimmer-30b"
+    assert "--adapter-revision" in runner_args
+    expected_rev = runner_args[runner_args.index("--adapter-revision") + 1]
+    assert expected_rev == "00ac68ae3e45910ca6fa2a4190827f5a11b68a7a"
+    assert "--chat-template" in extra_vllm_args
+    chat_tmpl = extra_vllm_args[extra_vllm_args.index("--chat-template") + 1]
+    assert (repo_root / chat_tmpl).is_file(), f"missing chat template: {chat_tmpl}"
+
+    mock_server = tmp_path / "mock_vllm.py"
+    _write_mock_server(mock_server)
+    state_file = tmp_path / "sub_eval_state.json"
+    eval_argv_file = tmp_path / "eval_argv.json"
+    hub_call_file = tmp_path / "hub_call.json"
+    fake_snapshot = tmp_path / "resolved_00ac68ae"
+    fake_snapshot.mkdir()
+
+    fake_hub_dir = tmp_path / "fake_hub"
+    fake_hub_dir.mkdir()
+    (fake_hub_dir / "huggingface_hub.py").write_text(
+        textwrap.dedent(
+            f"""\
+            import json
+            from pathlib import Path
+
+            def snapshot_download(repo_id: str, revision: str | None = None) -> str:
+                Path({str(hub_call_file)!r}).write_text(
+                    json.dumps({{"repo_id": repo_id, "revision": revision}}),
+                    encoding="utf-8",
+                )
+                return {str(fake_snapshot)!r}
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    fake_eval = tmp_path / "fake_eval_warden_v2.py"
+    fake_eval.write_text(
+        textwrap.dedent(
+            f"""\
+            import json
+            import sys
+            from pathlib import Path
+
+            Path({str(eval_argv_file)!r}).write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    port = _free_port()
+    env = os.environ.copy()
+    env.pop("VLLM_SERVER_URL", None)
+    env["PYTHON_BIN"] = sys.executable
+    env["VLLM_SERVE_CMD"] = f"{sys.executable} {mock_server}"
+    env["EVAL_SCRIPT"] = str(fake_eval)
+    env["HEALTH_POLL_INTERVAL"] = "0.1"
+    env["PYTHONPATH"] = f"{fake_hub_dir}{os.pathsep}{env.get('PYTHONPATH', '')}".rstrip(os.pathsep)
+
+    cmd = [
+        "bash",
+        str(RUNNER),
+        *runner_args,
+        "--port",
+        str(port),
+        "--health-timeout",
+        "15",
+        "--",
+        *extra_vllm_args,
+        "--state-file",
+        str(state_file),
+        "--fail-health-count",
+        "0",
+    ]
+    proc = subprocess.run(cmd, cwd=repo_root, env=env, capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, f"stderr={proc.stderr}\nstdout={proc.stdout}"
+
+    hub_call = json.loads(hub_call_file.read_text(encoding="utf-8"))
+    assert hub_call == {"repo_id": expected_adapter, "revision": expected_rev}
+
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    assert state["model"] == "meta-models/Muse-Glimmer-30B"
+    extra = state["extra"]
+    assert "--enable-lora" in extra
+    rank_idx = extra.index("--max-lora-rank")
+    assert int(extra[rank_idx + 1]) >= 128
+    assert extra[rank_idx + 1] == "128"
+    assert "--lora-modules" in extra
+    assert extra[extra.index("--lora-modules") + 1] == f"warden_adapter={fake_snapshot}"
+    assert "--enable-auto-tool-choice" in extra
+    assert extra[extra.index("--tool-call-parser") + 1] == "muse_glimmer"
+    assert extra[extra.index("--reasoning-parser") + 1] == "muse_glimmer"
+    assert extra[extra.index("--chat-template") + 1] == chat_tmpl
+    assert extra[extra.index("--max-model-len") + 1] == "12288"
+    assert extra[extra.index("--gpu-memory-utilization") + 1] == "0.88"
+
+    eval_argv = json.loads(eval_argv_file.read_text(encoding="utf-8"))
+    assert eval_argv[eval_argv.index("--backend") + 1] == "vllm"
+    assert eval_argv[eval_argv.index("--base-url") + 1] == f"http://127.0.0.1:{port}/v1"
+    assert eval_argv[eval_argv.index("--model") + 1] == "meta-models/Muse-Glimmer-30B"
+    assert eval_argv[eval_argv.index("--workers") + 1] == "8"
+    assert eval_argv[eval_argv.index("--adapter") + 1] == "warden_adapter"
+    assert eval_argv[eval_argv.index("--seeds") + 1] == "42,137,2026"
+    assert _wait_pid_dead(state["pid"])
+
+
+def test_submission_md_adapter_route_is_reconciled() -> None:
+    """competition/SUBMISSION.md reconciles the folded rank-128 --adapter route evidence with zero stale negation."""
+    repo_root = PKG_DIR.parent
+    text = (repo_root / "competition" / "SUBMISSION.md").read_text(encoding="utf-8")
+    stale_negation = "not itself " + "run"
+    assert stale_negation not in text.lower()
+    assert "0.7125" in text
+    assert "0.7500" in text
+    assert "stage2_merged_bf16" in text
+    assert "\u2014" not in text and "\u2013" not in text
