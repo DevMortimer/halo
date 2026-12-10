@@ -134,3 +134,6 @@ def test_nemotron_mamba2_ssd_cuda_parity():
     ]:
         cos = F.cosine_similarity(g_tr.float().reshape(-1), g_ref.float().reshape(-1), dim=0).item()
         assert cos > 0.999, f"{name} cosine similarity too low: {cos:.6f}"
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

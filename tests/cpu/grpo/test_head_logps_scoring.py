@@ -168,3 +168,5 @@ def test_prepared_completion_widths_skip_host_sync_in_head_and_chunked_scorers(m
     completion = c_mask[:, -4:].bool()
     assert torch.count_nonzero(padded_logps[~completion]) == 0
 
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

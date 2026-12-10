@@ -20,7 +20,7 @@ from datasets import Dataset, DatasetDict, load_from_disk
 from tokenizers import Regex, decoders, models, normalizers, pre_tokenizers, trainers
 from tokenizers import Tokenizer as HFTokenizer
 
-from halo.data.pipeline.coordinated_map import _fast_pack_bfd
+from trl.data_utils import _pack_bfd
 from halo.data.preprocessed import native_engine
 from halo.env import env_pinned, fast_text_native_enabled
 
@@ -85,7 +85,7 @@ def test_native_bfd_pack_matches_python_bfd(strategy: str, split_overflow: bool)
         [pa.array(rows_a, type=pa.list_(pa.int32())), pa.array(rows_b, type=pa.list_(pa.int32()))]
     )
     tbl = pa.table({"input_ids": chunked})
-    expected = _fast_pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
+    expected = _pack_bfd(tbl, seq_length=6, on_seq_length_overflow=strategy)
     actual = native_engine.pack_bfd_native(
         tbl, seq_length=6, split_overflow=split_overflow, batch_rows=1000, workers=2
     )

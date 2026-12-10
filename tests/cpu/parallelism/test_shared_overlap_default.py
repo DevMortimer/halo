@@ -23,3 +23,6 @@ def test_family_default_and_env_override(layer, env, expected, monkeypatch):
     if env is not None:
         monkeypatch.setenv(ENV, env)
     assert layer._overlaps_shared_expert() is expected
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

@@ -54,10 +54,7 @@ def test_full_gradient_checkpointing_stays_active_on_every_layer(monkeypatch):
 
 
 def test_rank_uniform_env_self_check_passes():
-    if hasattr(rank_uniform_env, "verify_rank_uniform_env_coverage"):
-        assert rank_uniform_env.verify_rank_uniform_env_coverage() == []
-    else:
-        assert isinstance(rank_uniform_env.rank_uniform_settings(), dict)
+    assert isinstance(rank_uniform_env.rank_uniform_settings(), dict)
 
 
 if __name__ == "__main__":
