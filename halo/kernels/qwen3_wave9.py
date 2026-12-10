@@ -295,6 +295,58 @@ def _get_kernels():
         dz = g * ((offs == idx).to(tl.float32) - tl.exp(z - log_z))
         tl.store(grad_logits_ptr + row * stride_gr + offs, _cast_out(dz, grad_logits_ptr, OUT_BF16), mask=mask)
 
+    @triton.jit(do_not_specialize=['stride_x', 'stride_r', 'stride_a', 'stride_o'])
+    def _qwen3_add_rmsnorm_fwd_kernel(
+        x_ptr, res_ptr, w_ptr, add_out_ptr, norm_out_ptr, rstd_ptr, width, eps,
+        stride_x, stride_r, stride_a, stride_o, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr,
+    ):
+        row = tl.program_id(0).to(tl.int64)
+        cols = tl.arange(0, BLOCK).to(tl.int64)
+        mask = cols < width
+        x = tl.load(x_ptr + row * stride_x + cols, mask=mask, other=0.0).to(tl.float32)
+        r = tl.load(res_ptr + row * stride_r + cols, mask=mask, other=0.0).to(tl.float32)
+        added = _to_bf16_rn(x + r).to(tl.float32) if OUT_BF16 else (x + r)
+        tl.store(add_out_ptr + row * stride_a + cols, _cast_out(added, add_out_ptr, OUT_BF16), mask=mask)
+        var = tl.div_rn(tl.sum(added * added, axis=0), width.to(tl.float32))
+        rstd = tl.div_rn(1.0, tl.sqrt_rn(var + eps))
+        tl.store(rstd_ptr + row, rstd)
+        w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+        yh = _to_bf16_rn(added * rstd).to(tl.float32) if OUT_BF16 else (added * rstd)
+        tl.store(norm_out_ptr + row * stride_o + cols, _cast_out(yh * w, norm_out_ptr, OUT_BF16), mask=mask)
+
+    @triton.jit(do_not_specialize=['n_rows', 'rows_per_chunk', 'stride_dy', 'stride_dr', 'stride_a', 'stride_dx'])
+    def _qwen3_add_rmsnorm_bwd_kernel(
+        dy_ptr, dr_ptr, add_ptr, w_ptr, rstd_ptr, dx_ptr, dwp_ptr,
+        n_rows, width, rows_per_chunk, stride_dy, stride_dr, stride_a, stride_dx, stride_dwp,
+        NEED_DX: tl.constexpr, NEED_DW: tl.constexpr, HAS_DR: tl.constexpr, OUT_BF16: tl.constexpr, BLOCK: tl.constexpr,
+    ):
+        pid_c = tl.program_id(0).to(tl.int64)
+        cols = tl.arange(0, BLOCK).to(tl.int64)
+        mask = cols < width
+        w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+        dw_acc = tl.zeros((BLOCK,), dtype=tl.float32)
+        r_start = pid_c * rows_per_chunk
+        r_end = tl.minimum(r_start + rows_per_chunk, n_rows)
+        inv_w = tl.div_rn(1.0, width.to(tl.float32))
+        for r in range(r_start, r_end):
+            dy = tl.load(dy_ptr + r * stride_dy + cols, mask=mask, other=0.0).to(tl.float32)
+            a = tl.load(add_ptr + r * stride_a + cols, mask=mask, other=0.0).to(tl.float32)
+            rstd = tl.load(rstd_ptr + r)
+            yh = a * rstd
+            if NEED_DW:
+                yh_dw = _to_bf16_rn(yh).to(tl.float32) if OUT_BF16 else yh
+                dw_acc += dy * yh_dw
+            if NEED_DX:
+                w_dy = _to_bf16_rn(dy * w).to(tl.float32) if OUT_BF16 else (dy * w)
+                c = tl.sum(w_dy * yh, axis=0) * inv_w
+                dx = (w_dy - yh * c) * rstd
+                if HAS_DR:
+                    dr = tl.load(dr_ptr + r * stride_dr + cols, mask=mask, other=0.0).to(tl.float32)
+                    dx = dx + dr
+                tl.store(dx_ptr + r * stride_dx + cols, _cast_out(dx, dx_ptr, OUT_BF16), mask=mask)
+        if NEED_DW:
+            tl.store(dwp_ptr + pid_c * stride_dwp + cols, dw_acc, mask=mask)
+
     return (
         _qwen3_qk_norm_rope_fwd_kernel,
         _qwen3_qk_norm_rope_bwd_kernel,
@@ -304,6 +356,8 @@ def _get_kernels():
         _qwen3_silu_mul_bwd_kernel,
         _qwen3_sel_log_softmax_fwd_kernel,
         _qwen3_sel_log_softmax_bwd_kernel,
+        _qwen3_add_rmsnorm_fwd_kernel,
+        _qwen3_add_rmsnorm_bwd_kernel,
     )
 
 
@@ -423,6 +477,63 @@ class _FusedQwen3RMSNorm(torch.autograd.Function):
 
 def fused_qwen3_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
     return _FusedQwen3RMSNorm.apply(x, weight, float(eps))
+
+
+class _FusedQwen3AddRMSNorm(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor, eps: float):
+        orig_shape = x.shape
+        width = orig_shape[-1]
+        n_rows = x.numel() // width
+        x2d = (x if x.is_contiguous() else x.contiguous()).view(n_rows, width)
+        r2d = (residual if residual.is_contiguous() else residual.contiguous()).view(n_rows, width)
+        w_c = weight.contiguous()
+        add_out = torch.empty((n_rows, width), device=x.device, dtype=x.dtype)
+        norm_out = torch.empty((n_rows, width), device=x.device, dtype=x.dtype)
+        rstd = torch.empty((n_rows,), device=x.device, dtype=torch.float32)
+        if n_rows > 0:
+            block = max(16, triton.next_power_of_2(width))
+            num_warps = 4 if block <= 1024 else (8 if block <= 4096 else 16)
+            _fast_launch(_get_kernels()[8], (n_rows,), (x2d, r2d, w_c, add_out, norm_out, rstd, width, float(eps), x2d.stride(0), r2d.stride(0), add_out.stride(0), norm_out.stride(0)), OUT_BF16=x.dtype == torch.bfloat16, BLOCK=block, num_warps=num_warps)
+        ctx.save_for_backward(add_out, w_c, rstd)
+        ctx.meta = (orig_shape, x.dtype, weight.dtype)
+        return norm_out.view(orig_shape), add_out.view(orig_shape)
+
+    @staticmethod
+    def backward(ctx, d_norm: torch.Tensor, d_add: torch.Tensor):
+        add_out, w_c, rstd = ctx.saved_tensors
+        orig_shape, x_dtype, w_dtype = ctx.meta
+        need_x = ctx.needs_input_grad[0] or ctx.needs_input_grad[1]
+        need_w = ctx.needs_input_grad[2]
+        if not (need_x or need_w):
+            return None, None, None, None
+        n_rows, width = add_out.shape
+        dy2d = (d_norm if d_norm.is_contiguous() else d_norm.contiguous()).view(n_rows, width)
+        has_dr = d_add is not None
+        dr2d = (d_add if d_add.is_contiguous() else d_add.contiguous()).view(n_rows, width) if has_dr else dy2d
+        dx = torch.empty((n_rows, width), device=add_out.device, dtype=x_dtype) if need_x else add_out.new_empty((1, 1))
+        block = max(16, triton.next_power_of_2(width))
+        num_warps = 4 if block <= 1024 else (8 if block <= 4096 else 16)
+        if n_rows > 0:
+            if need_w:
+                dev_idx = add_out.device.index if add_out.device.index is not None else 0
+                n_chunks = min(n_rows, max(_sm_count(dev_idx) * 4, 128))
+                rows_per_chunk = (n_rows + n_chunks - 1) // n_chunks
+                n_chunks = (n_rows + rows_per_chunk - 1) // rows_per_chunk
+                dwp = torch.empty((n_chunks, width), device=add_out.device, dtype=torch.float32)
+            else:
+                rows_per_chunk, n_chunks = 1, n_rows
+                dwp = add_out.new_empty((1, 1), dtype=torch.float32)
+            _fast_launch(_get_kernels()[9], (n_chunks,), (dy2d, dr2d, add_out, w_c, rstd, dx, dwp, n_rows, width, rows_per_chunk, dy2d.stride(0), dr2d.stride(0), add_out.stride(0), dx.stride(0) if need_x else 0, dwp.stride(0) if need_w else 0), NEED_DX=need_x, NEED_DW=need_w, HAS_DR=has_dr, OUT_BF16=x_dtype == torch.bfloat16, BLOCK=block, num_warps=num_warps)
+            dw = dwp.sum(dim=0).to(w_dtype) if need_w else None
+        else:
+            dw = torch.zeros_like(w_c) if need_w else None
+        dx_v = dx.view(orig_shape) if need_x else None
+        return (dx_v if ctx.needs_input_grad[0] else None, dx_v if ctx.needs_input_grad[1] else None, dw, None)
+
+
+def fused_qwen3_add_rmsnorm(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor, eps: float) -> tuple[torch.Tensor, torch.Tensor]:
+    return _FusedQwen3AddRMSNorm.apply(x, residual, weight, float(eps))
 
 
 class _FusedQwen3SiluMul(torch.autograd.Function):

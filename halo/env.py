@@ -261,3 +261,8 @@ def sm90_fp8_linear_enabled() -> bool:
 def ep_shared_overlap_enabled() -> bool:
     """Whether EP layers overlap shared-expert compute across the DeepEP dispatch stream."""
     return env_flag("HALO_EP_SHARED_OVERLAP", False)
+
+
+def ep_weight_ship_enabled() -> bool:
+    """Whether adaptive EP expert-weight shipping is enabled; ``HALO_EP_WEIGHT_SHIP=1`` enables crossover shipping."""
+    return env_flag("HALO_EP_WEIGHT_SHIP", False)

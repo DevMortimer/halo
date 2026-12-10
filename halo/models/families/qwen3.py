@@ -8,7 +8,7 @@ import transformers.models.qwen3.modeling_qwen3 as qwen3_modeling
 from torch import nn
 
 from halo.env import qwen3_wave9_enabled
-from halo.kernels.qwen3_wave9 import fused_qwen3_qk_norm_rope, fused_qwen3_rmsnorm, fused_qwen3_silu_mul
+from halo.kernels.qwen3_wave9 import fused_qwen3_add_rmsnorm, fused_qwen3_qk_norm_rope, fused_qwen3_rmsnorm, fused_qwen3_silu_mul
 from halo.models.gradient_checkpointing import patch_layer_forward
 from halo.models.upstream.upstream_guard import verify_upstream_parameters
 from halo.runtime.ranks import is_global_main_process
@@ -130,6 +130,47 @@ def _patch_qwen3_mlp() -> None:
     patch_layer_forward(mlp_cls, forward)
 
 
+def _patch_qwen3_decoder_layer() -> None:
+    layer_cls = qwen3_modeling.Qwen3DecoderLayer
+    original_forward = layer_cls.forward
+
+    @functools.wraps(original_forward)
+    def forward(self, hidden_states, attention_mask=None, position_ids=None, cache=None, use_cache=False, position_embeddings=None, **kwargs):
+        if (
+            qwen3_wave9_enabled()
+            and hidden_states.is_cuda
+            and hidden_states.numel() > 0
+            and hidden_states.dtype in _SUPPORTED_DTYPES
+            and isinstance(self.post_attention_layernorm, qwen3_modeling.Qwen3RMSNorm)
+            and not self.post_attention_layernorm._forward_hooks
+            and not self.post_attention_layernorm._forward_pre_hooks
+            and _plain_cuda_param(self.post_attention_layernorm.weight)
+            and hidden_states.shape[-1] <= 8192
+        ):
+            residual = hidden_states
+            hidden_states = self.input_layernorm(hidden_states)
+            hidden_states, _ = self.self_attn(
+                hidden_states=hidden_states,
+                attention_mask=attention_mask,
+                position_ids=position_ids,
+                cache=cache,
+                use_cache=use_cache,
+                position_embeddings=position_embeddings,
+                **kwargs,
+            )
+            hidden_states, residual = fused_qwen3_add_rmsnorm(
+                hidden_states, residual, self.post_attention_layernorm.weight, self.post_attention_layernorm.variance_epsilon
+            )
+            hidden_states = self.mlp(hidden_states)
+            return residual + hidden_states
+        return original_forward(
+            self, hidden_states, attention_mask=attention_mask, position_ids=position_ids,
+            cache=cache, use_cache=use_cache, position_embeddings=position_embeddings, **kwargs
+        )
+
+    patch_layer_forward(layer_cls, forward)
+
+
 def apply_qwen3_patches() -> None:
     global _PATCHED
     if _PATCHED:
@@ -142,9 +183,15 @@ def apply_qwen3_patches() -> None:
     )
     verify_upstream_parameters(qwen3_modeling.Qwen3RMSNorm.forward, ("self", "hidden_states"), patch)
     verify_upstream_parameters(qwen3_modeling.Qwen3MLP.forward, ("self", "x"), patch)
+    verify_upstream_parameters(
+        qwen3_modeling.Qwen3DecoderLayer.forward,
+        ("self", "hidden_states", "attention_mask", "position_ids", "cache", "use_cache", "position_embeddings", "kwargs"),
+        patch,
+    )
     _patch_qwen3_attention()
     _patch_qwen3_rmsnorm()
     _patch_qwen3_mlp()
+    _patch_qwen3_decoder_layer()
     _PATCHED = True
     if is_global_main_process():
-        logger.info("Patched Qwen3 with bit-exact fused QK-RMSNorm+RoPE, RMSNorm, and SiLU*mul kernels")
+        logger.info("Patched Qwen3 with bit-exact fused QK-RMSNorm+RoPE, Add+RMSNorm, RMSNorm, and SiLU*mul kernels")
