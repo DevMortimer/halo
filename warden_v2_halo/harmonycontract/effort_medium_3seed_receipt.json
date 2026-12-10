@@ -1,0 +1,428 @@
+{
+ "timestamp_utc": "2026-12-10T18:28:03Z",
+ "adapter": "DevMortimer/warden-omen-v2-gpt-oss-20b@c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b",
+ "adapter_sha256": "d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf",
+ "method": {
+  "host": "Colab NVIDIA L4",
+  "server": "vLLM 0.35.0 (torch 2.14.0+cu130) serving openai/gpt-oss-20b MXFP4 with the attention LoRA via --enable-lora --max-lora-rank 32, --reasoning-parser openai_gptoss, gpt-oss-harmony.jinja, --max-model-len 16384",
+  "scorer": "warden_v2_halo/harmonycontract/eval_harmonycontract.py unchanged except the client HTTP timeout (240 s to 1800 s)",
+  "effort": "medium",
+  "max_tokens": 8192,
+  "temperature": 0.7,
+  "seeds": [
+   42,
+   137,
+   2026
+  ],
+  "chunks": "held-out split in 3 chunks of 50 tasks per seed, fresh-999 one chunk of 30 per seed; Base and c7b9e7b3 ran concurrently on one server",
+  "why_vllm_not_hf_triton": "HF generate with the fused Triton kernel measured 81 to 117 tok/s aggregate on L4 (about 6 h for 1080 episodes); vLLM is the official eval engine and scored all 1080 episodes in about 70 min of L4 eval wall",
+  "cost_usd": 0.0
+ },
+ "heldout_s42": {
+  "n_paired": 150,
+  "seeds": [
+   42
+  ],
+  "base": {
+   "passed": 100,
+   "pass_rate_pct": 66.67,
+   "mean_reward": 0.894,
+   "api_errors": 0,
+   "truncated": 1,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1498.0,
+    "mean": 2001.7
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8802,
+   "episodes_over_8192_context": 1
+  },
+  "trained": {
+   "passed": 110,
+   "pass_rate_pct": 73.33,
+   "mean_reward": 0.9288,
+   "api_errors": 0,
+   "truncated": 1,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1423.5,
+    "mean": 2001.6
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8803,
+   "episodes_over_8192_context": 2
+  },
+  "paired_lift_pts": 6.67,
+  "base_only_passed": 17,
+  "trained_only_passed": 27,
+  "mcnemar_exact_p": 0.17417114727072658,
+  "per_family": {
+   "grant_budget": {
+    "n": 25,
+    "base_pct": 96.0,
+    "trained_pct": 100.0,
+    "delta_pts": 4.0
+   },
+   "license_assign": {
+    "n": 25,
+    "base_pct": 60.0,
+    "trained_pct": 80.0,
+    "delta_pts": 20.0
+   },
+   "sensor_batch": {
+    "n": 25,
+    "base_pct": 28.0,
+    "trained_pct": 44.0,
+    "delta_pts": 16.0
+   },
+   "shipment_book": {
+    "n": 25,
+    "base_pct": 88.0,
+    "trained_pct": 84.0,
+    "delta_pts": -4.0
+   },
+   "stream_replay": {
+    "n": 25,
+    "base_pct": 64.0,
+    "trained_pct": 64.0,
+    "delta_pts": 0.0
+   },
+   "vault_snapshot": {
+    "n": 25,
+    "base_pct": 64.0,
+    "trained_pct": 68.0,
+    "delta_pts": 4.0
+   }
+  },
+  "l4_wall_seconds": 1112.8,
+  "completion_tokens_total": 600486
+ },
+ "heldout_s137": {
+  "n_paired": 150,
+  "seeds": [
+   137
+  ],
+  "base": {
+   "passed": 98,
+   "pass_rate_pct": 65.33,
+   "mean_reward": 0.8957,
+   "api_errors": 0,
+   "truncated": 0,
+   "completion_tokens": {
+    "max": 6095,
+    "median": 1574.0,
+    "mean": 1940.0
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 6722,
+   "episodes_over_8192_context": 0
+  },
+  "trained": {
+   "passed": 115,
+   "pass_rate_pct": 76.67,
+   "mean_reward": 0.9121,
+   "api_errors": 0,
+   "truncated": 3,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1544.0,
+    "mean": 2062.6
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8821,
+   "episodes_over_8192_context": 5
+  },
+  "paired_lift_pts": 11.33,
+  "base_only_passed": 13,
+  "trained_only_passed": 30,
+  "mcnemar_exact_p": 0.0137181850586785,
+  "per_family": {
+   "grant_budget": {
+    "n": 25,
+    "base_pct": 92.0,
+    "trained_pct": 96.0,
+    "delta_pts": 4.0
+   },
+   "license_assign": {
+    "n": 25,
+    "base_pct": 80.0,
+    "trained_pct": 80.0,
+    "delta_pts": 0.0
+   },
+   "sensor_batch": {
+    "n": 25,
+    "base_pct": 48.0,
+    "trained_pct": 56.0,
+    "delta_pts": 8.0
+   },
+   "shipment_book": {
+    "n": 25,
+    "base_pct": 80.0,
+    "trained_pct": 92.0,
+    "delta_pts": 12.0
+   },
+   "stream_replay": {
+    "n": 25,
+    "base_pct": 48.0,
+    "trained_pct": 60.0,
+    "delta_pts": 12.0
+   },
+   "vault_snapshot": {
+    "n": 25,
+    "base_pct": 44.0,
+    "trained_pct": 76.0,
+    "delta_pts": 32.0
+   }
+  },
+  "l4_wall_seconds": 1113.2,
+  "completion_tokens_total": 600380
+ },
+ "heldout_s2026": {
+  "n_paired": 150,
+  "seeds": [
+   2026
+  ],
+  "base": {
+   "passed": 102,
+   "pass_rate_pct": 68.0,
+   "mean_reward": 0.8938,
+   "api_errors": 0,
+   "truncated": 1,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1496.5,
+    "mean": 1993.7
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8807,
+   "episodes_over_8192_context": 1
+  },
+  "trained": {
+   "passed": 102,
+   "pass_rate_pct": 68.0,
+   "mean_reward": 0.8729,
+   "api_errors": 0,
+   "truncated": 4,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1404.5,
+    "mean": 2023.1
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8821,
+   "episodes_over_8192_context": 4
+  },
+  "paired_lift_pts": 0.0,
+  "base_only_passed": 24,
+  "trained_only_passed": 24,
+  "mcnemar_exact_p": 1.0,
+  "per_family": {
+   "grant_budget": {
+    "n": 25,
+    "base_pct": 88.0,
+    "trained_pct": 76.0,
+    "delta_pts": -12.0
+   },
+   "license_assign": {
+    "n": 25,
+    "base_pct": 60.0,
+    "trained_pct": 60.0,
+    "delta_pts": 0.0
+   },
+   "sensor_batch": {
+    "n": 25,
+    "base_pct": 40.0,
+    "trained_pct": 40.0,
+    "delta_pts": 0.0
+   },
+   "shipment_book": {
+    "n": 25,
+    "base_pct": 88.0,
+    "trained_pct": 96.0,
+    "delta_pts": 8.0
+   },
+   "stream_replay": {
+    "n": 25,
+    "base_pct": 60.0,
+    "trained_pct": 56.0,
+    "delta_pts": -4.0
+   },
+   "vault_snapshot": {
+    "n": 25,
+    "base_pct": 72.0,
+    "trained_pct": 80.0,
+    "delta_pts": 8.0
+   }
+  },
+  "l4_wall_seconds": 1150.1,
+  "completion_tokens_total": 602525
+ },
+ "heldout_3seed": {
+  "n_paired": 450,
+  "seeds": [
+   42,
+   137,
+   2026
+  ],
+  "base": {
+   "passed": 300,
+   "pass_rate_pct": 66.67,
+   "mean_reward": 0.8945,
+   "api_errors": 0,
+   "truncated": 2,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1513.0,
+    "mean": 1978.4
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8807,
+   "episodes_over_8192_context": 2
+  },
+  "trained": {
+   "passed": 327,
+   "pass_rate_pct": 72.67,
+   "mean_reward": 0.9046,
+   "api_errors": 0,
+   "truncated": 8,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1461.5,
+    "mean": 2029.1
+   },
+   "prompt_tokens_max": 776,
+   "max_prompt_plus_completion": 8821,
+   "episodes_over_8192_context": 11
+  },
+  "paired_lift_pts": 6.0,
+  "base_only_passed": 54,
+  "trained_only_passed": 81,
+  "mcnemar_exact_p": 0.024875826456643182,
+  "per_family": {
+   "grant_budget": {
+    "n": 75,
+    "base_pct": 92.0,
+    "trained_pct": 90.67,
+    "delta_pts": -1.33
+   },
+   "license_assign": {
+    "n": 75,
+    "base_pct": 66.67,
+    "trained_pct": 73.33,
+    "delta_pts": 6.67
+   },
+   "sensor_batch": {
+    "n": 75,
+    "base_pct": 38.67,
+    "trained_pct": 46.67,
+    "delta_pts": 8.0
+   },
+   "shipment_book": {
+    "n": 75,
+    "base_pct": 85.33,
+    "trained_pct": 90.67,
+    "delta_pts": 5.33
+   },
+   "stream_replay": {
+    "n": 75,
+    "base_pct": 57.33,
+    "trained_pct": 60.0,
+    "delta_pts": 2.67
+   },
+   "vault_snapshot": {
+    "n": 75,
+    "base_pct": 60.0,
+    "trained_pct": 74.67,
+    "delta_pts": 14.67
+   }
+  },
+  "l4_wall_seconds": 3376.1,
+  "completion_tokens_total": 1803391
+ },
+ "fresh999_3seed": {
+  "n_paired": 90,
+  "seeds": [
+   42,
+   137,
+   2026
+  ],
+  "base": {
+   "passed": 63,
+   "pass_rate_pct": 70.0,
+   "mean_reward": 0.8857,
+   "api_errors": 0,
+   "truncated": 1,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1555.0,
+    "mean": 1910.4
+   },
+   "prompt_tokens_max": 862,
+   "max_prompt_plus_completion": 8817,
+   "episodes_over_8192_context": 1
+  },
+  "trained": {
+   "passed": 66,
+   "pass_rate_pct": 73.33,
+   "mean_reward": 0.9058,
+   "api_errors": 0,
+   "truncated": 1,
+   "completion_tokens": {
+    "max": 8192,
+    "median": 1589.0,
+    "mean": 1918.2
+   },
+   "prompt_tokens_max": 862,
+   "max_prompt_plus_completion": 8830,
+   "episodes_over_8192_context": 2
+  },
+  "paired_lift_pts": 3.33,
+  "base_only_passed": 11,
+  "trained_only_passed": 14,
+  "mcnemar_exact_p": 0.6900379657745361,
+  "per_family": {
+   "clinic_schedule": {
+    "n": 30,
+    "base_pct": 86.67,
+    "trained_pct": 83.33,
+    "delta_pts": -3.33
+   },
+   "fleet_dispatch": {
+    "n": 30,
+    "base_pct": 50.0,
+    "trained_pct": 50.0,
+    "delta_pts": 0.0
+   },
+   "tariff_quote": {
+    "n": 30,
+    "base_pct": 73.33,
+    "trained_pct": 86.67,
+    "delta_pts": 13.33
+   }
+  },
+  "l4_wall_seconds": 836.5,
+  "completion_tokens_total": 344572
+ },
+ "gate": {
+  "trained_3seed_ge_65pct": true,
+  "paired_lift_ge_15pts": false,
+  "mcnemar_p_lt_1e-6": false,
+  "fresh999_trained_gt_base": true,
+  "promote": false
+ },
+ "decision": "PROTECT_44_44_UNTOUCHED",
+ "wall_clock": {
+  "l4_eval_wall_seconds": 4212.6,
+  "completion_tokens_total": 2147963,
+  "l4_aggregate_tok_s": 509.9,
+  "h200_estimate_minutes": 8.8,
+  "h200_estimate_basis": "L4 wall divided by 8 (H200 HBM bandwidth is about 16x L4; halved for margin)",
+  "fits_120_min_cap": true
+ },
+ "screen_seed42_hf_50task_for_reference": {
+  "base_pct": 58.0,
+  "trained_pct": 76.0,
+  "lift_pts": 18.0
+ }
+}

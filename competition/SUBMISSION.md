@@ -44,19 +44,33 @@ Paired 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,4
 | Fresh-999: `fleet_dispatch` (30) | 16.67% | 16.67% | +0.00 points |
 | Fresh-999: `tariff_quote` (30) | 23.33% | 60.00% | +36.67 points |
 
+## Inference-Time Reasoning Effort Scaling (low vs medium, 1,080 vLLM Episodes)
+
+The headline above stays at reasoning effort `low`. The same adapter (`c7b9e7b3`) was also scored at effort `medium` for Base and adapter alike: 450 held-out and 90 fresh-999 episodes per arm, 1,080 in all, with the adapter and Base served side by side by one vLLM server (`--max-tokens 8192`, `--max-model-len 16384`, `temp=0.7`, seeds 42, 137, 2026). Receipt: `warden_v2_halo/harmonycontract/effort_medium_3seed_receipt.json`.
+
+| Effort | Split (episodes/arm) | Base pass | Trained pass | Delta | McNemar p |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `low` (headline) | Held-out (450) | 23.33% | 44.44% | +21.11 points | 5.49e-15 |
+| `medium` | Held-out (450) | 66.67% | 72.67% | +6.00 points | 0.0249 |
+| `medium` | Fresh-999 (90) | 70.00% | 73.33% | +3.33 points | 0.6900 |
+
+At `medium` the adapter leads Base on held-out `vault_snapshot` (60.00% to 74.67%) and fresh-999 `tariff_quote` (73.33% to 86.67%). Raising the effort lifts Base far more than the adapter, so the adapter's margin shrinks from +21.11 to +6.00 points, and fresh-999 at `medium` is not significant. This run used vLLM 0.35.0 on one L4 with the MXFP4 `openai/gpt-oss-20b` base, not the BF16 H200 stack of the headline, so read it as a scaling check rather than a second headline. Its 4,213 s of L4 wall clock projects to about 8.8 minutes on one H200, far inside the 120 minute cap. Completions reach 8192 tokens and prompts 862, so `medium` needs `--max-model-len 16384`.
+
 ## How to reproduce
 
 Serve the adapter (`vllm serve` on 1x H200):
 
 ```bash
-vllm serve unsloth/gpt-oss-20b-BF16 --enable-lora --max-lora-rank 32 --lora-modules harmonycontract_adapter=DevMortimer/warden-omen-v2-gpt-oss-20b --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+vllm serve unsloth/gpt-oss-20b-BF16 --enable-lora --max-lora-rank 32 --lora-modules harmonycontract_adapter=DevMortimer/warden-omen-v2-gpt-oss-20b --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
 ```
 
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
 ```
+
+Add `--effort medium` before the `--` separator to reproduce the medium effort rows above (the token cap becomes 8192, and the window stays at 16384).
 
 Train (stock Halo `db5cca3f`, 1x H200):
 

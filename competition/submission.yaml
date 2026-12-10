@@ -39,7 +39,7 @@ finetune:
   generated_with:
   - 'programmatic task generator and verifier: warden_v2_halo/harmonycontract/generator.py, warden_v2_halo/harmonycontract/verifier.py'
   - 'openrouter: openai/gpt-oss-20b through DeepInfra bf16 wrote every SFT row''s analysis and plan (warden_v2_halo/harmonycontract/harvest_context_distill.py), and measured Base headroom'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:

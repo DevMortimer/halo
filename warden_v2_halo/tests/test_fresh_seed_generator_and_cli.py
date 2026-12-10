@@ -239,7 +239,9 @@ def test_i177_data_gen_honours_retry_after_and_gives_up(monkeypatch: pytest.Monk
         assert srv.hits == 1
 
 
-def _run_runner(tmp_path: Path, *flags: str, eval_script: Path | None = None) -> tuple[subprocess.CompletedProcess[str], Path]:
+def _run_runner(
+    tmp_path: Path, *flags: str, eval_script: Path | None = None, vllm_flags: tuple[str, ...] = ()
+) -> tuple[subprocess.CompletedProcess[str], Path]:
     mock = tmp_path / "mock_vllm.py"
     _write_mock_server(mock)
     state = tmp_path / "state.json"
@@ -248,7 +250,7 @@ def _run_runner(tmp_path: Path, *flags: str, eval_script: Path | None = None) ->
         env["EVAL_SCRIPT"] = str(eval_script)
     proc = subprocess.run(
         ["bash", str(RUNNER), "--port", str(_free_port()), "--health-timeout", "15", *flags,
-         "--", "--state-file", str(state), "--fail-health-count", "1"],
+         "--", "--state-file", str(state), "--fail-health-count", "1", *vllm_flags],
         env=env, capture_output=True, text=True, timeout=60,
     )
     return proc, state
@@ -376,3 +378,67 @@ def test_repo_hygiene_in_data_gen_eval_env() -> None:
             for pat in SECRET_PATTERNS:
                 assert not pat.search(text), f"possible secret in {rel}"
     assert scanned >= 15
+
+
+def _fake_eval(tmp_path: Path) -> tuple[Path, Path]:
+    fake_eval = tmp_path / "fake_eval.py"
+    argv_log = tmp_path / "argv.json"
+    fake_eval.write_text(
+        f"import json, sys; open({str(argv_log)!r}, 'w').write(json.dumps(sys.argv[1:]))\n", encoding="utf-8"
+    )
+    return fake_eval, argv_log
+
+
+def test_runner_forwards_effort_and_opens_a_16384_window_for_harmonycontract(tmp_path: Path) -> None:
+    fake_eval, argv_log = _fake_eval(tmp_path)
+    proc, state = _run_runner(
+        tmp_path, "--model", "org/base", "--suite", "harmonycontract", "--effort", "medium", eval_script=fake_eval
+    )
+    assert proc.returncode == 0, proc.stderr
+    argv = json.loads(argv_log.read_text(encoding="utf-8"))
+    assert argv[argv.index("--effort") + 1] == "medium"
+    extra = json.loads(state.read_text(encoding="utf-8"))["extra"]
+    assert extra[extra.index("--max-model-len") + 1] == "16384"
+
+
+def test_runner_default_forwards_no_effort_and_keeps_an_explicit_model_len(tmp_path: Path) -> None:
+    fake_eval, argv_log = _fake_eval(tmp_path)
+    proc, state = _run_runner(
+        tmp_path, "--model", "org/base", "--suite", "harmonycontract", eval_script=fake_eval,
+        vllm_flags=("--max-model-len", "32768"),
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "--effort" not in json.loads(argv_log.read_text(encoding="utf-8"))
+    extra = json.loads(state.read_text(encoding="utf-8"))["extra"]
+    assert extra.count("--max-model-len") == 1 and extra[extra.index("--max-model-len") + 1] == "32768"
+
+
+def test_runner_leaves_the_warden_suite_window_alone(tmp_path: Path) -> None:
+    fake_eval, _ = _fake_eval(tmp_path)
+    proc, state = _run_runner(tmp_path, "--model", "org/base", eval_script=fake_eval)
+    assert proc.returncode == 0, proc.stderr
+    assert "--max-model-len" not in json.loads(state.read_text(encoding="utf-8"))["extra"]
+
+
+@pytest.mark.parametrize(
+    ("flags", "effort", "max_tokens"),
+    [
+        ((), "low", "4096"),
+        (("--effort", "medium"), "medium", "8192"),
+        (("--effort", "high"), "high", "8192"),
+        (("--effort", "medium", "--max-tokens", "6000"), "medium", "6000"),
+    ],
+)
+def test_harmonycontract_suite_effort_and_token_budget(
+    monkeypatch: pytest.MonkeyPatch, flags: tuple[str, ...], effort: str, max_tokens: str
+) -> None:
+    from eval import eval_warden_v2
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(
+        eval_warden_v2.subprocess, "run", lambda cmd, **_: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0)
+    )
+    monkeypatch.setattr(sys, "argv", ["eval_warden_v2.py", "--suite", "harmonycontract", "--model", "m", *flags])
+    assert eval_warden_v2.main() == 0
+    cmd = seen[0]
+    assert cmd[cmd.index("--effort") + 1] == effort and cmd[cmd.index("--max-tokens") + 1] == max_tokens

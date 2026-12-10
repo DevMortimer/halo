@@ -32,6 +32,7 @@ OUTPUT_JSON=""
 MAX_TASKS=""
 MAX_TURNS=""
 MAX_TOKENS=""
+EFFORT=""
 TEMPERATURE=""
 ALLOW_FEW_SEEDS="0"
 INCLUDE_EPISODES="0"
@@ -63,7 +64,8 @@ Options:
   --output-json PATH        Optional JSON report output path
   --max-tasks N             Optional task cap forwarded to eval_warden_v2.py
   --max-turns N             Optional turn cap forwarded to eval_warden_v2.py
-  --max-tokens N            Optional token cap forwarded to eval_warden_v2.py
+  --max-tokens N            Optional token cap forwarded to eval_warden_v2.py (harmonycontract default: 4096 at low, 8192 above)
+  --effort LEVEL            Reasoning effort of the harmonycontract suite: low (default), medium or high
   --temperature FLOAT       Optional sampling temperature forwarded to eval_warden_v2.py
   --allow-few-seeds         Forward --allow-few-seeds to eval_warden_v2.py
   --include-episodes        Forward --include-episodes to eval_warden_v2.py
@@ -76,7 +78,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --model|--suite|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
-    --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
+    --output-json|--max-tasks|--max-turns|--max-tokens|--effort|--temperature|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
         usage >&2
@@ -155,6 +157,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --max-tokens)
       MAX_TOKENS="$2"
+      shift 2
+      ;;
+    --effort)
+      EFFORT="$2"
       shift 2
       ;;
     --temperature)
@@ -348,6 +354,10 @@ else
   if [[ ${#FINAL_EXTRA_ARGS[@]} -gt 0 ]]; then
     SERVER_CMD+=("${FINAL_EXTRA_ARGS[@]}")
   fi
+  # Prompts reach 862 tokens and medium effort completes up to 8192, so an 8192 window fails with HTTP 400.
+  if [[ "${SUITE}" == "harmonycontract" && " ${FINAL_EXTRA_ARGS[*]-} " != *" --max-model-len "* ]]; then
+    SERVER_CMD+=(--max-model-len 16384)
+  fi
 
   echo "[run_vllm_and_eval] Launching server in own process group: ${SERVER_CMD[*]}" >&2
   "${PYTHON_BIN}" -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
@@ -426,6 +436,9 @@ if [[ -n "${MAX_TURNS}" ]]; then
 fi
 if [[ -n "${MAX_TOKENS}" ]]; then
   EVAL_CMD+=(--max-tokens "${MAX_TOKENS}")
+fi
+if [[ -n "${EFFORT}" ]]; then
+  EVAL_CMD+=(--effort "${EFFORT}")
 fi
 if [[ -n "${TEMPERATURE}" ]]; then
   EVAL_CMD+=(--temperature "${TEMPERATURE}")

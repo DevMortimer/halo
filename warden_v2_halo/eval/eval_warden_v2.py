@@ -1625,6 +1625,10 @@ def compute_delta(baseline_agg: dict[str, Any], candidate_agg: dict[str, Any]) -
     }
 
 
+# Medium and high reasoning complete up to 8192 tokens, double the low-effort cap.
+HARMONYCONTRACT_MAX_TOKENS = {"low": 4096, "medium": 8192, "high": 8192}
+
+
 def _normalize_v1_url(url: str) -> str:
     clean = url.strip().rstrip("/")
     return clean if clean.endswith("/v1") else f"{clean}/v1"
@@ -1664,7 +1668,18 @@ def main() -> int:
     parser.add_argument("--tasks-per-scenario", type=int, default=4)
     parser.add_argument("--max-tasks", type=int, default=0, help="Stratified cap on number of tasks (0 = all).")
     parser.add_argument("--max-turns", type=int, default=DEFAULT_MAX_TURNS)
-    parser.add_argument("--max-tokens", type=int, default=2048)
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        help="Completion cap per call (default 2048; harmonycontract: 4096 at effort low, 8192 at medium or high).",
+    )
+    parser.add_argument(
+        "--effort",
+        choices=tuple(HARMONYCONTRACT_MAX_TOKENS),
+        default="low",
+        help="Reasoning effort of the harmonycontract suite, the same for Base and adapter (default: low).",
+    )
     parser.add_argument("--max-cost-usd", type=float, default=0.0, help="Optional hard USD spend cap for remote API runs (0 = no cap).")
     parser.add_argument("--checkpoint-json", type=Path, default=None, help="Incremental episode checkpoint JSON for resume.")
     parser.add_argument("--include-episodes", action="store_true", help="Include per-episode records in the output JSON.")
@@ -1680,6 +1695,8 @@ def main() -> int:
     )
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+    if args.max_tokens is None:
+        args.max_tokens = HARMONYCONTRACT_MAX_TOKENS[args.effort] if args.suite == "harmonycontract" else 2048
 
     if args.suite == "harmonycontract":
         cmd = [sys.executable, str(PKG_DIR / "harmonycontract" / "eval_harmonycontract.py")]
@@ -1687,7 +1704,7 @@ def main() -> int:
             cmd += ["--compare-json", str(args.compare_json[0]), str(args.compare_json[1])]
         else:
             cmd += ["--base-url", _normalize_v1_url(args.base_url), "--model", str(args.adapter or args.model),
-                    "--workers", str(args.workers), "--temperature", str(args.temperature)] + ['--max-tokens', '4096', '--effort', 'low']
+                    "--workers", str(args.workers), "--temperature", str(args.temperature)] + ["--max-tokens", str(args.max_tokens), "--effort", args.effort]
             if args.fresh_seed is not None:
                 cmd += ["--fresh-seed", str(args.fresh_seed)] + []
             elif args.eval_file != DEFAULT_EVAL_FILE:
