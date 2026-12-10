@@ -115,6 +115,25 @@ Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interlea
 
 Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json`.
 
+## Disclosed Numerical and Backend Differences from Base
+
+Every difference from base `db5cca3f` that can change a number, and the backend it runs on:
+
+- **Head losses:** Inkling-2's chunked softcapped cross-entropy (`HALO_INKLING2_FUSED_HEAD`) runs the linear layer, vocabulary slice, fp32 tanh softcap and loss in row chunks and never builds the full logits plane. Values differ from full logits by BF16 rounding only. A batch with no supervised token scores 0 with zero gradients, as stock Liger does.
+- **Fused kernels:** the Triton attention residual (`HALO_INKLING2_FUSED_ATTN_RES`), message gate (`HALO_INKLING2_FUSED_MESSAGE_GATE`), causal short convolution (`HALO_INKLING2_FUSED_SHORT_CONV`), softcapped SiLU GLU and the fused PEFT LoRA layers (`HALO_FUSED_LORA`) change summation order; setting the flag to `0` restores the base path.
+- **Router replay:** with `HALO_INKLING2_ROUTER_REPLAY`, a checkpoint recompute reuses the first pass's top-k expert indices instead of ranking again; `0` ranks again.
+- **SM90 FP8 linear layers:** this branch carries no FP8 linear kernel and no `HALO_SM90_FP8_LINEAR` flag, so linear layers run in BF16 as on base.
+- **Optimizer:** this branch changes nothing under `halo/optimizers`, so the AdamW step is base's.
+- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+
+## Extra Measured Reference and Training-Loop Rows
+
+Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain. No training-loop row is claimed for this branch.
+
+| Row | What was measured | Hardware | Result |
+| --- | --- | --- | --- |
+| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 36 passed, 0 failed; cases for kernels this branch does not carry are skipped |
+
 ## Platforms used
 
 
