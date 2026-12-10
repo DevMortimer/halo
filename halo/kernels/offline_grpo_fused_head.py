@@ -80,7 +80,7 @@ def _choose_chunk_rows(n_rows: int, vocab: int, device: torch.device, fp32_logit
         return 1, True
     total = int(torch.cuda.get_device_properties(device).total_memory)
     usable = max(0, total - int(torch.cuda.memory_allocated(device)) - (max(1024**3, total // 6) if total >= 24 * 1024**3 else max(512 * 1024**2, total // 8)))
-    cap = min(2 * 1024**3, usable // 2) if total >= 24 * 1024**3 else min(1280 * 1024**2, (usable * 2) // 3)
+    cap = min(total // 4, usable // 2) if total >= 40 * 1024**3 else (min(4 * 1024**3, usable // 2) if total >= 24 * 1024**3 else min(2048 * 1024**2, usable // 2))
     if int(n_rows * vocab * (6 if fp32_logits else 2)) <= cap:
         return n_rows, True
     budget = min(512 * 1024**2, max(128 * 1024**2, usable // 4))
@@ -150,3 +150,22 @@ def fused_chunked_selective_logprobs(hidden: torch.Tensor, weight: torch.Tensor,
 
 def supports_fused_chunked_selective_logprobs(hidden: torch.Tensor, weight: torch.Tensor, targets: torch.Tensor) -> bool:
     return triton is not None and hidden.is_cuda and hidden.dtype in _SUPPORTED_DTYPES and weight.dtype == hidden.dtype and hidden.dim() == 2 and targets.dim() == 1
+
+
+_primed_fused_head: set[tuple[int, torch.dtype, int]] = set()
+
+
+def prime_offline_grpo_fused_head(device: torch.device, dtype: torch.dtype, vocab_size: int, hidden_dim: int = 64) -> None:
+    hidden_dim = min(int(hidden_dim), 64)
+    if triton is None or device.type != 'cuda' or dtype not in _SUPPORTED_DTYPES or vocab_size <= 0:
+        return
+    key = (device.index if device.index is not None else 0, dtype, vocab_size)
+    if key in _primed_fused_head:
+        return
+    with torch.enable_grad():
+        h = torch.zeros((2, hidden_dim), device=device, dtype=dtype, requires_grad=True)
+        w = torch.zeros((vocab_size, hidden_dim), device=device, dtype=dtype, requires_grad=True)
+        t = torch.zeros((2,), device=device, dtype=torch.long)
+        lp, _ = fused_chunked_selective_logprobs(h, w, t, fp32_logits=False)
+        lp.sum().backward()
+    _primed_fused_head.add(key)

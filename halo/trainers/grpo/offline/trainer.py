@@ -491,10 +491,13 @@ class OfflineGRPOTrainer(
         if input_ids.size(0) <= 1 or logits_to_keep <= 0 or self._armed_completion_term is not None or self.parallelism_config.is_cp_mode or self._pp_runner is not None:
             return False
         cfg = getattr(unwrapped, "config", None)
+        if cfg is None:
+            return False
+        attn = effective_attn_implementation(cfg)
         return (
-            cfg is not None and packing_isolation_is_measured(cfg) and not has_dense_packing_leak(cfg)
+            packing_isolation_is_measured(cfg)
             and find_unmarked_sequence_mixer(cfg) is None
-            and is_document_isolating_attn_implementation(effective_attn_implementation(cfg))
+            and (is_flash_attn_implementation(attn) or (not has_dense_packing_leak(cfg) and is_document_isolating_attn_implementation(attn)))
         )
 
     def _fast_full_logps_impl(self, unwrapped, input_ids, attention_mask, logits_to_keep):
