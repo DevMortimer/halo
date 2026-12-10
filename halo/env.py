@@ -254,7 +254,8 @@ def tiled_global_attention_enabled() -> bool:
     return env_flag("HALO_TILED_GLOBAL_ATTENTION", True)
 def sm90_fp8_linear_enabled() -> bool:
     """Whether SM89+/SM90+ tensorwise FP8 nn.Linear over torch._scaled_mm is active during training."""
-    return env_flag("HALO_SM90_FP8_LINEAR", True)
+    # Off until a per-architecture SM90 A/B canary passes: the only physical SM90 canary so far is dense Qwen3-4B.
+    return env_flag("HALO_SM90_FP8_LINEAR", False)
 
 
 def ep_shared_overlap_enabled() -> bool:
