@@ -94,6 +94,27 @@ All non-bit-identical numerical differences against the stock base commit are ex
 - **Fused MoE, norm, RoPE, attention, and optional `FP8` matmuls:** Fused Triton/CUDA kernels and optional low-precision (`bf16` / `fp8`) tensor-core matmuls alter accumulation order relative to the stock base commit (`db5cca3f`). Every optimization is guarded by a catalogued `HALO_*` flag in `halo/env.py`; setting the toggle to `0` restores the stock base path.
 - **Hastega v12 native CPU tokenization and data processing:** Preserves bit-identical token IDs and exact `batch_digests` parity against the stock `hf` tokenizer path, storing `input_ids` and packed `seq_lengths` as Arrow `list<int32>`.
 
+## Disclosed Numerical and Backend Differences from Base
+
+Every difference from base `db5cca3f` that can change a number, and the backend it runs on:
+
+- **Head losses:** supervised tokens are gathered before the vocabulary projection and scored in row chunks with an fp32 log-sum-exp. Values differ from full logits by BF16 rounding only. A batch with no supervised token scores 0 with zero gradients, as stock Liger does.
+- **Fused kernels:** Triton kernels for norms, RoPE, GLU, MoE routing and permutation, and attention helpers change summation order. Each sits behind a `HALO_*` flag in `halo/env.py`; setting it to `0` restores the base path.
+- **SM90 FP8 linear layers:** `HALO_SM90_FP8_LINEAR` defaults to `1` in this branch's `halo/env.py`, which stays as it was at the recorded head. The recorded main row is the CPU data-processing row, which runs no linear layer, so FP8 does not touch it. No SM90 FP8 canary has run for this architecture: set `HALO_SM90_FP8_LINEAR=0` for BF16 linear layers on GPU until one passes.
+- **Gemma 4 logit softcap:** `softcap * tanh(z / softcap)` runs inside the fused loss and the selective log-prob kernels in fp32, never on a stored logits plane.
+- **Known difference, one-token rows:** in this branch's `halo/`, a batch made only of one-token rows gives a NaN mean loss through the Gemma softcap fused loss, where stock gives 0. Rows of two or more tokens are not affected. The fix is on `opt-gemma-brev-ready`; this branch keeps `halo/` as recorded.
+- **`gemma4-26b-a4b-sft-ep2` loss band:** the reference kit's own `loss_band_floor` for that row (0.245 at point 1024x1, `scripts/benchmarks/reference/rows.yaml`) is unchanged. This branch changes no band, floor or tolerance anywhere in `scripts/benchmarks/reference`.
+- **AdamWBF16:** BF16 parameters take a fused multi-tensor AdamW step, so an update smaller than one BF16 unit in the last place rounds each step. Against an fp32 AdamW reference, parameters of 1 to 4,097 elements stayed within 4 BF16 units after 3 steps; a parameter with no gradient does not move.
+- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+
+## Extra Measured Reference and Training-Loop Rows
+
+Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain.
+
+| Row | What was measured | Hardware | Result |
+| --- | --- | --- | --- |
+| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 115 passed, 4 failed (the one-token softcap rows disclosed above); cases for kernels this branch does not carry are skipped |
+
 ## What it builds on
 
 - `https://github.com/whitecircle/halo`
