@@ -416,7 +416,7 @@ def main() -> None:
     ap.add_argument("--max-lora-rank", type=int, default=128)
     ap.add_argument("--lora-modules", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--reasoning-effort", default="low")
-    ap.add_argument("--max-batch", type=int, default=192)
+    ap.add_argument("--max-batch", type=int, default=64)
     ap.add_argument("--gen-prefix", default="", help='text the model continues from, e.g. "<|message_model|><|content_text|>"')
     args, _ = ap.parse_known_args()
     adapters = dict(m.split("=", 1) for m in args.lora_modules) if args.enable_lora else {}

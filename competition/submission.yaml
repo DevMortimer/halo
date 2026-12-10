@@ -13,7 +13,7 @@ run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
   config: warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
   gpus: 1
-  hardware: H100
+  hardware: H200
   minutes: 79
 result:
   metric: shardspec_guard_pass_rate
@@ -39,7 +39,7 @@ finetune:
   generated_with:
   - 'openrouter: mistralai/ministral-8b-2512'
   - 'openrouter: google/gemma-4-26b-a4b-it'
-  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+  eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 64 --health-timeout 900 -- --reasoning-effort none --max-batch 64 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:

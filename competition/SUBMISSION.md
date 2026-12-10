@@ -49,7 +49,7 @@ Per-seed fresh-999 strict pass: seed 42 `12/30` (`40.00%`), seed 137 `10/30` (`3
 Evaluate (`hf_inkling_server.py` mixed-batching on 1x H200):
 
 ```bash
-VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 96 --health-timeout 900 -- --reasoning-effort none --max-batch 192 --gen-prefix "<|message_model|><|content_text|>"
+VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 64 --health-timeout 900 -- --reasoning-effort none --max-batch 64 --gen-prefix "<|message_model|><|content_text|>"
 ```
 
 The receipts come from the direct batched evaluator (val gate, then held-out and fresh-999 as one queue per arm, then GSM8K):
