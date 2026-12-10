@@ -78,3 +78,12 @@ The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py me
 |---|---|
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `nemotron-3.5-lightning-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 42.6137). |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` (1/1 points, head `fc79e2e8bb91`). |
+
+## Stacked Dual-Category Optimization Summary (Data-Prep + Full-GC GPU Step-Time)
+
+Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-nemotron` submission branch (data preparation gain plus full-recompute GPU step-time speedup described together), `opt-nemotron-gpu-ssd-pilot` stacks two orthogonal, independently toggleable optimization axes under strict full gradient checkpointing:
+
+| Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
+|---|---|---|---|
+| **Data Preparation & Tokenization** | 35-pt gain axis (`nemotron-3.5-lightning-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **88.4542x** (3,694.5 to 326,797.4 rows/s), measured at commit `e9ed2d48` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
+| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (100% Full-GC, 0 GC-skipping paths) | 100% Full-GC compliant GPU stack committed on branch: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. Benchmarks/result.json holds the 8x H200 offline-GRPO receipt (1.6261x, head fc79e2e8bb91, predating the Dec 8 Full-GC cleanup). The companion opt-nemotron-brev-ready branch additionally stages the Full-GC offline_grpo fused selective log-prob head + varlen packing stack (2.1767x local Full-GC verification, 0.0022% step-1 loss delta) and SM90 ephemeral FP8 linear. | Committed Full-GC GPU kernels on `opt-nemotron-gpu-ssd-pilot`: fused 4-stage Triton Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. |
