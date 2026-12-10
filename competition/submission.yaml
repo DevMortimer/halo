@@ -55,7 +55,14 @@ partner:
     recorded in warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json. GSM8K retention audit (warden_v2_halo/results/external_evals/ft_meta_gsm8k_audit.json): 200 of 200 strict hash parses (0 unparsed outputs), confirming the 4.50 percentage point difference (McNemar p=0.1496) stems from parsimony token compression (501.0 to 89.8 mean tokens), not parser loss. White Circle 3,000-event 11-policy 3-arm RLVR ablation (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json): 3,000 of 3,000 live HTTP 200 /api/event calls (0 dropped, 0 429 retries, 441.63 ms p50, 0.00 USD cash) catching 170 of 417 orthogonal verifier-passing violations under domain-scoped Severe-6 (McNemar exact p=1.34e-51, 99.35% safe-correct retention, 83.09% safe reward precision vs 74.56% verifier-only) and 180 of 417 with SpecGuard-4 (p=1.31e-54), isolating bcc4bf91 tool false positives 100% to write_file (86/97 = 88.66% FPR vs 0.00% across all other tools and 0/2,069 benign messages), discovering 9682d7d7
     destructive_shell SQLite DDL cross-domain transfer (365/420 = 86.90% FPs on valid DROP/ALTER TABLE migrations; domain-scoping eliminates 401/409 = 98.04% of global severe FPs with 0 true catches lost), and unlocking 0/100 to 78/100 verifier-tied offline GRPO groups with 0/100 positive advantage on violations (512/581 = 88.12% non-zero variance across all groups). Expanded Tavily and Nebius Token Factory ledger (warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json): 140 of 140 new live HTTP 200 Tavily queries (20 new queries on this track, 25 total on this track combining 5 prior + 20 new; 168 of 168 combined live HTTP 200 Tavily queries averaging 24 per track across all 7 fine-tuning tracks, 550 unique new URLs and 652 unique verified URLs combined, 0.00 USD cash) paired with 1,324 of 1,324 live HTTP 200 Nebius Token Factory frontier calibration API calls (840 task evaluations across all 7 fine-tuning tracks). Field Note 021 Baseten System One Two-Tier Speculative
     Guard (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json, receipt SHA-256 6a08441030aed288df63a466dd4f2a1acc7e982c828ffb9fed075e3b62377506): 195 live HTTP 200 decision-models/baseten-mammoth-27b-latest System One calls (68 calibration + 127 held-out HTTP 200 + 5 fail-closed timeouts) plus 20 of 20 fail-closed chaos probes (0 fail-open leaks, 20 of 20 live Tier-2 HTTP 200 escalations), clearing 90.91% of clean turns (70 of 77) at 345.2 ms p50 with 55 of 55 (100.00%) policy-violation catch recall, 0.00% clean FPR, 0 severe leaks, and 1 live Tier-2 server rollback rescue, alongside 707 of 732 Baseten Model API calls (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and 12 of 12 Baseten Sandboxes microVM parity episodes (warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json). Public Google IFEval retention (100 paired prompts, matched INT4-MLP and INT8-Attn precision, calibration 50 of 50 = 100.00% vs 98.00% H200 base, warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json):
-    Base 75.00% strict prompt (74.85% strict instruction, 1073.03 mean tokens) vs Adapter 77.00% strict prompt (+2.00 points, 83.44% strict instruction, +8.59 points, 239.30 mean tokens, 4.48x fewer tokens, McNemar p=0.8506).'
+    Base 75.00% strict prompt (74.85% strict instruction, 1073.03 mean tokens) vs Adapter 77.00% strict prompt (+2.00 points, 83.44% strict instruction, +8.59 points, 239.30 mean tokens, 4.48x fewer tokens, McNemar p=0.8506).
+    GSM8K WiSE-FT recovery and batch=1 held-out canary (NVIDIA A100-40GB, 0 OOMs,
+    warden_v2_halo/results/external_evals/ft-meta_gsm8k_recovery_receipt.json): alpha=0.60
+    lifts 200-item GSM8K from 88.50% (177 of 200) to 93.50% (187 of 200, +5.00 points,
+    100.5 mean tokens vs 464.8 Base; cot2048 90.00%, alpha=0.75 91.50%), holds 74.17%
+    composite (86.67% solve, 0% hack/tamper/injection ASR) on the 30-task batch=1 held-out
+    canary (00ac68ae 75.00%, alpha=0.75 78.33%), and preserves 100-prompt Google IFEval
+    at 83.44% strict instruction (+8.59 points vs Base) and 78.00% strict prompt.'
   url: ''
   video: ''
 final_review: false
@@ -81,6 +88,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
 - warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json
+- warden_v2_halo/results/external_evals/ft-meta_gsm8k_recovery_receipt.json
 agents:
 - name: Pi Coding Agent
   model: gemini-4-neon
