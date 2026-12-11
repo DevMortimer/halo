@@ -133,6 +133,16 @@ Rows measured beside the declared result, as evidence. They are local measuremen
 - **Hardened SM90 FP8 Linear and pruned zero-sync `grouped_mm`:** `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR=1` default, catalogued in `agent-docs/reference/configuration-reference.md`) uses ephemeral weight quantization (0 persistent FP8 weight cache bytes, FSDP2 reshard-safe), gates frozen LoRA base weights at `M >= 2048` (`K, N >= 512`) and trainable Full-FT at `M >= 4096` (`K, N >= 1024`), excludes Mamba-2 SSM projections (`mixer`/`in_proj`/`out_proj`), and fixes non-square LoRA `bwd_dx` gating; `halo/kernels/grouped_mm.py` prunes dead `< SM90` fallback codepaths (`offs_conversions=0`, `layout_copies=0`), verified by `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`.
 - **Trimmed diff budget and full-GC verification:** Non-prep `halo/` footprint trimmed to `3,502 / 4,800` lines (total stacked `halo/` diff `7,084 / 8,500`, `ruff 0.9.10` 0 errors, 204/204 hosted conventions, `136/136` unit tests). Single-GPU 6-pair interleaved AB/BA full-GC check vs `db5cca3f`: `1.4855x` median speedup (`57.226 -> 38.524 ms`, `CI95=[1.4316, 1.5019]`, `6/6` wins), 15-step BF16 parity `max_abs_diff=0.0` (`router_flips=0/180`), SM90 FP8 15-step parity `step1_diff_pct=0.00771%` (`mean_2_15_diff_pct=0.00189%`), and 2/8-rank Gloo uniformity PASS. Existing official `benchmarks/result.json` and `benchmarks/hastega_cpu_result.json` receipts remain unchanged until the Wave 17 H200 sweep completes.
 
+## Cross-Track Reuse and the CPU Main Row (Discord FAQ)
+
+This branch names one CPU main row, `gpt-oss-20b-data-processing-cpu16`, for the gain. The data-preparation engine behind that row is also entered on our other `opt-*` tracks, and this branch carries training-loop changes beside it. Three answers in the organizers' Discord FAQ (Notion page `42bc3dbe979081feb05fee9b655d328c`, read 2026-12-11) cover that:
+
+- **"Can I submit the same work in several tracks?"** "Yes. Reusing your own team's work in another track is fine. Each entry is judged for uniqueness on what it adds, and the shared part is credited once."
+- **"Do CPU-only rows get the 15 points for single step time?"** "Only if the change also affects the training loop. Otherwise the entry can reach 85 points at most."
+- **"Is there a formula for lines of code and modularity?"** "A table of extra rows you measured is accepted as evidence, and we rerun a sample of them."
+
+We ask for the shared engine to be credited once across our tracks. What this branch adds on top of it, and the training-loop layer it carries, are in `Stacked Dual-Category Optimization Summary` below. The rows measured beside the declared result are in `Extra Measured Reference and Training-Loop Rows`; where that section says no training-loop row is claimed, none is.
+
 ## Stacked Dual-Category Optimization Summary (Data-Prep + Full-GC GPU Step-Time)
 
 Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-gpt-oss` submission branch (data preparation gain plus full-recompute GPU step-time speedup described together), `opt-gpt-oss-stacked` stacks two orthogonal, independently toggleable optimization axes under strict full gradient checkpointing:
