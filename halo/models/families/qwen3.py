@@ -115,14 +115,16 @@ def _patch_qwen3_mlp() -> None:
 
     @functools.wraps(original_forward)
     def forward(self, x):
+        # Liger's SwiGLU swaps Qwen3MLP in the modeling module for a class with no act_fn, so this wraps that class.
+        act_fn = getattr(self, "act_fn", None)
         if (
             qwen3_wave9_enabled()
             and x.is_cuda
             and x.numel() > 0
             and x.dtype in _SUPPORTED_DTYPES
-            and type(self.act_fn) is nn.SiLU
-            and not self.act_fn._forward_hooks
-            and not self.act_fn._forward_pre_hooks
+            and type(act_fn) is nn.SiLU
+            and not act_fn._forward_hooks
+            and not act_fn._forward_pre_hooks
         ):
             return self.down_proj(fused_qwen3_silu_mul(self.gate_proj(x), self.up_proj(x)))
         return original_forward(self, x)
