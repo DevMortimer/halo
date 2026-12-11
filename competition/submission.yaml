@@ -1,7 +1,6 @@
 schema: 1
 track: ft-nemotron
 partner_tracks:
-- white-circle
 - openrouter
 - modal
 - nebius
@@ -167,4 +166,4 @@ extra:
     USD OpenRouter)
   adapter_revision: 7ceed387864983265af6381b956d81ebc232d01a
   adapter_sha256: 5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e
-  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0
+  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0

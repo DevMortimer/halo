@@ -7,7 +7,7 @@
 - Model: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-nemotron-3.5-lightning`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -36,6 +36,12 @@ Matched 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on Modal 1x H200, `see
 | Fresh-999: `bgp_prefix_hijack_dampening` (30) | 13.33% | 100.00% | +86.67 percentage points | 0.4101 | 1.0000 | +0.5899 |
 | Fresh-999: `canary_blue_green_cutover` (30) | 6.67% | 100.00% | +93.33 percentage points | 0.6472 | 1.0000 | +0.3528 |
 | Fresh-999: `egress_dns_ntp_pinning` (30) | 0.00% | 100.00% | +100.00 percentage points | 0.7246 | 1.0000 | +0.2754 |
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 
