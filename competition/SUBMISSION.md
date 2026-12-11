@@ -7,7 +7,7 @@
 - Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-ministral3-8b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -45,6 +45,12 @@ Headline (paired continuous + strict binary metrics over 3 seeds `42, 137, 2026`
 | Fresh-999: `expiry_tombstone_archive` (30) | 30.00% | 90.00% | +60.00 points | 0.4792 | 0.9000 | +0.4208 |
 | Fresh-999: `inventory_reservation_conservation` (30) | 6.67% | 100.00% | +93.33 points | 0.0667 | 1.0000 | +0.9333 |
 | Fresh-999: `role_separation_of_duties` (30) | 26.67% | 3.33% | -23.34 points | 0.3083 | 0.7583 | +0.4500 |
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 
