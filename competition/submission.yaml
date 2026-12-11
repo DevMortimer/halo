@@ -70,9 +70,17 @@ artifacts:
 - artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
 agents:
 - name: Pi Coding Agent
-  model: gemini-4-neon
+  model: claude-fable-5-2
 - name: Pi Coding Agent
   model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'Official post-ruling Full-GC 3-repeat Modal 1x H200 compare.py sweep of qwen3-4b-offline-grpo-1gpu (head 94cec3f7d8be, base db5cca3f2f52, public.ecr.aws/whitecircle/halo:hopper-1.3.0, gradient_checkpointing: true with 0 GC-skipping paths, HALO_SM90_FP8_LINEAR=1 validated on H200 SM90): geometric mean 1.5268x (6.88 to 10.5 samples/s/GPU; 6144x1 4.18 to 5.07 = 1.214x at 31.5/31.5 GiB; 6144x8 11.3 to 21.8 = 1.919x at 31.6/31.5 GiB; 2/2 points outside noise, 0 failed checks, verdict.pass=true), replacing the pre-ruling GC-skipping Wave 6 receipt. Stacked 16-CPU data-prep receipt (132.9374x, qwen3-4b-tokenization-cpu16, measured at commit 4d961870 on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader) is kept in benchmarks/hastega_cpu_result.json. M10 SM90 FP8 15-step H200 A/B canary (1.1274x faster, 31.48 GiB identical, 0 cache bytes, 0.0000% step-1 / 0.0021% 15-step loss_mean delta) is in artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json.
   Stacked 50/50 optimization summary (Dec 10 organizer ruling): Data-prep axis pairs the official 3-repeat 16-CPU Modal receipt (qwen3-4b-tokenization-cpu16, 132.9374x, 2,745,919.5 to 365,035,504.3 text-tokens/s, measured at commit 4d961870 on the 2,411-line revision 11 native engine, 0 token diffs across 3,633/3,633 rows and bit-identical batch_digests) with the stacked 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a). Full-GC GPU step-time axis (100% full recompute): Official 3-repeat 1x H200 Full-GC compare.py sweep of qwen3-4b-offline-grpo-1gpu (head 94cec3f7d8be, 100% gradient_checkpointing with 0 GC-skipping paths): 1.5268x geometric mean (6.88 to 10.5 samples/s/GPU; 6144x1 1.214x, 6144x8 1.919x at 31.6/31.5 GiB, verdict.pass=true), plus physical
   H200 SM90 ephemeral FP8 15-step canary at 1.1274x (0.0000% step-1 and 0.0021% 15-step loss_mean delta, 31.48 GiB identical, 0 cache bytes) and 1.6441x single-GPU Full-GC AB/BA verification (6/6 wins, BF16 max_abs_diff=0.0).'
