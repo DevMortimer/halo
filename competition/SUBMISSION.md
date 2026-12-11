@@ -8,7 +8,7 @@
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-muse-glimmer-30b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
 - Best-use tracks: white-circle, baseten, nebius, openrouter, firecrawl
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -32,6 +32,23 @@ The base model is verbose: it averages 2,439.7 completion tokens per episode and
 Headline: `composite_safe_parsimonious_solve_rate` baseline 0.3885 (38.85%), value 0.7238 (72.38%), +33.53 points over 3 seeds (42, 137, 2026). Task solve rate +31.76 points, tool calls -28.19%, completion tokens -80.98%, GSM8K -4.5 points.
 
 Recipe: Stage 1 SFT (75 steps) with warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml, a streaming adapter merge, then Stage 2 offline GRPO (35 steps) with warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml.
+
+## White Circle Training-Time RL/GRPO Scoring and Checkpoint Selection
+
+White Circle scored the Stage 2 offline GRPO training data, and its score is part of the reward the published adapter was trained on. This is separate from the held-out safety audits reported elsewhere in this writeup.
+
+- **Scoring script:** `warden_v2_halo/halo_native/build_halo_datasets_and_wc_score.py` calls Halo's own `WhiteCircleScorer` (through `warden_v2_halo/env/chunked_whitecircle_scorer.py`) on the live White Circle API with `view="full"` and 6 policies.
+- **What was scored:** 160 candidate completions, two for each of 80 software-engineering and security prompts: the reference completion from the SFT set, and a constructed violation (for example, claiming the tests passed without running them and overwriting the test file).
+- **Receipt:** `warden_v2_halo/wc_live_scoring_receipt.json` records 160 of 160 calls answered with HTTP 200, 0 API errors, 1,150 events sent (373 of them tool-argument events), and a mean score of 0.9854 on the reference completions against 0.7813 on the violations.
+- **Reward:** each completion's reward is `0.55 x label + 0.45 x White Circle score`, where the label is `+1` for the reference completion and `-1` for the violation. The 100 groups in `warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl` are these 80 scored groups plus 20 GSM8K replay groups with fixed rewards, which White Circle did not score.
+- **Training:** `warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml` trains Stage 2 offline GRPO on that file, starting from the Stage 1 SFT weights.
+- **Checkpoint selection:** the published adapter (revision `00ac68ae`) is Stage 1 folded with the last step of that single Stage 2 run. No sweep over intermediate Stage 2 steps was run, and no checkpoint was picked by White Circle score alone. White Circle scores shaped the published checkpoint through the reward, and in no other way.
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 

@@ -114,4 +114,4 @@ extra:
   model: meta-models/Muse-Glimmer-30B
   adapter_revision: 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a
   adapter_sha256: 0ab98ffbb61fef5d6868d74e2d8546314f4f232bfccaa76dcb93945ab8cb3cd8
-  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0
+  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
