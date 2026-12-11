@@ -1,7 +1,6 @@
 schema: 1
 track: ft-gpt-oss
 partner_tracks:
-- white-circle
 - openrouter
 - modal
 - nebius
@@ -102,4 +101,4 @@ extra:
   hardware_cost_usd: 1.00 USD (1x Modal H200, train and eval); 0.27 USD OpenRouter calibration
   adapter_revision: c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b
   adapter_sha256: d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf
-  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0
+  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0

@@ -7,7 +7,7 @@
 - Model: `unsloth/gpt-oss-20b-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gpt-oss-20b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -55,6 +55,12 @@ The headline above stays at reasoning effort `low`. The same adapter (`c7b9e7b3`
 | `medium` | Fresh-999 (90) | 70.00% | 73.33% | +3.33 points | 0.6900 |
 
 At `medium` the adapter leads Base on held-out `vault_snapshot` (60.00% to 74.67%) and fresh-999 `tariff_quote` (73.33% to 86.67%). Raising the effort lifts Base far more than the adapter, so the adapter's margin shrinks from +21.11 to +6.00 points, and fresh-999 at `medium` is not significant. This run used vLLM 0.35.0 on one L4 with the MXFP4 `openai/gpt-oss-20b` base, not the BF16 H200 stack of the headline, so read it as a scaling check rather than a second headline. Its 4,213 s of L4 wall clock projects to about 8.8 minutes on one H200, far inside the 120 minute cap. Completions reach 8192 tokens and prompts 862, so `medium` needs `--max-model-len 16384`.
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,43,44` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 
