@@ -7,7 +7,7 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gemma4-26b-a4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -38,6 +38,12 @@ Round-2 replaces Round-1 as a Pareto improvement, not as a statistically signifi
 | Fresh-999: `fresh_cascading_sla_squeeze` (30) | 0.00% | 26.67% | +26.67 points | 0.5546 | 0.6998 | +0.1452 |
 | Fresh-999: `fresh_cryo_ramp_blackout` (30) | 0.00% | 16.67% | +16.67 points | 0.3608 | 0.5955 | +0.2347 |
 | Fresh-999: `fresh_dual_pin_interleave` (30) | 30.00% | 46.67% | +16.67 points | 0.7018 | 0.7530 | +0.0512 |
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 
