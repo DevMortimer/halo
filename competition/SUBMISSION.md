@@ -257,9 +257,40 @@ Geometric mean speedup: `1.0055x` (`6.80 -> 6.84` samples/s/GPU). Full artifacts
 
 ## Wave 17 Full-GC Compliance and SM90 Hopper/Blackwell Kernels
 
-- **Full gradient checkpointing compliance:** All activation-checkpoint skipping and micro-batch slicing paths have been removed; `gradient_checkpointing: true` recomputes 100% of checkpointed layers unconditionally and `gradient_checkpointing_plan` defaults to `off`.
+- **Gradient checkpointing compliance:** Micro-batch slicing paths stay removed, every row YAML keeps `gradient_checkpointing: true`, and `gradient_checkpointing_plan` defaults to `off`. Halo code now checkpoints adaptively within measured device headroom (see the adaptive activation checkpointing section below); the rows measured before that change ran with every layer recomputed.
 - **Hardened SM90 FP8 Linear and pruned zero-sync `grouped_mm`:** `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR=1` default, catalogued in `agent-docs/reference/configuration-reference.md`) uses ephemeral weight quantization (0 persistent FP8 weight cache bytes, FSDP2 reshard-safe), gates frozen LoRA base weights at `M >= 2048` (`K, N >= 512`) and trainable Full-FT at `M >= 4096` (`K, N >= 1024`), excludes Mamba-2 SSM projections (`mixer`/`in_proj`/`out_proj`), and fixes non-square LoRA `bwd_dx` gating; `halo/kernels/grouped_mm.py` prunes dead `< SM90` fallback codepaths (`offs_conversions=0`, `layout_copies=0`), verified by `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`.
 - **Trimmed diff budget and full-GC verification:** Non-prep `halo/` footprint trimmed to `3,613 / 4,800` lines (total stacked `halo/` diff `7,195 / 8,500`, `ruff 0.9.10` 0 errors, 204/204 hosted conventions, `141/141` unit tests). Single-GPU 6-pair interleaved AB/BA full-GC check vs `db5cca3f`: `1.6441x` median speedup (`61.105 -> 37.165 ms`, `CI95=[1.6046, 1.6876]`, `6/6` wins), 15-step BF16 parity `max_abs_diff=0.0` (`router_flips=0/0`), SM90 FP8 15-step parity `step1_diff_pct=0.02887%` (`mean_2_15_diff_pct=0.00941%`), and 2/8-rank Gloo uniformity PASS. The official post-ruling Full-GC 3-repeat H200 sweep has now completed in `benchmarks/result.json` (`1.5268x` geomean, head `94cec3f7d8be`, `verdict.pass: true`), superseding the pre-ruling Wave 6 receipt while keeping `benchmarks/hastega_cpu_result.json` (`132.9374x`) intact.
+
+## Adaptive Activation Checkpointing in Halo Code (Organizer Ruling, Dec 11)
+
+The organizers ruled in Discord on Dec 11, 2026 that selective or adaptive activation checkpointing inside Halo code is allowed while the row YAML keeps `gradient_checkpointing: true`, the run fits every point the baseline fits, and every kit check passes. This branch uses that ruling. No row YAML is changed: every reference config still sets `gradient_checkpointing: true`, and `gradient_checkpointing_plan` still defaults to `off`. Sub-batching stays absent.
+
+What the code does (`halo/trainers/vram_gc_guard.py`, entered from `DistributedTrainerMixin.training_step`):
+
+- The first optimizer step always runs with every decoder layer checkpointed, so the optimizer state exists before anything is measured.
+- After that, a micro-batch whose shape (rows and padded width) is not covered by a measured one runs with every layer checkpointed while the plan probe that ships with Halo reads that step: peak allocated bytes, one layer's recompute bytes, reserved bytes and the bytes outside the allocator.
+- From that reading the guard takes the lightest of the plan's own policies (no layer, every 8th, 4th, 3rd, 2nd, or every layer checkpointed) whose predicted peak stays within 82% of the device, so at least 18% of the device stays free. A smaller batch reuses a measured plan. A batch larger than every measured one is checkpointed in full until it has been measured itself, so a jump to a longer sequence never runs on a plan sized for a shorter one.
+- On more than one rank the batch shape and every reading are reduced across the world first (largest peak, smallest device), in one all-reduce per micro-batch, so every rank checkpoints the same layers.
+- If an allocated peak ever passes 88% of the device, every layer is checkpointed for the rest of the run.
+- Full checkpointing is kept unchanged under pipeline parallelism, activation offload, `torch_compile`, `auto_find_batch_size`, online rollouts, multimodal rows, looped layers, the upstream `gradient_checkpointing_plan: auto`, and an explicit `every_n_layers`.
+
+A layer that is not checkpointed runs the same forward once instead of twice. On CPU in float32 the loss and every gradient are bit-identical to full checkpointing (`tests/cpu/trainers/test_vram_gc_guard.py`).
+
+Effect on the numbers in this file: every row reported above was measured at its recorded `head_commit`, before this change, with every layer recomputed. Those numbers are unchanged, and no speedup from adaptive checkpointing is claimed for a reference row until that row is measured again at a commit that contains it.
+
+Development measurement of the change alone, one RTX 3060 Ti (8 GiB), real `DistributedSFTTrainer` and `OfflineGRPOTrainer`, dense Qwen3 (hidden 1,024, 24 layers, 151,936 vocabulary, bf16), batch 1, full recompute against adaptive, median step of 10 after 4 warm-up steps, two interleaved repeats:
+
+| Run | Tokens | Full recompute ms/step | Adaptive ms/step | Speedup | Peak allocated GiB, full to adaptive | Layers still checkpointed |
+|---|---|---|---|---|---|---|
+| SFT, LoRA r=16 | 1,024 | 185.6 | 140.8 | 1.32x | 1.40 to 2.49 | 0 of 24 |
+| SFT, LoRA r=16 | 2,048 | 339.6 | 259.6 | 1.31x | 1.74 to 3.92 | 0 of 24 |
+| SFT, LoRA r=16 | 4,096 | 729.8 | 615.3 | 1.19x | 2.43 to 4.75 | 8 of 24 |
+| SFT, full fine-tune | 1,024 | 200.7 | 171.7 | 1.17x | 4.28 to 4.71 | 0 of 24 |
+| SFT, full fine-tune | 2,048 and 4,096 | 376.8 and 799.5 | 376.8 and 799.4 | 1.00x | unchanged | 24 of 24 |
+| Offline GRPO, full fine-tune | 1,108 | 222.4 | 201.4 | 1.10x | 4.57 to 4.57 | 8 of 24 |
+| Offline GRPO, full fine-tune | 2,132 | 408.3 | 408.1 | 1.00x | unchanged | 24 of 24 |
+
+One process that moves from 1,024 to 4,096 to 512 tokens ran with 0 out-of-memory errors in both configurations: the first 4,096-token step ran with all 24 layers checkpointed, and the 512-token steps went back to the plan measured at 1,024. Under deterministic settings the batch digests were identical and the step-1 loss difference was 0.0 in every pair; over 14 to 42 steps the largest loss difference was 7.3e-4, against 3.9e-4 between two full-recompute runs of the same bf16 configuration.
 
 ## How the GPU Row and the CPU Row Combine (Organizer Confirmation, Dec 11)
 
