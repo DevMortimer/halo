@@ -68,6 +68,7 @@ artifacts:
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json
 - warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_served_seed42_receipt.json
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2
