@@ -63,9 +63,17 @@ artifacts:
 - artifacts/hastega_cpu/nemotron-3.5-lightning-data-processing-cpu16/recording.json
 agents:
 - name: Pi Coding Agent
-  model: gemini-4-neon
+  model: claude-fable-5-2
 - name: Pi Coding Agent
   model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'Stacked GPU and CPU (Hastega v12) optimization branch on db5cca3f. Every GPU and CPU optimization is guarded by a HALO_* flag registered in halo/env.py and agent-docs/reference/configuration-reference.md. Prebuilt < 1 MB halo_native_prep_linux_x86_64.so is verified by NATIVE_BUILD_MANIFEST.json; official 3-repeat 16-CPU receipt (nemotron-3.5-lightning-data-processing-cpu16, gain 88.4542x, measured at commit e9ed2d48 on the 2,411-line revision 11 native engine; branch tip stacks 2,477-line Hastega v12) is kept in benchmarks/hastega_cpu_result.json. Stacked 50/50 optimization summary (Dec 10 organizer ruling): Data-prep axis pairs the official 3-repeat 16-CPU Modal receipt (nemotron-3.5-lightning-data-processing-cpu16, 88.4542x, 3,694.5 to 326,797.4 rows/s, measured at commit e9ed2d48 on the 2,411-line revision 11 native engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)) with the stacked 2,477-line Hastega v12 native
   C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a). Full-GC GPU step-time axis (100% full recompute): 100% Full-GC compliant GPU stack committed on branch: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. Benchmarks/result.json holds the 8x H200 offline-GRPO receipt (1.6261x, head fc79e2e8bb91, predating the Dec 8 Full-GC cleanup). The companion opt-nemotron-brev-ready branch additionally stages the Full-GC offline_grpo fused selective log-prob head + varlen packing stack (2.1767x local Full-GC verification, 0.0022% step-1 loss delta) and SM90 ephemeral FP8 linear.'
 limitations: The Triton kernels require CUDA; setting a toggle to `0` and CPU runs take the eager path. Tiled tensor-core accumulation changes summation order against the eager FP32 einsum, so outputs differ by rounding. Hastega v12 applies to single-process text-mode preprocessing on Linux x86_64 via the committed prebuilt halo_native_prep_linux_x86_64.so (381,224 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json, zero disk writes and no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. The result block is the official complete 1-point sweep of nemotron-3.5-lightning-offline-grpo-ep8; every earlier single-point or unrebased figure is superseded.
