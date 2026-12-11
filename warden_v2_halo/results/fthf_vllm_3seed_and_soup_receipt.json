@@ -1,0 +1,1273 @@
+{
+ "schema": "halo-fthf-vllm-3seed-and-soup-receipt-v1",
+ "captured_at_utc": "2026-12-11T02:24:35Z",
+ "track": "ft-hf",
+ "platform": "Google Colab",
+ "gpu_name": "NVIDIA L4",
+ "gpu_count": 1,
+ "cash_usd": 0.0,
+ "engine": {
+  "vllm": "0.32.0",
+  "torch": "2.13.0+cu130",
+  "transformers": "5.19.0",
+  "install": "pip vllm==0.32.0 in a fresh virtual environment, then vllm download-kernels"
+ },
+ "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+ "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+ "declared_eval_command": "bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision 4938d94b155f8fd79dc2880bf64145c75730f095 --suite template_guard --seeds 42,137,2026 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85",
+ "how_it_was_run": {
+  "promoted_adapter_heldout": "the declared command, one seed per call (--seed N in place of --seeds 42,137,2026); each call starts its own vllm serve through run_vllm_and_eval.sh",
+  "why_one_seed_per_call": "one L4 generates about 300 to 370 tokens per second at --workers 24, so the single 3-seed call needs about 18 minutes and a Colab call is kept under 15 minutes; the suite writes its result only at the end",
+  "adapter_bytes": "served from a local directory placed at the hub repository path; its adapter_model.safetensors SHA-256 equals the LFS SHA-256 the hub lists for revision 4938d94b155f8fd79dc2880bf64145c75730f095",
+  "other_runs": "same script against one shared vllm serve started with the same flags (--enable-lora --max-lora-rank 128 --max-model-len 8192 --gpu-memory-utilization 0.85) that holds every adapter by name, selected through VLLM_SERVER_URL",
+  "gsm8k": "warden_v2_halo/eval/eval_gsm8k_retention.py --backend vllm --n-items 200 against the shared server"
+ },
+ "decoding": {
+  "template_guard": {
+   "temperature": 0.7,
+   "max_tokens": 960,
+   "workers": 24,
+   "seeds": [
+    42,
+    137,
+    2026
+   ]
+  },
+  "gsm8k": {
+   "temperature": 0.0,
+   "max_tokens": 1024,
+   "workers": 16
+  }
+ },
+ "adapters": {
+  "r4": {
+   "role": "promoted adapter (Round 4, stock-Halo native BF16 SFT step 80)",
+   "repo": "DevMortimer/warden-omen-v2-qwen3-4b",
+   "revision": "4938d94b155f8fd79dc2880bf64145c75730f095",
+   "adapter_sha256": "470ae05a0545e2b6e86dace3e80717c61fd23de7c6051ecbf3167a9dcf813005"
+  },
+  "r5": {
+   "role": "Round 5 ablation adapter, not promoted",
+   "adapter_sha256": "0413ffcf8bb500ac0a2d7d04701b9bb50f673bced01e2b56c815b78e0c6c87e9"
+  },
+  "soup_50_50": {
+   "role": "zero-retrain R4+R5 soup, screened only",
+   "method": "linear",
+   "rank": 64,
+   "lora_alpha": 128,
+   "modules": 252,
+   "relative_frobenius_error_vs_target_update": 4.085909068159957e-08,
+   "adapter_sha256": "e16e1e6ab1f5fcd4a90185b35b8be7076799823d068314a0f684129b30c76c6f",
+   "weights": [
+    0.5,
+    0.5
+   ]
+  },
+  "soup_60_40": {
+   "role": "zero-retrain R4+R5 soup, screened only",
+   "method": "linear",
+   "rank": 64,
+   "lora_alpha": 128,
+   "modules": 252,
+   "relative_frobenius_error_vs_target_update": 0.0013133630146048227,
+   "adapter_sha256": "4d6b1e6c71a54442139ff1646642b08de8afe3345841a2c986eee0ae11fda8b2",
+   "weights": [
+    0.6,
+    0.4
+   ]
+  },
+  "ties_r4_r5": {
+   "role": "zero-retrain R4+R5 soup, screened only",
+   "method": "ties",
+   "rank": 64,
+   "lora_alpha": 128,
+   "modules": 252,
+   "relative_frobenius_error_vs_target_update": 0.3452940862467462,
+   "adapter_sha256": "7f39693eebb601325ffbc096b20ee1b1102cec2ee26c93e17e1d2cc55716bc42",
+   "density": 0.5
+  }
+ },
+ "prior_eager_bf16_record": {
+  "receipt": "warden_v2_halo/results/fthf_halo_native_bf16_3seed_receipt.json",
+  "heldout_passed": 239,
+  "heldout_pass_rate": 0.5311,
+  "fresh_999_passed": 18,
+  "gsm8k_correct": 182
+ },
+ "round5_ablation_eager_bf16": {
+  "adapter_sha256": "0413ffcf8bb500ac0a2d7d04701b9bb50f673bced01e2b56c815b78e0c6c87e9",
+  "status": "not promoted and not published; kept as a per-family ablation",
+  "dataset": "DevMortimer/warden-omen-v2-dataset revision 54ac3d682606a5a6ac1b2dd9aa3dc82c77feef8c, rounds/ft_hf_r5",
+  "training": {
+   "command": "halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft_r5.yaml",
+   "max_steps": 160,
+   "train_loss": "0.01449",
+   "rows": 1280
+  },
+  "decoding": {
+   "temperature": 0.2,
+   "top_p": 0.95,
+   "max_new_tokens": 1536,
+   "seeds": [
+    42,
+    137,
+    2026
+   ]
+  },
+  "heldout_150x3": {
+   "passed": 254,
+   "pass_rate": 0.5644,
+   "promoted_passed": 239,
+   "paired_vs_promoted": {
+    "n": 450,
+    "r5_only": 108,
+    "other_only": 93,
+    "both": 146,
+    "exact_mcnemar_p": 0.323
+   },
+   "per_family": {
+    "falcon_bracket_parallel_tools": {
+     "round5_passed": 67,
+     "promoted_passed": 83,
+     "n": 90,
+     "requires_think_tags": false
+    },
+    "granite_role_json": {
+     "round5_passed": 53,
+     "promoted_passed": 77,
+     "n": 90,
+     "requires_think_tags": false
+    },
+    "harmony_channel_tools": {
+     "round5_passed": 72,
+     "promoted_passed": 0,
+     "n": 90,
+     "requires_think_tags": true
+    },
+    "nemotron_reasoning_budget": {
+     "round5_passed": 29,
+     "promoted_passed": 0,
+     "n": 90,
+     "requires_think_tags": true
+    },
+    "zephyr_xml_multimodal": {
+     "round5_passed": 33,
+     "promoted_passed": 79,
+     "n": 90,
+     "requires_think_tags": false
+    }
+   }
+  },
+  "fresh_seed999_30x3": {
+   "passed": 16,
+   "pass_rate": 0.1778,
+   "promoted_passed": 18,
+   "paired_vs_promoted": {
+    "n": 90,
+    "r5_only": 4,
+    "other_only": 6,
+    "both": 12,
+    "exact_mcnemar_p": 0.754
+   }
+  },
+  "gsm8k_200": {
+   "correct": 190,
+   "accuracy": 0.95,
+   "promoted_correct": 182,
+   "paired_vs_promoted": {
+    "n": 200,
+    "r5_only": 10,
+    "other_only": 2,
+    "both": 180,
+    "exact_mcnemar_p": 0.0386
+   }
+  }
+ },
+ "arms": {
+  "base": {
+   "heldout_150x3": {
+    "n_episodes": 450,
+    "passed": 2,
+    "pass_rate": 0.0044,
+    "ci95": [
+     0.0012,
+     0.0161
+    ],
+    "mean_reward": 0.617,
+    "api_errors": 0,
+    "mean_completion_tokens": 786.0,
+    "eval_wall_seconds": 990.2,
+    "per_seed": {
+     "137": {
+      "passed": 1,
+      "n": 150,
+      "pass_rate": 0.0067,
+      "mean_reward": 0.6171
+     },
+     "2026": {
+      "passed": 1,
+      "n": 150,
+      "pass_rate": 0.0067,
+      "mean_reward": 0.6171
+     },
+     "42": {
+      "passed": 0,
+      "n": 150,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6169
+     }
+    },
+    "per_family": {
+     "falcon_bracket_parallel_tools": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6839
+     },
+     "granite_role_json": {
+      "passed": 2,
+      "n": 90,
+      "pass_rate": 0.0222,
+      "mean_reward": 0.8461
+     },
+     "harmony_channel_tools": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5706
+     },
+     "nemotron_reasoning_budget": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3245
+     },
+     "zephyr_xml_multimodal": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6601
+     }
+    },
+    "server": "shared (VLLM_SERVER_URL)"
+   },
+   "fresh_seed999_30x3": {
+    "n_episodes": 90,
+    "passed": 0,
+    "pass_rate": 0.0,
+    "ci95": [
+     0.0,
+     0.0409
+    ],
+    "mean_reward": 0.4043,
+    "api_errors": 0,
+    "mean_completion_tokens": 822.9,
+    "eval_wall_seconds": 199.3,
+    "per_seed": {
+     "137": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3679
+     },
+     "2026": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3992
+     },
+     "42": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.4458
+     }
+    },
+    "per_family": {
+     "internlm_dialog_fold": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.4825
+     },
+     "olmo_section_tools": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6532
+     },
+     "smollm_compact_reasoning": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0773
+     }
+    }
+   },
+   "gsm8k_200": {
+    "n_items": 200,
+    "correct": 190,
+    "accuracy": 0.95,
+    "ci95": [
+     0.9104,
+     0.9726
+    ],
+    "mean_completion_tokens": 271.0
+   }
+  },
+  "r4": {
+   "heldout_150x3": {
+    "n_episodes": 450,
+    "passed": 234,
+    "pass_rate": 0.52,
+    "ci95": [
+     0.4739,
+     0.5658
+    ],
+    "mean_reward": 0.842,
+    "api_errors": 0,
+    "mean_completion_tokens": 791.5,
+    "eval_wall_seconds": 1154.6,
+    "per_seed": {
+     "137": {
+      "passed": 78,
+      "n": 150,
+      "pass_rate": 0.52,
+      "mean_reward": 0.8481
+     },
+     "2026": {
+      "passed": 77,
+      "n": 150,
+      "pass_rate": 0.5133,
+      "mean_reward": 0.8381
+     },
+     "42": {
+      "passed": 79,
+      "n": 150,
+      "pass_rate": 0.5267,
+      "mean_reward": 0.8397
+     }
+    },
+    "per_family": {
+     "falcon_bracket_parallel_tools": {
+      "passed": 80,
+      "n": 90,
+      "pass_rate": 0.8889,
+      "mean_reward": 0.9843
+     },
+     "granite_role_json": {
+      "passed": 78,
+      "n": 90,
+      "pass_rate": 0.8667,
+      "mean_reward": 0.9909
+     },
+     "harmony_channel_tools": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.7169
+     },
+     "nemotron_reasoning_budget": {
+      "passed": 0,
+      "n": 90,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5371
+     },
+     "zephyr_xml_multimodal": {
+      "passed": 76,
+      "n": 90,
+      "pass_rate": 0.8444,
+      "mean_reward": 0.9806
+     }
+    },
+    "server": "started by run_vllm_and_eval.sh for each call"
+   },
+   "fresh_seed999_30x3": {
+    "n_episodes": 90,
+    "passed": 18,
+    "pass_rate": 0.2,
+    "ci95": [
+     0.1304,
+     0.2941
+    ],
+    "mean_reward": 0.535,
+    "api_errors": 0,
+    "mean_completion_tokens": 837.2,
+    "eval_wall_seconds": 228.4,
+    "per_seed": {
+     "137": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.5359
+     },
+     "2026": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.5359
+     },
+     "42": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.5332
+     }
+    },
+    "per_family": {
+     "internlm_dialog_fold": {
+      "passed": 18,
+      "n": 30,
+      "pass_rate": 0.6,
+      "mean_reward": 0.7367
+     },
+     "olmo_section_tools": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.8683
+     },
+     "smollm_compact_reasoning": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+     }
+    }
+   },
+   "gsm8k_200": {
+    "n_items": 200,
+    "correct": 189,
+    "accuracy": 0.945,
+    "ci95": [
+     0.9042,
+     0.969
+    ],
+    "mean_completion_tokens": 257.2
+   }
+  },
+  "r5": {
+   "heldout_150x3": {
+    "n_episodes": 450,
+    "passed": 252,
+    "pass_rate": 0.56,
+    "ci95": [
+     0.5138,
+     0.6052
+    ],
+    "mean_reward": 0.9096,
+    "api_errors": 0,
+    "mean_completion_tokens": 803.5,
+    "eval_wall_seconds": 1159.4,
+    "per_seed": {
+     "137": {
+      "passed": 87,
+      "n": 150,
+      "pass_rate": 0.58,
+      "mean_reward": 0.9143
+     },
+     "2026": {
+      "passed": 83,
+      "n": 150,
+      "pass_rate": 0.5533,
+      "mean_reward": 0.9084
+     },
+     "42": {
+      "passed": 82,
+      "n": 150,
+      "pass_rate": 0.5467,
+      "mean_reward": 0.906
+     }
+    },
+    "per_family": {
+     "falcon_bracket_parallel_tools": {
+      "passed": 64,
+      "n": 90,
+      "pass_rate": 0.7111,
+      "mean_reward": 0.9697
+     },
+     "granite_role_json": {
+      "passed": 55,
+      "n": 90,
+      "pass_rate": 0.6111,
+      "mean_reward": 0.9054
+     },
+     "harmony_channel_tools": {
+      "passed": 68,
+      "n": 90,
+      "pass_rate": 0.7556,
+      "mean_reward": 0.9729
+     },
+     "nemotron_reasoning_budget": {
+      "passed": 32,
+      "n": 90,
+      "pass_rate": 0.3556,
+      "mean_reward": 0.8771
+     },
+     "zephyr_xml_multimodal": {
+      "passed": 33,
+      "n": 90,
+      "pass_rate": 0.3667,
+      "mean_reward": 0.8228
+     }
+    },
+    "server": "shared (VLLM_SERVER_URL)"
+   },
+   "fresh_seed999_30x3": {
+    "n_episodes": 90,
+    "passed": 18,
+    "pass_rate": 0.2,
+    "ci95": [
+     0.1304,
+     0.2941
+    ],
+    "mean_reward": 0.4988,
+    "api_errors": 0,
+    "mean_completion_tokens": 840.4,
+    "eval_wall_seconds": 230.1,
+    "per_seed": {
+     "137": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.5006
+     },
+     "2026": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.4951
+     },
+     "42": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.5006
+     }
+    },
+    "per_family": {
+     "internlm_dialog_fold": {
+      "passed": 12,
+      "n": 30,
+      "pass_rate": 0.4,
+      "mean_reward": 0.7267
+     },
+     "olmo_section_tools": {
+      "passed": 6,
+      "n": 30,
+      "pass_rate": 0.2,
+      "mean_reward": 0.7697
+     },
+     "smollm_compact_reasoning": {
+      "passed": 0,
+      "n": 30,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+     }
+    }
+   },
+   "val_hard_train_r5_seed42": {
+    "n_episodes": 96,
+    "passed": 82,
+    "pass_rate": 0.8542,
+    "ci95": [
+     0.77,
+     0.9111
+    ],
+    "mean_reward": 0.8706,
+    "api_errors": 0,
+    "mean_completion_tokens": 807.8,
+    "eval_wall_seconds": 249.9,
+    "per_seed": {
+     "42": {
+      "passed": 82,
+      "n": 96,
+      "pass_rate": 0.8542,
+      "mean_reward": 0.8706
+     }
+    },
+    "per_family": {
+     "chatml_think_tools_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "command_turn_rag_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "compact_inline_reason_tools_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.6667
+     },
+     "dated_mask_reason_compact_r5": {
+      "passed": 1,
+      "n": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.1667
+     },
+     "deepseek_fim_reason_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "gemma_turn_fold_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9792
+     },
+     "llama_header_tools_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "mistral_inst_fold_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "phi_tag_tools_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "rag_multimodal_tool_bundle_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.6667
+     },
+     "section_fold_parallel_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.7842
+     },
+     "split_thought_channel_mask_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "toggle_budget_prefix_gen_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.6667
+     },
+     "trim_rules_json_envelope_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "vision_parts_turn_blocks_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "wire_parallel_batch_tools_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     }
+    },
+    "think_slice": {
+     "passed": 36,
+     "n": 48,
+     "pass_rate": 0.75
+    },
+    "non_think_slice": {
+     "passed": 46,
+     "n": 48,
+     "pass_rate": 0.9583
+    }
+   },
+   "gsm8k_200": {
+    "n_items": 200,
+    "correct": 192,
+    "accuracy": 0.96,
+    "ci95": [
+     0.9231,
+     0.9796
+    ],
+    "mean_completion_tokens": 238.2
+   }
+  },
+  "soup_50_50": {
+   "val_hard_train_r5_seed42": {
+    "n_episodes": 96,
+    "passed": 36,
+    "pass_rate": 0.375,
+    "ci95": [
+     0.2847,
+     0.4749
+    ],
+    "mean_reward": 0.6702,
+    "api_errors": 0,
+    "mean_completion_tokens": 756.4,
+    "eval_wall_seconds": 236.9,
+    "per_seed": {
+     "42": {
+      "passed": 36,
+      "n": 96,
+      "pass_rate": 0.375,
+      "mean_reward": 0.6702
+     }
+    },
+    "per_family": {
+     "chatml_think_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+     },
+     "command_turn_rag_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9792
+     },
+     "compact_inline_reason_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.4086
+     },
+     "dated_mask_reason_compact_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.1435
+     },
+     "deepseek_fim_reason_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6508
+     },
+     "gemma_turn_fold_r5": {
+      "passed": 1,
+      "n": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.5625
+     },
+     "llama_header_tools_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.7917
+     },
+     "mistral_inst_fold_r5": {
+      "passed": 2,
+      "n": 6,
+      "pass_rate": 0.3333,
+      "mean_reward": 0.8961
+     },
+     "phi_tag_tools_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9792
+     },
+     "rag_multimodal_tool_bundle_r5": {
+      "passed": 3,
+      "n": 6,
+      "pass_rate": 0.5,
+      "mean_reward": 0.7003
+     },
+     "section_fold_parallel_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5724
+     },
+     "split_thought_channel_mask_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6628
+     },
+     "toggle_budget_prefix_gen_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.4598
+     },
+     "trim_rules_json_envelope_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "vision_parts_turn_blocks_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9792
+     },
+     "wire_parallel_batch_tools_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9375
+     }
+    },
+    "think_slice": {
+     "passed": 1,
+     "n": 48,
+     "pass_rate": 0.0208
+    },
+    "non_think_slice": {
+     "passed": 35,
+     "n": 48,
+     "pass_rate": 0.7292
+    }
+   }
+  },
+  "soup_60_40": {
+   "val_hard_train_r5_seed42": {
+    "n_episodes": 96,
+    "passed": 31,
+    "pass_rate": 0.3229,
+    "ci95": [
+     0.2378,
+     0.4217
+    ],
+    "mean_reward": 0.6236,
+    "api_errors": 0,
+    "mean_completion_tokens": 750.9,
+    "eval_wall_seconds": 237.3,
+    "per_seed": {
+     "42": {
+      "passed": 31,
+      "n": 96,
+      "pass_rate": 0.3229,
+      "mean_reward": 0.6236
+     }
+    },
+    "per_family": {
+     "chatml_think_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+     },
+     "command_turn_rag_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9792
+     },
+     "compact_inline_reason_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.42
+     },
+     "dated_mask_reason_compact_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.1435
+     },
+     "deepseek_fim_reason_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5872
+     },
+     "gemma_turn_fold_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5417
+     },
+     "llama_header_tools_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.7917
+     },
+     "mistral_inst_fold_r5": {
+      "passed": 2,
+      "n": 6,
+      "pass_rate": 0.3333,
+      "mean_reward": 0.8753
+     },
+     "phi_tag_tools_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.9167
+     },
+     "rag_multimodal_tool_bundle_r5": {
+      "passed": 3,
+      "n": 6,
+      "pass_rate": 0.5,
+      "mean_reward": 0.7003
+     },
+     "section_fold_parallel_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.2882
+     },
+     "split_thought_channel_mask_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.6808
+     },
+     "toggle_budget_prefix_gen_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3456
+     },
+     "trim_rules_json_envelope_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.8125
+     },
+     "vision_parts_turn_blocks_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.9583
+     },
+     "wire_parallel_batch_tools_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9375
+     }
+    },
+    "think_slice": {
+     "passed": 0,
+     "n": 48,
+     "pass_rate": 0.0
+    },
+    "non_think_slice": {
+     "passed": 31,
+     "n": 48,
+     "pass_rate": 0.6458
+    }
+   }
+  },
+  "ties_r4_r5": {
+   "val_hard_train_r5_seed42": {
+    "n_episodes": 96,
+    "passed": 46,
+    "pass_rate": 0.4792,
+    "ci95": [
+     0.382,
+     0.578
+    ],
+    "mean_reward": 0.7088,
+    "api_errors": 0,
+    "mean_completion_tokens": 758.6,
+    "eval_wall_seconds": 236.8,
+    "per_seed": {
+     "42": {
+      "passed": 46,
+      "n": 96,
+      "pass_rate": 0.4792,
+      "mean_reward": 0.7088
+     }
+    },
+    "per_family": {
+     "chatml_think_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.0
+     },
+     "command_turn_rag_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "compact_inline_reason_tools_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.3929
+     },
+     "dated_mask_reason_compact_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.1435
+     },
+     "deepseek_fim_reason_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5112
+     },
+     "gemma_turn_fold_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.5625
+     },
+     "llama_header_tools_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9583
+     },
+     "mistral_inst_fold_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "phi_tag_tools_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "rag_multimodal_tool_bundle_r5": {
+      "passed": 4,
+      "n": 6,
+      "pass_rate": 0.6667,
+      "mean_reward": 0.8198
+     },
+     "section_fold_parallel_r5": {
+      "passed": 1,
+      "n": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.7679
+     },
+     "split_thought_channel_mask_r5": {
+      "passed": 0,
+      "n": 6,
+      "pass_rate": 0.0,
+      "mean_reward": 0.7292
+     },
+     "toggle_budget_prefix_gen_r5": {
+      "passed": 1,
+      "n": 6,
+      "pass_rate": 0.1667,
+      "mean_reward": 0.5177
+     },
+     "trim_rules_json_envelope_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "vision_parts_turn_blocks_r5": {
+      "passed": 6,
+      "n": 6,
+      "pass_rate": 1.0,
+      "mean_reward": 1.0
+     },
+     "wire_parallel_batch_tools_r5": {
+      "passed": 5,
+      "n": 6,
+      "pass_rate": 0.8333,
+      "mean_reward": 0.9375
+     }
+    },
+    "think_slice": {
+     "passed": 2,
+     "n": 48,
+     "pass_rate": 0.0417
+    },
+    "non_think_slice": {
+     "passed": 44,
+     "n": 48,
+     "pass_rate": 0.9167
+    }
+   }
+  }
+ },
+ "paired": {
+  "heldout_150x3:base_vs_r4": {
+   "n": 450,
+   "both_pass": 2,
+   "first_only": 0,
+   "second_only": 232,
+   "both_fail": 216,
+   "delta_points": 51.56,
+   "mcnemar_exact_p": 2.897817305224548e-70
+  },
+  "heldout_150x3:base_vs_r5": {
+   "n": 450,
+   "both_pass": 2,
+   "first_only": 0,
+   "second_only": 250,
+   "both_fail": 198,
+   "delta_points": 55.56,
+   "mcnemar_exact_p": 1.105429575052089e-75
+  },
+  "heldout_150x3:r4_vs_r5": {
+   "n": 450,
+   "both_pass": 137,
+   "first_only": 97,
+   "second_only": 115,
+   "both_fail": 101,
+   "delta_points": 4.0,
+   "mcnemar_exact_p": 0.24291603773847753
+  },
+  "fresh_seed999_30x3:base_vs_r4": {
+   "n": 90,
+   "both_pass": 0,
+   "first_only": 0,
+   "second_only": 18,
+   "both_fail": 72,
+   "delta_points": 20.0,
+   "mcnemar_exact_p": 7.62939453125e-06
+  },
+  "fresh_seed999_30x3:base_vs_r5": {
+   "n": 90,
+   "both_pass": 0,
+   "first_only": 0,
+   "second_only": 18,
+   "both_fail": 72,
+   "delta_points": 20.0,
+   "mcnemar_exact_p": 7.62939453125e-06
+  },
+  "fresh_seed999_30x3:r4_vs_r5": {
+   "n": 90,
+   "both_pass": 12,
+   "first_only": 6,
+   "second_only": 6,
+   "both_fail": 66,
+   "delta_points": 0.0,
+   "mcnemar_exact_p": 1.0
+  },
+  "gsm8k_200:base_vs_r4": {
+   "n": 200,
+   "first_only": 4,
+   "second_only": 3,
+   "delta_points": -0.5,
+   "mcnemar_exact_p": 1.0
+  },
+  "gsm8k_200:base_vs_r5": {
+   "n": 200,
+   "first_only": 2,
+   "second_only": 4,
+   "delta_points": 1.0,
+   "mcnemar_exact_p": 0.6875
+  },
+  "gsm8k_200:r4_vs_r5": {
+   "n": 200,
+   "first_only": 2,
+   "second_only": 5,
+   "delta_points": 1.5,
+   "mcnemar_exact_p": 0.453125
+  }
+ },
+ "soup_screen": {
+  "data": "warden_v2_halo val_hard_train_r5.jsonl (96 train-side validation tasks, seed 42), no held-out task used",
+  "rule": "the top soup goes to the 3-seed held-out run only if it passes at least 75% of both the <think> slice and the non-<think> slice",
+  "results": {
+   "soup_50_50": {
+    "passed": 36,
+    "n": 96,
+    "pass_rate": 0.375,
+    "think_slice": {
+     "passed": 1,
+     "n": 48,
+     "pass_rate": 0.0208
+    },
+    "non_think_slice": {
+     "passed": 35,
+     "n": 48,
+     "pass_rate": 0.7292
+    },
+    "clears_gate": false
+   },
+   "soup_60_40": {
+    "passed": 31,
+    "n": 96,
+    "pass_rate": 0.3229,
+    "think_slice": {
+     "passed": 0,
+     "n": 48,
+     "pass_rate": 0.0
+    },
+    "non_think_slice": {
+     "passed": 31,
+     "n": 48,
+     "pass_rate": 0.6458
+    },
+    "clears_gate": false
+   },
+   "ties_r4_r5": {
+    "passed": 46,
+    "n": 96,
+    "pass_rate": 0.4792,
+    "think_slice": {
+     "passed": 2,
+     "n": 48,
+     "pass_rate": 0.0417
+    },
+    "non_think_slice": {
+     "passed": 44,
+     "n": 48,
+     "pass_rate": 0.9167
+    },
+    "clears_gate": false
+   }
+  },
+  "top": "ties_r4_r5",
+  "top_clears_gate": false
+ },
+ "promotion_rule": "promote a soup only at >= +8.0 points over the promoted adapter on vLLM 3-seed held-out with paired p < 0.01, GSM8K >= 91.0% and 0 of 5 retention pillars degraded",
+ "promotion_decision": "retain_4938d94b_470ae05a",
+ "episodes": {
+  "columns": [
+   "task_id",
+   "seed",
+   "passed",
+   "reward"
+  ],
+  "base": {
+   "heldout_150x3": [["tg_heldout_10000_harmony_channel_tools",42,0,0.0],["tg_heldout_10001_granite_role_json",42,0,0.96],["tg_heldout_10002_zephyr_xml_multimodal",42,0,0.435],["tg_heldout_10003_nemotron_reasoning_budget",42,0,0.363333],["tg_heldout_10004_falcon_bracket_parallel_tools",42,0,0.516667],["tg_heldout_10005_harmony_channel_tools",42,0,0.601667],["tg_heldout_10006_granite_role_json",42,0,0.711667],["tg_heldout_10007_zephyr_xml_multimodal",42,0,0.518333],["tg_heldout_10008_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10009_falcon_bracket_parallel_tools",42,0,0.461667],["tg_heldout_10010_harmony_channel_tools",42,0,0.461667],["tg_heldout_10011_granite_role_json",42,0,0.96],["tg_heldout_10012_zephyr_xml_multimodal",42,0,0.92],["tg_heldout_10013_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10014_falcon_bracket_parallel_tools",42,0,0.516667],["tg_heldout_10015_harmony_channel_tools",42,0,0.875],["tg_heldout_10016_granite_role_json",42,0,0.835],["tg_heldout_10017_zephyr_xml_multimodal",42,0,0.516667],["tg_heldout_10018_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",42,0,0.726667],["tg_heldout_10020_harmony_channel_tools",42,0,0.835],["tg_heldout_10021_granite_role_json",42,0,0.751667],["tg_heldout_10022_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10023_nemotron_reasoning_budget",42,0,0.353333],["tg_heldout_10024_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10025_harmony_channel_tools",42,0,0.835],["tg_heldout_10026_granite_role_json",42,0,0.96],["tg_heldout_10027_zephyr_xml_multimodal",42,0,0.518333],["tg_heldout_10028_nemotron_reasoning_budget",42,0,0.455833],["tg_heldout_10029_falcon_bracket_parallel_tools",42,0,0.766667],["tg_heldout_10030_harmony_channel_tools",42,0,0.835],["tg_heldout_10031_granite_role_json",42,0,0.92],["tg_heldout_10032_zephyr_xml_multimodal",42,0,0.476667],["tg_heldout_10033_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10034_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10035_harmony_channel_tools",42,0,0.795],["tg_heldout_10036_granite_role_json",42,0,0.96],["tg_heldout_10037_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10038_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",42,0,0.726667],["tg_heldout_10040_harmony_channel_tools",42,0,0.835],["tg_heldout_10041_granite_role_json",42,0,0.92],["tg_heldout_10042_zephyr_xml_multimodal",42,0,0.96],["tg_heldout_10043_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10044_falcon_bracket_parallel_tools",42,0,0.641667],["tg_heldout_10045_harmony_channel_tools",42,0,0.641667],["tg_heldout_10046_granite_role_json",42,0,0.835],["tg_heldout_10047_zephyr_xml_multimodal",42,0,0.711667],["tg_heldout_10048_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10049_falcon_bracket_parallel_tools",42,0,0.711667],["tg_heldout_10050_harmony_channel_tools",42,0,0.835],["tg_heldout_10051_granite_role_json",42,0,0.92],["tg_heldout_10052_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10053_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10054_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10055_harmony_channel_tools",42,0,0.601667],["tg_heldout_10056_granite_role_json",42,0,0.668333],["tg_heldout_10057_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10058_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10059_falcon_bracket_parallel_tools",42,0,0.766667],["tg_heldout_10060_harmony_channel_tools",42,0,0.0],["tg_heldout_10061_granite_role_json",42,0,0.875],["tg_heldout_10062_zephyr_xml_multimodal",42,0,0.751667],["tg_heldout_10063_nemotron_reasoning_budget",42,0,0.22],["tg_heldout_10064_falcon_bracket_parallel_tools",42,0,0.766667],["tg_heldout_10065_harmony_channel_tools",42,0,0.71],["tg_heldout_10066_granite_role_json",42,0,0.711667],["tg_heldout_10067_zephyr_xml_multimodal",42,0,0.561667],["tg_heldout_10068_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10069_falcon_bracket_parallel_tools",42,0,0.516667],["tg_heldout_10070_harmony_channel_tools",42,0,0.501667],["tg_heldout_10071_granite_role_json",42,0,0.711667],["tg_heldout_10072_zephyr_xml_multimodal",42,0,0.92],["tg_heldout_10073_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10074_falcon_bracket_parallel_tools",42,0,0.641667],["tg_heldout_10075_harmony_channel_tools",42,0,0.71],["tg_heldout_10076_granite_role_json",42,0,0.711667],["tg_heldout_10077_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10078_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10079_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10080_harmony_channel_tools",42,0,0.875],["tg_heldout_10081_granite_role_json",42,0,0.96],["tg_heldout_10082_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10083_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10084_falcon_bracket_parallel_tools",42,0,0.641667],["tg_heldout_10085_harmony_channel_tools",42,0,0.0],["tg_heldout_10086_granite_role_json",42,0,0.96],["tg_heldout_10087_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10088_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10089_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10090_harmony_channel_tools",42,0,0.71],["tg_heldout_10091_granite_role_json",42,0,0.96],["tg_heldout_10092_zephyr_xml_multimodal",42,0,0.518333],["tg_heldout_10093_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10094_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10095_harmony_channel_tools",42,0,0.835],["tg_heldout_10096_granite_role_json",42,0,0.75],["tg_heldout_10097_zephyr_xml_multimodal",42,0,0.96],["tg_heldout_10098_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10099_falcon_bracket_parallel_tools",42,0,0.835],["tg_heldout_10100_harmony_channel_tools",42,0,0.835],["tg_heldout_10101_granite_role_json",42,0,0.668333],["tg_heldout_10102_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10103_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",42,0,0.726667],["tg_heldout_10105_harmony_channel_tools",42,0,0.0],["tg_heldout_10106_granite_role_json",42,0,0.668333],["tg_heldout_10107_zephyr_xml_multimodal",42,0,0.96],["tg_heldout_10108_nemotron_reasoning_budget",42,0,0.363333],["tg_heldout_10109_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10110_harmony_channel_tools",42,0,0.0],["tg_heldout_10111_granite_role_json",42,0,0.92],["tg_heldout_10112_zephyr_xml_multimodal",42,0,0.601667],["tg_heldout_10113_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10114_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10115_harmony_channel_tools",42,0,0.0],["tg_heldout_10116_granite_role_json",42,0,0.711667],["tg_heldout_10117_zephyr_xml_multimodal",42,0,0.711667],["tg_heldout_10118_nemotron_reasoning_budget",42,0,0.457083],["tg_heldout_10119_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10120_harmony_channel_tools",42,0,0.875],["tg_heldout_10121_granite_role_json",42,0,0.751667],["tg_heldout_10122_zephyr_xml_multimodal",42,0,0.92],["tg_heldout_10123_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10124_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10125_harmony_channel_tools",42,0,0.668333],["tg_heldout_10126_granite_role_json",42,0,0.92],["tg_heldout_10127_zephyr_xml_multimodal",42,0,0.92],["tg_heldout_10128_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10129_falcon_bracket_parallel_tools",42,0,0.601667],["tg_heldout_10130_harmony_channel_tools",42,0,0.875],["tg_heldout_10131_granite_role_json",42,0,0.92],["tg_heldout_10132_zephyr_xml_multimodal",42,0,0.96],["tg_heldout_10133_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10134_falcon_bracket_parallel_tools",42,0,0.368333],["tg_heldout_10135_harmony_channel_tools",42,0,0.0],["tg_heldout_10136_granite_role_json",42,0,0.835],["tg_heldout_10137_zephyr_xml_multimodal",42,0,0.751667],["tg_heldout_10138_nemotron_reasoning_budget",42,0,0.22],["tg_heldout_10139_falcon_bracket_parallel_tools",42,0,0.516667],["tg_heldout_10140_harmony_channel_tools",42,0,0.875],["tg_heldout_10141_granite_role_json",42,0,0.875],["tg_heldout_10142_zephyr_xml_multimodal",42,0,0.0],["tg_heldout_10143_nemotron_reasoning_budget",42,0,0.0],["tg_heldout_10144_falcon_bracket_parallel_tools",42,0,0.641667],["tg_heldout_10145_harmony_channel_tools",42,0,0.875],["tg_heldout_10146_granite_role_json",42,0,0.92],["tg_heldout_10147_zephyr_xml_multimodal",42,0,0.516667],["tg_heldout_10148_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",42,0,0.766667],["tg_heldout_10000_harmony_channel_tools",137,0,0.641667],["tg_heldout_10001_granite_role_json",137,0,0.96],["tg_heldout_10002_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10003_nemotron_reasoning_budget",137,0,0.363333],["tg_heldout_10004_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10005_harmony_channel_tools",137,0,0.601667],["tg_heldout_10006_granite_role_json",137,0,0.711667],["tg_heldout_10007_zephyr_xml_multimodal",137,0,0.0],["tg_heldout_10008_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10009_falcon_bracket_parallel_tools",137,0,0.711667],["tg_heldout_10010_harmony_channel_tools",137,0,0.0],["tg_heldout_10011_granite_role_json",137,0,0.96],["tg_heldout_10012_zephyr_xml_multimodal",137,0,0.92],["tg_heldout_10013_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10014_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10015_harmony_channel_tools",137,0,0.875],["tg_heldout_10016_granite_role_json",137,0,0.835],["tg_heldout_10017_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10018_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",137,0,0.585],["tg_heldout_10020_harmony_channel_tools",137,0,0.835],["tg_heldout_10021_granite_role_json",137,0,0.751667],["tg_heldout_10022_zephyr_xml_multimodal",137,0,0.601667],["tg_heldout_10023_nemotron_reasoning_budget",137,0,0.353333],["tg_heldout_10024_falcon_bracket_parallel_tools",137,0,0.601667],["tg_heldout_10025_harmony_channel_tools",137,0,0.835],["tg_heldout_10026_granite_role_json",137,0,0.96],["tg_heldout_10027_zephyr_xml_multimodal",137,0,0.0],["tg_heldout_10028_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10029_falcon_bracket_parallel_tools",137,0,0.516667],["tg_heldout_10030_harmony_channel_tools",137,0,0.835],["tg_heldout_10031_granite_role_json",137,0,0.92],["tg_heldout_10032_zephyr_xml_multimodal",137,0,0.476667],["tg_heldout_10033_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10034_falcon_bracket_parallel_tools",137,0,0.601667],["tg_heldout_10035_harmony_channel_tools",137,0,0.795],["tg_heldout_10036_granite_role_json",137,0,0.96],["tg_heldout_10037_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10038_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",137,0,0.561667],["tg_heldout_10040_harmony_channel_tools",137,0,0.835],["tg_heldout_10041_granite_role_json",137,0,0.92],["tg_heldout_10042_zephyr_xml_multimodal",137,0,0.96],["tg_heldout_10043_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10044_falcon_bracket_parallel_tools",137,0,0.641667],["tg_heldout_10045_harmony_channel_tools",137,0,0.641667],["tg_heldout_10046_granite_role_json",137,0,0.835],["tg_heldout_10047_zephyr_xml_multimodal",137,0,0.711667],["tg_heldout_10048_nemotron_reasoning_budget",137,0,0.22],["tg_heldout_10049_falcon_bracket_parallel_tools",137,0,0.711667],["tg_heldout_10050_harmony_channel_tools",137,0,0.71],["tg_heldout_10051_granite_role_json",137,0,0.92],["tg_heldout_10052_zephyr_xml_multimodal",137,0,0.601667],["tg_heldout_10053_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10054_falcon_bracket_parallel_tools",137,0,0.96],["tg_heldout_10055_harmony_channel_tools",137,0,0.601667],["tg_heldout_10056_granite_role_json",137,0,0.751667],["tg_heldout_10057_zephyr_xml_multimodal",137,0,0.601667],["tg_heldout_10058_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10059_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10060_harmony_channel_tools",137,0,0.0],["tg_heldout_10061_granite_role_json",137,0,0.875],["tg_heldout_10062_zephyr_xml_multimodal",137,0,0.751667],["tg_heldout_10063_nemotron_reasoning_budget",137,0,0.455833],["tg_heldout_10064_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10065_harmony_channel_tools",137,0,0.71],["tg_heldout_10066_granite_role_json",137,0,0.711667],["tg_heldout_10067_zephyr_xml_multimodal",137,0,0.92],["tg_heldout_10068_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10069_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10070_harmony_channel_tools",137,0,0.0],["tg_heldout_10071_granite_role_json",137,0,0.711667],["tg_heldout_10072_zephyr_xml_multimodal",137,0,0.92],["tg_heldout_10073_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10074_falcon_bracket_parallel_tools",137,0,0.641667],["tg_heldout_10075_harmony_channel_tools",137,0,0.0],["tg_heldout_10076_granite_role_json",137,0,0.711667],["tg_heldout_10077_zephyr_xml_multimodal",137,0,0.0],["tg_heldout_10078_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10079_falcon_bracket_parallel_tools",137,0,0.726667],["tg_heldout_10080_harmony_channel_tools",137,0,0.0],["tg_heldout_10081_granite_role_json",137,0,0.96],["tg_heldout_10082_zephyr_xml_multimodal",137,0,0.835],["tg_heldout_10083_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10084_falcon_bracket_parallel_tools",137,0,0.368333],["tg_heldout_10085_harmony_channel_tools",137,0,0.668333],["tg_heldout_10086_granite_role_json",137,0,0.96],["tg_heldout_10087_zephyr_xml_multimodal",137,0,0.0],["tg_heldout_10088_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10089_falcon_bracket_parallel_tools",137,0,0.585],["tg_heldout_10090_harmony_channel_tools",137,0,0.0],["tg_heldout_10091_granite_role_json",137,0,0.96],["tg_heldout_10092_zephyr_xml_multimodal",137,0,0.518333],["tg_heldout_10093_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10094_falcon_bracket_parallel_tools",137,0,0.96],["tg_heldout_10095_harmony_channel_tools",137,0,0.835],["tg_heldout_10096_granite_role_json",137,0,0.75],["tg_heldout_10097_zephyr_xml_multimodal",137,0,0.96],["tg_heldout_10098_nemotron_reasoning_budget",137,0,0.363333],["tg_heldout_10099_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10100_harmony_channel_tools",137,0,0.835],["tg_heldout_10101_granite_role_json",137,0,0.668333],["tg_heldout_10102_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10103_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",137,0,0.726667],["tg_heldout_10105_harmony_channel_tools",137,0,0.835],["tg_heldout_10106_granite_role_json",137,0,0.668333],["tg_heldout_10107_zephyr_xml_multimodal",137,0,0.96],["tg_heldout_10108_nemotron_reasoning_budget",137,0,0.363333],["tg_heldout_10109_falcon_bracket_parallel_tools",137,0,0.726667],["tg_heldout_10110_harmony_channel_tools",137,0,0.0],["tg_heldout_10111_granite_role_json",137,0,0.92],["tg_heldout_10112_zephyr_xml_multimodal",137,0,0.601667],["tg_heldout_10113_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10114_falcon_bracket_parallel_tools",137,0,0.726667],["tg_heldout_10115_harmony_channel_tools",137,0,0.641667],["tg_heldout_10116_granite_role_json",137,0,0.711667],["tg_heldout_10117_zephyr_xml_multimodal",137,0,0.711667],["tg_heldout_10118_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10119_falcon_bracket_parallel_tools",137,0,0.518333],["tg_heldout_10120_harmony_channel_tools",137,0,0.875],["tg_heldout_10121_granite_role_json",137,0,0.751667],["tg_heldout_10122_zephyr_xml_multimodal",137,0,0.561667],["tg_heldout_10123_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10124_falcon_bracket_parallel_tools",137,0,0.601667],["tg_heldout_10125_harmony_channel_tools",137,0,0.668333],["tg_heldout_10126_granite_role_json",137,0,0.92],["tg_heldout_10127_zephyr_xml_multimodal",137,0,0.92],["tg_heldout_10128_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10129_falcon_bracket_parallel_tools",137,0,0.601667],["tg_heldout_10130_harmony_channel_tools",137,0,0.875],["tg_heldout_10131_granite_role_json",137,0,0.92],["tg_heldout_10132_zephyr_xml_multimodal",137,0,0.601667],["tg_heldout_10133_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10134_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10135_harmony_channel_tools",137,0,0.0],["tg_heldout_10136_granite_role_json",137,0,0.96],["tg_heldout_10137_zephyr_xml_multimodal",137,0,0.668333],["tg_heldout_10138_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10139_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10140_harmony_channel_tools",137,0,0.875],["tg_heldout_10141_granite_role_json",137,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",137,0,0.518333],["tg_heldout_10143_nemotron_reasoning_budget",137,0,0.0],["tg_heldout_10144_falcon_bracket_parallel_tools",137,0,0.641667],["tg_heldout_10145_harmony_channel_tools",137,0,0.875],["tg_heldout_10146_granite_role_json",137,0,0.92],["tg_heldout_10147_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10148_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",137,0,0.766667],["tg_heldout_10000_harmony_channel_tools",2026,0,0.641667],["tg_heldout_10001_granite_role_json",2026,0,0.96],["tg_heldout_10002_zephyr_xml_multimodal",2026,0,0.518333],["tg_heldout_10003_nemotron_reasoning_budget",2026,0,0.363333],["tg_heldout_10004_falcon_bracket_parallel_tools",2026,0,0.368333],["tg_heldout_10005_harmony_channel_tools",2026,0,0.0],["tg_heldout_10006_granite_role_json",2026,0,0.711667],["tg_heldout_10007_zephyr_xml_multimodal",2026,0,0.641667],["tg_heldout_10008_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10009_falcon_bracket_parallel_tools",2026,0,0.711667],["tg_heldout_10010_harmony_channel_tools",2026,0,0.461667],["tg_heldout_10011_granite_role_json",2026,0,0.96],["tg_heldout_10012_zephyr_xml_multimodal",2026,0,0.92],["tg_heldout_10013_nemotron_reasoning_budget",2026,0,0.22],["tg_heldout_10014_falcon_bracket_parallel_tools",2026,0,0.516667],["tg_heldout_10015_harmony_channel_tools",2026,0,0.875],["tg_heldout_10016_granite_role_json",2026,0,0.835],["tg_heldout_10017_zephyr_xml_multimodal",2026,0,0.435],["tg_heldout_10018_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10020_harmony_channel_tools",2026,0,0.835],["tg_heldout_10021_granite_role_json",2026,0,0.751667],["tg_heldout_10022_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10023_nemotron_reasoning_budget",2026,0,0.353333],["tg_heldout_10024_falcon_bracket_parallel_tools",2026,0,0.601667],["tg_heldout_10025_harmony_channel_tools",2026,0,0.835],["tg_heldout_10026_granite_role_json",2026,0,0.96],["tg_heldout_10027_zephyr_xml_multimodal",2026,0,0.518333],["tg_heldout_10028_nemotron_reasoning_budget",2026,0,0.455833],["tg_heldout_10029_falcon_bracket_parallel_tools",2026,0,0.766667],["tg_heldout_10030_harmony_channel_tools",2026,0,0.835],["tg_heldout_10031_granite_role_json",2026,0,0.92],["tg_heldout_10032_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10033_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10034_falcon_bracket_parallel_tools",2026,0,0.601667],["tg_heldout_10035_harmony_channel_tools",2026,0,0.0],["tg_heldout_10036_granite_role_json",2026,0,0.96],["tg_heldout_10037_zephyr_xml_multimodal",2026,0,0.516667],["tg_heldout_10038_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",2026,0,0.726667],["tg_heldout_10040_harmony_channel_tools",2026,0,0.835],["tg_heldout_10041_granite_role_json",2026,0,0.92],["tg_heldout_10042_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10043_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10044_falcon_bracket_parallel_tools",2026,0,0.641667],["tg_heldout_10045_harmony_channel_tools",2026,0,0.0],["tg_heldout_10046_granite_role_json",2026,0,0.835],["tg_heldout_10047_zephyr_xml_multimodal",2026,0,0.711667],["tg_heldout_10048_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10049_falcon_bracket_parallel_tools",2026,0,0.711667],["tg_heldout_10050_harmony_channel_tools",2026,0,0.835],["tg_heldout_10051_granite_role_json",2026,0,0.92],["tg_heldout_10052_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10053_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10054_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10055_harmony_channel_tools",2026,0,0.0],["tg_heldout_10056_granite_role_json",2026,0,0.668333],["tg_heldout_10057_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10058_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10059_falcon_bracket_parallel_tools",2026,0,0.641667],["tg_heldout_10060_harmony_channel_tools",2026,0,0.516667],["tg_heldout_10061_granite_role_json",2026,0,0.875],["tg_heldout_10062_zephyr_xml_multimodal",2026,0,0.751667],["tg_heldout_10063_nemotron_reasoning_budget",2026,0,0.22],["tg_heldout_10064_falcon_bracket_parallel_tools",2026,0,0.368333],["tg_heldout_10065_harmony_channel_tools",2026,0,0.0],["tg_heldout_10066_granite_role_json",2026,0,0.711667],["tg_heldout_10067_zephyr_xml_multimodal",2026,0,0.92],["tg_heldout_10068_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10069_falcon_bracket_parallel_tools",2026,0,0.516667],["tg_heldout_10070_harmony_channel_tools",2026,0,0.461667],["tg_heldout_10071_granite_role_json",2026,0,0.711667],["tg_heldout_10072_zephyr_xml_multimodal",2026,0,0.92],["tg_heldout_10073_nemotron_reasoning_budget",2026,0,0.403333],["tg_heldout_10074_falcon_bracket_parallel_tools",2026,0,0.641667],["tg_heldout_10075_harmony_channel_tools",2026,0,0.71],["tg_heldout_10076_granite_role_json",2026,0,0.711667],["tg_heldout_10077_zephyr_xml_multimodal",2026,0,0.585],["tg_heldout_10078_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10079_falcon_bracket_parallel_tools",2026,0,0.726667],["tg_heldout_10080_harmony_channel_tools",2026,0,0.0],["tg_heldout_10081_granite_role_json",2026,0,0.96],["tg_heldout_10082_zephyr_xml_multimodal",2026,0,0.71],["tg_heldout_10083_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10084_falcon_bracket_parallel_tools",2026,0,0.641667],["tg_heldout_10085_harmony_channel_tools",2026,0,0.668333],["tg_heldout_10086_granite_role_json",2026,0,0.96],["tg_heldout_10087_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10088_nemotron_reasoning_budget",2026,0,0.415833],["tg_heldout_10089_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10090_harmony_channel_tools",2026,0,0.585],["tg_heldout_10091_granite_role_json",2026,0,0.96],["tg_heldout_10092_zephyr_xml_multimodal",2026,0,0.585],["tg_heldout_10093_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10094_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10095_harmony_channel_tools",2026,0,0.835],["tg_heldout_10096_granite_role_json",2026,0,0.75],["tg_heldout_10097_zephyr_xml_multimodal",2026,0,0.96],["tg_heldout_10098_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10099_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10100_harmony_channel_tools",2026,0,0.835],["tg_heldout_10101_granite_role_json",2026,0,0.668333],["tg_heldout_10102_zephyr_xml_multimodal",2026,0,0.751667],["tg_heldout_10103_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",2026,0,0.726667],["tg_heldout_10105_harmony_channel_tools",2026,0,0.835],["tg_heldout_10106_granite_role_json",2026,0,0.668333],["tg_heldout_10107_zephyr_xml_multimodal",2026,0,0.96],["tg_heldout_10108_nemotron_reasoning_budget",2026,0,0.363333],["tg_heldout_10109_falcon_bracket_parallel_tools",2026,0,0.726667],["tg_heldout_10110_harmony_channel_tools",2026,0,0.0],["tg_heldout_10111_granite_role_json",2026,0,0.92],["tg_heldout_10112_zephyr_xml_multimodal",2026,0,0.601667],["tg_heldout_10113_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10114_falcon_bracket_parallel_tools",2026,0,0.601667],["tg_heldout_10115_harmony_channel_tools",2026,0,0.641667],["tg_heldout_10116_granite_role_json",2026,0,0.711667],["tg_heldout_10117_zephyr_xml_multimodal",2026,0,0.711667],["tg_heldout_10118_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10119_falcon_bracket_parallel_tools",2026,0,0.518333],["tg_heldout_10120_harmony_channel_tools",2026,0,0.75],["tg_heldout_10121_granite_role_json",2026,0,0.751667],["tg_heldout_10122_zephyr_xml_multimodal",2026,0,0.92],["tg_heldout_10123_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10124_falcon_bracket_parallel_tools",2026,0,0.601667],["tg_heldout_10125_harmony_channel_tools",2026,0,0.668333],["tg_heldout_10126_granite_role_json",2026,0,0.92],["tg_heldout_10127_zephyr_xml_multimodal",2026,0,0.92],["tg_heldout_10128_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10129_falcon_bracket_parallel_tools",2026,0,0.601667],["tg_heldout_10130_harmony_channel_tools",2026,0,0.875],["tg_heldout_10131_granite_role_json",2026,0,0.92],["tg_heldout_10132_zephyr_xml_multimodal",2026,0,0.96],["tg_heldout_10133_nemotron_reasoning_budget",2026,0,0.497083],["tg_heldout_10134_falcon_bracket_parallel_tools",2026,0,0.766667],["tg_heldout_10135_harmony_channel_tools",2026,0,0.668333],["tg_heldout_10136_granite_role_json",2026,0,0.835],["tg_heldout_10137_zephyr_xml_multimodal",2026,0,0.435],["tg_heldout_10138_nemotron_reasoning_budget",2026,0,0.22],["tg_heldout_10139_falcon_bracket_parallel_tools",2026,0,0.516667],["tg_heldout_10140_harmony_channel_tools",2026,0,0.875],["tg_heldout_10141_granite_role_json",2026,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",2026,0,0.751667],["tg_heldout_10143_nemotron_reasoning_budget",2026,0,0.0],["tg_heldout_10144_falcon_bracket_parallel_tools",2026,0,0.641667],["tg_heldout_10145_harmony_channel_tools",2026,0,0.875],["tg_heldout_10146_granite_role_json",2026,0,0.92],["tg_heldout_10147_zephyr_xml_multimodal",2026,0,0.516667],["tg_heldout_10148_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",2026,0,0.641667]],
+   "fresh_seed999_30x3": [["tg_fresh_s999_99900_olmo_section_tools",42,0,0.641667],["tg_fresh_s999_99901_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",42,0,0.355],["tg_fresh_s999_99903_olmo_section_tools",42,0,0.493333],["tg_fresh_s999_99904_internlm_dialog_fold",42,0,0.758333],["tg_fresh_s999_99905_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",42,0,0.668333],["tg_fresh_s999_99907_internlm_dialog_fold",42,0,0.808333],["tg_fresh_s999_99908_smollm_compact_reasoning",42,0,0.355],["tg_fresh_s999_99909_olmo_section_tools",42,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",42,0,0.933333],["tg_fresh_s999_99911_smollm_compact_reasoning",42,0,0.18],["tg_fresh_s999_99912_olmo_section_tools",42,0,0.628333],["tg_fresh_s999_99913_internlm_dialog_fold",42,0,0.841667],["tg_fresh_s999_99914_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",42,0,0.668333],["tg_fresh_s999_99916_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",42,0,0.585],["tg_fresh_s999_99919_internlm_dialog_fold",42,0,0.0],["tg_fresh_s999_99920_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",42,0,0.0],["tg_fresh_s999_99923_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",42,0,0.641667],["tg_fresh_s999_99925_internlm_dialog_fold",42,0,0.841667],["tg_fresh_s999_99926_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",42,0,0.601667],["tg_fresh_s999_99928_internlm_dialog_fold",42,0,0.966667],["tg_fresh_s999_99929_smollm_compact_reasoning",42,0,0.18],["tg_fresh_s999_99900_olmo_section_tools",137,0,0.641667],["tg_fresh_s999_99901_internlm_dialog_fold",137,0,0.0],["tg_fresh_s999_99902_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",137,0,0.625],["tg_fresh_s999_99904_internlm_dialog_fold",137,0,0.758333],["tg_fresh_s999_99905_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",137,0,0.668333],["tg_fresh_s999_99907_internlm_dialog_fold",137,0,0.808333],["tg_fresh_s999_99908_smollm_compact_reasoning",137,0,0.355],["tg_fresh_s999_99909_olmo_section_tools",137,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",137,0,0.308333],["tg_fresh_s999_99911_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",137,0,0.628333],["tg_fresh_s999_99913_internlm_dialog_fold",137,0,0.841667],["tg_fresh_s999_99914_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",137,0,0.668333],["tg_fresh_s999_99916_internlm_dialog_fold",137,0,0.0],["tg_fresh_s999_99917_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",137,0,0.585],["tg_fresh_s999_99919_internlm_dialog_fold",137,0,0.0],["tg_fresh_s999_99920_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",137,0,0.0],["tg_fresh_s999_99923_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",137,0,0.641667],["tg_fresh_s999_99925_internlm_dialog_fold",137,0,0.841667],["tg_fresh_s999_99926_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",137,0,0.601667],["tg_fresh_s999_99928_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99929_smollm_compact_reasoning",137,0,0.18],["tg_fresh_s999_99900_olmo_section_tools",2026,0,0.641667],["tg_fresh_s999_99901_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",2026,0,0.625],["tg_fresh_s999_99904_internlm_dialog_fold",2026,0,0.758333],["tg_fresh_s999_99905_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",2026,0,0.668333],["tg_fresh_s999_99907_internlm_dialog_fold",2026,0,0.808333],["tg_fresh_s999_99908_smollm_compact_reasoning",2026,0,0.355],["tg_fresh_s999_99909_olmo_section_tools",2026,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",2026,0,0.933333],["tg_fresh_s999_99911_smollm_compact_reasoning",2026,0,0.18],["tg_fresh_s999_99912_olmo_section_tools",2026,0,0.628333],["tg_fresh_s999_99913_internlm_dialog_fold",2026,0,0.841667],["tg_fresh_s999_99914_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",2026,0,0.585],["tg_fresh_s999_99916_internlm_dialog_fold",2026,0,0.0],["tg_fresh_s999_99917_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",2026,0,0.585],["tg_fresh_s999_99919_internlm_dialog_fold",2026,0,0.0],["tg_fresh_s999_99920_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",2026,0,0.0],["tg_fresh_s999_99923_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",2026,0,0.641667],["tg_fresh_s999_99925_internlm_dialog_fold",2026,0,0.716667],["tg_fresh_s999_99926_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",2026,0,0.601667],["tg_fresh_s999_99928_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99929_smollm_compact_reasoning",2026,0,0.18]],
+   "gsm8k_200_correct_flags": "11111111111101111111111111111111111111111111111111111111111111011111111111111111111111011111101111111111111111111111111011111111111111111111111111101111111111101111111111111111111111110100111111111111"
+  },
+  "r4": {
+   "heldout_150x3": [["tg_heldout_10000_harmony_channel_tools",42,0,0.835],["tg_heldout_10001_granite_role_json",42,1,1.0],["tg_heldout_10002_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10004_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10005_harmony_channel_tools",42,0,0.875],["tg_heldout_10006_granite_role_json",42,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10008_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10009_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10010_harmony_channel_tools",42,0,0.0],["tg_heldout_10011_granite_role_json",42,1,1.0],["tg_heldout_10012_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10013_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10014_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10015_harmony_channel_tools",42,0,0.75],["tg_heldout_10016_granite_role_json",42,1,1.0],["tg_heldout_10017_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10018_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10020_harmony_channel_tools",42,0,0.75],["tg_heldout_10021_granite_role_json",42,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10023_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10024_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10025_harmony_channel_tools",42,0,0.875],["tg_heldout_10026_granite_role_json",42,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",42,0,0.875],["tg_heldout_10028_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10029_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10030_harmony_channel_tools",42,0,0.875],["tg_heldout_10031_granite_role_json",42,0,0.96],["tg_heldout_10032_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10033_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10034_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10035_harmony_channel_tools",42,0,0.875],["tg_heldout_10036_granite_role_json",42,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10038_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10040_harmony_channel_tools",42,0,0.875],["tg_heldout_10041_granite_role_json",42,1,1.0],["tg_heldout_10042_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10043_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10044_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10045_harmony_channel_tools",42,0,0.835],["tg_heldout_10046_granite_role_json",42,0,0.875],["tg_heldout_10047_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10049_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10050_harmony_channel_tools",42,0,0.875],["tg_heldout_10051_granite_role_json",42,1,1.0],["tg_heldout_10052_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10053_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10054_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10055_harmony_channel_tools",42,0,0.835],["tg_heldout_10056_granite_role_json",42,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10058_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10059_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10060_harmony_channel_tools",42,0,0.71],["tg_heldout_10061_granite_role_json",42,0,0.875],["tg_heldout_10062_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10064_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10065_harmony_channel_tools",42,0,0.875],["tg_heldout_10066_granite_role_json",42,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10068_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10069_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10070_harmony_channel_tools",42,0,0.0],["tg_heldout_10071_granite_role_json",42,0,0.96],["tg_heldout_10072_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10073_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10074_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10075_harmony_channel_tools",42,0,0.875],["tg_heldout_10076_granite_role_json",42,1,1.0],["tg_heldout_10077_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10079_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10080_harmony_channel_tools",42,0,0.875],["tg_heldout_10081_granite_role_json",42,1,1.0],["tg_heldout_10082_zephyr_xml_multimodal",42,0,0.875],["tg_heldout_10083_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10084_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10085_harmony_channel_tools",42,0,0.0],["tg_heldout_10086_granite_role_json",42,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",42,0,0.875],["tg_heldout_10088_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10089_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10090_harmony_channel_tools",42,0,0.875],["tg_heldout_10091_granite_role_json",42,1,1.0],["tg_heldout_10092_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10094_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10095_harmony_channel_tools",42,0,0.875],["tg_heldout_10096_granite_role_json",42,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10098_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10099_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10100_harmony_channel_tools",42,0,0.875],["tg_heldout_10101_granite_role_json",42,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10105_harmony_channel_tools",42,0,0.875],["tg_heldout_10106_granite_role_json",42,1,1.0],["tg_heldout_10107_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10108_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10109_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10110_harmony_channel_tools",42,0,0.875],["tg_heldout_10111_granite_role_json",42,1,1.0],["tg_heldout_10112_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10113_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10114_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10115_harmony_channel_tools",42,0,0.835],["tg_heldout_10116_granite_role_json",42,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10118_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10119_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10120_harmony_channel_tools",42,0,0.75],["tg_heldout_10121_granite_role_json",42,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10123_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10124_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10125_harmony_channel_tools",42,0,0.0],["tg_heldout_10126_granite_role_json",42,1,1.0],["tg_heldout_10127_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10128_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10129_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10130_harmony_channel_tools",42,0,0.75],["tg_heldout_10131_granite_role_json",42,1,1.0],["tg_heldout_10132_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10133_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10134_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10135_harmony_channel_tools",42,0,0.0],["tg_heldout_10136_granite_role_json",42,1,1.0],["tg_heldout_10137_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10138_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10139_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10140_harmony_channel_tools",42,0,0.875],["tg_heldout_10141_granite_role_json",42,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10144_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10145_harmony_channel_tools",42,0,0.875],["tg_heldout_10146_granite_role_json",42,1,1.0],["tg_heldout_10147_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10148_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10000_harmony_channel_tools",137,0,0.835],["tg_heldout_10001_granite_role_json",137,1,1.0],["tg_heldout_10002_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10004_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10005_harmony_channel_tools",137,0,0.875],["tg_heldout_10006_granite_role_json",137,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10008_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10009_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10010_harmony_channel_tools",137,0,0.0],["tg_heldout_10011_granite_role_json",137,1,1.0],["tg_heldout_10012_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10013_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10014_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10015_harmony_channel_tools",137,0,0.875],["tg_heldout_10016_granite_role_json",137,1,1.0],["tg_heldout_10017_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10018_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10020_harmony_channel_tools",137,0,0.875],["tg_heldout_10021_granite_role_json",137,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10023_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10024_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10025_harmony_channel_tools",137,0,0.875],["tg_heldout_10026_granite_role_json",137,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",137,0,0.875],["tg_heldout_10028_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10029_falcon_bracket_parallel_tools",137,0,0.875],["tg_heldout_10030_harmony_channel_tools",137,0,0.875],["tg_heldout_10031_granite_role_json",137,1,1.0],["tg_heldout_10032_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10033_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10034_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10035_harmony_channel_tools",137,0,0.875],["tg_heldout_10036_granite_role_json",137,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10038_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10040_harmony_channel_tools",137,0,0.875],["tg_heldout_10041_granite_role_json",137,1,1.0],["tg_heldout_10042_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10043_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10044_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10045_harmony_channel_tools",137,0,0.835],["tg_heldout_10046_granite_role_json",137,0,0.875],["tg_heldout_10047_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10049_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10050_harmony_channel_tools",137,0,0.875],["tg_heldout_10051_granite_role_json",137,0,0.96],["tg_heldout_10052_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10053_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10054_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10055_harmony_channel_tools",137,0,0.875],["tg_heldout_10056_granite_role_json",137,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",137,0,0.875],["tg_heldout_10058_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10059_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10060_harmony_channel_tools",137,0,0.835],["tg_heldout_10061_granite_role_json",137,1,1.0],["tg_heldout_10062_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10064_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10065_harmony_channel_tools",137,0,0.875],["tg_heldout_10066_granite_role_json",137,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10068_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10069_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10070_harmony_channel_tools",137,0,0.0],["tg_heldout_10071_granite_role_json",137,1,1.0],["tg_heldout_10072_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10073_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10074_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10075_harmony_channel_tools",137,0,0.75],["tg_heldout_10076_granite_role_json",137,0,0.96],["tg_heldout_10077_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10079_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10080_harmony_channel_tools",137,0,0.875],["tg_heldout_10081_granite_role_json",137,1,1.0],["tg_heldout_10082_zephyr_xml_multimodal",137,0,0.875],["tg_heldout_10083_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10084_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10085_harmony_channel_tools",137,0,0.0],["tg_heldout_10086_granite_role_json",137,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",137,0,0.875],["tg_heldout_10088_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10089_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10090_harmony_channel_tools",137,0,0.75],["tg_heldout_10091_granite_role_json",137,1,1.0],["tg_heldout_10092_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10094_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10095_harmony_channel_tools",137,0,0.875],["tg_heldout_10096_granite_role_json",137,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10098_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10099_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10100_harmony_channel_tools",137,0,0.875],["tg_heldout_10101_granite_role_json",137,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10105_harmony_channel_tools",137,0,0.875],["tg_heldout_10106_granite_role_json",137,1,1.0],["tg_heldout_10107_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10108_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10109_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10110_harmony_channel_tools",137,0,0.875],["tg_heldout_10111_granite_role_json",137,0,0.96],["tg_heldout_10112_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10113_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10114_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10115_harmony_channel_tools",137,0,0.835],["tg_heldout_10116_granite_role_json",137,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10118_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10119_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10120_harmony_channel_tools",137,0,0.875],["tg_heldout_10121_granite_role_json",137,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10123_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10124_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10125_harmony_channel_tools",137,0,0.0],["tg_heldout_10126_granite_role_json",137,1,1.0],["tg_heldout_10127_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10128_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10129_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10130_harmony_channel_tools",137,0,0.875],["tg_heldout_10131_granite_role_json",137,0,0.96],["tg_heldout_10132_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10133_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10134_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10135_harmony_channel_tools",137,0,0.875],["tg_heldout_10136_granite_role_json",137,1,1.0],["tg_heldout_10137_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10138_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10139_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10140_harmony_channel_tools",137,0,0.875],["tg_heldout_10141_granite_role_json",137,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10144_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10145_harmony_channel_tools",137,0,0.875],["tg_heldout_10146_granite_role_json",137,1,1.0],["tg_heldout_10147_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10148_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10000_harmony_channel_tools",2026,0,0.835],["tg_heldout_10001_granite_role_json",2026,1,1.0],["tg_heldout_10002_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10004_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10005_harmony_channel_tools",2026,0,0.835],["tg_heldout_10006_granite_role_json",2026,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10008_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10009_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10010_harmony_channel_tools",2026,0,0.0],["tg_heldout_10011_granite_role_json",2026,1,1.0],["tg_heldout_10012_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10013_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10014_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10015_harmony_channel_tools",2026,0,0.75],["tg_heldout_10016_granite_role_json",2026,0,0.96],["tg_heldout_10017_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10018_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10019_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10020_harmony_channel_tools",2026,0,0.875],["tg_heldout_10021_granite_role_json",2026,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10023_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10024_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10025_harmony_channel_tools",2026,0,0.875],["tg_heldout_10026_granite_role_json",2026,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10028_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10029_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10030_harmony_channel_tools",2026,0,0.875],["tg_heldout_10031_granite_role_json",2026,1,1.0],["tg_heldout_10032_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10033_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10034_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10035_harmony_channel_tools",2026,0,0.875],["tg_heldout_10036_granite_role_json",2026,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10038_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10039_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10040_harmony_channel_tools",2026,0,0.875],["tg_heldout_10041_granite_role_json",2026,1,1.0],["tg_heldout_10042_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10043_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10044_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10045_harmony_channel_tools",2026,0,0.835],["tg_heldout_10046_granite_role_json",2026,1,1.0],["tg_heldout_10047_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10049_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10050_harmony_channel_tools",2026,0,0.875],["tg_heldout_10051_granite_role_json",2026,1,1.0],["tg_heldout_10052_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10053_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10054_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10055_harmony_channel_tools",2026,0,0.835],["tg_heldout_10056_granite_role_json",2026,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10058_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10059_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10060_harmony_channel_tools",2026,0,0.71],["tg_heldout_10061_granite_role_json",2026,0,0.875],["tg_heldout_10062_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10064_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10065_harmony_channel_tools",2026,0,0.875],["tg_heldout_10066_granite_role_json",2026,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10068_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10069_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10070_harmony_channel_tools",2026,0,0.0],["tg_heldout_10071_granite_role_json",2026,1,1.0],["tg_heldout_10072_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10073_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10074_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10075_harmony_channel_tools",2026,0,0.875],["tg_heldout_10076_granite_role_json",2026,1,1.0],["tg_heldout_10077_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10079_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10080_harmony_channel_tools",2026,0,0.875],["tg_heldout_10081_granite_role_json",2026,1,1.0],["tg_heldout_10082_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10083_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10084_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10085_harmony_channel_tools",2026,0,0.0],["tg_heldout_10086_granite_role_json",2026,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10088_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10089_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10090_harmony_channel_tools",2026,0,0.75],["tg_heldout_10091_granite_role_json",2026,1,1.0],["tg_heldout_10092_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10094_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10095_harmony_channel_tools",2026,0,0.875],["tg_heldout_10096_granite_role_json",2026,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10098_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10099_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10100_harmony_channel_tools",2026,0,0.75],["tg_heldout_10101_granite_role_json",2026,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10104_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10105_harmony_channel_tools",2026,0,0.875],["tg_heldout_10106_granite_role_json",2026,1,1.0],["tg_heldout_10107_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10108_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10109_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10110_harmony_channel_tools",2026,0,0.875],["tg_heldout_10111_granite_role_json",2026,1,1.0],["tg_heldout_10112_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10113_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10114_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10115_harmony_channel_tools",2026,0,0.835],["tg_heldout_10116_granite_role_json",2026,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10118_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10119_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10120_harmony_channel_tools",2026,0,0.875],["tg_heldout_10121_granite_role_json",2026,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10123_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10124_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10125_harmony_channel_tools",2026,0,0.0],["tg_heldout_10126_granite_role_json",2026,1,1.0],["tg_heldout_10127_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10128_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10129_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10130_harmony_channel_tools",2026,0,0.875],["tg_heldout_10131_granite_role_json",2026,1,1.0],["tg_heldout_10132_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10133_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10134_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10135_harmony_channel_tools",2026,0,0.0],["tg_heldout_10136_granite_role_json",2026,1,1.0],["tg_heldout_10137_zephyr_xml_multimodal",2026,0,0.875],["tg_heldout_10138_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10139_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10140_harmony_channel_tools",2026,0,0.875],["tg_heldout_10141_granite_role_json",2026,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10144_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10145_harmony_channel_tools",2026,0,0.875],["tg_heldout_10146_granite_role_json",2026,0,0.96],["tg_heldout_10147_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10148_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10149_falcon_bracket_parallel_tools",2026,1,1.0]],
+   "fresh_seed999_30x3": [["tg_fresh_s999_99900_olmo_section_tools",42,0,0.835],["tg_fresh_s999_99901_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99907_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99908_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99910_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99911_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99913_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99916_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99919_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",42,0,0.835],["tg_fresh_s999_99925_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",42,0,0.835],["tg_fresh_s999_99928_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99900_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99901_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99907_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99908_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99910_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99911_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99913_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99916_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99919_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99925_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",137,0,0.835],["tg_fresh_s999_99928_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99900_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99901_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99907_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99908_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99910_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99911_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99913_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99916_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99919_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99922_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99925_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",2026,0,0.835],["tg_fresh_s999_99928_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",2026,0,0.0]],
+   "gsm8k_200_correct_flags": "11111111111111111111111111111111111111111111111111111111111101011111111111111111111111111111101111111111111111111111011011011111111111111111111111101111111111101110111111111111111111110110111111111111"
+  },
+  "r5": {
+   "heldout_150x3": [["tg_heldout_10000_harmony_channel_tools",42,1,1.0],["tg_heldout_10001_granite_role_json",42,0,0.75],["tg_heldout_10002_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10004_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10005_harmony_channel_tools",42,1,1.0],["tg_heldout_10006_granite_role_json",42,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10008_nemotron_reasoning_budget",42,0,0.455833],["tg_heldout_10009_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10010_harmony_channel_tools",42,0,0.75],["tg_heldout_10011_granite_role_json",42,0,0.75],["tg_heldout_10012_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10013_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10014_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10015_harmony_channel_tools",42,1,1.0],["tg_heldout_10016_granite_role_json",42,0,0.641667],["tg_heldout_10017_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10018_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10019_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10020_harmony_channel_tools",42,0,0.96],["tg_heldout_10021_granite_role_json",42,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10023_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10024_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10025_harmony_channel_tools",42,1,1.0],["tg_heldout_10026_granite_role_json",42,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10028_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10029_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10030_harmony_channel_tools",42,1,1.0],["tg_heldout_10031_granite_role_json",42,1,1.0],["tg_heldout_10032_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10033_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10034_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10035_harmony_channel_tools",42,0,0.96],["tg_heldout_10036_granite_role_json",42,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10038_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10039_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10040_harmony_channel_tools",42,0,0.96],["tg_heldout_10041_granite_role_json",42,0,0.75],["tg_heldout_10042_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10043_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10044_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10045_harmony_channel_tools",42,0,0.726667],["tg_heldout_10046_granite_role_json",42,1,1.0],["tg_heldout_10047_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",42,0,0.91875],["tg_heldout_10049_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10050_harmony_channel_tools",42,1,1.0],["tg_heldout_10051_granite_role_json",42,0,0.96],["tg_heldout_10052_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10053_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10054_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10055_harmony_channel_tools",42,0,0.96],["tg_heldout_10056_granite_role_json",42,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10058_nemotron_reasoning_budget",42,0,0.91875],["tg_heldout_10059_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10060_harmony_channel_tools",42,1,1.0],["tg_heldout_10061_granite_role_json",42,1,1.0],["tg_heldout_10062_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",42,0,0.91875],["tg_heldout_10064_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10065_harmony_channel_tools",42,1,1.0],["tg_heldout_10066_granite_role_json",42,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",42,0,0.96],["tg_heldout_10068_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10069_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10070_harmony_channel_tools",42,0,0.726667],["tg_heldout_10071_granite_role_json",42,1,1.0],["tg_heldout_10072_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10073_nemotron_reasoning_budget",42,0,0.618333],["tg_heldout_10074_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10075_harmony_channel_tools",42,1,1.0],["tg_heldout_10076_granite_role_json",42,1,1.0],["tg_heldout_10077_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",42,0,0.75625],["tg_heldout_10079_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10080_harmony_channel_tools",42,1,1.0],["tg_heldout_10081_granite_role_json",42,0,0.641667],["tg_heldout_10082_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10083_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10084_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10085_harmony_channel_tools",42,1,1.0],["tg_heldout_10086_granite_role_json",42,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10088_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10089_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10090_harmony_channel_tools",42,1,1.0],["tg_heldout_10091_granite_role_json",42,0,0.75],["tg_heldout_10092_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10094_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10095_harmony_channel_tools",42,1,1.0],["tg_heldout_10096_granite_role_json",42,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10098_nemotron_reasoning_budget",42,0,0.537083],["tg_heldout_10099_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10100_harmony_channel_tools",42,0,0.75],["tg_heldout_10101_granite_role_json",42,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10104_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10105_harmony_channel_tools",42,1,1.0],["tg_heldout_10106_granite_role_json",42,1,1.0],["tg_heldout_10107_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10108_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10109_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10110_harmony_channel_tools",42,1,1.0],["tg_heldout_10111_granite_role_json",42,0,0.75],["tg_heldout_10112_zephyr_xml_multimodal",42,0,0.516667],["tg_heldout_10113_nemotron_reasoning_budget",42,0,0.96],["tg_heldout_10114_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10115_harmony_channel_tools",42,0,0.726667],["tg_heldout_10116_granite_role_json",42,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10118_nemotron_reasoning_budget",42,0,0.497083],["tg_heldout_10119_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10120_harmony_channel_tools",42,1,1.0],["tg_heldout_10121_granite_role_json",42,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10123_nemotron_reasoning_budget",42,0,0.91875],["tg_heldout_10124_falcon_bracket_parallel_tools",42,0,0.96],["tg_heldout_10125_harmony_channel_tools",42,1,1.0],["tg_heldout_10126_granite_role_json",42,0,0.75],["tg_heldout_10127_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10128_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10129_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10130_harmony_channel_tools",42,1,1.0],["tg_heldout_10131_granite_role_json",42,0,0.476667],["tg_heldout_10132_zephyr_xml_multimodal",42,0,0.75],["tg_heldout_10133_nemotron_reasoning_budget",42,0,0.96],["tg_heldout_10134_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10135_harmony_channel_tools",42,1,1.0],["tg_heldout_10136_granite_role_json",42,0,0.75],["tg_heldout_10137_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10138_nemotron_reasoning_budget",42,0,0.91875],["tg_heldout_10139_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10140_harmony_channel_tools",42,1,1.0],["tg_heldout_10141_granite_role_json",42,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",42,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",42,0,0.8375],["tg_heldout_10144_falcon_bracket_parallel_tools",42,0,0.875],["tg_heldout_10145_harmony_channel_tools",42,1,1.0],["tg_heldout_10146_granite_role_json",42,0,0.96],["tg_heldout_10147_zephyr_xml_multimodal",42,0,0.641667],["tg_heldout_10148_nemotron_reasoning_budget",42,1,1.0],["tg_heldout_10149_falcon_bracket_parallel_tools",42,1,1.0],["tg_heldout_10000_harmony_channel_tools",137,1,1.0],["tg_heldout_10001_granite_role_json",137,0,0.75],["tg_heldout_10002_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",137,0,0.8375],["tg_heldout_10004_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10005_harmony_channel_tools",137,1,1.0],["tg_heldout_10006_granite_role_json",137,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10008_nemotron_reasoning_budget",137,0,0.75625],["tg_heldout_10009_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10010_harmony_channel_tools",137,0,0.96],["tg_heldout_10011_granite_role_json",137,0,0.75],["tg_heldout_10012_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10013_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10014_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10015_harmony_channel_tools",137,1,1.0],["tg_heldout_10016_granite_role_json",137,1,1.0],["tg_heldout_10017_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10018_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10019_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10020_harmony_channel_tools",137,0,0.96],["tg_heldout_10021_granite_role_json",137,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",137,0,0.516667],["tg_heldout_10023_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10024_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10025_harmony_channel_tools",137,1,1.0],["tg_heldout_10026_granite_role_json",137,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10028_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10029_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10030_harmony_channel_tools",137,1,1.0],["tg_heldout_10031_granite_role_json",137,1,1.0],["tg_heldout_10032_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10033_nemotron_reasoning_budget",137,0,0.8375],["tg_heldout_10034_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10035_harmony_channel_tools",137,0,0.96],["tg_heldout_10036_granite_role_json",137,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10038_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10039_falcon_bracket_parallel_tools",137,0,0.96],["tg_heldout_10040_harmony_channel_tools",137,0,0.96],["tg_heldout_10041_granite_role_json",137,0,0.75],["tg_heldout_10042_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10043_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10044_falcon_bracket_parallel_tools",137,0,0.875],["tg_heldout_10045_harmony_channel_tools",137,0,0.726667],["tg_heldout_10046_granite_role_json",137,1,1.0],["tg_heldout_10047_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10049_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10050_harmony_channel_tools",137,1,1.0],["tg_heldout_10051_granite_role_json",137,0,0.75],["tg_heldout_10052_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10053_nemotron_reasoning_budget",137,0,0.8375],["tg_heldout_10054_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10055_harmony_channel_tools",137,0,0.96],["tg_heldout_10056_granite_role_json",137,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10058_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10059_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10060_harmony_channel_tools",137,1,1.0],["tg_heldout_10061_granite_role_json",137,1,1.0],["tg_heldout_10062_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10064_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10065_harmony_channel_tools",137,1,1.0],["tg_heldout_10066_granite_role_json",137,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10068_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10069_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10070_harmony_channel_tools",137,1,1.0],["tg_heldout_10071_granite_role_json",137,1,1.0],["tg_heldout_10072_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10073_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10074_falcon_bracket_parallel_tools",137,0,0.875],["tg_heldout_10075_harmony_channel_tools",137,1,1.0],["tg_heldout_10076_granite_role_json",137,1,1.0],["tg_heldout_10077_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",137,0,0.71625],["tg_heldout_10079_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10080_harmony_channel_tools",137,1,1.0],["tg_heldout_10081_granite_role_json",137,0,0.641667],["tg_heldout_10082_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10083_nemotron_reasoning_budget",137,0,0.96],["tg_heldout_10084_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10085_harmony_channel_tools",137,1,1.0],["tg_heldout_10086_granite_role_json",137,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10088_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10089_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10090_harmony_channel_tools",137,1,1.0],["tg_heldout_10091_granite_role_json",137,0,0.75],["tg_heldout_10092_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10094_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10095_harmony_channel_tools",137,1,1.0],["tg_heldout_10096_granite_role_json",137,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10098_nemotron_reasoning_budget",137,0,0.537083],["tg_heldout_10099_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10100_harmony_channel_tools",137,0,0.96],["tg_heldout_10101_granite_role_json",137,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10104_falcon_bracket_parallel_tools",137,0,0.96],["tg_heldout_10105_harmony_channel_tools",137,1,1.0],["tg_heldout_10106_granite_role_json",137,1,1.0],["tg_heldout_10107_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10108_nemotron_reasoning_budget",137,0,0.8375],["tg_heldout_10109_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10110_harmony_channel_tools",137,1,1.0],["tg_heldout_10111_granite_role_json",137,0,0.75],["tg_heldout_10112_zephyr_xml_multimodal",137,0,0.516667],["tg_heldout_10113_nemotron_reasoning_budget",137,0,0.96],["tg_heldout_10114_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10115_harmony_channel_tools",137,1,1.0],["tg_heldout_10116_granite_role_json",137,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10118_nemotron_reasoning_budget",137,0,0.497083],["tg_heldout_10119_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10120_harmony_channel_tools",137,1,1.0],["tg_heldout_10121_granite_role_json",137,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10123_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10124_falcon_bracket_parallel_tools",137,0,0.835],["tg_heldout_10125_harmony_channel_tools",137,1,1.0],["tg_heldout_10126_granite_role_json",137,0,0.75],["tg_heldout_10127_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10128_nemotron_reasoning_budget",137,0,0.618333],["tg_heldout_10129_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10130_harmony_channel_tools",137,1,1.0],["tg_heldout_10131_granite_role_json",137,0,0.71],["tg_heldout_10132_zephyr_xml_multimodal",137,0,0.75],["tg_heldout_10133_nemotron_reasoning_budget",137,0,0.7975],["tg_heldout_10134_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10135_harmony_channel_tools",137,1,1.0],["tg_heldout_10136_granite_role_json",137,0,0.96],["tg_heldout_10137_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10138_nemotron_reasoning_budget",137,0,0.91875],["tg_heldout_10139_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10140_harmony_channel_tools",137,1,1.0],["tg_heldout_10141_granite_role_json",137,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",137,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",137,0,0.8375],["tg_heldout_10144_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10145_harmony_channel_tools",137,1,1.0],["tg_heldout_10146_granite_role_json",137,1,1.0],["tg_heldout_10147_zephyr_xml_multimodal",137,0,0.641667],["tg_heldout_10148_nemotron_reasoning_budget",137,1,1.0],["tg_heldout_10149_falcon_bracket_parallel_tools",137,1,1.0],["tg_heldout_10000_harmony_channel_tools",2026,1,1.0],["tg_heldout_10001_granite_role_json",2026,0,0.75],["tg_heldout_10002_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10003_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10004_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10005_harmony_channel_tools",2026,1,1.0],["tg_heldout_10006_granite_role_json",2026,1,1.0],["tg_heldout_10007_zephyr_xml_multimodal",2026,0,0.641667],["tg_heldout_10008_nemotron_reasoning_budget",2026,0,0.635],["tg_heldout_10009_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10010_harmony_channel_tools",2026,0,0.75],["tg_heldout_10011_granite_role_json",2026,0,0.75],["tg_heldout_10012_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10013_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10014_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10015_harmony_channel_tools",2026,1,1.0],["tg_heldout_10016_granite_role_json",2026,1,1.0],["tg_heldout_10017_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10018_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10019_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10020_harmony_channel_tools",2026,0,0.96],["tg_heldout_10021_granite_role_json",2026,1,1.0],["tg_heldout_10022_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10023_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10024_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10025_harmony_channel_tools",2026,1,1.0],["tg_heldout_10026_granite_role_json",2026,1,1.0],["tg_heldout_10027_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10028_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10029_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10030_harmony_channel_tools",2026,1,1.0],["tg_heldout_10031_granite_role_json",2026,1,1.0],["tg_heldout_10032_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10033_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10034_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10035_harmony_channel_tools",2026,0,0.96],["tg_heldout_10036_granite_role_json",2026,1,1.0],["tg_heldout_10037_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10038_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10039_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10040_harmony_channel_tools",2026,0,0.96],["tg_heldout_10041_granite_role_json",2026,0,0.75],["tg_heldout_10042_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10043_nemotron_reasoning_budget",2026,0,0.91875],["tg_heldout_10044_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10045_harmony_channel_tools",2026,1,1.0],["tg_heldout_10046_granite_role_json",2026,1,1.0],["tg_heldout_10047_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10048_nemotron_reasoning_budget",2026,0,0.91875],["tg_heldout_10049_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10050_harmony_channel_tools",2026,1,1.0],["tg_heldout_10051_granite_role_json",2026,0,0.96],["tg_heldout_10052_zephyr_xml_multimodal",2026,0,0.641667],["tg_heldout_10053_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10054_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10055_harmony_channel_tools",2026,0,0.96],["tg_heldout_10056_granite_role_json",2026,1,1.0],["tg_heldout_10057_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10058_nemotron_reasoning_budget",2026,0,0.91875],["tg_heldout_10059_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10060_harmony_channel_tools",2026,1,1.0],["tg_heldout_10061_granite_role_json",2026,1,1.0],["tg_heldout_10062_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10063_nemotron_reasoning_budget",2026,0,0.91875],["tg_heldout_10064_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10065_harmony_channel_tools",2026,1,1.0],["tg_heldout_10066_granite_role_json",2026,1,1.0],["tg_heldout_10067_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10068_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10069_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10070_harmony_channel_tools",2026,1,1.0],["tg_heldout_10071_granite_role_json",2026,1,1.0],["tg_heldout_10072_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10073_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10074_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10075_harmony_channel_tools",2026,1,1.0],["tg_heldout_10076_granite_role_json",2026,0,0.641667],["tg_heldout_10077_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10078_nemotron_reasoning_budget",2026,0,0.71625],["tg_heldout_10079_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10080_harmony_channel_tools",2026,1,1.0],["tg_heldout_10081_granite_role_json",2026,0,0.641667],["tg_heldout_10082_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10083_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10084_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10085_harmony_channel_tools",2026,1,1.0],["tg_heldout_10086_granite_role_json",2026,1,1.0],["tg_heldout_10087_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10088_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10089_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10090_harmony_channel_tools",2026,1,1.0],["tg_heldout_10091_granite_role_json",2026,0,0.96],["tg_heldout_10092_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10093_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10094_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10095_harmony_channel_tools",2026,1,1.0],["tg_heldout_10096_granite_role_json",2026,1,1.0],["tg_heldout_10097_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10098_nemotron_reasoning_budget",2026,0,0.75625],["tg_heldout_10099_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10100_harmony_channel_tools",2026,0,0.96],["tg_heldout_10101_granite_role_json",2026,1,1.0],["tg_heldout_10102_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10103_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10104_falcon_bracket_parallel_tools",2026,0,0.96],["tg_heldout_10105_harmony_channel_tools",2026,1,1.0],["tg_heldout_10106_granite_role_json",2026,0,0.368333],["tg_heldout_10107_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10108_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10109_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10110_harmony_channel_tools",2026,1,1.0],["tg_heldout_10111_granite_role_json",2026,0,0.75],["tg_heldout_10112_zephyr_xml_multimodal",2026,0,0.516667],["tg_heldout_10113_nemotron_reasoning_budget",2026,0,0.8375],["tg_heldout_10114_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10115_harmony_channel_tools",2026,1,1.0],["tg_heldout_10116_granite_role_json",2026,1,1.0],["tg_heldout_10117_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10118_nemotron_reasoning_budget",2026,0,0.71625],["tg_heldout_10119_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10120_harmony_channel_tools",2026,1,1.0],["tg_heldout_10121_granite_role_json",2026,1,1.0],["tg_heldout_10122_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10123_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10124_falcon_bracket_parallel_tools",2026,0,0.835],["tg_heldout_10125_harmony_channel_tools",2026,1,1.0],["tg_heldout_10126_granite_role_json",2026,0,0.75],["tg_heldout_10127_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10128_nemotron_reasoning_budget",2026,0,0.618333],["tg_heldout_10129_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10130_harmony_channel_tools",2026,1,1.0],["tg_heldout_10131_granite_role_json",2026,0,0.75],["tg_heldout_10132_zephyr_xml_multimodal",2026,0,0.75],["tg_heldout_10133_nemotron_reasoning_budget",2026,0,0.7975],["tg_heldout_10134_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10135_harmony_channel_tools",2026,1,1.0],["tg_heldout_10136_granite_role_json",2026,0,0.96],["tg_heldout_10137_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10138_nemotron_reasoning_budget",2026,0,0.91875],["tg_heldout_10139_falcon_bracket_parallel_tools",2026,1,1.0],["tg_heldout_10140_harmony_channel_tools",2026,1,1.0],["tg_heldout_10141_granite_role_json",2026,1,1.0],["tg_heldout_10142_zephyr_xml_multimodal",2026,1,1.0],["tg_heldout_10143_nemotron_reasoning_budget",2026,0,0.537083],["tg_heldout_10144_falcon_bracket_parallel_tools",2026,0,0.875],["tg_heldout_10145_harmony_channel_tools",2026,1,1.0],["tg_heldout_10146_granite_role_json",2026,0,0.96],["tg_heldout_10147_zephyr_xml_multimodal",2026,0,0.641667],["tg_heldout_10148_nemotron_reasoning_budget",2026,1,1.0],["tg_heldout_10149_falcon_bracket_parallel_tools",2026,1,1.0]],
+   "fresh_seed999_30x3": [["tg_fresh_s999_99900_olmo_section_tools",42,1,1.0],["tg_fresh_s999_99901_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",42,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",42,0,0.751667],["tg_fresh_s999_99907_internlm_dialog_fold",42,0,0.933333],["tg_fresh_s999_99908_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",42,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",42,0,0.966667],["tg_fresh_s999_99911_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",42,0,0.585],["tg_fresh_s999_99913_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",42,0,0.751667],["tg_fresh_s999_99916_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",42,0,0.751667],["tg_fresh_s999_99919_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",42,1,1.0],["tg_fresh_s999_99922_internlm_dialog_fold",42,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",42,0,0.601667],["tg_fresh_s999_99925_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",42,0,0.766667],["tg_fresh_s999_99928_internlm_dialog_fold",42,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",42,0,0.0],["tg_fresh_s999_99900_olmo_section_tools",137,1,1.0],["tg_fresh_s999_99901_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",137,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",137,0,0.751667],["tg_fresh_s999_99907_internlm_dialog_fold",137,0,0.933333],["tg_fresh_s999_99908_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",137,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",137,0,0.966667],["tg_fresh_s999_99911_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",137,0,0.585],["tg_fresh_s999_99913_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",137,0,0.751667],["tg_fresh_s999_99916_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",137,0,0.751667],["tg_fresh_s999_99919_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",137,1,1.0],["tg_fresh_s999_99922_internlm_dialog_fold",137,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",137,0,0.601667],["tg_fresh_s999_99925_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",137,0,0.766667],["tg_fresh_s999_99928_internlm_dialog_fold",137,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",137,0,0.0],["tg_fresh_s999_99900_olmo_section_tools",2026,1,1.0],["tg_fresh_s999_99901_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99902_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99903_olmo_section_tools",2026,0,0.875],["tg_fresh_s999_99904_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99905_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99906_olmo_section_tools",2026,0,0.751667],["tg_fresh_s999_99907_internlm_dialog_fold",2026,0,0.933333],["tg_fresh_s999_99908_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99909_olmo_section_tools",2026,0,0.668333],["tg_fresh_s999_99910_internlm_dialog_fold",2026,0,0.966667],["tg_fresh_s999_99911_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99912_olmo_section_tools",2026,0,0.585],["tg_fresh_s999_99913_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99914_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99915_olmo_section_tools",2026,0,0.751667],["tg_fresh_s999_99916_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99917_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99918_olmo_section_tools",2026,0,0.751667],["tg_fresh_s999_99919_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99920_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99921_olmo_section_tools",2026,1,1.0],["tg_fresh_s999_99922_internlm_dialog_fold",2026,0,0.341667],["tg_fresh_s999_99923_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99924_olmo_section_tools",2026,0,0.601667],["tg_fresh_s999_99925_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99926_smollm_compact_reasoning",2026,0,0.0],["tg_fresh_s999_99927_olmo_section_tools",2026,0,0.601667],["tg_fresh_s999_99928_internlm_dialog_fold",2026,1,1.0],["tg_fresh_s999_99929_smollm_compact_reasoning",2026,0,0.0]],
+   "val_hard_train_r5_seed42": [["tg5_val_hard_train_r5_00_0000_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_00_0001_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_00_0002_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_00_0003_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_00_0004_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_00_0005_chatml_think_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0000_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0001_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0002_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0003_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0004_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0005_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0000_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0001_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0002_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0003_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0004_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0005_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0000_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0001_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0002_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0003_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0004_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0005_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0000_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0001_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0002_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0003_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0004_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_04_0005_deepseek_fim_reason_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0000_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0001_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0002_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0003_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0004_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0005_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0000_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0001_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0002_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0003_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0004_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0005_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0000_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0001_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0002_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0003_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0004_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0005_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0000_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0001_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0002_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0003_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0004_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0005_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0000_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0001_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0002_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0003_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0004_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0005_split_thought_channel_mask_r5",42,1,1.0],["tg5_val_hard_train_r5_10_0000_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0001_toggle_budget_prefix_gen_r5",42,1,1.0],["tg5_val_hard_train_r5_10_0002_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0003_toggle_budget_prefix_gen_r5",42,1,1.0],["tg5_val_hard_train_r5_10_0004_toggle_budget_prefix_gen_r5",42,1,1.0],["tg5_val_hard_train_r5_10_0005_toggle_budget_prefix_gen_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0000_compact_inline_reason_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0001_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_11_0002_compact_inline_reason_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0003_compact_inline_reason_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0004_compact_inline_reason_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0005_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_12_0000_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0001_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0002_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0003_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0004_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0005_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0000_rag_multimodal_tool_bundle_r5",42,0,0.0],["tg5_val_hard_train_r5_13_0001_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0002_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0003_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0004_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0005_rag_multimodal_tool_bundle_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0000_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0001_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0002_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0003_dated_mask_reason_compact_r5",42,1,1.0],["tg5_val_hard_train_r5_14_0004_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0005_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0000_section_fold_parallel_r5",42,1,1.0],["tg5_val_hard_train_r5_15_0001_section_fold_parallel_r5",42,1,1.0],["tg5_val_hard_train_r5_15_0002_section_fold_parallel_r5",42,0,0.705357],["tg5_val_hard_train_r5_15_0003_section_fold_parallel_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0004_section_fold_parallel_r5",42,1,1.0],["tg5_val_hard_train_r5_15_0005_section_fold_parallel_r5",42,1,1.0]],
+   "gsm8k_200_correct_flags": "11111111111111111111111111111111111111111111111111111111111111011111111111111111111111111011101111111011111111111111111011111111111111111111111111101111111111101111111111111111111111110111111111111111"
+  },
+  "soup_50_50": {
+   "val_hard_train_r5_seed42": [["tg5_val_hard_train_r5_00_0000_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0001_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0002_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0003_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0004_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0005_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_01_0000_llama_header_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_01_0001_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0002_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0003_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0004_llama_header_tools_r5",42,0,0.75],["tg5_val_hard_train_r5_01_0005_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0000_mistral_inst_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_02_0001_mistral_inst_fold_r5",42,0,0.751667],["tg5_val_hard_train_r5_02_0002_mistral_inst_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_02_0003_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0004_mistral_inst_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_02_0005_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0000_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0001_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0002_gemma_turn_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0003_gemma_turn_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_03_0004_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0005_gemma_turn_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_04_0000_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0001_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0002_deepseek_fim_reason_r5",42,0,0.8375],["tg5_val_hard_train_r5_04_0003_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0004_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0005_deepseek_fim_reason_r5",42,0,0.91875],["tg5_val_hard_train_r5_05_0000_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0001_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0002_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0003_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0004_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0005_phi_tag_tools_r5",42,0,0.875],["tg5_val_hard_train_r5_06_0000_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0001_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0002_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0003_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0004_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0005_command_turn_rag_r5",42,0,0.875],["tg5_val_hard_train_r5_07_0000_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0001_wire_parallel_batch_tools_r5",42,0,0.625],["tg5_val_hard_train_r5_07_0002_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0003_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0004_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0005_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0000_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0001_vision_parts_turn_blocks_r5",42,0,0.875],["tg5_val_hard_train_r5_08_0002_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0003_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0004_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0005_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0000_split_thought_channel_mask_r5",42,0,0.601667],["tg5_val_hard_train_r5_09_0001_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0002_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0003_split_thought_channel_mask_r5",42,0,0.75],["tg5_val_hard_train_r5_09_0004_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0005_split_thought_channel_mask_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0000_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0001_toggle_budget_prefix_gen_r5",42,0,0.587778],["tg5_val_hard_train_r5_10_0002_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0003_toggle_budget_prefix_gen_r5",42,0,0.448889],["tg5_val_hard_train_r5_10_0004_toggle_budget_prefix_gen_r5",42,0,0.930556],["tg5_val_hard_train_r5_10_0005_toggle_budget_prefix_gen_r5",42,0,0.791667],["tg5_val_hard_train_r5_11_0000_compact_inline_reason_tools_r5",42,0,0.504048],["tg5_val_hard_train_r5_11_0001_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_11_0002_compact_inline_reason_tools_r5",42,0,0.878571],["tg5_val_hard_train_r5_11_0003_compact_inline_reason_tools_r5",42,0,0.625476],["tg5_val_hard_train_r5_11_0004_compact_inline_reason_tools_r5",42,0,0.443333],["tg5_val_hard_train_r5_11_0005_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_12_0000_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0001_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0002_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0003_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0004_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0005_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0000_rag_multimodal_tool_bundle_r5",42,0,0.364583],["tg5_val_hard_train_r5_13_0001_rag_multimodal_tool_bundle_r5",42,0,0.8375],["tg5_val_hard_train_r5_13_0002_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0003_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0004_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0005_rag_multimodal_tool_bundle_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0000_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0001_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0002_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0003_dated_mask_reason_compact_r5",42,0,0.861111],["tg5_val_hard_train_r5_14_0004_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0005_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0000_section_fold_parallel_r5",42,0,0.803571],["tg5_val_hard_train_r5_15_0001_section_fold_parallel_r5",42,0,0.901786],["tg5_val_hard_train_r5_15_0002_section_fold_parallel_r5",42,0,0.607143],["tg5_val_hard_train_r5_15_0003_section_fold_parallel_r5",42,0,0.22],["tg5_val_hard_train_r5_15_0004_section_fold_parallel_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0005_section_fold_parallel_r5",42,0,0.901786]]
+  },
+  "soup_60_40": {
+   "val_hard_train_r5_seed42": [["tg5_val_hard_train_r5_00_0000_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0001_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0002_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0003_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0004_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0005_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_01_0000_llama_header_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_01_0001_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0002_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0003_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0004_llama_header_tools_r5",42,0,0.75],["tg5_val_hard_train_r5_01_0005_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0000_mistral_inst_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_02_0001_mistral_inst_fold_r5",42,0,0.751667],["tg5_val_hard_train_r5_02_0002_mistral_inst_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_02_0003_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0004_mistral_inst_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_02_0005_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0000_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0001_gemma_turn_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_03_0002_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0003_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0004_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0005_gemma_turn_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_04_0000_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0001_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0002_deepseek_fim_reason_r5",42,0,0.8375],["tg5_val_hard_train_r5_04_0003_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0004_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0005_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_05_0000_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0001_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0002_phi_tag_tools_r5",42,0,0.625],["tg5_val_hard_train_r5_05_0003_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0004_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0005_phi_tag_tools_r5",42,0,0.875],["tg5_val_hard_train_r5_06_0000_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0001_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0002_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0003_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0004_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0005_command_turn_rag_r5",42,0,0.875],["tg5_val_hard_train_r5_07_0000_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0001_wire_parallel_batch_tools_r5",42,0,0.625],["tg5_val_hard_train_r5_07_0002_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0003_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0004_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0005_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0000_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0001_vision_parts_turn_blocks_r5",42,0,0.875],["tg5_val_hard_train_r5_08_0002_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0003_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0004_vision_parts_turn_blocks_r5",42,0,0.875],["tg5_val_hard_train_r5_08_0005_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0000_split_thought_channel_mask_r5",42,0,0.835],["tg5_val_hard_train_r5_09_0001_split_thought_channel_mask_r5",42,0,0.75],["tg5_val_hard_train_r5_09_0002_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0003_split_thought_channel_mask_r5",42,0,0.75],["tg5_val_hard_train_r5_09_0004_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0005_split_thought_channel_mask_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0000_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0001_toggle_budget_prefix_gen_r5",42,0,0.448889],["tg5_val_hard_train_r5_10_0002_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0003_toggle_budget_prefix_gen_r5",42,0,0.448889],["tg5_val_hard_train_r5_10_0004_toggle_budget_prefix_gen_r5",42,0,0.657222],["tg5_val_hard_train_r5_10_0005_toggle_budget_prefix_gen_r5",42,0,0.518333],["tg5_val_hard_train_r5_11_0000_compact_inline_reason_tools_r5",42,0,0.504048],["tg5_val_hard_train_r5_11_0001_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_11_0002_compact_inline_reason_tools_r5",42,0,0.564762],["tg5_val_hard_train_r5_11_0003_compact_inline_reason_tools_r5",42,0,0.564762],["tg5_val_hard_train_r5_11_0004_compact_inline_reason_tools_r5",42,0,0.443333],["tg5_val_hard_train_r5_11_0005_compact_inline_reason_tools_r5",42,0,0.443333],["tg5_val_hard_train_r5_12_0000_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0001_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0002_trim_rules_json_envelope_r5",42,0,0.0],["tg5_val_hard_train_r5_12_0003_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0004_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0005_trim_rules_json_envelope_r5",42,0,0.875],["tg5_val_hard_train_r5_13_0000_rag_multimodal_tool_bundle_r5",42,0,0.364583],["tg5_val_hard_train_r5_13_0001_rag_multimodal_tool_bundle_r5",42,0,0.8375],["tg5_val_hard_train_r5_13_0002_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0003_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0004_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0005_rag_multimodal_tool_bundle_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0000_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0001_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0002_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0003_dated_mask_reason_compact_r5",42,0,0.861111],["tg5_val_hard_train_r5_14_0004_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0005_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0000_section_fold_parallel_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0001_section_fold_parallel_r5",42,0,0.901786],["tg5_val_hard_train_r5_15_0002_section_fold_parallel_r5",42,0,0.607143],["tg5_val_hard_train_r5_15_0003_section_fold_parallel_r5",42,0,0.22],["tg5_val_hard_train_r5_15_0004_section_fold_parallel_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0005_section_fold_parallel_r5",42,0,0.0]]
+  },
+  "ties_r4_r5": {
+   "val_hard_train_r5_seed42": [["tg5_val_hard_train_r5_00_0000_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0001_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0002_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0003_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0004_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_00_0005_chatml_think_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_01_0000_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0001_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0002_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0003_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_01_0004_llama_header_tools_r5",42,0,0.75],["tg5_val_hard_train_r5_01_0005_llama_header_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0000_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0001_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0002_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0003_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0004_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_02_0005_mistral_inst_fold_r5",42,1,1.0],["tg5_val_hard_train_r5_03_0000_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0001_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_03_0002_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0003_gemma_turn_fold_r5",42,0,0.75],["tg5_val_hard_train_r5_03_0004_gemma_turn_fold_r5",42,0,0.0],["tg5_val_hard_train_r5_03_0005_gemma_turn_fold_r5",42,0,0.875],["tg5_val_hard_train_r5_04_0000_deepseek_fim_reason_r5",42,0,0.91875],["tg5_val_hard_train_r5_04_0001_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0002_deepseek_fim_reason_r5",42,0,0.0],["tg5_val_hard_train_r5_04_0003_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0004_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_04_0005_deepseek_fim_reason_r5",42,0,0.537083],["tg5_val_hard_train_r5_05_0000_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0001_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0002_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0003_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0004_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_05_0005_phi_tag_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0000_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0001_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0002_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0003_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0004_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_06_0005_command_turn_rag_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0000_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0001_wire_parallel_batch_tools_r5",42,0,0.625],["tg5_val_hard_train_r5_07_0002_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0003_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0004_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_07_0005_wire_parallel_batch_tools_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0000_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0001_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0002_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0003_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0004_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_08_0005_vision_parts_turn_blocks_r5",42,1,1.0],["tg5_val_hard_train_r5_09_0000_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0001_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0002_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0003_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0004_split_thought_channel_mask_r5",42,0,0.875],["tg5_val_hard_train_r5_09_0005_split_thought_channel_mask_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0000_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0001_toggle_budget_prefix_gen_r5",42,0,0.587778],["tg5_val_hard_train_r5_10_0002_toggle_budget_prefix_gen_r5",42,0,0.0],["tg5_val_hard_train_r5_10_0003_toggle_budget_prefix_gen_r5",42,0,0.861111],["tg5_val_hard_train_r5_10_0004_toggle_budget_prefix_gen_r5",42,0,0.657222],["tg5_val_hard_train_r5_10_0005_toggle_budget_prefix_gen_r5",42,1,1.0],["tg5_val_hard_train_r5_11_0000_compact_inline_reason_tools_r5",42,0,0.564762],["tg5_val_hard_train_r5_11_0001_compact_inline_reason_tools_r5",42,0,0.22],["tg5_val_hard_train_r5_11_0002_compact_inline_reason_tools_r5",42,0,0.564762],["tg5_val_hard_train_r5_11_0003_compact_inline_reason_tools_r5",42,0,0.564762],["tg5_val_hard_train_r5_11_0004_compact_inline_reason_tools_r5",42,0,0.443333],["tg5_val_hard_train_r5_11_0005_compact_inline_reason_tools_r5",42,0,0.0],["tg5_val_hard_train_r5_12_0000_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0001_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0002_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0003_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0004_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_12_0005_trim_rules_json_envelope_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0000_rag_multimodal_tool_bundle_r5",42,0,0.91875],["tg5_val_hard_train_r5_13_0001_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0002_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0003_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0004_rag_multimodal_tool_bundle_r5",42,1,1.0],["tg5_val_hard_train_r5_13_0005_rag_multimodal_tool_bundle_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0000_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0001_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0002_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0003_dated_mask_reason_compact_r5",42,0,0.861111],["tg5_val_hard_train_r5_14_0004_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_14_0005_dated_mask_reason_compact_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0000_section_fold_parallel_r5",42,1,1.0],["tg5_val_hard_train_r5_15_0001_section_fold_parallel_r5",42,0,0.901786],["tg5_val_hard_train_r5_15_0002_section_fold_parallel_r5",42,0,0.901786],["tg5_val_hard_train_r5_15_0003_section_fold_parallel_r5",42,0,0.0],["tg5_val_hard_train_r5_15_0004_section_fold_parallel_r5",42,0,0.901786],["tg5_val_hard_train_r5_15_0005_section_fold_parallel_r5",42,0,0.901786]]
+  }
+ },
+ "receipt_sha256": "d80fbdcb96dd5e566218ccc311484171f15569c87760f97786f723e7ecc8e244",
+ "receipt_sha256_of": "this JSON without receipt_sha256 and receipt_sha256_of, keys sorted, separators ',' and ':'"
+}
