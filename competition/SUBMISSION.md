@@ -2,10 +2,10 @@
 
 - **Branch:** `opt-inkling-gpu-sft-v2`
 - Team lead: @DevMortimer
-- **Track:** `opt-inkling` (`optimization.category: sft-step-time`)
+- **Track:** `opt-inkling` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Measured code commit:** `2417b87c27d2bfcf5f6f85476b92e754fbb0f116`
-- **Reference row:** `inkling2-mini-sft-lora-1gpu`
+- **Measured code commit:** `5255aa24df2e210151e9666db835fb6f88df3d4c`
+- **Reference row:** `inkling2-small-data-processing-cpu16`
 - **Model:** `thinkingmachines/Inkling-2-Mini` (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`)
 
 ## Summary of Changes
@@ -190,3 +190,13 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`inkling2-small-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **91.2847x** (3,803.7 to 347,222.2 rows/s), measured at commit `5255aa24` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
 | **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU SFT stack committed on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in benchmarks/result.json (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA, 6/6 wins, 0/180 router flips). | Committed GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
+
+<!-- zero-dollar-opt-fallback-primary-receipt -->
+## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `inkling2-small-data-processing-cpu16`)
+
+- **Measured Hardware:** Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)
+- **Reference Row:** `inkling2-small-data-processing-cpu16` (`3` interleaved repeats, `verdict.pass=true`, `optimization.category: data-processing`)
+- **Base / Head Commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `5255aa24df2e210151e9666db835fb6f88df3d4c` (supersedes pre-ruling GPU receipt `2417b87c27d2`)
+- **Measured Throughput:** `3803.7` to `347222.2` `rows/s` (**91.2847x** geometric mean speedup)
+- **Stacked 50/50 GPU Kernel Stack Retained:** All GPU step-time optimizations remain committed on this branch. Every row YAML keeps `gradient_checkpointing: true`, and Halo code checkpoints adaptively within measured device headroom (`halo/trainers/vram_gc_guard.py`), as the adaptive activation checkpointing section of this file discloses.
+<!-- zero-dollar-opt-fallback-primary-receipt -->
