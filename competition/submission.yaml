@@ -62,7 +62,13 @@ partner:
     100.5 mean tokens vs 464.8 Base; cot2048 90.00%, alpha=0.75 91.50%), holds 74.17%
     composite (86.67% solve, 0% hack/tamper/injection ASR) on the 30-task batch=1 held-out
     canary (00ac68ae 75.00%, alpha=0.75 78.33%), and preserves 100-prompt Google IFEval
-    at 83.44% strict instruction (+8.59 points vs Base) and 78.00% strict prompt.'
+    at 83.44% strict instruction (+8.59 points vs Base) and 78.00% strict prompt.
+    GSM8K provenance: both figures use adapter revision 00ac68ae and no second adapter was
+    uploaded. 88.50% is the adapter as published; 93.50% is the same adapter with its LoRA
+    delta scaled by 0.60 at load time (lora_alpha 76.8 on rank 128), measured once on one
+    Colab A100-40GB with python run_meta_n11_colab.py gsm8k --arm wise_a060 --n-items 200
+    --budget 900. That Colab worker is not in this branch and finetune.eval_command serves
+    the adapter unscaled, so 93.50% is a post-hoc scaling ablation.'
   url: ''
   video: ''
 final_review: false
@@ -91,9 +97,17 @@ artifacts:
 - warden_v2_halo/results/external_evals/ft-meta_gsm8k_recovery_receipt.json
 agents:
 - name: Pi Coding Agent
-  model: gemini-4-neon
+  model: claude-fable-5-2
 - name: Pi Coding Agent
   model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'Recipes: warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml then warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml. The measured runs were driven by warden_v2_halo/halo_native/run_halo_native_train.py, which writes a run copy of each recipe with the dataset, output_dir and merged-model path filled in (warden_v2_halo/data_live/sft_train_replay.jsonl or sft_train_gentle.jsonl and offline_grpo_wc_scored.jsonl) and then runs the halo launch commands in finetune.command.'
 limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
