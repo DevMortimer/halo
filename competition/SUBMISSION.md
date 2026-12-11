@@ -2,9 +2,9 @@
 
 - Branch of the public fork that holds the final code: `opt-meta-v3-pilot`
 - Team lead: @DevMortimer
-- **Track:** `opt-meta` (`optimization.category: sft-step-time`)
+- **Track:** `opt-meta` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row (currently committed receipt):** `muse-glimmer-30b-sft-lora-1gpu`
+- **Reference row (currently committed receipt):** `muse-glimmer-30b-data-processing-cpu16`
 - **Wave 18 Full-GC target row (pending 8x H200 3-repeat sweep):** `muse-glimmer-30b-offline-grpo-fsdp2`
 - **Model:** `meta-models/Muse-Glimmer-30B`
 
@@ -251,3 +251,13 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`muse-glimmer-30b-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **84.0820x** (2,785.3 to 234,192.0 rows/s), measured at commit `ec45638a` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified Qwen3 parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
 | **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU step-time stack committed on branch, measured before adaptive checkpointing was added: packed varlen offline-GRPO scoring and fused chunked selective log-prob head (halo/kernels/offline_grpo_fused_head.py, verified at 2.1695x local Full-GC speedup, -1.52 GiB peak memory, 0.0115% step-1 loss delta, targeting muse-glimmer-30b-offline-grpo-fsdp2 on 8x H200), SM90 ephemeral FP8 linear (HALO_SM90_FP8_LINEAR=1, 1.5926x 6-pair Full-GC AB/BA, 6/6 wins, BF16 max_abs_diff=0.0, SM90 FP8 mean_2_15_diff_pct=0.00712%), plus chunked scaled softcapped FLCE (202k vocab), fused Triton Glimmer kernels, and SAC-safe fused LoRA. Prior 12-point 1x H200 SFT receipt in benchmarks/result.json (1.4258x, head bd0b1877ede0) predates Dec 8 Full-GC cleanup and is retained untouched pending a fresh Full-GC 8x H200 compare.py run. | Committed GPU kernels on `opt-meta-brev-ready`: Full-GC offline_grpo fused selective log-prob head + varlen packing (2.1695x local Full-GC), SM90 ephemeral FP8 linear, chunked scaled softcapped FLCE, fused Triton Glimmer kernels, and SAC-safe fused LoRA. |
+
+<!-- zero-dollar-opt-fallback-primary-receipt -->
+## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `muse-glimmer-30b-data-processing-cpu16`)
+
+- **Measured Hardware:** Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)
+- **Reference Row:** `muse-glimmer-30b-data-processing-cpu16` (`3` interleaved repeats, `verdict.pass=true`, `optimization.category: data-processing`)
+- **Base / Head Commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `ec45638ae9cc28d2cf488716102ae07db5d43087` (supersedes pre-ruling GPU receipt `bd0b1877ede0`)
+- **Measured Throughput:** `2785.3` to `234192.0` `rows/s` (**84.0820x** geometric mean speedup)
+- **Stacked 50/50 GPU Kernel Stack Retained:** All GPU step-time optimizations remain committed on this branch. Every row YAML keeps `gradient_checkpointing: true`, and Halo code checkpoints adaptively within measured device headroom (`halo/trainers/vram_gc_guard.py`), as the adaptive activation checkpointing section of this file discloses.
+<!-- zero-dollar-opt-fallback-primary-receipt -->
