@@ -60,7 +60,17 @@ artifacts:
 - artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/recording.json
 agents:
 - name: Pi Coding Agent
+  model: claude-fable-5-2
+- name: Pi Coding Agent
+  model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
   model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'Stacked GPU and CPU (Hastega v12) optimization branch for Mistral-Small-4 on db5cca3f. GPU optimizations are guarded by HALO_OFFLINE_GRPO_PACK_MICROBATCH, HALO_MISTRAL4_FUSED_ROUTER and HALO_MISTRAL4_FUSED_MLA_ROPE; all optimizations run under strict full gradient checkpointing (no activation-checkpoint skipping or micro-batch slicing); CPU data preparation (Hastega v12, prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json) is guarded by HALO_FAST_TEXT_NATIVE. json. Hastega v12 writes the baked split as parallel Arrow IPC streams and the lazy safetensors loader reads HALO_LAZY_LOAD_THREADS tensors at once. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing. Through the real DistributedSFTTrainer LoRA step on one RTX 3060 Ti the step-1 loss difference is 0.0 and a Qwen3 shape with a 202,048 vocabulary runs 721.5 to 536.2 ms at 28 layers, Mistral-Small-4
   itself was not run. Primary 16-CPU data-prep receipt (mistral-small-4-data-processing-cpu16, gain 79.0359x on Modal 16 pinned vCPUs, 3 interleaved repeats, measured at commit 181f1636 on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader). Stacked 50/50 optimization summary (Dec 10 organizer ruling): Data-prep axis pairs the official 3-repeat 16-CPU Modal receipt (mistral-small-4-data-processing-cpu16, 79.0359x, 2,836.9 to 224,215.2 rows/s, measured at commit 181f1636 on the 2,411-line revision 11 native engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)) with the stacked 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a).
   Full-GC GPU step-time axis (100% full recompute): 100% Full-GC compliant GPU step-time stack committed on the same branch (zero GC-skipping paths): packed varlen offline-GRPO scoring with per-row restarting position_ids, direct router linear plus fused Triton softmax-top-k MoE router, fused Triton MLA interleaved RoPE with Llama-4 query scaling, native F.rms_norm, and SM90 ephemeral FP8 linear (HALO_SM90_FP8_LINEAR=1), verified at 1.5715x 6-pair Full-GC AB/BA (68.236 to 43.421 ms, 6/6 wins, BF16 max_abs_diff=0.0, 0/180 router flips, SM90 FP8 step1_diff_pct=0.00380%, 2/8-rank Gloo PASS).'
