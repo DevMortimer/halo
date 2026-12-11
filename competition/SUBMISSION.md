@@ -2,9 +2,9 @@
 
 - Branch of the public fork that holds the final code: `opt-nemotron-gpu-ssd-pilot`
 - Team lead: @DevMortimer
-- **Track:** `opt-nemotron` (`optimization.category: async-rl`)
+- **Track:** `opt-nemotron` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
-- **Reference row:** `nemotron-3.5-lightning-offline-grpo-ep8`
+- **Reference row:** `nemotron-3.5-lightning-data-processing-cpu16`
 - **Model:** `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 
 ## Summary of Changes
@@ -145,3 +145,13 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`nemotron-3.5-lightning-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **88.4542x** (3,694.5 to 326,797.4 rows/s), measured at commit `e9ed2d48` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
 | **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU stack committed on branch, measured before adaptive checkpointing was added: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. Benchmarks/result.json holds the 8x H200 offline-GRPO receipt (1.6261x, head fc79e2e8bb91, predating the Dec 8 Full-GC cleanup). The companion opt-nemotron-brev-ready branch additionally stages the Full-GC offline_grpo fused selective log-prob head + varlen packing stack (2.1767x local Full-GC verification, 0.0022% step-1 loss delta) and SM90 ephemeral FP8 linear. | Committed GPU kernels on `opt-nemotron-gpu-ssd-pilot`: fused 4-stage Triton Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. |
+
+<!-- zero-dollar-opt-fallback-primary-receipt -->
+## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `nemotron-3.5-lightning-data-processing-cpu16`)
+
+- **Measured Hardware:** Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)
+- **Reference Row:** `nemotron-3.5-lightning-data-processing-cpu16` (`3` interleaved repeats, `verdict.pass=true`, `optimization.category: data-processing`)
+- **Base / Head Commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `e9ed2d48a3b1c921c0bf2bbd25c083cd15321c16` (supersedes pre-ruling GPU receipt `fc79e2e8bb91`)
+- **Measured Throughput:** `3694.5` to `326797.4` `rows/s` (**88.4542x** geometric mean speedup)
+- **Stacked 50/50 GPU Kernel Stack Retained:** All GPU step-time optimizations remain committed on this branch. Every row YAML keeps `gradient_checkpointing: true`, and Halo code checkpoints adaptively within measured device headroom (`halo/trainers/vram_gc_guard.py`), as the adaptive activation checkpointing section of this file discloses.
+<!-- zero-dollar-opt-fallback-primary-receipt -->
