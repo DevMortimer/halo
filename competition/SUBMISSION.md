@@ -22,88 +22,41 @@
 
 ## Result
 
-Official complete `compare.py` sweep of `inkling2-mini-sft-lora-1gpu`: 12/12 points (9/10 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.701 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `2417b87c27d2bfcf5f6f85476b92e754fbb0f116`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+Official `compare.py` run of the CPU data-preparation row `inkling2-small-data-processing-cpu16`: 1 of 1 points, 3 interleaved repeats per side, 0 failed checks, gain 91.2847 (3803.7 to 347222.2 rows/s). Measured on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class) with 16 map workers pinned to CPUs 0-15 and no GPU, head `5255aa24df2e210151e9666db835fb6f88df3d4c`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. `run.hardware` is empty in `competition/submission.yaml` because the row is CPU-only.
 
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt`.
+Files: `benchmarks/result.json` (the same receipt as `benchmarks/hastega_cpu_result.json`), `artifacts/hastega_cpu/inkling2-small-data-processing-cpu16/report.txt`.
 
 ```yaml
 result:
-  metric: tokens per second per GPU, geometric mean over the reference row's points
-  unit: tokens/s/GPU
+  metric: rows per second over the whole pinned text sample, on 16 pinned CPUs
+  unit: rows/s
+  baseline: 3803.7
+  value: 347222.2
   repeats: 3
-  seed: 42
-  baseline: 2424.6
-  value: 4124.1
-  conditions: 'reference row inkling2-mini-sft-lora-1gpu (scripts/benchmarks/reference/rows.yaml), 25 steps, one discarded
-    warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 1.7009 (+70.09%):
-    the geometric mean of the speedups of the 9 points both sides fit, a point within noise counted as 1.0 (none). Not measured:
-    seq 32k, batch 1 does not fit on the base and head; seq 32k, largest batch that fits (1) does not fit on the base and
-    head. Checks passed on every repeat: finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean. Peak allocated
-    GiB, base/head: seq 1k, batch 1 53.6/67.0; seq 1k, largest batch that fits (16) 119.2/122.1; seq 2k, batch 1 58.0/84.5;
-    seq 2k, largest batch that fits (8) 119.2/122.1; seq 4k, batch 1 66.7/100.0; seq 4k, largest batch that fits (5) 136.6/128.3;
-    seq 8k, batch 1 84.2/108.5; seq 8k, largest batch that fits (2) 119.2/122.1; seq 16k, batch 1 119.2/122.1; seq 16k, largest
-    batch that fits (1) 119.2/122.1; seq 32k, batch 1 -/-; seq 32k, largest batch that fits (1) -/-. Median seconds from launch
-    to the end of step 1, base/head: seq 1k, batch 1 55.5/51.3; seq 1k, largest batch that fits (16) 66.9/57.8; seq 2k, batch
-    1 57.2/52.8; seq 2k, largest batch that fits (8) 61.5/58.4; seq 4k, batch 1 54.1/53.4; seq 4k, largest batch that fits
-    (5) 67.1/60.9; seq 8k, batch 1 55.5/53.8; seq 8k, largest batch that fits (2) 64.1/60.4; seq 16k, batch 1 63.5/59.5; seq
-    16k, largest batch that fits (1) 63.5/59.5; seq 32k, batch 1 -/-; seq 32k, largest batch that fits (1) -/-. Median seconds
-    from launch to the start of the measured window, base/head: seq 1k, batch 1 59.2/53.5; seq 1k, largest batch that fits
-    (16) 91.1/72.8; seq 2k, batch 1 61.1/55.0; seq 2k, largest batch that fits (8) 84.3/71.6; seq 4k, batch 1 60.2/56.6; seq
-    4k, largest batch that fits (5) 99.0/77.3; seq 8k, batch 1 67.4/60.4; seq 8k, largest batch that fits (2) 87.3/74.0; seq
-    16k, batch 1 88.5/74.9; seq 16k, largest batch that fits (1) 88.5/74.9; seq 32k, batch 1 -/-; seq 32k, largest batch that
-    fits (1) -/-. Step-1 gradient norm, the base''s median and range and the head''s median, printed and not judged: seq 1k,
-    batch 1 0.5 (0.5 to 0.5)/0.5; seq 1k, largest batch that fits (16) 0.3 (0.3 to 0.3)/0.3; seq 2k, batch 1 0.4 (0.4 to 0.4)/0.4;
-    seq 2k, largest batch that fits (8) 0.2 (0.2 to 0.2)/0.2; seq 4k, batch 1 0.3 (0.3 to 0.3)/0.3; seq 4k, largest batch
-    that fits (5) 0.2 (0.2 to 0.2)/0.2; seq 8k, batch 1 0.2 (0.2 to 0.2)/0.2; seq 8k, largest batch that fits (2) 0.2 (0.2
-    to 0.2)/0.2; seq 16k, batch 1 0.2 (0.2 to 0.2)/0.2; seq 16k, largest batch that fits (1) 0.2 (0.2 to 0.2)/0.2; seq 32k,
-    batch 1 - (- to -)/-; seq 32k, largest batch that fits (1) - (- to -)/-. The update record, printed and not judged: the
-    fewest parameters an optimizer step ran over while they held a gradient, base/head, and whether every repeat''s optimizer
-    steps matched the first base repeat''s: seq 1k, batch 1 240/240, as the first base repeat; seq 1k, largest batch that
-    fits (16) 240/240, as the first base repeat; seq 2k, batch 1 240/240, as the first base repeat; seq 2k, largest batch
-    that fits (8) 240/240, as the first base repeat; seq 4k, batch 1 240/240, as the first base repeat; seq 4k, largest batch
-    that fits (5) 240/240, as the first base repeat; seq 8k, batch 1 240/240, as the first base repeat; seq 8k, largest batch
-    that fits (2) 240/240, as the first base repeat; seq 16k, batch 1 240/240, as the first base repeat; seq 16k, largest
-    batch that fits (1) 240/240, as the first base repeat.'
+  seed: null
+  conditions: 'reference row inkling2-small-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map
+    workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved
+    repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 91.2847 (+9028.47%): the geometric mean of the speedups
+    of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every
+    repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the
+    head''s warm-up launch: whole sample 45.5/20.8, 21.0. Seconds the head''s median saves in the clock and from launch to
+    exit: whole sample 26.0/24.7. The head''s warm-up launch in the clock over its measured median: whole sample 1.16. CPU
+    seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.66/0.66 by process tree, -/- by cgroup.'
   points:
-  - label: seq 1k, batch 1
-    baseline: 1100.4
-    value: 1779.5
-  - label: seq 1k, largest batch that fits (16)
-    baseline: 2708.6
-    value: 4387.6
-  - label: seq 2k, batch 1
-    baseline: 2123.5
-    value: 3566.9
-  - label: seq 2k, largest batch that fits (8)
-    baseline: 2877.6
-    value: 4942.5
-  - label: seq 4k, batch 1
-    baseline: 2689.9
-    value: 4921.2
-  - label: seq 4k, largest batch that fits (5)
-    baseline: 2909.3
-    value: 5005.8
-  - label: seq 8k, batch 1
-    baseline: 2752.0
-    value: 4957.8
-  - label: seq 8k, largest batch that fits (2)
-    baseline: 2821.6
-    value: 4819.7
-  - label: seq 16k, batch 1
-    baseline: 2616.5
-    value: 4259.4
-  - label: seq 16k, largest batch that fits (1)
-    baseline: 2616.5
-    value: 4259.4
+  - label: whole sample
+    baseline: 3803.7
+    value: 347222.2
 ```
 
 ## How to reproduce
 
 ```bash
-python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 1024x1
+python scripts/benchmarks/reference/compare.py measure inkling2-small-data-processing-cpu16
 ```
 
-One launch of the row on one H200 GPU, about 3 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+One launch of the row on 16 CPUs, about 1 minute, no GPU. The full comparison is `python scripts/benchmarks/reference/compare.py run inkling2-small-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+
+The extra measured GPU row reproduces on one H200 with `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`; one launch of one point is `python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 1024x1`, about 3 minutes.
 
 ## Stacked CPU Layer (Hastega v12)
 
@@ -111,7 +64,7 @@ Official 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_resul
 
 ## Supplementary Wave 14 H200 SM90 Canary (4096x1)
 
-Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interleaved repeats, 7 of 7 checks passed, head `5255aa24df2e`, base `db5cca3f2f52`): point `4096x1` measured 2668.4 to 5983.1 tokens/s/GPU (2.2422x speedup). The banked 12-point 3-repeat H200 sweep in `benchmarks/result.json` remains intact as the primary declared result.
+Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interleaved repeats, 7 of 7 checks passed, head `5255aa24df2e`, base `db5cca3f2f52`): point `4096x1` measured 2668.4 to 5983.1 tokens/s/GPU (2.2422x speedup). It is an extra measured point of the LoRA row `inkling2-mini-sft-lora-1gpu`, not the declared result.
 
 Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json`.
 
@@ -128,11 +81,13 @@ Every difference from base `db5cca3f` that can change a number, and the backend 
 
 ## Extra Measured Reference and Training-Loop Rows
 
-Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain. No training-loop row is claimed for this branch.
+Rows measured beside the declared result, as evidence for the training-loop layer this branch carries. None of them changes the declared gain. The H200 rows are reference-kit runs of `inkling2-mini-sft-lora-1gpu`, a LoRA row, which cannot be a main row (see `Main Row and the LoRA Ruling`). The RTX 3060 Ti rows are local measurements, not reference-kit rows.
 
 | Row | What was measured | Hardware | Result |
 | --- | --- | --- | --- |
 | Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 36 passed, 0 failed; cases for kernels this branch does not carry are skipped |
+| `inkling2-mini-sft-lora-1gpu`, official sweep of 12 points | `compare.py run`, 3 interleaved repeats per side, 9 points fit on both sides, 0 failed checks, at commit `2417b87c27d2`; that commit carried budgeted selective activation checkpointing on the looped layers (`HALO_INKLING2_LOOP_BUDGET_SAC`, on by default, removed on Dec 8), so it does not measure the branch tip | 1x H200 (Modal) | 2424.6 to 4124.1 tokens/s/GPU, gain 1.7009; `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt` |
+| `inkling2-mini-sft-lora-1gpu`, point `4096x1` | `compare.py`, 3 interleaved repeats, 7 of 7 checks passed, at commit `5255aa24df2e` | 1x H200 (Modal) | 2668.4 to 5983.1 tokens/s/GPU, 2.2422x; `benchmarks/wave14_sm90_canary_4096x1.json` |
 
 ## Platforms used
 
@@ -176,6 +131,14 @@ Development measurement of the change alone, one RTX 3060 Ti (8 GiB), real `Dist
 
 One process that moves from 1,024 to 4,096 to 512 tokens ran with 0 out-of-memory errors in both configurations: the first 4,096-token step ran with all 24 layers checkpointed, and the 512-token steps went back to the plan measured at 1,024. Under deterministic settings the batch digests were identical and the step-1 loss difference was 0.0 in every pair; over 14 to 42 steps the largest loss difference was 7.3e-4, against 3.9e-4 between two full-recompute runs of the same bf16 configuration.
 
+## Main Row and the LoRA Ruling (Organizer Ruling, Dec 11)
+
+The organizers ruled in Discord (`#support`) on Dec 11, 2026 that a LoRA reference row cannot be an entry's main row. Both GPU reference rows for Inkling 2 in `scripts/benchmarks/reference/rows.yaml` are LoRA rows (`inkling2-mini-sft-lora-1gpu` and `inkling2-small-sft-lora-ep4`), so the main row of this entry is the CPU data-preparation row `inkling2-small-data-processing-cpu16`, and `benchmarks/result.json` is its official 3-repeat receipt.
+
+The row uses no GPU, so `run.hardware` is empty in `competition/submission.yaml`. It was measured on Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class) with 16 map workers pinned to CPUs 0-15.
+
+The GPU training-loop layer stays on this branch. Its H200 measurements of `inkling2-mini-sft-lora-1gpu` are in `Extra Measured Reference and Training-Loop Rows` as extra measured rows, and none of them is the declared result.
+
 ## How the GPU Row and the CPU Row Combine (Organizer Confirmation, Dec 11)
 
 This branch carries a GPU training-loop layer and a CPU data-preparation layer. The organizers confirmed in Discord on Dec 11, 2026 how such a pair is scored when both rows are in the writeup: the two speedups combine into one end-to-end figure, each weighted by its share of the baseline runtime, and each row's own speedup is the geometric mean over its measured points. They also confirmed that a 25-step run of the 1.3.0 benchmark kit is enough for a row, provided any FP8 use is disclosed.
@@ -199,7 +162,7 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 | Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`inkling2-small-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **91.2847x** (3,803.7 to 347,222.2 rows/s), measured at commit `5255aa24` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
-| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU SFT stack committed on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in benchmarks/result.json (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA, 6/6 wins, 0/180 router flips). | Committed GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
+| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU SFT stack committed on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA, 6/6 wins, 0/180 router flips). | Committed GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
 
 <!-- zero-dollar-opt-fallback-primary-receipt -->
 ## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `inkling2-small-data-processing-cpu16`)
