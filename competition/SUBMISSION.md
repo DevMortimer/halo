@@ -98,6 +98,12 @@ Rows measured beside the declared result, as evidence. They are local measuremen
 | Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `nemotron-3.5-lightning-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 42.6137). |
 | Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` (1/1 points, head `fc79e2e8bb91`). |
 
+## How the GPU Row and the CPU Row Combine (Organizer Confirmation, Dec 11)
+
+This branch carries a GPU training-loop layer and a CPU data-preparation layer. The organizers confirmed in Discord on Dec 11, 2026 how such a pair is scored when both rows are in the writeup: the two speedups combine into one end-to-end figure, each weighted by its share of the baseline runtime, and each row's own speedup is the geometric mean over its measured points. They also confirmed that a 25-step run of the 1.3.0 benchmark kit is enough for a row, provided any FP8 use is disclosed.
+
+This writeup does not compute a combined figure. The declared result is the one main row named in `competition/submission.yaml`. The other layer is described in `Stacked Dual-Category Optimization Summary` below, and this branch's FP8 default is stated in the `SM90 FP8 linear layers` item of the limitations section above.
+
 ## Stacked Dual-Category Optimization Summary (Data-Prep + Full-GC GPU Step-Time)
 
 Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-nemotron` submission branch (data preparation gain plus full-recompute GPU step-time speedup described together), `opt-nemotron-gpu-ssd-pilot` stacks two orthogonal, independently toggleable optimization axes under strict full gradient checkpointing:
