@@ -1,4 +1,4 @@
-"""Compliance gate proving full gradient_checkpointing: true stays active on 100% of decoder layers."""
+"""The plan field stays off by default and the checkpoint function itself never skips; the guard that moves layer flags is covered in test_vram_gc_guard.py."""
 
 from __future__ import annotations
 
