@@ -1,9 +1,11 @@
 """The adaptive checkpointing guard: what a measured shape relaxes, what a larger shape and a short prediction take
-back, that every rank lands on one policy, and that a relaxed step's loss and gradients equal full checkpointing's."""
+back, that every rank lands on one policy, and that a relaxed step's loss and gradients equal full checkpointing's on
+each model family the reference rows train, a looped model staying fully checkpointed."""
 
 from __future__ import annotations
 
 import threading
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -12,11 +14,22 @@ from transformers import Qwen3Config, Qwen3ForCausalLM
 from halo.callbacks import gradient_checkpointing_plan as plan_callback
 from halo.callbacks.gradient_checkpointing_plan import MemoryReader
 from halo.models.gradient_checkpointing_plan import plan_layers
+from halo.models.introspection.loops import is_looped
 from halo.trainers import vram_gc_guard
-from halo.trainers.vram_gc_guard import VRAMGCGuard, batch_shape
+from halo.trainers.vram_gc_guard import VRAMGCGuard, adaptive_checkpointing, batch_shape, build_vram_gc_guard
+from tests.common.tiny_models import TINY_DENSE_FAMILIES, TINY_MOE_FAMILIES, TinyFamily, tiny_family_model
 
 GIB = 2**30
 LAYERS = 8
+# The text decoders of the reference rows' model families beside dense Qwen3.
+FAMILIES = {
+    "muse_glimmer": TINY_DENSE_FAMILIES["muse_glimmer"],
+    "nemotron_h": TINY_MOE_FAMILIES["nemotron_h"],
+    "gemma4": TINY_MOE_FAMILIES["gemma4_text"],
+    "mistral4": TINY_MOE_FAMILIES["mistral4"],
+    "gpt_oss": TINY_MOE_FAMILIES["gpt_oss"],
+    "inkling2": TINY_MOE_FAMILIES["inkling2_text"],
+}
 
 
 class FakeMemory:
@@ -53,6 +66,47 @@ def tiny_model() -> Qwen3ForCausalLM:
 def batch(rows: int, width: int, seed: int = 0) -> dict[str, torch.Tensor]:
     ids = torch.randint(0, 128, (rows, width), generator=torch.Generator().manual_seed(seed))
     return {"input_ids": ids, "attention_mask": torch.ones_like(ids), "labels": ids}
+
+
+def family_model(family: TinyFamily):
+    torch.manual_seed(0)
+    model = tiny_family_model(family, overrides={"hidden_size": 64, "num_hidden_layers": 4})
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    return model.train()
+
+
+def family_batch(seed: int) -> dict:
+    """Ids clear of the tiny configs' special tokens, and ``use_cache`` off as the trainers pass it: a Nemotron-H
+    Mamba block that builds a cache takes another code path, whose gradients differ in the last float32 bit."""
+    ids = torch.randint(3, 100, (2, 16), generator=torch.Generator().manual_seed(seed))
+    return {"input_ids": ids, "attention_mask": torch.ones_like(ids), "labels": ids, "use_cache": False}
+
+
+def assert_same_gradients(model, reference) -> None:
+    compared = 0
+    for (name, parameter), (_, expected) in zip(model.named_parameters(), reference.named_parameters(), strict=True):
+        assert (parameter.grad is None) == (expected.grad is None), name
+        if expected.grad is not None:
+            assert torch.equal(parameter.grad, expected.grad), name
+            compared += 1
+    assert compared
+
+
+class StubTrainer:
+    """What ``build_vram_gc_guard`` reads off a trainer, for a plain single-stage text run."""
+
+    SYNCS_TO_EXTERNAL_GENERATOR = False
+
+    def __init__(self):
+        self.args = SimpleNamespace(
+            gradient_checkpointing=True,
+            gradient_checkpointing_kwargs={"use_reentrant": False},
+            torch_compile=False,
+            auto_find_batch_size=False,
+        )
+        self.parallelism_config = SimpleNamespace(pp_size=1, ep_group_size=1)
+        self.callback_handler = SimpleNamespace(callbacks=[])
+        self.state = SimpleNamespace(global_step=0)
 
 
 def flags(model) -> list[bool]:
@@ -100,13 +154,42 @@ def test_a_relaxed_step_matches_full_checkpointing_exactly():
         reference_loss, reference_flags = run_micro_step(None, reference, inputs, step)
         assert loss == reference_loss
         assert reference_flags == [True] * LAYERS
-        for (name, grad), (_, expected) in zip(
-            ((n, p.grad) for n, p in relaxed.named_parameters()),
-            ((n, p.grad) for n, p in reference.named_parameters()),
-            strict=True,
-        ):
-            assert torch.equal(grad, expected), name
+        assert_same_gradients(relaxed, reference)
     assert during == [False] * LAYERS
+
+
+@pytest.mark.parametrize("name", sorted(FAMILIES))
+def test_each_reference_family_relaxes_to_the_same_loss_and_gradients(name):
+    relaxed, reference = family_model(FAMILIES[name]), family_model(FAMILIES[name])
+    layers = len(plan_layers(relaxed))
+    assert layers >= 4 and not is_looped(relaxed.config)
+    guard = VRAMGCGuard(relaxed, 1, total_device_bytes=8 * GIB, reader=FakeMemory(per_layer=1024).reader())
+    for step in range(4):
+        inputs = family_batch(step)
+        loss, during = run_micro_step(guard, relaxed, inputs, step)
+        reference_loss, reference_flags = run_micro_step(None, reference, inputs, step)
+        # Step 0 is the first optimizer step and step 1 the measured one; from step 2 no layer is checkpointed.
+        assert during == [step < 2] * layers
+        assert reference_flags == [True] * layers
+        assert loss == reference_loss
+        assert_same_gradients(relaxed, reference)
+    assert guard.plans == [(2, 16, 0)] and not guard.locked
+
+
+def test_a_looped_model_stays_fully_checkpointed(monkeypatch):
+    looped = family_model(TINY_MOE_FAMILIES["inkling2_loop_text"])
+    layers = len(plan_layers(looped))
+    assert layers and is_looped(looped.config)
+    # The builder asks for a CUDA model before its refusal rules: a CPU parameter reports one.
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.nn.Parameter, "is_cuda", True, raising=False)
+    assert isinstance(build_vram_gc_guard(StubTrainer(), family_model(FAMILIES["inkling2"])), VRAMGCGuard)
+    trainer = StubTrainer()
+    for step in range(4):
+        trainer.state.global_step = step
+        with adaptive_checkpointing(trainer, looped, family_batch(step)):
+            assert flags(looped) == [True] * layers
+    assert trainer._vram_gc_guard is None
 
 
 def test_a_prediction_past_the_budget_keeps_layers_checkpointed():
