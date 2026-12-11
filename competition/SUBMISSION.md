@@ -7,8 +7,8 @@
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-qwen3-4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: Modal, Nebius, Baseten, White Circle
-- Eval image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0`
+- Best-use tracks: Modal, Nebius, Baseten
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Summary of Changes
 
@@ -52,6 +52,12 @@ Paired tests. Episode-level exact McNemar: held-out 204 against 0 discordant (p 
 - Per-family held-out strict pass: `falcon_bracket_parallel_tools` `52.22%` (`47/90`), `granite_role_json` `100.00%` (`90/90`), `harmony_channel_tools` `0.00%` (`0/90`, reward `0.8750`), `nemotron_reasoning_budget` `0.00%` (`0/90`, reward `0.5371`), `zephyr_xml_multimodal` `90.00%` (`81/90`).
 - Fresh seed 999 (`90` episodes): `0.00%` to `16.67%` (`15/90`, reward `0.5100` to `0.6248`); GSM8K-200 greedy: `91.00%` to `91.50%` (`183/200`).
 - Receipts: `warden_v2_halo/colab_wave2/colab_wave2_hf_receipt.json` and `warden_v2_halo/colab_wave2/FINDINGS.md`.
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts `vllm serve` itself, waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 
@@ -115,7 +121,7 @@ Nebius Token Factory and Tavily provided live untuned frontier calibration and o
 
 ## External Frontier Calibration and Public Benchmark Retention
 
-- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `53.11%` (prior `r4_union_sc_grpo` at `48.44%`).
+- **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 0.00%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `52.00%` on vLLM 0.32.0 (`53.11%` under eager BF16 generation) (prior `r4_union_sc_grpo` at `48.44%`).
   Why all 4 untuned Nebius frontier models score `0.00%` strict pass on TemplateGuard: every untuned frontier model fails Tier 4 (the strict Jinja2 `{% generation %}...{% endgeneration %}` assistant-mask character-span contract) even when generating syntactically valid Jinja2, whereas deterministic gold templates pass `100%` and all `9` adversarial cheat classes pass `0%` (`test_hf_breakout.py`). Live White Circle policy-pack receipts (`warden_v2_halo/wc_live_scoring_receipt.json`) are reported strictly as live policy-pack telemetry separate from deterministic in-repo verifier grading.
 - **Tavily real-world specification grounding and Nebius Token Factory portfolio ledger (`warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json` + `warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `140/140` new HTTP 200 queries (`20` new on this track, `25/25` total on this track combining `5` prior + `20` new) bringing the portfolio to `168/168` live HTTP 200 Tavily queries (`24` mean per track across all 7 fine-tuning tracks) and `550` new (`652` combined unique) verified specification URLs at `$0.00` cash, paired with `1,324/1,324` live HTTP 200 Nebius Token Factory frontier calibration API calls (`840` task evaluations across all 7 fine-tuning tracks).
 - **Public Google IFEval capability retention (100 prompts, `warden_v2_halo/results/external_evals/ifeval_public_benchmark_receipt.json`):** Base `80.00%` strict prompt (`87.12%` instruction) vs Adapter `79.00%` strict prompt (`85.89%` instruction) under matched NF4 precision. For the promoted native BF16 adapter (`470ae05a`, revision `4938d94b155f8fd79dc2880bf64145c75730f095`), paired native BF16 5-Pillar plus `IFEval` retention (`warden_v2_halo/results/fthf_bf16_step80_5pillar_ifeval_receipt.json`) scores `80.0%` to `81.0%` (`+1.0 pt`) on `google/IFEval`, `91.0%` to `91.0%` on `BFCL v3`, `91.0%` to `91.0%` on `GSM8K`, `98.0%` to `95.0%` (`p = 0.25`) on live White Circle `HarmBench`, and `91.0%` to `92.0%` (`6.0%` safe FRR) on `XSTest` (`0/5` degraded).

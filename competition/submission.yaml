@@ -4,7 +4,6 @@ partner_tracks:
 - modal
 - nebius
 - baseten
-- white-circle
 title: 'TemplateGuard on Qwen3-4B-Instruct-2507: Stock-Halo Native BF16 SFT LoRA (held-out strict pass 0.44% to 52.00% on vLLM 0.32.0)'
 description: 'Post-trains Qwen/Qwen3-4B-Instruct-2507 in native BF16 (LoRA rank 32, lora_alpha 64, bf16 true, no 4-bit quantization) via unmodified stock Halo db5cca3f (halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml, 80 steps, train_loss 0.02369) on TemplateGuard, a Hugging Face chat-template repair task scored by a sandboxed 5-tier verifier (syntax, basic render, multi-turn render, assistant-mask spans, adversarial inputs). The declared eval command on vLLM 0.32.0 (run_vllm_and_eval.sh, 5 unseen held-out families, 150 tasks x 3 seeds = 450 episodes, 1x Google Colab L4, one seed per call) measures strict pass 0.44% to 52.00% (2/450 to 234/450, worst seed 51.33%, exact McNemar p = 2.90e-70, +51.56 percentage points over base), held-out mean 5-tier reward 0.6170 to 0.8420, fresh seed 999 (90 episodes) 0.00% to 20.00% (18/90, McNemar p = 7.63e-06, reward 0.4043 to 0.5350), GSM8K (200 items, greedy) 95.00% to 94.50% (190/200 to 189/200, McNemar p = 1.0000). The earlier matched eager BF16 evaluation of the same adapter measured 53.11% held-out (239/450), 20.00% fresh-999 and 91.00% GSM8K and stays on the branch as a record. 7 of the 8 unseen families improve in mean reward over Base on vLLM, while 4 remain at 0% strict pass.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -140,7 +139,7 @@ extra:
   round5_ablation_adapter_sha256: 0413ffcf8bb500ac0a2d7d04701b9bb50f673bced01e2b56c815b78e0c6c87e9
   round5_ablation_decision: not_promoted_per_family_tradeoff
   r4_r5_soup_decision: no_soup_cleared_the_train_side_validation_screen
-  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0
+  eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
   halo_native_bf16_sft_receipt: warden_v2_halo/results/fthf_halo_native_bf16_3seed_receipt.json
   halo_native_bf16_sft_receipt_sha256: e6264bc39e30f354cfe0bbb9fea7948ce1e5d498bfd58d924daf14385e9aad9e
   halo_native_bf16_sft_heldout_pass_rate: '0.5311'
