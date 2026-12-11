@@ -7,7 +7,7 @@
 - Model: `thinkingmachines/Inkling-2-Mini`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-inkling2-mini`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Eval image: `public.ecr.aws/whitecircle/halo:hopper-1.3.0`
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:hopper-1.3.0`
 
 ## Summary of Changes
 
@@ -43,6 +43,12 @@ Per-seed fresh-999 strict pass: seed 42 `12/30` (`40.00%`), seed 137 `10/30` (`3
 | Fresh-999: `fresh_double_transpose_partial_trap` (30) | 0.00% | 0.00% (0/30) | +0.00 points | 0.1981 | 0.5411 | +0.3430 |
 | Fresh-999: `fresh_dual_alltoall_attn_moe` (30) | 0.00% | 53.33% (16/30) | +53.33 points | 0.1250 | 0.6895 | +0.5645 |
 | Fresh-999: `fresh_looped_core_reentry` (30) | 0.00% | 43.33% (13/30) | +43.33 points | 0.1650 | 0.7291 | +0.5641 |
+
+## Evaluation Container Image and Rerun Contract
+
+- Evaluation Container Image: `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (manifest digest `sha256:aaeab65bf047504335f83964f88e41575e0d7d4b7e3562392b68f297701425c5`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`.
+- External server: when `VLLM_SERVER_URL` is set, `warden_v2_halo/eval/run_vllm_and_eval.sh` sends every request to that server and starts no server of its own. When it is unset, the script starts the server named by `VLLM_SERVE_CMD` in the eval command (`warden_v2_halo/eval/hf_inkling_server.py`), waits for `/health`, and stops it on exit.
+- Seeds: `--seeds 42,137,2026` runs the three seeds in one call, and `--seed 42` in its place runs one seed per call. The organizers' Discord FAQ says: "2 hours (on vLLM) for one run of your eval on your model with one seed, grading included. The base-model run and engine start-up don't count." They confirmed in Discord on Dec 11, 2026 that one seed per call is accepted.
 
 ## How to reproduce
 

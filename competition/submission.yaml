@@ -1,7 +1,6 @@
 schema: 1
 track: ft-inkling
 partner_tracks:
-- white-circle
 - openrouter
 - modal
 - nebius
