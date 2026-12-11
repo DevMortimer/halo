@@ -84,9 +84,17 @@ artifacts:
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
 agents:
 - name: Pi Coding Agent
-  model: gemini-4-neon
+  model: claude-fable-5-2
 - name: Pi Coding Agent
   model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'Round-4 trained Stage-1 SFT with stock Halo db5cca3f (r=32, alpha=64, lr=6.0e-5, 1.0 epoch, 368.6 s); on-policy K=4 harvest over 300 unseen grpo_prompts_r4 tasks passed 1,200/1,200 (0 contrast groups), so Stage-2 Offline GRPO was skipped (grpo.stage2_ran=false, 0.0 s; ft-mistral_r4_train_manifest.json). stage1_sft_lora (sft_only, r=32) cleared val_hard_train_r3.jsonl (90 unseen multi-fault train-family tasks, 3 seeds: mean_reward 0.3957, pass 22.59%, val_floor 0.30) before full 3-seed evaluation on 1x H200 (Modal). Strictly beats canonical Round-1 (mean reward 0.6992 to 0.7368, strict pass 20.67% to 51.78%) while preserving GSM8K (91.00% to 93.50%).'
 limitations: SQLite-Guard grades migrations inside an authorized in-memory sqlite3 sandbox with a 200k opcode budget; production schema migrations still require staged rollouts and backups. Measured on 1x H200 (Modal).
 extra:
