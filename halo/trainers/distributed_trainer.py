@@ -104,6 +104,7 @@ from halo.trainers.parallelism.mode_setup import ModeSetupMixin, reject_unsynced
 from halo.trainers.parallelism.pipeline_rules import reject_pp_named_optimizer
 from halo.trainers.parallelism.pipeline_trainer import PipelineTrainerMixin
 from halo.trainers.parallelism.tp_leader import TPLeaderBroadcastMixin
+from halo.trainers.vram_gc_guard import adaptive_checkpointing
 
 logger = logging.getLogger(__name__)
 
@@ -631,7 +632,8 @@ class DistributedTrainerMixin(
         # HF sets sync_gradients before every training_step, so this is the window's last microbatch.
         self._set_window_end(self.accelerator.sync_gradients)
         try:
-            loss = super().training_step(model, inputs, num_items_in_batch)
+            with adaptive_checkpointing(self, model, inputs):
+                loss = super().training_step(model, inputs, num_items_in_batch)
         except torch.OutOfMemoryError as e:
             # The peers die on launch failures in whatever kernel is on-stream (DeepEP combine, cuBLAS; Xid 43),
             # which read like a compute bug, so the rank that ran out of memory says so, whichever rank it is.
