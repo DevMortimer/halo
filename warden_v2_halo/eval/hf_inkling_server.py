@@ -269,18 +269,23 @@ class Engine:
         """Run a round; on CUDA out-of-memory halve the batch and retry, so only a single oversized row can fail."""
         try:
             self._round(group)
+            return
         except torch.OutOfMemoryError:
-            torch.cuda.empty_cache()
-            if len(group) > 1:
-                mid = len(group) // 2
-                print(f"[server] OOM at rows={len(group)}, splitting", flush=True)
-                self._round_safe(group[:mid])
-                self._round_safe(group[mid:])
-                return
-            self._fail(group, torch.OutOfMemoryError("single row out of memory"))
+            pass
         except Exception as exc:  # surface to every waiting request, keep serving
             traceback.print_exc()
             self._fail(group, exc)
+            return
+        # Retry only after the except block closes: until then the traceback pins the failed round's tensors and
+        # empty_cache frees nothing (10 Dec L4: after one 64-row OOM even 2-row rounds failed).
+        torch.cuda.empty_cache()
+        if len(group) > 1:
+            mid = len(group) // 2
+            print(f"[server] OOM at rows={len(group)}, splitting", flush=True)
+            self._round_safe(group[:mid])
+            self._round_safe(group[mid:])
+            return
+        self._fail(group, torch.OutOfMemoryError("single row out of memory"))
 
     @staticmethod
     def _fail(group: list[Row], exc: Exception) -> None:

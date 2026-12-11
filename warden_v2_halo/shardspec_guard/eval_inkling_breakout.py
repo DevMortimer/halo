@@ -299,9 +299,11 @@ def main() -> int:
     ap.add_argument("--reasoning-effort", default="default")
     ap.add_argument("--disable-thinking", action="store_true")
     ap.add_argument("--workers", type=int, default=32)
-    ap.add_argument("--timeout", type=int, default=180)
+    # hf_inkling_server.py holds a request for up to 3600 s; a shorter client limit drops answers still generating
+    # (11 Dec A100: a 542-token answer at batch 16 takes five 128-step rounds, past 3 tries of 180 s).
+    ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--flush-jsonl", type=Path, default=None)
-    ap.add_argument("--flush-every", type=int, default=15)
+    ap.add_argument("--flush-every", type=int, default=1)
     ap.add_argument("--output-json", "--out", dest="output_json", type=Path, default=None)
     args = ap.parse_args()
 
@@ -327,8 +329,14 @@ def main() -> int:
         for line in args.flush_jsonl.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row = json.loads(line)
-                done_map[(row["task_id"], int(row["seed"]))] = row
-    todo = [(t, s) for (t, s) in work if (t["task_id"], s) not in done_map]
+                if not row.get("api_error"):  # an episode the server never answered runs again
+                    done_map[(row["task_id"], int(row["seed"]))] = row
+    # Longest prompt first: requests in flight together have similar widths (little padding) and the long ones
+    # do not start last and stretch the tail. The report keeps the original order.
+    todo = sorted(
+        ((t, s) for (t, s) in work if (t["task_id"], s) not in done_map),
+        key=lambda pair: -len(json.dumps(pair[0]["prompt"])),
+    )
 
     t0 = time.time()
     buf: list[dict[str, Any]] = []

@@ -1699,6 +1699,8 @@ def main() -> int:
             cmd += ["--seed", str(args.seed)] if args.seed is not None else (["--seeds", args.seeds] if args.seeds else [])
             if args.max_tasks:
                 cmd += ["--max-tasks", str(args.max_tasks)]
+            if args.checkpoint_json:
+                cmd += ["--flush-jsonl", str(args.checkpoint_json), "--flush-every", "1"]
         if args.output_json:
             cmd += ["--output-json", str(args.output_json)]
         return subprocess.run(cmd).returncode
