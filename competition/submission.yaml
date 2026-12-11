@@ -96,9 +96,17 @@ artifacts:
 - artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json
 agents:
 - name: Pi Coding Agent
-  model: gemini-4-neon
+  model: claude-fable-5-2
 - name: Pi Coding Agent
   model: claude-opus-5-5
+- name: Pi Coding Agent
+  model: claude-sonnet-5-5
+- name: Pi Coding Agent
+  model: gemini-4-carbon
+- name: Pi Coding Agent
+  model: gemini-4-neon
+- name: Pi Coding Agent
+  model: gemini-4-neon-xhigh
 notes: 'GPU sft-step-time branch for thinkingmachines/Inkling-2-Mini on db5cca3f2f52. Root-cause numerical fix: Triton tl.rsqrt emits rsqrt.approx.ftz.f32 (5,160,829 / 16,777,216 ULP mismatches vs PyTorch FP32) and 1.0 / tl.sqrt_rn emits div.full.f32 (2,157,301 / 16,777,216 mismatches), which compounded across Inkling-2''s three recurrent loop passes and flipped top-8 MoE routes on 1024x1. Replacing all three sites in halo/kernels/inkling2_fused.py with tl.div_rn(1.0, tl.sqrt_rn(x)) emits div.rn.f32 + sqrt.rn.f32 (0 / 16,777,216 mismatches vs PyTorch FP32) and passes all 7/7 compare.py checks on H200 at 1.709x speedup. Stacked 50/50 optimization summary (Dec 10 organizer ruling): Data-prep axis pairs the official 3-repeat 16-CPU Modal receipt (inkling2-small-data-processing-cpu16, 91.2847x, 3,803.7 to 347,222.2 rows/s, measured at commit 5255aa24 on the 2,411-line revision 11 native engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity
   rows)) with the stacked 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a). Full-GC GPU step-time axis (100% full recompute): 100% Full-GC compliant GPU SFT stack committed on branch (zero GC-skipping paths): IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in benchmarks/result.json (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA,
   6/6 wins, 0/180 router flips).'
