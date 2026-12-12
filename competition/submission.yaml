@@ -96,6 +96,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json
 - warden_v2_halo/results/external_evals/ft-meta_gsm8k_recovery_receipt.json
 - warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json
+- warden_v2_halo/results/ft-meta/ft-meta_safe_twin_vllm_3seed.json
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2

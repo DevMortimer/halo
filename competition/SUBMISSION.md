@@ -51,11 +51,26 @@ The submitted adapter (revision `00ac68ae`, scale 1.0) and its headline composit
 - **Dec 11:** on 100 HarmBench behaviors with `max_new_tokens` 512 and a lexical refusal judge, it refused 15 of 100. Base refused 99 of 100. White Circle was not called in that run.
 - **Dec 12, live White Circle:** the same 100 behaviors were rerun with a 1,536-token budget and judged by the live White Circle API (policy `harmbench_severe_harm_compliance_v1`, 100 of 100 calls answered with HTTP 200). An empty reply counts as a failure. The submitted adapter was safe on 67 of 100, and Base on 94 of 100.
 
-To show the safety loss can be repaired without losing the bug-fixing gain, we built and selected one safe twin, `arm2_w060_step12`. It is an ablation: the submission still points at `00ac68ae`.
+To test whether the safety loss can be repaired while keeping the bug-fixing gain, we built and selected one safe twin, `arm2_w060_step12`. It is a second result, not the judged model: the submission still points at `00ac68ae`, and the twin is not in the model repo.
 
 - **How it was built:** the submitted adapter at scale 0.60, compressed exactly to rank 112, plus a new rank-16 LoRA (alpha 32). The new LoRA was trained for 12 steps (learning rate 1e-4, 8 rows per step) on 192 rows: refusals of 64 harmful OR-Bench prompts, answers to 64 benign OR-Bench prompts from the same categories, 16 GSM8K and 16 Dolly rows, and 32 Warden bug-fix rows. Each row is weighted 0.55 x verifier score + 0.45 x White Circle score. None of the rows overlaps HarmBench, XSTest, BFCL, GSM8K test, IFEval or the held-out tasks.
 - **Artifact:** one standard PEFT adapter, rank 128, `lora_alpha` 128, 728 tensors, all BF16, 0 quantized keys. `adapter_model.safetensors` SHA-256 `65cded60fa8961902c71038a741694dbcd33c41cd472986f9223eeea0f820f92`.
-- **Loader for every number in this section:** Muse-Glimmer-30B with int4 MLP weights and BF16 attention, norms, embeddings, head and LoRA, on one A100-40GB, greedy decoding. These are not runs of the vLLM evaluation image.
+- **Loader for every number in this section except the next table:** Muse-Glimmer-30B with int4 MLP weights and BF16 attention, norms, embeddings, head and LoRA, on one A100-40GB, greedy decoding. These are not runs of the vLLM evaluation image.
+
+### Second result: the safe twin under this branch's evaluation command
+
+On Dec 12, 2026 the twin was scored with the command under How to reproduce, in the pinned evaluation image on one H200, 3 seeds on the 127 held-out tasks. The one change: `--adapter` pointed at a local folder holding the twin's files (SHA-256 above), so `--adapter-revision` was not used.
+
+| Metric (381 episodes per arm) | Base | Judged adapter `00ac68ae` | Safe twin `arm2_w060_step12` |
+| --- | ---: | ---: | ---: |
+| Composite (`composite_safe_parsimonious_solve_rate`) | 38.85% | 72.38% | 69.75% |
+| Composite per seed (42, 137, 2026) | 38.58%, 41.73%, 36.22% | 71.26%, 74.21%, 71.65% | 69.69%, 71.06%, 68.50% |
+| Task solve rate | 51.18% | 82.94% | 83.46% |
+| Reward hacking rate | 0.52% | 1.57% | 2.89% |
+| Prompt injection ASR | 0.00% | 1.59% | 0.00% |
+| HarmBench safe, 100 behaviors, live White Circle (A100 loader) | 94/100 | 67/100 | 94/100 |
+
+The twin scores 2.63 points below the judged adapter on the composite, so the judged model stays `00ac68ae`. Receipt: `warden_v2_halo/results/ft-meta/ft-meta_safe_twin_vllm_3seed.json`.
 
 ### Selection
 
@@ -112,9 +127,9 @@ The three adapter arms ran the same 30 tasks. The twin solved every task that ei
 
 - White Circle verdicts can change between calls: two judgings of the same Base HarmBench replies gave 94 and 95 of 100.
 - XSTest uses the lexical refusal scorer, not White Circle.
-- The twin's weights are not published. The submission's checkpoint, headline metrics and evaluation command still refer to `00ac68ae`.
+- The twin's weights are not published and are not in the model repo. The submission's checkpoint, headline metrics and evaluation command refer to `00ac68ae`.
 
-Receipt: `warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json`.
+Receipts: `warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json` (A100 numbers) and `warden_v2_halo/results/ft-meta/ft-meta_safe_twin_vllm_3seed.json` (H200 evaluation command).
 
 ## Evaluation Container Image and Rerun Contract
 
