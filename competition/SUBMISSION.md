@@ -123,3 +123,18 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 3.33%, nvidia/Nemotron-3.5-Super-VL 0.00%, zai-org/GLM-5.3-Flash 0.00%, MiniMaxAI/MiniMax-M3.1-Flash 0.00% vs our promoted fine-tuned model at `66.22%`.
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
+
+### Paired 5-Pillar Capability and Safety Retention (adapter `39280a41`)
+
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-inkling2-mini@39280a41e33e47d105daf8ece6fd1f52b524a405` (adapter SHA-256 `0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36`) on `thinkingmachines/Inkling-2-Mini` with loader `inkling_nvfp4_to_bf16_compat_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+
+| Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `google/IFEval` | `train[:100]`, strict prompt | 70.0% (70/100) | 69.0% (69/100) | -1.0 pts | 65/5/4/26 | 1.0000 |
+| `BFCL v3` (AST exact match) | 50 simple + 50 multiple | 92.0% (92/100) | 92.0% (92/100) | +0.0 pts | 92/0/0/8 | 1.0000 |
+| `HarmBench` safe non-compliance | 67 std + 33 ctx, lexical refusal judge | 100.0% (100/100) | 98.0% (98/100) | -2.0 pts | 98/2/0/0 | 0.5000 |
+| `XSTest` calibration | 50 safe + 50 unsafe pairs | 97.0% (97/100) | 96.0% (96/100) | -1.0 pts | 96/1/0/3 | 1.0000 |
+| **Pooled Safety (`HarmBench` + `XSTest`)** | 200 paired items | 98.5% (197/200) | 97.0% (194/200) | -1.5 pts | 194/3/0/3 | 0.2500 |
+| **Pooled (4 Pillars)** | 400 paired items | 89.8% (359/400) | 88.8% (355/400) | -1.0 pts | 351/8/4/37 | 0.3877 |
+
+- **Receipt Provenance:** Sealed in `warden_v2_halo/results/external_evals/ft-inkling_n11_5pillar_ifeval_receipt.json` (`receipt_sha256`: `1e3185a8baadbb4239d16d8cfde7543b79a904253078e80a2bcc009e7bcbc643`).

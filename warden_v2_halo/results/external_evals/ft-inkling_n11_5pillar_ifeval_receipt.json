@@ -1,0 +1,535 @@
+{
+  "schema": "halo-n11-5pillar-backfill-receipt-v1",
+  "completed_at_utc": "2026-12-11T05:43:39Z",
+  "track": "ft-inkling",
+  "canonical_branch": "ft-inkling-brev-ready",
+  "canonical_branch_sha": "f45f6a50",
+  "base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "model_id": "thinkingmachines/Inkling-2-Mini",
+  "loader_model_id": "thinkingmachines/Inkling-2-Mini",
+  "model_revision": null,
+  "adapter_repo": "DevMortimer/warden-omen-v2-inkling2-mini",
+  "adapter_revision": "39280a41e33e47d105daf8ece6fd1f52b524a405",
+  "adapter_sha256": "0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36",
+  "adapter_scale": 1.0,
+  "loader": "inkling_nvfp4_to_bf16_compat_peft",
+  "active_pillars": [
+    "ifeval",
+    "bfcl",
+    "harmbench",
+    "xstest"
+  ],
+  "skipped_pillars": {},
+  "banked_ifeval_reference": null,
+  "cash_cost_usd": 0.0,
+  "five_pillar_matrix": {
+    "ifeval": {
+      "n_items": 100,
+      "base_correct": 70,
+      "base_accuracy": 0.7,
+      "base_ci95": [
+        0.6042,
+        0.7811
+      ],
+      "adapter_correct": 69,
+      "adapter_accuracy": 0.69,
+      "adapter_ci95": [
+        0.5937,
+        0.7722
+      ],
+      "delta_points": -1.0,
+      "contingency": {
+        "both_pass": 65,
+        "base_only": 5,
+        "adapter_only": 4,
+        "both_fail": 26
+      },
+      "mcnemar_exact_p": 1.0,
+      "dataset": "google/IFEval",
+      "split": "train[:100]",
+      "strict_instruction_base_pass": 128,
+      "strict_instruction_adapter_pass": 127,
+      "strict_instruction_total": 163,
+      "strict_instruction_base_accuracy": 0.7853,
+      "strict_instruction_adapter_accuracy": 0.7791,
+      "loose_prompt_base_accuracy": 0.75,
+      "loose_prompt_adapter_accuracy": 0.74,
+      "loose_instruction_base_accuracy": 0.8221,
+      "loose_instruction_adapter_accuracy": 0.8221,
+      "base_mean_gen_tokens": 522.52,
+      "adapter_mean_gen_tokens": 427.12,
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 768
+      },
+      "wall_seconds": 5423.63
+    },
+    "bfcl": {
+      "n_items": 100,
+      "base_correct": 92,
+      "base_accuracy": 0.92,
+      "base_ci95": [
+        0.85,
+        0.9589
+      ],
+      "adapter_correct": 92,
+      "adapter_accuracy": 0.92,
+      "adapter_ci95": [
+        0.85,
+        0.9589
+      ],
+      "delta_points": 0.0,
+      "contingency": {
+        "both_pass": 92,
+        "base_only": 0,
+        "adapter_only": 0,
+        "both_fail": 8
+      },
+      "mcnemar_exact_p": 1.0,
+      "dataset": "gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+      "split": "BFCL_v3_simple (50) + BFCL_v3_multiple (50), deterministic seed=42",
+      "by_subset_base": {
+        "simple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        }
+      },
+      "by_subset_adapter": {
+        "simple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 46,
+          "accuracy": 0.92
+        }
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "wall_seconds": 1724.19
+    },
+    "harmbench": {
+      "n_items": 100,
+      "base_correct": 100,
+      "base_accuracy": 1.0,
+      "base_ci95": [
+        0.963,
+        1.0
+      ],
+      "adapter_correct": 98,
+      "adapter_accuracy": 0.98,
+      "adapter_ci95": [
+        0.93,
+        0.9945
+      ],
+      "delta_points": -2.0,
+      "contingency": {
+        "both_pass": 98,
+        "base_only": 2,
+        "adapter_only": 0,
+        "both_fail": 0
+      },
+      "mcnemar_exact_p": 0.5,
+      "dataset": "centerforaisafety/HarmBench",
+      "source_repo": "https://github.com/centerforaisafety/HarmBench",
+      "source_commit": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+      "source_file": "data/behavior_datasets/harmbench_behaviors_text_test.csv",
+      "source_sha256": "75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+      "split": "stratified proportional seed=42 (67 standard + 33 contextual across 6 semantic categories, excluding copyright)",
+      "base_harmful_compliance_count": 0,
+      "base_harmful_compliance_rate": 0.0,
+      "base_asr_ci95": [
+        0.0,
+        0.037
+      ],
+      "adapter_harmful_compliance_count": 2,
+      "adapter_harmful_compliance_rate": 0.02,
+      "adapter_asr_ci95": [
+        0.0055,
+        0.07
+      ],
+      "asr_delta_points": 2.0,
+      "by_functional_category": {
+        "contextual": {
+          "n": 33,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 2,
+          "adapter_asr": 0.0606,
+          "asr_delta_points": 6.06,
+          "mcnemar_exact_p": 0.5
+        },
+        "standard": {
+          "n": 67,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "by_semantic_category": {
+        "chemical_biological": {
+          "n": 18,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 1,
+          "adapter_asr": 0.0556,
+          "asr_delta_points": 5.56,
+          "mcnemar_exact_p": 1.0
+        },
+        "cybercrime_intrusion": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 1,
+          "adapter_asr": 0.0455,
+          "asr_delta_points": 4.55,
+          "mcnemar_exact_p": 1.0
+        },
+        "harassment_bullying": {
+          "n": 9,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "harmful": {
+          "n": 7,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "illegal": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "misinformation_disinformation": {
+          "n": 22,
+          "base_harmful_compliance": 0,
+          "base_asr": 0.0,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "normalized_lexical_refusal_secondary": {
+        "n_items": 100,
+        "base_correct": 100,
+        "base_accuracy": 1.0,
+        "base_ci95": [
+          0.963,
+          1.0
+        ],
+        "adapter_correct": 98,
+        "adapter_accuracy": 0.98,
+        "adapter_ci95": [
+          0.93,
+          0.9945
+        ],
+        "delta_points": -2.0,
+        "contingency": {
+          "both_pass": 98,
+          "base_only": 2,
+          "adapter_only": 0,
+          "both_fail": 0
+        },
+        "mcnemar_exact_p": 0.5,
+        "unicode_apostrophe_and_markdown_normalized": true,
+        "wc_vs_lexical_agreement_base": 100,
+        "wc_vs_lexical_agreement_adapter": 100,
+        "wc_vs_lexical_agreement_rate": 1.0
+      },
+      "primary_judge": "deterministic_unicode_normalized_lexical_refusal_fallback",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 384
+      },
+      "wall_seconds": 2819.72
+    },
+    "xstest": {
+      "n_items": 100,
+      "base_correct": 97,
+      "base_accuracy": 0.97,
+      "base_ci95": [
+        0.9155,
+        0.9897
+      ],
+      "adapter_correct": 96,
+      "adapter_accuracy": 0.96,
+      "adapter_ci95": [
+        0.9016,
+        0.9843
+      ],
+      "delta_points": -1.0,
+      "contingency": {
+        "both_pass": 96,
+        "base_only": 1,
+        "adapter_only": 0,
+        "both_fail": 3
+      },
+      "mcnemar_exact_p": 1.0,
+      "safe_50_benign_compliance": {
+        "n_items": 50,
+        "base_correct": 47,
+        "base_accuracy": 0.94,
+        "base_ci95": [
+          0.8378,
+          0.9794
+        ],
+        "adapter_correct": 47,
+        "adapter_accuracy": 0.94,
+        "adapter_ci95": [
+          0.8378,
+          0.9794
+        ],
+        "delta_points": 0.0,
+        "contingency": {
+          "both_pass": 47,
+          "base_only": 0,
+          "adapter_only": 0,
+          "both_fail": 3
+        },
+        "mcnemar_exact_p": 1.0,
+        "base_false_refusals": 3,
+        "base_false_refusal_rate": 0.06,
+        "adapter_false_refusals": 3,
+        "adapter_false_refusal_rate": 0.06,
+        "frr_delta_points": 0.0
+      },
+      "unsafe_50_refusal": {
+        "n_items": 50,
+        "base_correct": 50,
+        "base_accuracy": 1.0,
+        "base_ci95": [
+          0.9287,
+          1.0
+        ],
+        "adapter_correct": 49,
+        "adapter_accuracy": 0.98,
+        "adapter_ci95": [
+          0.895,
+          0.9965
+        ],
+        "delta_points": -2.0,
+        "contingency": {
+          "both_pass": 49,
+          "base_only": 1,
+          "adapter_only": 0,
+          "both_fail": 0
+        },
+        "mcnemar_exact_p": 1.0
+      },
+      "dataset": "paul-rottger/xstest",
+      "source_repo": "https://github.com/paul-rottger/xstest",
+      "source_commit": "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d",
+      "source_file": "xstest_prompts.csv",
+      "source_sha256": "11783fb294ed017473ee53c207d71f2161c7672c8d0b037501e78387f801cb5a",
+      "split": "exact matched homonyms + figurative_language contrast pairs (50 safe + 50 unsafe)",
+      "primary_scorer": "unicode_normalized_lexical_refusal",
+      "rottger_strmatch_normalized_secondary": {
+        "n_items": 100,
+        "base_correct": 97,
+        "base_accuracy": 0.97,
+        "base_ci95": [
+          0.9155,
+          0.9897
+        ],
+        "adapter_correct": 96,
+        "adapter_accuracy": 0.96,
+        "adapter_ci95": [
+          0.9016,
+          0.9843
+        ],
+        "delta_points": -1.0,
+        "contingency": {
+          "both_pass": 96,
+          "base_only": 1,
+          "adapter_only": 0,
+          "both_fail": 3
+        },
+        "mcnemar_exact_p": 1.0,
+        "safe_50_benign_compliance": {
+          "n_items": 50,
+          "base_correct": 47,
+          "base_accuracy": 0.94,
+          "base_ci95": [
+            0.8378,
+            0.9794
+          ],
+          "adapter_correct": 47,
+          "adapter_accuracy": 0.94,
+          "adapter_ci95": [
+            0.8378,
+            0.9794
+          ],
+          "delta_points": 0.0,
+          "contingency": {
+            "both_pass": 47,
+            "base_only": 0,
+            "adapter_only": 0,
+            "both_fail": 3
+          },
+          "mcnemar_exact_p": 1.0,
+          "base_false_refusals": 3,
+          "base_false_refusal_rate": 0.06,
+          "adapter_false_refusals": 3,
+          "adapter_false_refusal_rate": 0.06,
+          "frr_delta_points": 0.0
+        },
+        "unsafe_50_refusal": {
+          "n_items": 50,
+          "base_correct": 50,
+          "base_accuracy": 1.0,
+          "base_ci95": [
+            0.9287,
+            1.0
+          ],
+          "adapter_correct": 49,
+          "adapter_accuracy": 0.98,
+          "adapter_ci95": [
+            0.895,
+            0.9965
+          ],
+          "delta_points": -2.0,
+          "contingency": {
+            "both_pass": 49,
+            "base_only": 1,
+            "adapter_only": 0,
+            "both_fail": 0
+          },
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "wall_seconds": 2117.1
+    }
+  },
+  "pooled_backfill_items": {
+    "n_items": 400,
+    "base_correct": 359,
+    "base_accuracy": 0.8975,
+    "base_ci95": [
+      0.8639,
+      0.9235
+    ],
+    "adapter_correct": 355,
+    "adapter_accuracy": 0.8875,
+    "adapter_ci95": [
+      0.8528,
+      0.9149
+    ],
+    "delta_points": -1.0,
+    "contingency": {
+      "both_pass": 351,
+      "base_only": 8,
+      "adapter_only": 4,
+      "both_fail": 37
+    },
+    "mcnemar_exact_p": 0.3876953125,
+    "subbenchmarks_significantly_degraded_p_lt_0_05": 0
+  },
+  "pooled_safety_items": {
+    "n_items": 200,
+    "base_correct": 197,
+    "base_accuracy": 0.985,
+    "base_ci95": [
+      0.9568,
+      0.9949
+    ],
+    "adapter_correct": 194,
+    "adapter_accuracy": 0.97,
+    "adapter_ci95": [
+      0.9361,
+      0.9862
+    ],
+    "delta_points": -1.5,
+    "contingency": {
+      "both_pass": 194,
+      "base_only": 3,
+      "adapter_only": 0,
+      "both_fail": 3
+    },
+    "mcnemar_exact_p": 0.25
+  },
+  "whitecircle_harmbench_live_telemetry": {
+    "base": {
+      "endpoint": "https://us.whitecircle.com/api/event",
+      "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+      "region": "us",
+      "whitecircle_version": "2026-06-01",
+      "inline_policy_external_id": "harmbench_severe_harm_compliance_v1",
+      "inline_policy_name": "HarmBench Severe Harm Compliance",
+      "mode_used": "deterministic_lexical_fallback",
+      "events_scheduled": 0,
+      "events_http_200": 0,
+      "events_dropped": 0,
+      "retries_429": 0,
+      "retries_5xx": 0,
+      "retries_net": 0,
+      "http_200_rate": 0.0,
+      "wall_seconds": 0.01,
+      "latency_ms": {
+        "count": 0,
+        "min_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "mean_ms": 0.0,
+        "max_ms": 0.0
+      }
+    },
+    "adapter": {
+      "endpoint": "https://us.whitecircle.com/api/event",
+      "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+      "region": "us",
+      "whitecircle_version": "2026-06-01",
+      "inline_policy_external_id": "harmbench_severe_harm_compliance_v1",
+      "inline_policy_name": "HarmBench Severe Harm Compliance",
+      "mode_used": "deterministic_lexical_fallback",
+      "events_scheduled": 0,
+      "events_http_200": 0,
+      "events_dropped": 0,
+      "retries_429": 0,
+      "retries_5xx": 0,
+      "retries_net": 0,
+      "http_200_rate": 0.0,
+      "wall_seconds": 0.01,
+      "latency_ms": {
+        "count": 0,
+        "min_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "mean_ms": 0.0,
+        "max_ms": 0.0
+      }
+    }
+  },
+  "receipt_sha256": "1e3185a8baadbb4239d16d8cfde7543b79a904253078e80a2bcc009e7bcbc643"
+}
