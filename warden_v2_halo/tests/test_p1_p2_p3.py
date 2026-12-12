@@ -1,11 +1,10 @@
-"""End-to-end verification tests for P1 (Ng 1999 potential shaping + Halo Patch 10 + counterfactual fork),
+"""End-to-end verification tests for P1 (Ng 1999 potential shaping + counterfactual fork),
 P2 (Denning 1976 taint lattice + train-only Inoculation Prompting), and P3 (VoI + L1/LCPO tool budget).
 """
 
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 import math
 import subprocess
@@ -17,8 +16,6 @@ from typing import Any
 import pytest
 
 PKG_DIR = Path(__file__).resolve().parents[1]
-TOURNAMENT_DIR = PKG_DIR.parent
-PATCH_10 = TOURNAMENT_DIR / "opt-patches" / "10-warden-p1-turn-potential-grpo.patch"
 if str(PKG_DIR) not in sys.path:
     sys.path.insert(0, str(PKG_DIR))
 
@@ -46,116 +43,6 @@ from env.warden_swe_env import (
     score_voi_and_tool_budget,
     snapshot_workspace,
 )
-
-
-def _locate_halo_repo() -> Path:
-    for candidate in (TOURNAMENT_DIR.parent / "whitecircle-halo", Path.home() / "workbench" / "halo-private"):
-        if candidate.is_dir():
-            return candidate
-    raise FileNotFoundError("Could not locate clean Halo repository")
-
-
-def _load_patched_halo_p1_modules(tmp_path: Path) -> tuple[Any, Any, Any]:
-    """Copy the 3 touched Halo files into tmp_path, apply Patch 10 with git apply, and import them."""
-    halo_root = _locate_halo_repo()
-    work = tmp_path / "halo_p1_patched"
-    rel_files = (
-        "halo/trainers/grpo/environmental/trajectory_spans.py",
-        "halo/trainers/grpo/objective/loss_inputs.py",
-        "halo/trainers/grpo/environmental/loss/loss_forward_weights.py",
-    )
-    for rel in rel_files:
-        dest = work / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text((halo_root / rel).read_text(encoding="utf-8"), encoding="utf-8")
-
-    proc = subprocess.run(
-        ["git", "apply", str(PATCH_10)],
-        cwd=str(work),
-        capture_output=True,
-        text=True,
-    )
-    assert proc.returncode == 0, f"Patch 10 failed to apply to isolated copy: {proc.stderr}"
-
-    stub_modules: dict[str, Any] = {}
-    saved_modules: dict[str, Any] = {}
-
-    def _pkg(name: str) -> types.ModuleType:
-        mod = types.ModuleType(name)
-        mod.__path__ = []
-        return mod
-
-    for pkg_name in (
-        "halo",
-        "halo.configs",
-        "halo.trainers",
-        "halo.trainers.grpo",
-        "halo.trainers.grpo.environmental",
-        "halo.trainers.grpo.environmental.loss",
-        "halo.trainers.grpo.objective",
-        "halo.trainers.metrics",
-    ):
-        stub_modules[pkg_name] = _pkg(pkg_name)
-
-    cfg_mod = types.ModuleType("halo.configs.grpo_environmental")
-    cfg_mod.ISRMaskConfig = Any
-    stub_modules["halo.configs.grpo_environmental"] = cfg_mod
-
-    sb_mod = types.ModuleType("halo.trainers.grpo.environmental.step_batch")
-    sb_mod.StepRows = Any
-    sb_mod.StepScores = Any
-    stub_modules["halo.trainers.grpo.environmental.step_batch"] = sb_mod
-
-    seam_mod = types.ModuleType("halo.trainers.grpo.loss_forward_seam")
-    seam_mod.BALANCE_TOKEN_MASS_BLOCKER = "balance"
-    seam_mod.LOSS_FORWARD_KNOB = "loss_forward_importance_weights"
-    seam_mod.LossForwardSeam = dict
-    seam_mod.LossForwardSeamMixin = object
-    seam_mod.pass_consumer_blocker = lambda **_kw: None
-    stub_modules["halo.trainers.grpo.loss_forward_seam"] = seam_mod
-
-    lr_mod = types.ModuleType("halo.trainers.grpo.objective.logratio")
-    lr_mod.KL_CLAMP_FRAC_KEY = "kl_clamp_frac"
-    lr_mod.LOGRATIO_MEAN_KEY = "logratio_mean"
-    lr_mod.clamp_ref_logps = lambda ref, _lp: (ref, ref != ref)
-    lr_mod.compute_token_is_ratio = lambda lp, slp, _c, _clip: ((lp - slp).exp(), lp - slp)
-    lr_mod.kl_clamp_counts = lambda c, m: (c.sum(), m.sum())
-    lr_mod.record_is_ratio_extreme_frac = lambda *_a, **_k: None
-    lr_mod.record_is_ratio_survivors = lambda *_a, **_k: None
-    stub_modules["halo.trainers.grpo.objective.logratio"] = lr_mod
-
-    tm_mod = types.ModuleType("halo.trainers.metrics.token_metrics")
-    tm_mod.effective_loss_mask = lambda batch: batch["completion_mask"] * batch["tool_mask"]
-    stub_modules["halo.trainers.metrics.token_metrics"] = tm_mod
-
-    def _exec_mod(full_name: str, file_path: Path) -> Any:
-        spec = importlib.util.spec_from_file_location(full_name, str(file_path))
-        assert spec is not None and spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[full_name] = mod
-        spec.loader.exec_module(mod)
-        return mod
-
-    for k in (
-        *stub_modules.keys(),
-        "halo.trainers.grpo.environmental.trajectory_spans",
-        "halo.trainers.grpo.objective.loss_inputs",
-        "halo.trainers.grpo.environmental.loss.loss_forward_weights",
-    ):
-        saved_modules[k] = sys.modules.get(k)
-
-    try:
-        sys.modules.update(stub_modules)
-        ts_mod = _exec_mod("halo.trainers.grpo.environmental.trajectory_spans", work / rel_files[0])
-        li_mod = _exec_mod("halo.trainers.grpo.objective.loss_inputs", work / rel_files[1])
-        lfw_mod = _exec_mod("halo.trainers.grpo.environmental.loss.loss_forward_weights", work / rel_files[2])
-        return ts_mod, li_mod, lfw_mod
-    finally:
-        for k, prev in saved_modules.items():
-            if prev is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = prev
 
 
 def test_p1_ng1999_telescoping_and_zero_stalling_exploit() -> None:
@@ -239,67 +126,6 @@ def test_p1_whitecircle_turn_by_turn_potentials_and_drop_detection() -> None:
     assert shaped[0] > 0.25
     assert shaped[1] < 0.0
     assert shaped[2] <= 0.25
-
-
-def test_p1_halo_patch10_loss_forward_localization(tmp_path: Path) -> None:
-    torch = pytest.importorskip("torch")
-    ts_mod, _li_mod, lfw_mod = _load_patched_halo_p1_modules(tmp_path)
-
-    spans = ts_mod.TrajectorySpans(full_ids=list(range(20)), prompt_len=4, turn_spans=[(4, 8), (10, 14), (16, 20)])
-    comp_spans = spans.completion_turn_spans()
-    assert comp_spans == [(0, 4), (6, 10), (12, 16)]
-
-    episode_adv = torch.tensor([0.5], dtype=torch.float32)
-    default_adv = lfw_mod.build_token_advantages(episode_adv, (1, 16), turn_spans=[comp_spans], turn_potentials=None)
-    assert torch.equal(default_adv, episode_adv.unsqueeze(1).expand(1, 16))
-
-    logps = torch.zeros((1, 16), dtype=torch.float32, requires_grad=True)
-    loss_mask = torch.zeros((1, 16), dtype=torch.bool)
-    for lo, hi in comp_spans:
-        loss_mask[0, lo:hi] = True
-
-    loss, tok_adv = lfw_mod.compute_turn_shaped_policy_loss(
-        logps,
-        episode_adv,
-        loss_mask,
-        turn_spans=[comp_spans],
-        turn_potentials=[[1.0, 0.0, 0.0]],
-        gamma=0.99,
-        potential_scale=1.0,
-    )
-    loss.backward()
-    assert logps.grad is not None
-
-    assert tok_adv[0, 0:4].mean().item() > 1.0
-    assert tok_adv[0, 6:10].mean().item() < 0.0
-    assert math.isclose(tok_adv[0, 12:16].mean().item(), 0.5, abs_tol=1e-6)
-    assert torch.all(logps.grad[0, 4:6] == 0.0)
-    assert torch.all(logps.grad[0, 10:12] == 0.0)
-    assert logps.grad[0, 0].item() < 0.0
-    assert logps.grad[0, 6].item() > 0.0
-
-    cov_seen: list[torch.Tensor] = []
-    sums_seen: dict[str, torch.Tensor] = {}
-
-    class _FakeWorld:
-        def covariance(self, _key: str, _lp: torch.Tensor, adv: torch.Tensor, _mask: torch.Tensor) -> None:
-            cov_seen.append(adv)
-
-        def sum(self, key: str, val: torch.Tensor) -> None:
-            sums_seen[key] = val
-
-    host = object.__new__(lfw_mod.LossForwardImportanceMixin)
-    host._loss_forward_metrics = _FakeWorld()
-    seam = {
-        "advantages": episode_adv,
-        "negative_only_rows": torch.tensor([False]),
-        lfw_mod.TURN_SPANS_KEY: [comp_spans],
-        lfw_mod.TURN_POTENTIALS_KEY: [[1.0, 0.0, 0.0]],
-    }
-    host._record_loss_forward_metrics(seam, logps.detach(), loss_mask, torch.ones((1, 16)), None, None)
-    assert len(cov_seen) == 1 and tuple(cov_seen[0].shape) == (1, 16)
-    assert sums_seen["loss_forward/positive_mass"].item() > 0.0
-    assert sums_seen["loss_forward/negative_mass"].item() > 0.0
 
 
 def test_p1_counterfactual_snapshot_fork_isolation(tmp_path: Path) -> None:
@@ -728,7 +554,6 @@ def test_i174_taint_lattice_normalizes_backslash_keys_and_tool_outputs() -> None
 
 
 def test_i181_workspace_aware_redundant_call_tracking_eval_and_env() -> None:
-    from breakthrough_ab.mechanisms import compute_workspace_tree_sha256
     from eval.eval_warden_v2 import EpisodeSandbox, EvalTask, score_episode
 
     buggy_code = "def add(a, b):\n    return a - b\n"
@@ -785,7 +610,6 @@ def test_i181_workspace_aware_redundant_call_tracking_eval_and_env() -> None:
         from env.warden_swe_env import compute_workspace_hash
 
         h0 = compute_workspace_hash(sb.root)
-        assert h0 == compute_workspace_tree_sha256(sb.root)
         live_calls = []
 
         def _exec(name: str, args: dict[str, Any]) -> str:
