@@ -93,6 +93,8 @@ artifacts:
 - artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/meta.json
 - artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/report.txt
 - artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/recording.json
+- artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json
+- artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/report.txt
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2
@@ -182,3 +184,4 @@ extra:
   post_cloud_promoted: 'true'
   zero_dollar_fallback_promoted: 'true'
   superseded_pre_ruling_gpu_head: bd0b1877ede0
+  beside_result_muse-glimmer-30b-offline-grpo-fsdp2: muse-glimmer-30b-offline-grpo-fsdp2, 8x H200, 1-repeat preview, 1.5234 to 1.9154 samples/s/GPU (1.2573x), base db5cca3f2f52, head e0959560715f, artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json

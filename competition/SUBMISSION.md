@@ -271,3 +271,25 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 - **Measured Throughput:** `2785.3` to `234192.0` `rows/s` (**84.0820x** geometric mean speedup)
 - **Stacked 50/50 GPU Kernel Stack Retained:** All GPU step-time optimizations remain committed on this branch. Every row YAML keeps `gradient_checkpointing: true`, and Halo code checkpoints adaptively within measured device headroom (`halo/trainers/vram_gc_guard.py`), as the adaptive activation checkpointing section of this file discloses.
 <!-- zero-dollar-opt-fallback-primary-receipt -->
+
+<!-- gpu-result-beside muse-glimmer-30b-offline-grpo-fsdp2 -->
+## Additional Result, Not the Main Result: `muse-glimmer-30b-offline-grpo-fsdp2` on 8x H200 (1-repeat preview)
+
+The main result of this entry is the one `competition/submission.yaml` names, and this section does not change it. It records a second measurement beside it.
+
+- **Row:** `muse-glimmer-30b-offline-grpo-fsdp2` from `scripts/benchmarks/reference/rows.yaml`, dataset `openbmb/UltraFeedback` (`train`), 100 steps, seed 42.
+- **Hardware:** 8x NVIDIA H200 on Brev, image `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (torch 2.11.0+cu130, cuda 13.0, transformers 5.24.1).
+- **Environment inside the container:** the image's own environment, less PYTHONPATH, TOKENIZERS_PARALLELISM and HALO_*.
+- **Base / head commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `e0959560715f3ba8c4015728fcd8b9ad143a8409`. No `halo/` file differs between the head and this commit.
+- **Checkpointing:** the head carries the adaptive activation checkpointing this file describes (`halo/trainers/vram_gc_guard.py`); the row's YAML keeps `gradient_checkpointing: true`.
+- **Repeats:** 1 launch per side at each point, after one discarded warm-up launch per side. That makes it a preview: the organizers accept 1 repeat for speed tracks (Dec 11 ruling), but it is not a judged or confirmed result. One launch a side has no spread, so each point's speedup is the ratio of its two launches with no noise margin, and loss_mean is not computed.
+- **Checks passed at every point:** finite_loss, batch_digests, step1_loss.
+- **Result:** 1.5234 to 1.9154 samples/s/GPU, **1.2573x**, the geometric mean over the 1 point(s) both sides fit.
+
+| Point | Base samples/s/GPU | Head samples/s/GPU | Speedup | Peak allocated GiB, base/head |
+|---|---|---|---|---|
+| seq 4k, batch 8 | 1.5234 | 1.9154 | 1.257x | 94.8/91.8 |
+
+- **How it was run:** `python relaxed_repeats.py preview run muse-glimmer-30b-offline-grpo-fsdp2 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 1`, the organizers' `competition/relaxed_repeats.py`, from the root of the head checkout, then `python scripts/benchmarks/reference/compare.py report <its result directory>`. One launch of the row: `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-offline-grpo-fsdp2 --point 4096x8`.
+- **Files:** `artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json`, `artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/report.txt`.
+<!-- gpu-result-beside muse-glimmer-30b-offline-grpo-fsdp2 -->
