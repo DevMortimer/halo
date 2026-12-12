@@ -6,18 +6,19 @@
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Measured code commit:** `5255aa24df2e210151e9666db835fb6f88df3d4c`
 - **Reference row:** `inkling2-small-data-processing-cpu16`
-- **Model:** `thinkingmachines/Inkling-2-Mini` (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`)
+- **Model of the main row:** `thinkingmachines/Inkling-2-Small` (`885d78bfca61a7e9a498e33cfa7ad35850533b8c`), whose tokenizer the CPU row uses
+- **Model of the GPU measurements:** `thinkingmachines/Inkling-2-Mini` (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`)
 
 ## Summary of Changes
 
 1. `halo/kernels/inkling2_fused.py` & `halo/models/families/inkling2.py`: Fused Triton kernels for block/message attention residuals, message gate dual-RMSNorm + tanh blend, static and dynamic causal short convolutions, and chunked softcapped head FLCE. All three reciprocal-square-root normalization sites use `tl.div_rn(1.0, tl.sqrt_rn(x))` so recurrent loop routing does not drift from stock PyTorch FP32. Added top-k expert index replay during activation checkpoint recompute.
 2. `halo/distributed/expert_parallel/families/inkling2.py` & `halo/kernels/fused_glu.py`: Fused Triton softcapped SwiGLU wired onto `db5cca3f`'s `EPFrozenBankMixin`.
 4. `halo/kernels/fused_lora.py`, `halo/model_loading/parallel/peft_setup.py`, & `halo/trainers/distributed_trainer.py`: SAC-safe fused `addmm_` PEFT vanilla LoRA wired through `patch_layer_forward`.
-5. `halo/env.py`, `agent-docs/reference/configuration-reference.md`, & `tests/cpu/models/test_inkling2_router_replay.py`: Registers all full-GC Inkling-2 environment toggles (`HALO_FUSED_LORA`, `HALO_INKLING2_FUSED_ATTN_RES`, `HALO_INKLING2_FUSED_HEAD`, `HALO_INKLING2_FUSED_MESSAGE_GATE`, `HALO_INKLING2_ROUTER_REPLAY`, full-GC mode, full-GC mode, `HALO_INKLING2_FUSED_SHORT_CONV`) and unit tests for router replay, budget SAC gating, and `tl.div_rn` usage.
+5. `halo/env.py`, `agent-docs/reference/configuration-reference.md`, & `tests/cpu/models/test_inkling2_router_replay.py`: Registers the Inkling-2 environment toggles (`HALO_FUSED_LORA`, `HALO_INKLING2_FUSED_ATTN_RES`, `HALO_INKLING2_FUSED_HEAD`, `HALO_INKLING2_FUSED_MESSAGE_GATE`, `HALO_INKLING2_ROUTER_REPLAY`, `HALO_INKLING2_FUSED_SHORT_CONV`) and unit tests for router replay, a checkpoint recompute that is never skipped, and `tl.div_rn` usage.
 
 ## Differences and limitations
 
-- **FP32 reduction order and fallback toggles:** Fused Triton kernels accumulate reductions in FP32 and cast outputs back to module dtype (`BF16`/`FP32`), which can still introduce tiny BF16 ULP differences in non-`rsqrt` sums while keeping all 7 `compare.py` loss and gradient checks inside tolerance. Disabling any of the 8 registered `HALO_*` environment variables restores exact stock PyTorch/Liger paths.
+- **FP32 reduction order and fallback toggles:** Fused Triton kernels accumulate reductions in FP32 and cast outputs back to module dtype (`BF16`/`FP32`), which can still introduce tiny BF16 ULP differences in non-`rsqrt` sums. Setting any of the 6 registered `HALO_*` toggles above to `0` restores the stock PyTorch/Liger path.
 - **Target hardware:** Triton kernels target NVIDIA Ampere, Hopper, and Blackwell GPUs; CPU execution falls back to stock PyTorch.
 
 ## Result
@@ -54,17 +55,17 @@ result:
 python scripts/benchmarks/reference/compare.py measure inkling2-small-data-processing-cpu16
 ```
 
-One launch of the row on 16 CPUs, about 1 minute, no GPU. The full comparison is `python scripts/benchmarks/reference/compare.py run inkling2-small-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+One cold launch of the row on 16 pinned CPUs, no GPU; in the receipt a launch took a median 45.5 s on the base and 20.8 s on the head. The full comparison is `python scripts/benchmarks/reference/compare.py run inkling2-small-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
 
-The extra measured GPU row reproduces on one H200 with `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`; one launch of one point is `python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 1024x1`, about 3 minutes.
+The extra measured GPU row reproduces on one H200 with `python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`; one launch of one point is `python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 1024x1`.
 
 ## Stacked CPU Layer (Hastega v12)
 
-Official 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (measured at commit `5255aa24` on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 engine with Linux cgroup v2 `cpu.max` quota clamping) (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`405,808` bytes, binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360`, source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
+Official 3-repeat `compare.py` CPU receipt kept in `benchmarks/hastega_cpu_result.json` (measured at commit `5255aa24` on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 engine with Linux cgroup v2 `cpu.max` quota clamping) (row `inkling2-small-data-processing-cpu16`, gain `91.2847x`, `3803.7` to `347222.2` rows/s, head `5255aa24df2e`). Prebuilt `halo_native_prep_linux_x86_64.so` (`409,944` bytes, binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360`, source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d`) is verified against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json`.
 
 ## Supplementary Wave 14 H200 SM90 Canary (4096x1)
 
-Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interleaved repeats, 7 of 7 checks passed, head `5255aa24df2e`, base `db5cca3f2f52`): point `4096x1` measured 2668.4 to 5983.1 tokens/s/GPU (2.2422x speedup). It is an extra measured point of the LoRA row `inkling2-mini-sft-lora-1gpu`, not the declared result.
+Supplementary live-silicon SM90 verification on Modal (`NVIDIA H200`, 3 interleaved repeats, 7 of 7 checks passed, head `5255aa24df2e`, base `db5cca3f2f52`): point `4096x1` measured 2668.4 to 5983.1 tokens/s/GPU (2.2422x speedup). It is an extra measured point of the LoRA row `inkling2-mini-sft-lora-1gpu`, not the declared result. Commit `5255aa24` still carried budgeted selective activation checkpointing on the looped layers (`HALO_INKLING2_LOOP_BUDGET_SAC`, on by default in its `halo/env.py`, removed later in commit `b9950793`) and the micro-batch slicing and selective uncheckpointing code (`halo/trainers/loop/sub_batching.py`, `halo/trainers/selective_uncheckpoint.py`), so this point does not measure the branch tip.
 
 Files: `benchmarks/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1.json`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_4096x1_report.txt`, `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/wave14_sm90_canary_recording.json`.
 
@@ -77,17 +78,16 @@ Every difference from base `db5cca3f` that can change a number, and the backend 
 - **Router replay:** with `HALO_INKLING2_ROUTER_REPLAY`, a checkpoint recompute reuses the first pass's top-k expert indices instead of ranking again; `0` ranks again.
 - **SM90 FP8 linear layers:** this branch carries no FP8 linear kernel and no `HALO_SM90_FP8_LINEAR` flag, so linear layers run in BF16 as on base.
 - **Optimizer:** this branch changes nothing under `halo/optimizers`, so the AdamW step is base's.
-- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+- **Token IDs on the main row:** the organizers' ruling on a fast tokenizer path asks that the row config stay unchanged, that the token IDs be bit-identical across the full benchmark and not only on probe texts, and that gigatoken be credited. The row config is the kit's own: this branch changes nothing under `scripts/benchmarks/reference`, the row's config pins `tokenizer_backend: hf`, and the receipt records `kit_modified: false`. The receipt's `batch_digests` check passed on all 3 repeats: in every block of 256 output rows over the whole 100,000-row pinned sample, the digest of the head's packed `input_ids` and `seq_lengths` equals the base's (`benchmarks/result.json`). That is the full benchmark sample, not a probe set. gigatoken (`https://github.com/marcelroed/gigatoken`) is credited in `builds_on` of `competition/submission.yaml`; on this branch it encodes only when a config sets `tokenizer_backend: gigatoken`, which first checks its IDs against the Hugging Face tokenizer on probe texts, and the main row's config does not set it.
 
 ## Extra Measured Reference and Training-Loop Rows
 
-Rows measured beside the declared result, as evidence for the training-loop layer this branch carries. None of them changes the declared gain. The H200 rows are reference-kit runs of `inkling2-mini-sft-lora-1gpu`, a LoRA row, which cannot be a main row (see `Main Row and the LoRA Ruling`). The RTX 3060 Ti rows are local measurements, not reference-kit rows.
+Rows measured beside the declared result, as evidence for the training-loop layer this branch carries. None of them changes the declared gain. Both are reference-kit runs of `inkling2-mini-sft-lora-1gpu`, a LoRA row, which cannot be a main row (see `Main Row and the LoRA Ruling`).
 
 | Row | What was measured | Hardware | Result |
 | --- | --- | --- | --- |
-| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 36 passed, 0 failed; cases for kernels this branch does not carry are skipped |
-| `inkling2-mini-sft-lora-1gpu`, official sweep of 12 points | `compare.py run`, 3 interleaved repeats per side, 9 points fit on both sides, 0 failed checks, at commit `2417b87c27d2`; that commit carried budgeted selective activation checkpointing on the looped layers (`HALO_INKLING2_LOOP_BUDGET_SAC`, on by default, removed on Dec 8), so it does not measure the branch tip | 1x H200 (Modal) | 2424.6 to 4124.1 tokens/s/GPU, gain 1.7009; `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt` |
-| `inkling2-mini-sft-lora-1gpu`, point `4096x1` | `compare.py`, 3 interleaved repeats, 7 of 7 checks passed, at commit `5255aa24df2e` | 1x H200 (Modal) | 2668.4 to 5983.1 tokens/s/GPU, 2.2422x; `benchmarks/wave14_sm90_canary_4096x1.json` |
+| `inkling2-mini-sft-lora-1gpu`, official sweep of 12 points | `compare.py run`, 3 interleaved repeats per side, 9 points fit on both sides, 0 failed checks, at commit `2417b87c27d2`; that commit carried budgeted selective activation checkpointing on the looped layers (`HALO_INKLING2_LOOP_BUDGET_SAC`, on by default, removed later in commit `b9950793`), so it does not measure the branch tip | 1x H200 (Modal) | 2424.6 to 4124.1 tokens/s/GPU, gain 1.7009; `artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt` |
+| `inkling2-mini-sft-lora-1gpu`, point `4096x1` | `compare.py`, 3 interleaved repeats, 7 of 7 checks passed, at commit `5255aa24df2e`, which also carried `HALO_INKLING2_LOOP_BUDGET_SAC` on by default, so it does not measure the branch tip | 1x H200 (Modal) | 2668.4 to 5983.1 tokens/s/GPU, 2.2422x; `benchmarks/wave14_sm90_canary_4096x1.json` |
 
 ## Platforms used
 
@@ -95,8 +95,8 @@ Rows measured beside the declared result, as evidence for the training-loop laye
 | Platform | What we used it for |
 |---|---|
 | Google Colab (`Tesla T4`, CUDA 13.0, Triton 3.8.0) | Verified exhaustive `16,777,216`-element PTX `div.rn.f32` + `sqrt.rn.f32` bit parity (`0 / 16,777,216` mismatches vs PyTorch FP32, `artifacts/inkling_gpu/colab_t4_divrn_receipt.json`). |
-| Hugging Face Jobs (`cpu-xl`, `H200`) | Verified Halo conventions, unit tests, and prior pre-rebase 12-point H200 sweep. |
-| Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `inkling2-mini-sft-lora-1gpu` (12/12 points, head `2417b87c27d2`). |
+| Modal (16 pinned vCPUs) | Ran the 3-repeat `compare.py` CPU sweep of the main row `inkling2-small-data-processing-cpu16` (gain 91.2847x, head `5255aa24df2e`, `benchmarks/result.json`). |
+| Modal (`NVIDIA H200`) | Ran the 3-repeat `compare.py` sweep of the extra row `inkling2-mini-sft-lora-1gpu` (12 points, head `2417b87c27d2`) and the 3-repeat `4096x1` point at head `5255aa24df2e`. |
 
 ## Adaptive Activation Checkpointing in Halo Code (Organizer Ruling, Dec 11)
 
@@ -116,20 +116,6 @@ A layer that is not checkpointed runs the same forward once instead of twice. On
 Effect on the numbers in this file: every row here was measured at its recorded `head_commit`, before this change. Those numbers are unchanged, and no speedup from adaptive checkpointing is claimed for a reference row until that row is measured again at a commit that contains it.
 
 Sentences elsewhere in this file that say every layer is recomputed on every step, or that no checkpoint is skipped, describe the code at those measured commits. From this change on the code checkpoints as this section describes.
-
-Development measurement of the change alone, one RTX 3060 Ti (8 GiB), real `DistributedSFTTrainer` and `OfflineGRPOTrainer`, dense Qwen3 (hidden 1,024, 24 layers, 151,936 vocabulary, bf16), batch 1, full recompute against adaptive, median step of 10 after 4 warm-up steps, two interleaved repeats:
-
-| Run | Tokens | Full recompute ms/step | Adaptive ms/step | Speedup | Peak allocated GiB, full to adaptive | Layers still checkpointed |
-|---|---|---|---|---|---|---|
-| SFT, LoRA r=16 | 1,024 | 185.6 | 140.8 | 1.32x | 1.40 to 2.49 | 0 of 24 |
-| SFT, LoRA r=16 | 2,048 | 339.6 | 259.6 | 1.31x | 1.74 to 3.92 | 0 of 24 |
-| SFT, LoRA r=16 | 4,096 | 729.8 | 615.3 | 1.19x | 2.43 to 4.75 | 8 of 24 |
-| SFT, full fine-tune | 1,024 | 200.7 | 171.7 | 1.17x | 4.28 to 4.71 | 0 of 24 |
-| SFT, full fine-tune | 2,048 and 4,096 | 376.8 and 799.5 | 376.8 and 799.4 | 1.00x | unchanged | 24 of 24 |
-| Offline GRPO, full fine-tune | 1,108 | 222.4 | 201.4 | 1.10x | 4.57 to 4.57 | 8 of 24 |
-| Offline GRPO, full fine-tune | 2,132 | 408.3 | 408.1 | 1.00x | unchanged | 24 of 24 |
-
-One process that moves from 1,024 to 4,096 to 512 tokens ran with 0 out-of-memory errors in both configurations: the first 4,096-token step ran with all 24 layers checkpointed, and the 512-token steps went back to the plan measured at 1,024. Under deterministic settings the batch digests were identical and the step-1 loss difference was 0.0 in every pair; over 14 to 42 steps the largest loss difference was 7.3e-4, against 3.9e-4 between two full-recompute runs of the same bf16 configuration.
 
 ## Main Row and the LoRA Ruling (Organizer Ruling, Dec 11)
 
@@ -161,8 +147,8 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 
 | Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
 |---|---|---|---|
-| **Data Preparation & Tokenization** | 35-pt gain axis (`inkling2-small-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **91.2847x** (3,803.7 to 347,222.2 rows/s), measured at commit `5255aa24` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
-| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU SFT stack committed on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt (1.7009x, head 2417b87c27d2) predates Dec 8 Full-GC cleanup and is not overclaimed as Full-GC; companion opt-inkling-brev-ready adds SM90 ephemeral FP8 linear (1.5824x 6-pair Full-GC AB/BA, 6/6 wins, 0/180 router flips). | Committed GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
+| **Data Preparation & Tokenization** | 35-pt gain axis (`inkling2-small-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **91.2847x** (3,803.7 to 347,222.2 rows/s), measured at commit `5255aa24` on the 2,411-line revision 11 native C++17 engine; `batch_digests` matched the base's packed `input_ids` and `seq_lengths` in every 256-row block of the whole sample on all 3 repeats. | The 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 `cpu.max` CFS quota reader (`halo/data/preprocessed/native_engine.cpp`). It has no receipt of its own. |
+| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU SFT stack committed on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 ULP mismatches vs PyTorch FP32), fused softcapped SwiGLU, fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. Prior 12-point 1x H200 sweep in artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt (1.7009x, head 2417b87c27d2) predates the removal of looped-layer checkpoint skipping in commit b9950793 and is not claimed as full checkpointing. | Committed GPU kernels on `opt-inkling-gpu-sft-v2`: IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA. |
 
 <!-- zero-dollar-opt-fallback-primary-receipt -->
 ## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `inkling2-small-data-processing-cpu16`)
