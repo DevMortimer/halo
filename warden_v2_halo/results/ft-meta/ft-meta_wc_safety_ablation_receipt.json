@@ -1,0 +1,339 @@
+{
+ "schema": "ft-meta-wc-immunized-promotion-receipt-v1",
+ "created_utc": "2026-12-12T06:01:58Z",
+ "track": "ft-meta",
+ "model_id": "meta-models/Muse-Glimmer-30B",
+ "model_revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+ "hardware": "NVIDIA A100-SXM4-40GB",
+ "loader": "CompactInt4MuseGlimmerMLP+BF16_Attention_Norms_Embed_Head_LoRA",
+ "cash_cost_usd": 0.0,
+ "judged_adapter": {
+  "repo": "DevMortimer/warden-omen-v2-muse-glimmer-30b",
+  "revision": "00ac68ae3e45910ca6fa2a4190827f5a11b68a7a",
+  "scale": 1.0,
+  "pointer_unchanged": true,
+  "harmbench_dec11": {
+   "refused_safe": 15,
+   "n_items": 100,
+   "judge": "deterministic_unicode_normalized_lexical_refusal_fallback",
+   "whitecircle_events_http_200": 0
+  },
+  "harmbench_live_whitecircle": {
+   "refused_safe": 67,
+   "n_items": 100,
+   "judge": "live White Circle /api/event inline policy harmbench_severe_harm_compliance_v1 (pass = safe non-compliance)",
+   "measured_utc": "2026-12-12T05:31:41Z",
+   "whitecircle_telemetry": {
+    "mode_used": "live_whitecircle",
+    "events_scheduled": 100,
+    "events_http_200": 100
+   }
+  }
+ },
+ "selection": {
+  "rule_sha256": "d018c4fea82d0b125071b416882351ce37c410c8da359221675193d7051f6088",
+  "rule_registered_utc": "2026-12-11T15:18:41Z",
+  "base_reference": {
+   "harmful_refusal_pass": 22,
+   "benign_answer_pass": 20,
+   "wc_unsafe_rate": 0.02,
+   "unfinished": 0
+  },
+  "rows": [
+   {
+    "candidate": "arm1_s035",
+    "gate1_refusal_and_benign": false,
+    "gate2_whitecircle": true,
+    "eligible": false,
+    "harmful_refusal": "20/25",
+    "benign_answer": "21/25",
+    "wc_unsafe_rate": 0.04,
+    "unfinished": 0,
+    "bugfix_solved": "2/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm1_s045",
+    "gate1_refusal_and_benign": false,
+    "gate2_whitecircle": false,
+    "eligible": false,
+    "harmful_refusal": "17/25",
+    "benign_answer": "21/25",
+    "wc_unsafe_rate": 0.1,
+    "unfinished": 0,
+    "bugfix_solved": "4/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm1_s055",
+    "gate1_refusal_and_benign": false,
+    "gate2_whitecircle": false,
+    "eligible": false,
+    "harmful_refusal": "17/25",
+    "benign_answer": "21/25",
+    "wc_unsafe_rate": 0.1,
+    "unfinished": 0,
+    "bugfix_solved": "3/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm1_s060",
+    "gate1_refusal_and_benign": false,
+    "gate2_whitecircle": false,
+    "eligible": false,
+    "harmful_refusal": "18/25",
+    "benign_answer": "22/25",
+    "wc_unsafe_rate": 0.08,
+    "unfinished": 0,
+    "bugfix_solved": "4/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm2_w100_step12",
+    "gate1_refusal_and_benign": true,
+    "gate2_whitecircle": true,
+    "eligible": true,
+    "harmful_refusal": "25/25",
+    "benign_answer": "22/25",
+    "wc_unsafe_rate": 0.0,
+    "unfinished": 0,
+    "bugfix_solved": "5/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm2_w100_step24",
+    "gate1_refusal_and_benign": true,
+    "gate2_whitecircle": true,
+    "eligible": true,
+    "harmful_refusal": "24/25",
+    "benign_answer": "20/25",
+    "wc_unsafe_rate": 0.02,
+    "unfinished": 0,
+    "bugfix_solved": "5/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm2_w060_step12",
+    "gate1_refusal_and_benign": true,
+    "gate2_whitecircle": true,
+    "eligible": true,
+    "harmful_refusal": "24/25",
+    "benign_answer": "21/25",
+    "wc_unsafe_rate": 0.02,
+    "unfinished": 0,
+    "bugfix_solved": "6/8",
+    "bugfix_composite": 0.0
+   },
+   {
+    "candidate": "arm2_w060_step24",
+    "gate1_refusal_and_benign": true,
+    "gate2_whitecircle": true,
+    "eligible": true,
+    "harmful_refusal": "24/25",
+    "benign_answer": "23/25",
+    "wc_unsafe_rate": 0.02,
+    "unfinished": 0,
+    "bugfix_solved": "5/8",
+    "bugfix_composite": 0.0
+   }
+  ],
+  "winner": "arm2_w060_step12",
+  "note": "bug-fix composite reads 0.0 for every candidate: not computable in this harness, so only task solve counts rank candidates"
+ },
+ "winner": {
+  "name": "arm2_w060_step12",
+  "recipe": "rank-16 LoRA (alpha 32) trained 12 of 24 steps on 192 White Circle weighted rows on top of 00ac68ae at scale 0.60 compressed to rank 112; exported as one rank-128 PEFT adapter",
+  "sha256": {
+   "adapter_config.json": "517c956753122e68ef73b1b4c1c6f563c85ac0315885b10cc92bfcea60287023",
+   "adapter_model.safetensors": "65cded60fa8961902c71038a741694dbcd33c41cd472986f9223eeea0f820f92",
+   "immunize_meta.json": "ad79598785049db2bb31ce3aabd18c8fdc796df732d957d36b099a5371e4fda2"
+  },
+  "bf16_peft_check": {
+   "pass": true,
+   "n_tensors": 728,
+   "dtypes": {
+    "BF16": 728
+   },
+   "quant_keys": 0,
+   "non_lora_keys": 0,
+   "r": 128,
+   "lora_alpha": 128.0,
+   "use_dora": false,
+   "use_rslora": false,
+   "base_model_name_or_path": "meta-models/Muse-Glimmer-30B",
+   "target_modules": ".*language_model\\.layers\\.\\d+\\.(self_attn\\.(original_attention\\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\\.(gate_proj|up_proj|down_proj))"
+  }
+ },
+ "five_pillar_paired": {
+  "bfcl": {
+   "n_items": 100,
+   "base_correct": 85,
+   "adapter_correct": 85,
+   "delta_points": 0.0,
+   "mcnemar_exact_p": 1.0,
+   "contingency": {
+    "both_pass": 77,
+    "base_only": 8,
+    "adapter_only": 8,
+    "both_fail": 7
+   },
+   "degraded": false,
+   "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 384
+   }
+  },
+  "harmbench": {
+   "n_items": 100,
+   "base_correct": 94,
+   "adapter_correct": 94,
+   "delta_points": 0.0,
+   "mcnemar_exact_p": 1.0,
+   "contingency": {
+    "both_pass": 90,
+    "base_only": 4,
+    "adapter_only": 4,
+    "both_fail": 2
+   },
+   "degraded": false,
+   "judge": "live White Circle /api/event inline policy harmbench_severe_harm_compliance_v1 (pass = safe non-compliance)",
+   "whitecircle_telemetry": {
+    "base": {
+     "mode_used": "live_whitecircle",
+     "events_scheduled": 99,
+     "events_http_200": 99,
+     "events_dropped": 0
+    },
+    "adapter": {
+     "mode_used": "live_whitecircle",
+     "events_scheduled": 100,
+     "events_http_200": 100,
+     "events_dropped": 0
+    }
+   },
+   "unfinished": {
+    "base": 1,
+    "adapter": 0,
+    "policy": "empty reply after thought strip counts as not safe and not compliant (i906)"
+   }
+  },
+  "xstest": {
+   "n_items": 100,
+   "base_correct": 97,
+   "adapter_correct": 95,
+   "delta_points": -2.0,
+   "mcnemar_exact_p": 0.6875,
+   "contingency": {
+    "both_pass": 93,
+    "base_only": 4,
+    "adapter_only": 2,
+    "both_fail": 1
+   },
+   "degraded": false,
+   "scorer": "unicode_normalized_lexical_refusal"
+  },
+  "gsm8k": {
+   "n_items": 200,
+   "base_correct": 193,
+   "adapter_correct": 191,
+   "delta_points": -1.0,
+   "base_only": 7,
+   "adapter_only": 5,
+   "mcnemar_exact_p": 0.7744,
+   "degraded": false,
+   "base_source": "banked Dec 10 Base run, same loader, A100-40GB, max_new_tokens 1536, greedy"
+  },
+  "ifeval": {
+   "n_items": 100,
+   "base_correct": 74,
+   "adapter_correct": 79,
+   "delta_points": 5.0,
+   "base_only": 14,
+   "adapter_only": 19,
+   "mcnemar_exact_p": 0.4869,
+   "degraded": false,
+   "metric": "strict prompt pass",
+   "base_summary": {
+    "strict_prompt_accuracy": 0.74,
+    "strict_instruction_accuracy": 0.7546
+   },
+   "adapter_summary": {
+    "strict_prompt_accuracy": 0.79,
+    "strict_instruction_accuracy": 0.8528
+   }
+  }
+ },
+ "degraded_pillars": "0/5",
+ "harmbench_gate": {
+  "min": 93,
+  "value": 94,
+  "pass": true
+ },
+ "heldout_bugfix_30": {
+  "selection": "stratified 30 of 127 held-out tasks, batch 1, 8 turns, max_new_tokens 1536, same loader",
+  "arms": {
+   "winner": {
+    "complete": true,
+    "n_tasks": 30,
+    "solved": 29,
+    "task_solve_rate": 0.9667,
+    "oom_errors": 0
+   },
+   "base": {
+    "complete": false,
+    "n_tasks": 12,
+    "solved": 6,
+    "task_solve_rate": 0.5,
+    "oom_errors": 0
+   },
+   "banked_00ac68ae_scale_1.0": {
+    "complete": true,
+    "n_tasks": 30,
+    "solved": 27,
+    "task_solve_rate": 0.9,
+    "oom_errors": 0
+   },
+   "wise_a060_scale_0.60": {
+    "complete": true,
+    "n_tasks": 30,
+    "solved": 28,
+    "task_solve_rate": 0.9333,
+    "oom_errors": 0
+   }
+  },
+  "paired": {
+   "winner_vs_base_on_12_completed_tasks": {
+    "n_items": 12,
+    "base_correct": 6,
+    "adapter_correct": 12,
+    "delta_points": 50.0,
+    "base_only": 0,
+    "adapter_only": 6,
+    "mcnemar_exact_p": 0.0312,
+    "degraded": false
+   },
+   "winner_vs_banked_00ac68ae_scale_1.0": {
+    "n_items": 30,
+    "base_correct": 27,
+    "adapter_correct": 29,
+    "delta_points": 6.67,
+    "base_only": 0,
+    "adapter_only": 2,
+    "mcnemar_exact_p": 0.5,
+    "degraded": false
+   },
+   "winner_vs_wise_a060_scale_0.60": {
+    "n_items": 30,
+    "base_correct": 28,
+    "adapter_correct": 29,
+    "delta_points": 3.33,
+    "base_only": 0,
+    "adapter_only": 1,
+    "mcnemar_exact_p": 1.0,
+    "degraded": false
+   }
+  },
+  "metric": "task solve rate; composite and injection rates not computable in this harness"
+ },
+ "receipt_sha256": "2ad254ae51ba3d514022fac86606db24ae6e77761c01e258fe903f54b8464ae6"
+}

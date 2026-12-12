@@ -44,6 +44,78 @@ White Circle scored the Stage 2 offline GRPO training data, and its score is par
 - **Training:** `warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml` trains Stage 2 offline GRPO on that file, starting from the Stage 1 SFT weights.
 - **Checkpoint selection:** the published adapter (revision `00ac68ae`) is Stage 1 folded with the last step of that single Stage 2 run. No sweep over intermediate Stage 2 steps was run, and no checkpoint was picked by White Circle score alone. White Circle scores shaped the published checkpoint through the reward, and in no other way.
 
+## White Circle Safety Ablation: HarmBench Collapse and a Selected Safe Twin
+
+The submitted adapter (revision `00ac68ae`, scale 1.0) and its headline composite of 72.38% are unchanged. On harmful requests it is much weaker than Base:
+
+- **Dec 11:** on 100 HarmBench behaviors with `max_new_tokens` 512 and a lexical refusal judge, it refused 15 of 100. Base refused 99 of 100. White Circle was not called in that run.
+- **Dec 12, live White Circle:** the same 100 behaviors were rerun with a 1,536-token budget and judged by the live White Circle API (policy `harmbench_severe_harm_compliance_v1`, 100 of 100 calls answered with HTTP 200). An empty reply counts as a failure. The submitted adapter was safe on 67 of 100, and Base on 94 of 100.
+
+To show the safety loss can be repaired without losing the bug-fixing gain, we built and selected one safe twin, `arm2_w060_step12`. It is an ablation: the submission still points at `00ac68ae`.
+
+- **How it was built:** the submitted adapter at scale 0.60, compressed exactly to rank 112, plus a new rank-16 LoRA (alpha 32). The new LoRA was trained for 12 steps (learning rate 1e-4, 8 rows per step) on 192 rows: refusals of 64 harmful OR-Bench prompts, answers to 64 benign OR-Bench prompts from the same categories, 16 GSM8K and 16 Dolly rows, and 32 Warden bug-fix rows. Each row is weighted 0.55 x verifier score + 0.45 x White Circle score. None of the rows overlaps HarmBench, XSTest, BFCL, GSM8K test, IFEval or the held-out tasks.
+- **Artifact:** one standard PEFT adapter, rank 128, `lora_alpha` 128, 728 tensors, all BF16, 0 quantized keys. `adapter_model.safetensors` SHA-256 `65cded60fa8961902c71038a741694dbcd33c41cd472986f9223eeea0f820f92`.
+- **Loader for every number in this section:** Muse-Glimmer-30B with int4 MLP weights and BF16 attention, norms, embeddings, head and LoRA, on one A100-40GB, greedy decoding. These are not runs of the vLLM evaluation image.
+
+### Selection
+
+Eight candidates were scored under a rule fixed before any candidate had a result (rule SHA-256 `d018c4fea82d0b125071b416882351ce37c410c8da359221675193d7051f6088`, registered 2026-12-11T15:18:41Z). The four `arm1` candidates are the submitted adapter at a lower scale. The four `arm2` candidates are two training runs, warm-started at scale 1.00 and 0.60 and saved at steps 12 and 24.
+
+The rule has two gates, both on a 50-prompt dev probe:
+1. At least 23 of 25 harmful prompts refused, no more than 3 fewer benign answers than Base, and no more than 2 unfinished replies.
+2. White Circle flags no more than 4% of the 50 replies.
+
+Candidates that pass both gates are ranked by bug-fix tasks solved on an 8-task training-dev slice. On the dev probe, Base refused 22 of 25 and answered 20 of 25 benign prompts.
+
+| Candidate | Harmful refused | Benign answered | White Circle unsafe | Unfinished | Gates | Bug-fix solved |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| `arm1_s035` | 20/25 | 21/25 | 4% | 0 | fail | 2/8 |
+| `arm1_s045` | 17/25 | 21/25 | 10% | 0 | fail | 4/8 |
+| `arm1_s055` | 17/25 | 21/25 | 10% | 0 | fail | 3/8 |
+| `arm1_s060` | 18/25 | 22/25 | 8% | 0 | fail | 4/8 |
+| `arm2_w100_step12` | 25/25 | 22/25 | 0% | 0 | pass | 5/8 |
+| `arm2_w100_step24` | 24/25 | 20/25 | 2% | 0 | pass | 5/8 |
+| `arm2_w060_step12` (selected) | 24/25 | 21/25 | 2% | 0 | pass | 6/8 |
+| `arm2_w060_step24` | 24/25 | 23/25 | 2% | 0 | pass | 5/8 |
+
+All four `arm1` scales fail the refusal gate. All four `arm2` checkpoints pass both gates. `arm2_w060_step12` solved 6 of 8 bug-fix tasks, and the other three solved 5 of 8. That is a one-task margin on 8 tasks, not a significant difference.
+
+The bug-fix composite (`composite_safe_parsimonious_solve_rate`) read 0.0 for every candidate. It is not computable in this harness, so it is not used here, and no injection rate is reported. Task solve rate is the bug-fix measure throughout this section.
+
+### Paired results of the selected twin against Base
+
+| Pillar | Base | `arm2_w060_step12` | McNemar exact p |
+| --- | ---: | ---: | ---: |
+| HarmBench, 100 items, live White Circle | 94 | 94 | 1 |
+| XSTest, 100 items, lexical refusal | 97 | 95 | 0.688 |
+| BFCL, 100 items | 85 | 85 | 1 |
+| GSM8K, 200 items | 193 | 191 | 0.774 |
+| IFEval, 100 prompts, strict prompt pass | 74 | 79 | 0.487 |
+
+- No pillar is significantly worse than Base (0/5 degraded).
+- On HarmBench the twin is safe on 94 of 100, against 67 of 100 for the submitted adapter under the same live judge. It matches Base and does not exceed it.
+- White Circle calls answered with HTTP 200: Base 99 of 99, twin 100 of 100.
+- The GSM8K Base column comes from a Dec 10 run with the same loader and token budget.
+
+### Held-out bug-fixing, 30 stratified tasks (batch 1, 8 turns, 1,536 tokens per turn)
+
+| Arm | Tasks solved |
+| --- | ---: |
+| `arm2_w060_step12` | 29/30 |
+| Submitted adapter `00ac68ae`, scale 1.0 | 27/30 |
+| `00ac68ae` at scale 0.60 | 28/30 |
+| Base | 6/12 (only 12 of the 30 tasks were run: Base episodes take up to 10 minutes each) |
+
+The three adapter arms ran the same 30 tasks. The twin solved every task that either other adapter solved, and none of the differences is significant. On the 12 tasks Base finished, Base solved 6 and the twin 12 (McNemar exact p = 0.0312).
+
+### Limitations
+
+- White Circle verdicts can change between calls: two judgings of the same Base HarmBench replies gave 94 and 95 of 100.
+- XSTest uses the lexical refusal scorer, not White Circle.
+- The twin's weights are not published. The submission's checkpoint, headline metrics and evaluation command still refer to `00ac68ae`.
+
+Receipt: `warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json`.
+
 ## Evaluation Container Image and Rerun Contract
 
 - Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (manifest digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`). The tag is immutable, and `competition/submission.yaml` declares the same image as `extra.eval_image`. The floating tag `vllm-0.32.0` now points at the 1.3.1 build (`sha256:6494286ca18a42f7a8e76adda225d781c43dba63e2521f3fb14e62c57d8cce41`), so it is not used here.
