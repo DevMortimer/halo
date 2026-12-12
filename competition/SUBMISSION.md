@@ -123,7 +123,7 @@ Main gain is declared on the single primary row above (Amdahl end-to-end convers
 
 | Layer / Family | Reference Row / Scope | Category | Evidence | Artifact / Reproduce |
 | --- | --- | --- | --- | --- |
-| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 1.5268x Full-GC geometric mean gain | `benchmarks/result.json` |
+| Primary declared row | `qwen3-4b-offline-grpo-1gpu` | `other` | 2.3110x geometric mean, 1-repeat preview at head `12c382b4c7ba` (earlier: 1.5268x, 3 repeats, older head `94cec3f7d8be`) | `benchmarks/result.json` (earlier: `benchmarks/earlier_main_result_94cec3f7d8be.json`) |
 | Hastega v12 CPU tokenization & data-processing | `qwen3-4b-tokenization-cpu16` | `tokenization` | 132.9374x verified CPU prep gain | `benchmarks/hastega_cpu_result.json` (`compare.py measure qwen3-4b-tokenization-cpu16`) |
 | Cross-family active-token FLCE & shared Halo modules | `halo/kernels/active_token_flce.py`, `halo/optimizers/adamw_bf16.py`, `halo/data/preprocessed/native_engine.cpp` | `modularity` | Shared across dense and MoE families (Qwen3, Gemma 4, GPT-OSS, Mistral/Ministral, Muse Glimmer, Nemotron 3.5, Inkling 2) | Registered `HALO_*` flags in `halo/env.py` |
 
@@ -141,7 +141,9 @@ Official 3-repeat `compare.py` CPU receipt (measured on the 2,411-line revision 
 
 Reproduce: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-tokenization-cpu16`.
 
-## Result
+## Earlier Result: 3-Repeat Measurement of the Older Head `94cec3f7d8be`
+
+The main result of this entry is now the 1-repeat preview in `Main Result` at the end of this file. This section is the earlier main result, the 3-repeat Modal measurement of the older head `94cec3f7d8be`, kept in `benchmarks/earlier_main_result_94cec3f7d8be.json`.
 
 Official 3-repeat post-ruling Full-GC `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` on Modal (`NVIDIA H200`, `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, `gradient_checkpointing: true` with every layer recomputed at that head, `HALO_SM90_FP8_LINEAR=1`, head `94cec3f7d8be`, base `db5cca3f2f52`, `verdict.pass: true`, `2/2` points outside noise, `0` failed checks):
 
@@ -220,7 +222,7 @@ Rows measured beside the declared result, as evidence. They are local measuremen
 ### Shared-Prompt Prefix KV Packing and Whole-Run E2E Consistency
 
 - Stacked `opt-grpo-prefix-kv` (`098c7907`): `HALO_GRPO_SHARED_PREFIX_KV` (on by default) and `keep_groups_together` pack each group's shared prompt once ahead of its completions on `sdpa` (including Qwen3 MoE per-document dispatch), verified in `tests/cpu/grpo/test_offline_shared_prompt_prefix.py` and `benchmarks/grpo_shared_prefix_gpu_receipt.json`.
-- Hardware/GPU consistency: the promoted primary row is 1x H200 Full-GC offline GRPO (`qwen3-4b-offline-grpo-1gpu`, `1.5268x`, head `94cec3f7d8be`), so `run.hardware` is `H200` and `run.gpus` is `1`; the stacked 16-CPU data-prep receipt (`qwen3-4b-tokenization-cpu16`, `132.9374x`, measured at commit `4d961870` on the 2,411-line revision 11 native engine; branch tip stacks 2,477-line Hastega v12) is kept in `benchmarks/hastega_cpu_result.json`.
+- Hardware/GPU consistency: the primary row is 1x H200 offline GRPO (`qwen3-4b-offline-grpo-1gpu`, `2.3110x` 1-repeat preview at head `12c382b4c7ba`; earlier `1.5268x` 3-repeat Full-GC measurement of the older head `94cec3f7d8be`), so `run.hardware` is `H200` and `run.gpus` is `1`; the stacked 16-CPU data-prep receipt (`qwen3-4b-tokenization-cpu16`, `132.9374x`, measured at commit `4d961870` on the 2,411-line revision 11 native engine; branch tip stacks 2,477-line Hastega v12) is kept in `benchmarks/hastega_cpu_result.json`.
 
 ## Platforms used
 
@@ -237,7 +239,7 @@ Rows measured beside the declared result, as evidence. They are local measuremen
 
 - **Modal (`NVIDIA H200`, `public.ecr.aws/whitecircle/halo:hopper-1.3.0`):** Executed the official 3-repeat Full-GC `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` (`2/2` points, `1.5268x` geomean, head `94cec3f7d8be`, `verdict.pass: true`) and the 15-step `M10` SM90 FP8 H200 canary (`1.1274x`, `0` cache bytes).
 
-## Archival Earlier GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, head `c2e6e44f3b0e`, superseded by Full-GC `1.5268x` primary)
+## Archival Earlier GPU Layer Receipt (`qwen3-4b-offline-grpo-1gpu`, head `c2e6e44f3b0e`, superseded by the Full-GC `1.5268x` measurement of the older head `94cec3f7d8be`)
 
 Official 3-repeat `compare.py` sweep of `qwen3-4b-offline-grpo-1gpu` on Modal (`NVIDIA H200`, head `c2e6e44f3b0e`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`, `2/2` points, 0 failed checks across `finite_loss`, `batch_digests`, `step1_loss`, `loss_mean`):
 
