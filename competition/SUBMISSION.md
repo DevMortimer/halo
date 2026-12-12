@@ -9,7 +9,7 @@
 
 ## Summary of Changes
 
-Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron 3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm, a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, on top of the parity-verified gigatoken fast path.
+Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron 3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm, a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff; gigatoken is credited (see `Token IDs on the main row`).
 
 1. `halo/kernels/mamba2_ssd.py` & `halo/models/families/nemotron_h.py`: fused Triton Mamba-2 SSD forward and backward replacing `_grouped_chunk_scan`.
 2. `halo/kernels/nemotron_fused.py`: IEEE-754 `div.rn` gated group RMSNorm and fused ReLU2.
@@ -21,15 +21,17 @@ Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotr
 
 - The Triton kernels require CUDA; setting a toggle to `0` and CPU runs take the eager path.
 - Tiled tensor-core accumulation changes summation order against the eager FP32 einsum, so outputs differ by rounding.
-- **CPU layer receipt kept beside the GPU result:** `benchmarks/hastega_cpu_result.json` is the official `compare.py` result of the CPU layer (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 88.4542x on Modal 16 pinned vCPUs, head `e9ed2d48a3b1`). It stays in the tree when `benchmarks/result.json` records the GPU row.
-- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (381,224 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d` and binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
+- **CPU layer receipt, the main result:** `benchmarks/result.json` and `benchmarks/hastega_cpu_result.json` hold the same official 3-repeat `compare.py` receipt of the main row (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 88.4542x on Modal 16 pinned vCPUs, head `e9ed2d48a3b1`).
+- **Native C++17 text preparation engine (`HALO_FAST_TEXT_NATIVE`, default on) and prebuilt Linux x86_64 `.so`:** Halo loads `halo/data/preprocessed/halo_native_prep_linux_x86_64.so` (409,944 bytes, under 1 MB, max symbol version `GLIBC_2.34`) after verifying source SHA-256 `122f0b876a1af33f40007e29f2c8d654f087fb6a1c24b1cae178781530171d7d` and binary SHA-256 `4681f93f5d462eeb873327b7a752a83d70a498bee148a5291dc1707da7862360` against `halo/data/preprocessed/NATIVE_BUILD_MANIFEST.json` (compiler `g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0`, build command `g++ -O3 -std=c++17 -shared -fPIC -pthread -mavx2 -mfma -mbmi2 -static-libstdc++ -static-libgcc -s halo/data/preprocessed/native_engine.cpp -o halo/data/preprocessed/halo_native_prep_linux_x86_64.so`). On Linux `x86_64`, loading requires zero disk writes and no `g++` on `PATH`; fallback compilation writes only to `TMPDIR`, never `HF_HOME`.
 - **Automatic `gigatoken` fallback (`HALO_FAST_TEXT_GIGATOKEN`, default on) and `int32` Arrow storage:** Text-mode preprocessing probes live token-ID parity against the HF tokenizer across multilingual/code/punctuation inputs and every special/added token, falling back automatically on any mismatch. Tokenized `input_ids` and packed `seq_lengths` are stored as Arrow `list<int32>`.
 
-## Result
+## Earlier GPU Measurement of a Superseded Head, Not the Main Result: `nemotron-3.5-lightning-offline-grpo-ep8`
 
-Official complete `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8`: 1/1 points (1/1 unique points fit on both sides), 3 interleaved repeats per side, 0 failed checks (0 `loss_band` violations), gain 1.626 (geometric mean of the speedups). Measured on Modal (`NVIDIA H200`), head `fc79e2e8bb916009dabf47e6cb5b366e30d9c265`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+The main result is the CPU row `nemotron-3.5-lightning-data-processing-cpu16` in `Official Primary Receipt` at the end of this file (`benchmarks/result.json`). This section records an older GPU measurement beside it.
 
-Files: `benchmarks/result.json`, `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`. CPU layer receipt, kept unchanged: `benchmarks/hastega_cpu_result.json` (row `nemotron-3.5-lightning-data-processing-cpu16`, gain 88.4542x on Modal 16 pinned vCPUs, head `e9ed2d48a3b1`).
+3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8`: 1/1 points, 3 interleaved repeats per side, 0 failed checks, gain 1.626 (geometric mean of the speedups). Measured on Modal (8x `NVIDIA H200`), head `fc79e2e8bb916009dabf47e6cb5b366e30d9c265`, base `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. That head is superseded (`extra.superseded_pre_ruling_gpu_head` in `competition/submission.yaml`): this branch has changed `halo/` code since, and its tip was not measured on a GPU.
+
+Files: `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`, `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/recording.json`.
 
 ```yaml
 result:
@@ -58,32 +60,28 @@ result:
 ## How to reproduce
 
 ```bash
-python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-offline-grpo-ep8 --point 6144x8
+python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16
 ```
 
-One launch of the row on 8 H200 GPUs, about 6 minutes. The full sweep is `python scripts/benchmarks/reference/compare.py run nemotron-3.5-lightning-offline-grpo-ep8 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32`.
+One cold launch of the main row on 16 pinned CPUs; in the receipt a launch took a median 51.1 s on the base and 24.3 s on the head. The full comparison is `python scripts/benchmarks/reference/compare.py run nemotron-3.5-lightning-data-processing-cpu16 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 3`.
 
-The CPU layer reproduces with `python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16`.
+The earlier GPU row reproduces on 8 H200 GPUs with `python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-offline-grpo-ep8 --point 6144x8`.
 
 
 ## Disclosed Numerical and Backend Differences from Base
 
 Every difference from base `db5cca3f` that can change a number, and the backend it runs on:
 
-- **Mamba-2 SSD scan:** the Triton scan's fp32 dot products run as TF32 on tensor cores. Against the eager fp32 einsum the output differs by about 1e-3 relative (at most 1.2e-3 measured on rows of 1 to 257 tokens); `HALO_MAMBA2_TRITON=0` restores the eager scan.
+- **Mamba-2 SSD scan:** the Triton scan's fp32 dot products run as TF32 on tensor cores, so against the eager fp32 einsum the output differs by rounding; `HALO_MAMBA2_TRITON=0` restores the eager scan.
 - **Gated RMSNorm and squared ReLU:** the Triton gated group RMSNorm divides with IEEE-754 round-to-nearest and the squared ReLU is fused; both change summation order. `HALO_NEMOTRON_GATED_NORM_TRITON=0` and `HALO_NEMOTRON_RELU2_TRITON=0` restore the eager path.
-- **Offline GRPO scoring:** with `HALO_FAST_OFFLINE_GRPO`, completions are scored from the backbone's hidden state and the head in chunks over real tokens, and the full forward's logits plane is never built. This path is not covered by the short-input torture below; `0` takes the model's own forward.
+- **Offline GRPO scoring:** with `HALO_FAST_OFFLINE_GRPO`, completions are scored from the backbone's hidden state and the head in chunks over real tokens, and the full forward's logits plane is never built; `0` takes the model's own forward.
 - **SM90 FP8 linear layers:** this branch carries no FP8 linear kernel and no `HALO_SM90_FP8_LINEAR` flag, so linear layers run in BF16 as on base.
-- **AdamWBF16:** this branch extends the multi-tensor launch from B200 and B300 to Hopper and workstation Blackwell. BF16 parameters take a fused multi-tensor AdamW step, so an update smaller than one BF16 unit in the last place rounds each step. Against an fp32 AdamW reference, parameters of 1 to 4,097 elements stayed within 4 BF16 units after 3 steps; a parameter with no gradient does not move. The per-element update is the same code in both launches; the check ran on an RTX 3060 Ti, which takes the single-tensor launch.
-- **Hastega v12 CPU data preparation:** token IDs equal the Hugging Face `tokenizers` output on every row we tested, including one-byte, four-byte emoji and U+10FFFF rows. Empty text rows are rejected, as base rejects them, and a column of only empty rows falls back to the Hugging Face path.
+- **AdamWBF16:** this branch extends the multi-tensor launch from B200 and B300 to Hopper and workstation Blackwell. BF16 parameters take a fused multi-tensor AdamW step, so an update smaller than one BF16 unit in the last place rounds each step.
+- **Token IDs on the main row:** the organizers' ruling on a fast tokenizer path asks that the row config stay unchanged, that the token IDs be bit-identical across the full benchmark and not only on probe texts, and that gigatoken be credited. The row config is the kit's own: this branch changes nothing under `scripts/benchmarks/reference`, the row's config pins `tokenizer_backend: hf`, and the receipt records `kit_modified: false`. The receipt's `batch_digests` check passed on all 3 repeats: in every block of 256 output rows over the whole 100,000-row pinned sample, the digest of the head's packed `input_ids` and `seq_lengths` equals the base's (`benchmarks/result.json`). That is the full benchmark sample, not a probe set. `tests/cpu/data/test_native_prep_engine.py` also checks the native engine's IDs against the Hugging Face tokenizer on short texts, emoji included. gigatoken (`https://github.com/marcelroed/gigatoken`) is credited in `What it builds on`; on this branch it encodes only when a config sets `tokenizer_backend: gigatoken`, which first checks its IDs against the Hugging Face tokenizer on probe texts, and the main row's config does not set it.
 
 ## Extra Measured Reference and Training-Loop Rows
 
-Rows measured beside the declared result, as evidence. They are local measurements, not reference-kit rows, and none of them changes the declared gain. No training-loop row is claimed for this branch.
-
-| Row | What was measured | Hardware | Result |
-| --- | --- | --- | --- |
-| Short-input torture of every custom head, kernel and optimizer on this branch | sequence 1 to 513, batch 1 to 3, rows with 0 and 1 supervised tokens, 4,097-row head chunks crossing the 4,096 boundary, one-row and empty-row datasets, each against an fp32 or stock reference | 1x RTX 3060 Ti 8 GB | 51 passed, 0 failed; cases for kernels this branch does not carry are skipped |
+None. No training-loop row is claimed for this branch. The one GPU measurement on this branch is the earlier sweep of a superseded head described above.
 
 ## What it builds on
 
@@ -95,8 +93,9 @@ Rows measured beside the declared result, as evidence. They are local measuremen
 
 | Platform | What we used it for |
 |---|---|
-| Hugging Face Jobs (`cpu-xl`, 16 vCPU, 124 GB RAM) | Ran the official 3-repeat `compare.py` CPU benchmark for `nemotron-3.5-lightning-data-processing-cpu16` (`benchmarks/hastega_cpu_result.json`, gain 42.6137). |
-| Modal (`NVIDIA H200`) | Executed the official 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` (1/1 points, head `fc79e2e8bb91`). |
+| Modal (16 pinned vCPUs) | Ran the 3-repeat `compare.py` CPU sweep of the main row `nemotron-3.5-lightning-data-processing-cpu16` (gain 88.4542x, head `e9ed2d48a3b1`, `benchmarks/result.json`). |
+| Modal (`NVIDIA H200`) | Ran the earlier 3-repeat `compare.py` sweep of `nemotron-3.5-lightning-offline-grpo-ep8` at the superseded head `fc79e2e8bb91` (1/1 points). |
+| A 16-CPU AMD EPYC 7R13 machine | An earlier 3-repeat `compare.py` CPU run of `nemotron-3.5-lightning-data-processing-cpu16` (gain 42.6137) at commit `27d9ac61`, which is not in this branch's history, kept in `artifacts/hastega_cpu/nemotron-3.5-lightning-data-processing-cpu16/job.log`. It is not the main result. |
 
 ## Adaptive Activation Checkpointing in Halo Code (Organizer Ruling, Dec 11)
 
@@ -116,20 +115,6 @@ A layer that is not checkpointed runs the same forward once instead of twice. On
 Effect on the numbers in this file: every row here was measured at its recorded `head_commit`, before this change. Those numbers are unchanged, and no speedup from adaptive checkpointing is claimed for a reference row until that row is measured again at a commit that contains it.
 
 Sentences elsewhere in this file that say every layer is recomputed on every step, or that no checkpoint is skipped, describe the code at those measured commits. From this change on the code checkpoints as this section describes.
-
-Development measurement of the change alone, one RTX 3060 Ti (8 GiB), real `DistributedSFTTrainer` and `OfflineGRPOTrainer`, dense Qwen3 (hidden 1,024, 24 layers, 151,936 vocabulary, bf16), batch 1, full recompute against adaptive, median step of 10 after 4 warm-up steps, two interleaved repeats:
-
-| Run | Tokens | Full recompute ms/step | Adaptive ms/step | Speedup | Peak allocated GiB, full to adaptive | Layers still checkpointed |
-|---|---|---|---|---|---|---|
-| SFT, LoRA r=16 | 1,024 | 185.6 | 140.8 | 1.32x | 1.40 to 2.49 | 0 of 24 |
-| SFT, LoRA r=16 | 2,048 | 339.6 | 259.6 | 1.31x | 1.74 to 3.92 | 0 of 24 |
-| SFT, LoRA r=16 | 4,096 | 729.8 | 615.3 | 1.19x | 2.43 to 4.75 | 8 of 24 |
-| SFT, full fine-tune | 1,024 | 200.7 | 171.7 | 1.17x | 4.28 to 4.71 | 0 of 24 |
-| SFT, full fine-tune | 2,048 and 4,096 | 376.8 and 799.5 | 376.8 and 799.4 | 1.00x | unchanged | 24 of 24 |
-| Offline GRPO, full fine-tune | 1,108 | 222.4 | 201.4 | 1.10x | 4.57 to 4.57 | 8 of 24 |
-| Offline GRPO, full fine-tune | 2,132 | 408.3 | 408.1 | 1.00x | unchanged | 24 of 24 |
-
-One process that moves from 1,024 to 4,096 to 512 tokens ran with 0 out-of-memory errors in both configurations: the first 4,096-token step ran with all 24 layers checkpointed, and the 512-token steps went back to the plan measured at 1,024. Under deterministic settings the batch digests were identical and the step-1 loss difference was 0.0 in every pair; over 14 to 42 steps the largest loss difference was 7.3e-4, against 3.9e-4 between two full-recompute runs of the same bf16 configuration.
 
 ## How the GPU Row and the CPU Row Combine (Organizer Confirmation, Dec 11)
 
@@ -153,8 +138,8 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 
 | Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
 |---|---|---|---|
-| **Data Preparation & Tokenization** | 35-pt gain axis (`nemotron-3.5-lightning-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **88.4542x** (3,694.5 to 326,797.4 rows/s), measured at commit `e9ed2d48` (`2,411`-line revision 11 native C++17 engine, bit-identical input_ids and seq_lengths across every repeat (0 diffs across 3,633/3,633 verified parity rows)). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
-| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU stack committed on branch, measured before adaptive checkpointing was added: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. Benchmarks/result.json holds the 8x H200 offline-GRPO receipt (1.6261x, head fc79e2e8bb91, predating the Dec 8 Full-GC cleanup). The companion opt-nemotron-brev-ready branch additionally stages the Full-GC offline_grpo fused selective log-prob head + varlen packing stack (2.1767x local Full-GC verification, 0.0022% step-1 loss delta) and SM90 ephemeral FP8 linear. | Committed GPU kernels on `opt-nemotron-gpu-ssd-pilot`: fused 4-stage Triton Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. |
+| **Data Preparation & Tokenization** | 35-pt gain axis (`nemotron-3.5-lightning-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **88.4542x** (3,694.5 to 326,797.4 rows/s), measured at commit `e9ed2d48` on the 2,411-line revision 11 native C++17 engine; `batch_digests` matched the base's packed `input_ids` and `seq_lengths` in every 256-row block of the whole sample on all 3 repeats. | The 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 `cpu.max` CFS quota reader (`halo/data/preprocessed/native_engine.cpp`). It has no receipt of its own. |
+| **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU stack committed on branch, measured before adaptive checkpointing was added: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. The earlier 8x H200 offline-GRPO sweep of the superseded head `fc79e2e8bb91` (1.6261x) is in `artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`; the branch tip was not measured on a GPU. | Committed GPU kernels on `opt-nemotron-gpu-ssd-pilot`: fused 4-stage Triton Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. |
 
 <!-- zero-dollar-opt-fallback-primary-receipt -->
 ## Official Primary Receipt (Zero-Dollar 16-CPU Fallback: `nemotron-3.5-lightning-data-processing-cpu16`)
