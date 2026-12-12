@@ -68,6 +68,7 @@ artifacts:
 - artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
 - artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/brev_h200x1_1repeat/result.json
 - benchmarks/earlier_main_result_94cec3f7d8be.json
+- artifacts/opt_gpu/dev_adaptive_checkpointing_rtx3060ti/receipt_extract.json
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2

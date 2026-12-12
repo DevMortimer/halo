@@ -1,0 +1,241 @@
+{
+  "what": "Extract of a development receipt for adaptive activation checkpointing, measured on one desktop GPU. Every field below gpu_proof is copied unchanged from the raw receipt. The raw receipt is not committed because it names private machines and paths; its SHA-256 is raw_receipt_sha256.",
+  "not_the_main_result": true,
+  "not_h200": true,
+  "raw_receipt_sha256": "8e08ac110b1b3c186eb5daea428f07e3592b821be5da4cbeac1035b4c6986e80",
+  "raw_receipt_schema": "adaptive-gc-opt-dec11-v3",
+  "gpu_proof": {
+    "device": "NVIDIA GeForce RTX 3060 Ti",
+    "device_total_gib": 7.71,
+    "torch": "2.11.0+cu130",
+    "transformers": "5.24.1",
+    "model": "dense Qwen3, hidden 1024, 24 layers, real 151,936 vocabulary, bf16; sft and grpo are full fine-tunes, sftlora is LoRA r=16",
+    "why_not_qwen3_4b": "4.0 B parameters in bf16 are 8.0 GB, more than this card holds, so a dense Qwen3 with the real vocabulary was sized to the card",
+    "before": "full recompute: the same tree with gradient_checkpointing_kwargs.every_n_layers: 1, which the guard never overrides",
+    "after": "the default: gradient_checkpointing: true, use_reentrant: false, no other key",
+    "protocol": "batch 1, 14 steps per shape, median of the last 10, peak statistics reset at each step begin as enable_efficiency_metrics does in the reference rows, two interleaved repeats for single points",
+    "upward_shape_transition": {
+      "runs": "SFT full fine-tune and SFT LoRA, one process 1024 -> 4096 -> 512 tokens, timed and deterministic",
+      "oom": false,
+      "first_4096_step_checkpointed_layers": 24,
+      "layers_by_step": {
+        "det_sft_dyn": [
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "det_sftlora_dyn": [
+          24,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          24,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "plans_rows_width_policy_index": {
+        "det_grpo_1024": [
+          [
+            1,
+            1108,
+            3
+          ],
+          [
+            1,
+            1109,
+            3
+          ]
+        ],
+        "det_sft_2048": [
+          [
+            1,
+            2048,
+            5
+          ]
+        ],
+        "det_sft_dyn": [
+          [
+            1,
+            1024,
+            0
+          ],
+          [
+            1,
+            4096,
+            5
+          ]
+        ],
+        "det_sftlora_dyn": [
+          [
+            1,
+            1024,
+            0
+          ],
+          [
+            1,
+            4096,
+            3
+          ]
+        ]
+      },
+      "policies_every_n_layers": [
+        0,
+        8,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    "committed_tree_rerun": {
+      "commit": "b6bb29f5867f2a75bce5205cf034009ad3fce3ff",
+      "perf": [
+        {
+          "run": "grpo_1024",
+          "seq": 1024,
+          "full_ms_per_step": 221.74,
+          "adaptive_ms_per_step": 201.02,
+          "speedup": 1.1031,
+          "adaptive_checkpointed_layers": [
+            8
+          ],
+          "adaptive_oom": false
+        },
+        {
+          "run": "sft_1024",
+          "seq": 1024,
+          "full_ms_per_step": 200.19,
+          "adaptive_ms_per_step": 171.36,
+          "speedup": 1.1682,
+          "adaptive_checkpointed_layers": [
+            0
+          ],
+          "adaptive_oom": false
+        },
+        {
+          "run": "sftlora_dyn",
+          "seq": 1024,
+          "full_ms_per_step": 186.57,
+          "adaptive_ms_per_step": 140.27,
+          "speedup": 1.3301,
+          "adaptive_checkpointed_layers": [
+            0
+          ],
+          "adaptive_oom": false
+        },
+        {
+          "run": "sftlora_dyn",
+          "seq": 4096,
+          "full_ms_per_step": 729.75,
+          "adaptive_ms_per_step": 614.47,
+          "speedup": 1.1876,
+          "adaptive_checkpointed_layers": [
+            8
+          ],
+          "adaptive_oom": false
+        },
+        {
+          "run": "sftlora_dyn",
+          "seq": 512,
+          "full_ms_per_step": 165.09,
+          "adaptive_ms_per_step": 110.23,
+          "speedup": 1.4977,
+          "adaptive_checkpointed_layers": [
+            0
+          ],
+          "adaptive_oom": false
+        }
+      ],
+      "numerics": [
+        {
+          "run": "det_grpo_1024",
+          "batch_digests_identical": true,
+          "step1_loss_abs_diff": 0.0,
+          "loss_max_abs_diff": 8.70879739522934e-05
+        },
+        {
+          "run": "det_sftlora_dyn",
+          "batch_digests_identical": true,
+          "step1_loss_abs_diff": 0.0,
+          "loss_max_abs_diff": 0.0007410049438476562
+        }
+      ],
+      "any_oom": false
+    }
+  }
+}

@@ -193,7 +193,7 @@ Every difference from base `db5cca3f` that can change a number, and the backend 
 
 ## Extra Measured Reference and Training-Loop Rows
 
-None beyond the CPU row, the M10 canary, the earlier main result and the archival GPU receipt described in this file. No other training-loop row is claimed for this branch.
+None beyond the CPU row, the M10 canary, the earlier main result, the archival GPU receipt and the desktop GPU development measurement of adaptive checkpointing described in this file. No other training-loop row is claimed for this branch.
 
 ## What it builds on
 
@@ -258,6 +258,25 @@ A layer that is not checkpointed runs the same forward once instead of twice. On
 Effect on the numbers in this file: every row reported above this section was measured at its recorded `head_commit`, before this change, with every layer recomputed. The main result at the end of this file was measured at head `12c382b4`, which contains this change, as that section says. The earlier numbers are unchanged, and no speedup from adaptive checkpointing is claimed for a reference row until that row is measured again at a commit that contains it.
 
 Sentences elsewhere in this file that say every layer is recomputed on every step, or that no checkpoint is skipped, describe the code at those measured commits. From this change on the code checkpoints as this section describes.
+
+### Development Measurement on a Desktop GPU (1x RTX 3060 Ti; not H200, not the main result)
+
+This is a development measurement of the change alone on one desktop GPU, an NVIDIA GeForce RTX 3060 Ti with 7.71 GiB. It is not an H200 run, not a reference row and not the main result, and it claims no gain for any reference row.
+
+- **Receipt:** `artifacts/opt_gpu/dev_adaptive_checkpointing_rtx3060ti/receipt_extract.json`, an extract of the raw development receipt. Its `gpu_proof` fields are copied unchanged; the raw receipt names private machines and paths, so it is not committed, and the extract records its SHA-256.
+- **Measured commit:** `b6bb29f5`, an ancestor of this branch. The only later change under `halo/` is in `halo/models/families/qwen3.py`, where the fused Qwen3 MLP patch leaves a Liger SwiGLU MLP to its own forward.
+- **Model:** a dense Qwen3 stand-in sized to the card (hidden 1,024, 24 layers, the real 151,936 vocabulary, bf16), not Qwen3-4B, whose bf16 weights alone exceed the card. torch 2.11.0+cu130, transformers 5.24.1.
+- **Method:** the same tree run twice: full recompute (`gradient_checkpointing_kwargs.every_n_layers: 1`, which the guard never overrides) against the default (`gradient_checkpointing: true`, `use_reentrant: false`). Batch 1, 14 steps per shape, median step of the last 10. The LoRA run is one process that moves from 1,024 to 4,096 to 512 tokens.
+
+| Run | `seq` | Full recompute ms/step | Adaptive ms/step | Speedup | Layers still checkpointed, of 24 |
+|---|---|---|---|---|---|
+| Offline GRPO, full fine-tune | 1,024 | 221.74 | 201.02 | 1.1031x | 8 |
+| SFT, full fine-tune | 1,024 | 200.19 | 171.36 | 1.1682x | 0 |
+| SFT, LoRA r=16 | 1,024 | 186.57 | 140.27 | 1.3301x | 0 |
+| SFT, LoRA r=16 | 4,096 | 729.75 | 614.47 | 1.1876x | 8 |
+| SFT, LoRA r=16 | 512 | 165.09 | 110.23 | 1.4977x | 0 |
+
+No run ran out of memory. In deterministic reruns of the GRPO and LoRA runs the batch digests were identical and the step-1 loss difference was 0.0; the largest later loss difference was 8.7e-5 (GRPO) and 7.4e-4 (LoRA).
 
 ## How the GPU Row and the CPU Row Combine (Organizer Confirmation, Dec 11)
 
