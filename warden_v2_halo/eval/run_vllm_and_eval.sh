@@ -56,7 +56,7 @@ Options:
   --workers N               Parallel eval workers (default: 8)
   --adapter PATH            Optional LoRA adapter (repo or path) served on top of --model
   --seeds LIST              Comma-separated eval seeds (default: 42,137,2026)
-  --seed N                  Single eval seed (shorthand for --seeds N --allow-few-seeds; overrides --seeds)
+  --seed N                  Single eval seed (shorthand for --seeds N --allow-few-seeds; cannot be combined with --seeds)
   --eval-file PATH          Eval JSONL path (default: data_live/eval_heldout.jsonl)
   --fresh-seed N            Generate fresh procedural items from seed N and score them instead
   --fresh-count N           Number of fresh items for --fresh-seed (default: 64)
@@ -122,7 +122,6 @@ while [[ $# -gt 0 ]]; do
     --seeds)
       SEEDS="$2"
       SEEDS_SET="1"
-      SEED=""
       shift 2
       ;;
     --seed)
@@ -206,6 +205,10 @@ if [[ -z "${MODEL}" ]]; then
   exit 2
 fi
 
+if [[ -n "${SEED}" && "${SEEDS_SET}" == "1" ]]; then
+  echo "Error: pass either --seed or --seeds, not both." >&2
+  exit 2
+fi
 if [[ -n "${FRESH_SEED}" && "${EVAL_FILE_SET}" == "1" ]]; then
   echo "Error: pass either --fresh-seed or --eval-file, not both." >&2
   exit 2
