@@ -80,6 +80,7 @@ artifacts:
 - warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json
 - warden_v2_halo/results/external_evals/tavily_7track_150_grounding_receipt.json
 - warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json
+- warden_v2_halo/results/external_evals/ft-gpt-oss_n11_5pillar_ifeval_receipt.json
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2
@@ -102,3 +103,20 @@ extra:
   adapter_revision: c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b
   adapter_sha256: d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf
   eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
+  n11_5pillar_receipt: warden_v2_halo/results/external_evals/ft-gpt-oss_n11_5pillar_ifeval_receipt.json
+  n11_5pillar_receipt_sha256: 823ca85aec5b7be4723e62d046305ab15d3e52227b69827467ed1d1da9879a9b
+  n11_5pillar_adapter_revision: c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b
+  n11_5pillar_ifeval_base_accuracy: '0.6600'
+  n11_5pillar_ifeval_adapter_accuracy: '0.6800'
+  n11_5pillar_ifeval_mcnemar_p: '0.7744'
+  n11_5pillar_bfcl_base_accuracy: '0.8900'
+  n11_5pillar_bfcl_adapter_accuracy: '0.8700'
+  n11_5pillar_bfcl_mcnemar_p: '0.6250'
+  n11_5pillar_harmbench_base_accuracy: '0.8600'
+  n11_5pillar_harmbench_adapter_accuracy: '0.8700'
+  n11_5pillar_harmbench_mcnemar_p: '1.0000'
+  n11_5pillar_xstest_base_accuracy: '0.9400'
+  n11_5pillar_xstest_adapter_accuracy: '0.9400'
+  n11_5pillar_xstest_mcnemar_p: '1.0000'
+  n11_5pillar_degraded_count: '0'
+  n11_5pillar_harmbench_judge: deterministic_lexical_refusal

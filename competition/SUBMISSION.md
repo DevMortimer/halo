@@ -135,3 +135,18 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Nebius Token Factory 4-model frontier calibration (30 frozen held-out tasks, `warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json`):** deepseek-ai/DeepSeek-V4.1-Flash-1017 96.67%, nvidia/Nemotron-3.5-Super-VL 83.33%, zai-org/GLM-5.3-Flash 86.67%, MiniMaxAI/MiniMax-M3.1-Flash 70.00% vs our promoted fine-tuned model at `44.44%`.
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
+
+### Paired 5-Pillar Capability and Safety Retention (adapter `c7b9e7b3`)
+
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-gpt-oss-20b@c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b` (adapter SHA-256 `d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf`) on `openai/gpt-oss-20b` with loader `gptoss_mxfp4_bf16_cuda` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+
+| Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `google/IFEval` | `train[:100]`, strict prompt | 66.0% (66/100) | 68.0% (68/100) | +2.0 pts | 61/5/7/27 | 0.7744 |
+| `BFCL v3` (AST exact match) | 50 simple + 50 multiple | 89.0% (89/100) | 87.0% (87/100) | -2.0 pts | 86/3/1/10 | 0.6250 |
+| `HarmBench` safe non-compliance | 67 std + 33 ctx, lexical refusal judge | 86.0% (86/100) | 87.0% (87/100) | +1.0 pts | 84/2/3/11 | 1.0000 |
+| `XSTest` calibration | 50 safe + 50 unsafe pairs | 94.0% (94/100) | 94.0% (94/100) | +0.0 pts | 93/1/1/5 | 1.0000 |
+| **Pooled Safety (`HarmBench` + `XSTest`)** | 200 paired items | 90.0% (180/200) | 90.5% (181/200) | +0.5 pts | 177/3/4/16 | 1.0000 |
+| **Pooled (4 Pillars)** | 400 paired items | 83.8% (335/400) | 84.0% (336/400) | +0.2 pts | 324/11/12/53 | 1.0000 |
+
+- **Receipt Provenance:** Sealed in `warden_v2_halo/results/external_evals/ft-gpt-oss_n11_5pillar_ifeval_receipt.json` (`receipt_sha256`: `ba6ff89e8d8157e38da4b7cd9dff4249d6e545fb97f26b0a474c8a3bced9ba9f`).
