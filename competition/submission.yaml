@@ -68,6 +68,7 @@ artifacts:
 - benchmarks/grpo_shared_prefix_gpu_receipt.json
 - artifacts/hastega_cpu/qwen3-4b-tokenization-cpu16/recording.json
 - artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
+- artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/brev_h200x1_1repeat/result.json
 agents:
 - name: Pi Coding Agent
   model: claude-fable-5-2
@@ -100,3 +101,4 @@ extra:
   full_gc_h200_image: public.ecr.aws/whitecircle/halo:hopper-1.3.0
   m10_sm90_fp8_canary_speedup: '1.1274'
   m10_sm90_fp8_canary_receipt: artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/m10_sm90_fp8_h200_canary_receipt.json
+  beside_result_qwen3-4b-offline-grpo-1gpu: qwen3-4b-offline-grpo-1gpu, 1x H200, 1-repeat preview, 7.224 to 16.6945 samples/s/GPU (2.3110x), base db5cca3f2f52, head 12c382b4c7ba, artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/brev_h200x1_1repeat/result.json

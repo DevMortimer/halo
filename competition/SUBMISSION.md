@@ -308,3 +308,26 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`qwen3-4b-tokenization-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **132.9374x** (2,745,919.5 to 365,035,504.3 text-tokens/s), measured at commit `4d961870` (`2,411`-line revision 11 native C++17 engine, 0 token diffs across 3,633/3,633 rows and bit-identical batch_digests). | Stacked `2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader (+34.7% faster inside 6-CPU containers: 467.9 ms to 347.3 ms, +40.8% inside 3-CPU containers, involuntary context switches cut from 1,416 to 23, bit-exact output SHA-256 7ad8af3a)`. |
 | **Full-Recompute GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | Official 3-repeat 1x H200 Full-GC compare.py sweep of qwen3-4b-offline-grpo-1gpu (head 94cec3f7d8be, every layer recomputed, measured before adaptive checkpointing was added): 1.5268x geometric mean (6.88 to 10.5 samples/s/GPU; 6144x1 1.214x, 6144x8 1.919x at 31.6/31.5 GiB, verdict.pass=true), plus physical H200 SM90 ephemeral FP8 15-step canary at 1.1274x (0.0000% step-1 and 0.0021% 15-step loss_mean delta, 31.48 GiB identical, 0 cache bytes) and 1.6441x single-GPU Full-GC AB/BA verification (6/6 wins, BF16 max_abs_diff=0.0). | Committed GPU kernels on `opt-hf-brev-ready`: packed completion-only offline-GRPO log-prob scoring with fused cross-entropy, multi-tensor AdamWBF16 (398 parameter tensors in 2 launches per step), direct LoRA dispatch, and SM90 ephemeral FP8 linear (HALO_SM90_FP8_LINEAR=1). |
+
+<!-- gpu-result-beside qwen3-4b-offline-grpo-1gpu -->
+## Additional Result, Not the Main Result: `qwen3-4b-offline-grpo-1gpu` on 1x H200 (1-repeat preview)
+
+The main result of this entry is the one `competition/submission.yaml` names, and this section does not change it. It records a second measurement beside it.
+
+- **Row:** `qwen3-4b-offline-grpo-1gpu` from `scripts/benchmarks/reference/rows.yaml`, dataset `openbmb/UltraFeedback` (`train`), 100 steps, seed 42.
+- **Hardware:** 1x NVIDIA H200 on Brev, image `public.ecr.aws/whitecircle/halo:hopper-1.3.0` (torch 2.11.0+cu130, cuda 13.0, transformers 5.24.1).
+- **Environment inside the container:** the image's environment with every CUDA_*, NCCL_*, TORCH_*, PYTORCH_*, NVIDIA_*, NVLINK_*, DIST_* and HALO_* variable dropped, so this run did not have the image's CUDA, NCCL and TORCH defaults (the kit keeps them now).
+- **Base / head commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `12c382b4c7baee323936e284301d056d6916cd81`. No `halo/` file differs between the head and this commit.
+- **Checkpointing:** the head carries the adaptive activation checkpointing this file describes (`halo/trainers/vram_gc_guard.py`); the row's YAML keeps `gradient_checkpointing: true`.
+- **Repeats:** 1 launch per side at each point, after one discarded warm-up launch per side. That makes it a preview: the organizers accept 1 repeat for speed tracks (Dec 11 ruling), but it is not a judged or confirmed result. One launch a side has no spread, so each point's speedup is the ratio of its two launches with no noise margin, and loss_mean is not computed.
+- **Checks passed at every point:** finite_loss, batch_digests, step1_loss.
+- **Result:** 7.224 to 16.6945 samples/s/GPU, **2.3110x**, the geometric mean over the 2 point(s) both sides fit.
+
+| Point | Base samples/s/GPU | Head samples/s/GPU | Speedup | Peak allocated GiB, base/head |
+|---|---|---|---|---|
+| seq 6k, batch 1 | 4.5435 | 8.897 | 1.958x | 31.5/31.5 |
+| seq 6k, batch 8 | 11.4859 | 31.3257 | 2.727x | 31.6/46.7 |
+
+- **How it was run:** `python relaxed_repeats.py preview run qwen3-4b-offline-grpo-1gpu --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 1`, the organizers' `competition/relaxed_repeats.py`, from the root of the head checkout, then `python scripts/benchmarks/reference/compare.py report <its result directory>`. One launch of the row: `python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1`.
+- **Files:** `artifacts/opt_gpu/qwen3-4b-offline-grpo-1gpu/brev_h200x1_1repeat/result.json`.
+<!-- gpu-result-beside qwen3-4b-offline-grpo-1gpu -->
