@@ -2,7 +2,7 @@ schema: 1
 track: opt-meta
 partner_tracks:
 - modal
-title: Full-GC Packed Offline-GRPO FSDP2, Chunked Softcapped FLCE, Fused Triton Glimmer
+title: Packed Offline-GRPO FSDP2 with Adaptive Checkpointing, Chunked Softcapped FLCE, Fused Triton Glimmer
   Kernels, Fused LoRA, Hastega v12 Native Data Prep and Threaded Checkpoint Reads
   for Muse-Glimmer-30B
 description: 'GPU and CPU optimization branch for Meta Muse-Glimmer-30B on db5cca3f. GPU layer
