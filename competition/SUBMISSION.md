@@ -44,6 +44,10 @@ Paired tests. Episode-level exact McNemar: held-out 204 against 0 discordant (p 
 
 4 of the 8 unseen families stay at 0% strict pass (Harmony channel, Nemotron reasoning budget, OLMo section tools, SmolLM compact reasoning). Mean reward fell below Base on SmolLM compact reasoning. Receipts: `warden_v2_halo/results/ft-hf-template-guard/`.
 
+### Why Base scores 2 of 450
+
+Base `Qwen3-4B-Instruct-2507` passes 2 of 450 held-out episodes (0.44%) under the declared eval command. Both arms answer the same prompts on vLLM 0.32.0 at temperature 0.7 with the same 960-token answer limit; Base answers averaged 786 tokens and the adapter's 791.5, so the limit binds both arms alike (receipt `warden_v2_halo/results/fthf_vllm_3seed_and_soup_receipt.json`). Base mostly answers with a template that partly works: its mean 5-tier reward is 0.617, and a refusal or an empty answer scores 0. On a 30-task calibration of Base (`warden_v2_halo/template_guard/base_baseline_30.json`) the mean tier scores were 0.83 for syntax, 0.64 for a basic render, 0.52 for adversarial inputs, 0.23 for multi-turn renders and 0.25 for assistant-mask spans. A strict pass needs all five tiers at 1.0, so a template that renders one turn boundary or one masked span wrong fails the episode. That boundary is the skill: a chat template is a format, and one that lays out the wrong tokens or masks the wrong span trains a model on the wrong tokens.
+
 ## Round-4 Union SFT + Strict-Contract GRPO Breakthrough (`r4_union_sc_grpo`, 48.44%)
 
 - Prior private HF adapter (superseded by `4938d94b155f8fd79dc2880bf64145c75730f095`): `DevMortimer/warden-omen-v2-qwen3-4b` at prior revision `162bed22d96e` (SHA-256 `85e37b9011d3188cd66ebe0e888a3b20416136f564e383dd1ca457b6c6396bd1`, `132,188,392` bytes, LoRA `r=32`, `lora_alpha=64`).
