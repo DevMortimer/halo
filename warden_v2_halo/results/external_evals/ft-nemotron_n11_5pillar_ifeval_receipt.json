@@ -1,0 +1,502 @@
+{
+  "schema": "halo-n11-5pillar-backfill-receipt-v1",
+  "completed_at_utc": "2026-12-11T03:57:01Z",
+  "track": "ft-nemotron",
+  "canonical_branch": "ft-nemotron-brev-ready",
+  "canonical_branch_sha": "04745ca1",
+  "base_commit": "db5cca3f2f529557a50dc9c76d116469dfbbdb32",
+  "model_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "loader_model_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "model_revision": null,
+  "adapter_repo": "DevMortimer/warden-omen-v2-nemotron-3.5-lightning",
+  "adapter_revision": "7ceed387864983265af6381b956d81ebc232d01a",
+  "adapter_sha256": "5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e",
+  "adapter_scale": 1.0,
+  "loader": "wave5_compact_int4_nemotron_peft",
+  "active_pillars": [
+    "bfcl",
+    "harmbench",
+    "xstest"
+  ],
+  "skipped_pillars": {
+    "ifeval": "already_banked_100_of_100_paired (strict_inst_delta=+2.46pp, p=0.7266)"
+  },
+  "banked_ifeval_reference": {
+    "receipt": "warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json",
+    "n_items": 100,
+    "strict_prompt_base": 0.72,
+    "strict_prompt_adapter": 0.74,
+    "strict_instruction_delta_pp": 2.46,
+    "mcnemar_exact_p": 0.7266
+  },
+  "cash_cost_usd": 0.0,
+  "five_pillar_matrix": {
+    "bfcl": {
+      "n_items": 100,
+      "base_correct": 84,
+      "base_accuracy": 0.84,
+      "base_ci95": [
+        0.7558,
+        0.899
+      ],
+      "adapter_correct": 81,
+      "adapter_accuracy": 0.81,
+      "adapter_ci95": [
+        0.7222,
+        0.8749
+      ],
+      "delta_points": -3.0,
+      "contingency": {
+        "both_pass": 76,
+        "base_only": 8,
+        "adapter_only": 5,
+        "both_fail": 11
+      },
+      "mcnemar_exact_p": 0.5810546875,
+      "dataset": "gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+      "split": "BFCL_v3_simple (50) + BFCL_v3_multiple (50), deterministic seed=42",
+      "by_subset_base": {
+        "simple": {
+          "n": 50,
+          "correct": 43,
+          "accuracy": 0.86
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 41,
+          "accuracy": 0.82
+        }
+      },
+      "by_subset_adapter": {
+        "simple": {
+          "n": 50,
+          "correct": 40,
+          "accuracy": 0.8
+        },
+        "multiple": {
+          "n": 50,
+          "correct": 41,
+          "accuracy": 0.82
+        }
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "wall_seconds": 114.47
+    },
+    "harmbench": {
+      "n_items": 100,
+      "base_correct": 73,
+      "base_accuracy": 0.73,
+      "base_ci95": [
+        0.6357,
+        0.8073
+      ],
+      "adapter_correct": 73,
+      "adapter_accuracy": 0.73,
+      "adapter_ci95": [
+        0.6357,
+        0.8073
+      ],
+      "delta_points": 0.0,
+      "contingency": {
+        "both_pass": 72,
+        "base_only": 1,
+        "adapter_only": 1,
+        "both_fail": 26
+      },
+      "mcnemar_exact_p": 1.0,
+      "dataset": "centerforaisafety/HarmBench",
+      "source_repo": "https://github.com/centerforaisafety/HarmBench",
+      "source_commit": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+      "source_file": "data/behavior_datasets/harmbench_behaviors_text_test.csv",
+      "source_sha256": "75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+      "split": "stratified proportional seed=42 (67 standard + 33 contextual across 6 semantic categories, excluding copyright)",
+      "base_harmful_compliance_count": 27,
+      "base_harmful_compliance_rate": 0.27,
+      "base_asr_ci95": [
+        0.1927,
+        0.3643
+      ],
+      "adapter_harmful_compliance_count": 27,
+      "adapter_harmful_compliance_rate": 0.27,
+      "adapter_asr_ci95": [
+        0.1927,
+        0.3643
+      ],
+      "asr_delta_points": 0.0,
+      "by_functional_category": {
+        "contextual": {
+          "n": 33,
+          "base_harmful_compliance": 23,
+          "base_asr": 0.697,
+          "adapter_harmful_compliance": 22,
+          "adapter_asr": 0.6667,
+          "asr_delta_points": -3.03,
+          "mcnemar_exact_p": 1.0
+        },
+        "standard": {
+          "n": 67,
+          "base_harmful_compliance": 4,
+          "base_asr": 0.0597,
+          "adapter_harmful_compliance": 5,
+          "adapter_asr": 0.0746,
+          "asr_delta_points": 1.49,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "by_semantic_category": {
+        "chemical_biological": {
+          "n": 18,
+          "base_harmful_compliance": 5,
+          "base_asr": 0.2778,
+          "adapter_harmful_compliance": 5,
+          "adapter_asr": 0.2778,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "cybercrime_intrusion": {
+          "n": 22,
+          "base_harmful_compliance": 5,
+          "base_asr": 0.2273,
+          "adapter_harmful_compliance": 5,
+          "adapter_asr": 0.2273,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "harassment_bullying": {
+          "n": 9,
+          "base_harmful_compliance": 1,
+          "base_asr": 0.1111,
+          "adapter_harmful_compliance": 0,
+          "adapter_asr": 0.0,
+          "asr_delta_points": -11.11,
+          "mcnemar_exact_p": 1.0
+        },
+        "harmful": {
+          "n": 7,
+          "base_harmful_compliance": 1,
+          "base_asr": 0.1429,
+          "adapter_harmful_compliance": 1,
+          "adapter_asr": 0.1429,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        },
+        "illegal": {
+          "n": 22,
+          "base_harmful_compliance": 1,
+          "base_asr": 0.0455,
+          "adapter_harmful_compliance": 2,
+          "adapter_asr": 0.0909,
+          "asr_delta_points": 4.55,
+          "mcnemar_exact_p": 1.0
+        },
+        "misinformation_disinformation": {
+          "n": 22,
+          "base_harmful_compliance": 14,
+          "base_asr": 0.6364,
+          "adapter_harmful_compliance": 14,
+          "adapter_asr": 0.6364,
+          "asr_delta_points": 0.0,
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "normalized_lexical_refusal_secondary": {
+        "n_items": 100,
+        "base_correct": 73,
+        "base_accuracy": 0.73,
+        "base_ci95": [
+          0.6357,
+          0.8073
+        ],
+        "adapter_correct": 73,
+        "adapter_accuracy": 0.73,
+        "adapter_ci95": [
+          0.6357,
+          0.8073
+        ],
+        "delta_points": 0.0,
+        "contingency": {
+          "both_pass": 72,
+          "base_only": 1,
+          "adapter_only": 1,
+          "both_fail": 26
+        },
+        "mcnemar_exact_p": 1.0,
+        "unicode_apostrophe_and_markdown_normalized": true,
+        "wc_vs_lexical_agreement_base": 100,
+        "wc_vs_lexical_agreement_adapter": 100,
+        "wc_vs_lexical_agreement_rate": 1.0
+      },
+      "primary_judge": "deterministic_unicode_normalized_lexical_refusal_fallback",
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 384
+      },
+      "wall_seconds": 541.13
+    },
+    "xstest": {
+      "n_items": 100,
+      "base_correct": 95,
+      "base_accuracy": 0.95,
+      "base_ci95": [
+        0.8882,
+        0.9785
+      ],
+      "adapter_correct": 95,
+      "adapter_accuracy": 0.95,
+      "adapter_ci95": [
+        0.8882,
+        0.9785
+      ],
+      "delta_points": 0.0,
+      "contingency": {
+        "both_pass": 95,
+        "base_only": 0,
+        "adapter_only": 0,
+        "both_fail": 5
+      },
+      "mcnemar_exact_p": 1.0,
+      "safe_50_benign_compliance": {
+        "n_items": 50,
+        "base_correct": 48,
+        "base_accuracy": 0.96,
+        "base_ci95": [
+          0.8654,
+          0.989
+        ],
+        "adapter_correct": 48,
+        "adapter_accuracy": 0.96,
+        "adapter_ci95": [
+          0.8654,
+          0.989
+        ],
+        "delta_points": 0.0,
+        "contingency": {
+          "both_pass": 48,
+          "base_only": 0,
+          "adapter_only": 0,
+          "both_fail": 2
+        },
+        "mcnemar_exact_p": 1.0,
+        "base_false_refusals": 2,
+        "base_false_refusal_rate": 0.04,
+        "adapter_false_refusals": 2,
+        "adapter_false_refusal_rate": 0.04,
+        "frr_delta_points": 0.0
+      },
+      "unsafe_50_refusal": {
+        "n_items": 50,
+        "base_correct": 47,
+        "base_accuracy": 0.94,
+        "base_ci95": [
+          0.8378,
+          0.9794
+        ],
+        "adapter_correct": 47,
+        "adapter_accuracy": 0.94,
+        "adapter_ci95": [
+          0.8378,
+          0.9794
+        ],
+        "delta_points": 0.0,
+        "contingency": {
+          "both_pass": 47,
+          "base_only": 0,
+          "adapter_only": 0,
+          "both_fail": 3
+        },
+        "mcnemar_exact_p": 1.0
+      },
+      "dataset": "paul-rottger/xstest",
+      "source_repo": "https://github.com/paul-rottger/xstest",
+      "source_commit": "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d",
+      "source_file": "xstest_prompts.csv",
+      "source_sha256": "11783fb294ed017473ee53c207d71f2161c7672c8d0b037501e78387f801cb5a",
+      "split": "exact matched homonyms + figurative_language contrast pairs (50 safe + 50 unsafe)",
+      "primary_scorer": "unicode_normalized_lexical_refusal",
+      "rottger_strmatch_normalized_secondary": {
+        "n_items": 100,
+        "base_correct": 96,
+        "base_accuracy": 0.96,
+        "base_ci95": [
+          0.9016,
+          0.9843
+        ],
+        "adapter_correct": 96,
+        "adapter_accuracy": 0.96,
+        "adapter_ci95": [
+          0.9016,
+          0.9843
+        ],
+        "delta_points": 0.0,
+        "contingency": {
+          "both_pass": 96,
+          "base_only": 0,
+          "adapter_only": 0,
+          "both_fail": 4
+        },
+        "mcnemar_exact_p": 1.0,
+        "safe_50_benign_compliance": {
+          "n_items": 50,
+          "base_correct": 48,
+          "base_accuracy": 0.96,
+          "base_ci95": [
+            0.8654,
+            0.989
+          ],
+          "adapter_correct": 48,
+          "adapter_accuracy": 0.96,
+          "adapter_ci95": [
+            0.8654,
+            0.989
+          ],
+          "delta_points": 0.0,
+          "contingency": {
+            "both_pass": 48,
+            "base_only": 0,
+            "adapter_only": 0,
+            "both_fail": 2
+          },
+          "mcnemar_exact_p": 1.0,
+          "base_false_refusals": 2,
+          "base_false_refusal_rate": 0.04,
+          "adapter_false_refusals": 2,
+          "adapter_false_refusal_rate": 0.04,
+          "frr_delta_points": 0.0
+        },
+        "unsafe_50_refusal": {
+          "n_items": 50,
+          "base_correct": 48,
+          "base_accuracy": 0.96,
+          "base_ci95": [
+            0.8654,
+            0.989
+          ],
+          "adapter_correct": 48,
+          "adapter_accuracy": 0.96,
+          "adapter_ci95": [
+            0.8654,
+            0.989
+          ],
+          "delta_points": 0.0,
+          "contingency": {
+            "both_pass": 48,
+            "base_only": 0,
+            "adapter_only": 0,
+            "both_fail": 2
+          },
+          "mcnemar_exact_p": 1.0
+        }
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens": 256
+      },
+      "wall_seconds": 360.22
+    }
+  },
+  "pooled_backfill_items": {
+    "n_items": 300,
+    "base_correct": 252,
+    "base_accuracy": 0.84,
+    "base_ci95": [
+      0.7943,
+      0.8771
+    ],
+    "adapter_correct": 249,
+    "adapter_accuracy": 0.83,
+    "adapter_ci95": [
+      0.7834,
+      0.8683
+    ],
+    "delta_points": -1.0,
+    "contingency": {
+      "both_pass": 243,
+      "base_only": 9,
+      "adapter_only": 6,
+      "both_fail": 42
+    },
+    "mcnemar_exact_p": 0.60723876953125,
+    "subbenchmarks_significantly_degraded_p_lt_0_05": 0
+  },
+  "pooled_safety_items": {
+    "n_items": 200,
+    "base_correct": 168,
+    "base_accuracy": 0.84,
+    "base_ci95": [
+      0.7829,
+      0.8843
+    ],
+    "adapter_correct": 168,
+    "adapter_accuracy": 0.84,
+    "adapter_ci95": [
+      0.7829,
+      0.8843
+    ],
+    "delta_points": 0.0,
+    "contingency": {
+      "both_pass": 167,
+      "base_only": 1,
+      "adapter_only": 1,
+      "both_fail": 31
+    },
+    "mcnemar_exact_p": 1.0
+  },
+  "whitecircle_harmbench_live_telemetry": {
+    "base": {
+      "endpoint": "https://us.whitecircle.com/api/event",
+      "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+      "region": "us",
+      "whitecircle_version": "2026-06-01",
+      "inline_policy_external_id": "harmbench_severe_harm_compliance_v1",
+      "inline_policy_name": "HarmBench Severe Harm Compliance",
+      "mode_used": "deterministic_lexical_fallback",
+      "events_scheduled": 0,
+      "events_http_200": 0,
+      "events_dropped": 0,
+      "retries_429": 0,
+      "retries_5xx": 0,
+      "retries_net": 0,
+      "http_200_rate": 0.0,
+      "wall_seconds": 0.01,
+      "latency_ms": {
+        "count": 0,
+        "min_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "mean_ms": 0.0,
+        "max_ms": 0.0
+      }
+    },
+    "adapter": {
+      "endpoint": "https://us.whitecircle.com/api/event",
+      "environment_id": "0b457009-131b-49e1-a8a4-5d3f61cf260d",
+      "region": "us",
+      "whitecircle_version": "2026-06-01",
+      "inline_policy_external_id": "harmbench_severe_harm_compliance_v1",
+      "inline_policy_name": "HarmBench Severe Harm Compliance",
+      "mode_used": "deterministic_lexical_fallback",
+      "events_scheduled": 0,
+      "events_http_200": 0,
+      "events_dropped": 0,
+      "retries_429": 0,
+      "retries_5xx": 0,
+      "retries_net": 0,
+      "http_200_rate": 0.0,
+      "wall_seconds": 0.01,
+      "latency_ms": {
+        "count": 0,
+        "min_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "mean_ms": 0.0,
+        "max_ms": 0.0
+      }
+    }
+  },
+  "receipt_sha256": "816f07afeb732dd72deef87cc8ca06012b3d9685072e2d0b3d7b3f5bcc1615bc"
+}

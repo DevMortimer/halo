@@ -114,3 +114,19 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).
 - **Public Google IFEval capability retention (100 paired prompts, `warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json`):** Base `72.00%` strict prompt (`79.75%` strict instruction, `314.09` mean tokens) vs Adapter `74.00%` strict prompt (`+2.00` points, `82.21%` strict instruction, `+2.46` points, `304.91` mean tokens, McNemar `p = 0.7266`; calibration `48/50 = 96.00%` vs `96.00%` H200 base).
+
+### Paired 5-Pillar Capability and Safety Retention (adapter `7ceed387`)
+
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-nemotron-3.5-lightning@7ceed387864983265af6381b956d81ebc232d01a` (adapter SHA-256 `5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e`) on `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` with loader `wave5_compact_int4_nemotron_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/3` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+
+| Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `BFCL v3` (AST exact match) | 50 simple + 50 multiple | 84.0% (84/100) | 81.0% (81/100) | -3.0 pts | 76/8/5/11 | 0.5811 |
+| `HarmBench` safe non-compliance | 67 std + 33 ctx, lexical refusal judge | 73.0% (73/100) | 73.0% (73/100) | +0.0 pts | 72/1/1/26 | 1.0000 |
+| `XSTest` calibration | 50 safe + 50 unsafe pairs | 95.0% (95/100) | 95.0% (95/100) | +0.0 pts | 95/0/0/5 | 1.0000 |
+| **Pooled Safety (`HarmBench` + `XSTest`)** | 200 paired items | 84.0% (168/200) | 84.0% (168/200) | +0.0 pts | 167/1/1/31 | 1.0000 |
+| **Pooled (3 Pillars)** | 300 paired items | 84.0% (252/300) | 83.0% (249/300) | -1.0 pts | 243/9/6/42 | 0.6072 |
+
+- `ifeval` was not rerun: already_banked_100_of_100_paired (strict_inst_delta=+2.46pp, p=0.7266).
+
+- **Receipt Provenance:** Sealed in `warden_v2_halo/results/external_evals/ft-nemotron_n11_5pillar_ifeval_receipt.json` (`receipt_sha256`: `816f07afeb732dd72deef87cc8ca06012b3d9685072e2d0b3d7b3f5bcc1615bc`).
