@@ -43,13 +43,18 @@ def load_env_var(env_file: Path, name: str) -> None:
 
 
 class Client:
-    def __init__(self, base_url: str, model: str, key: str, provider: str, effort: str, max_tokens: int, temperature: float, max_usd: float):
+    def __init__(self, base_url: str, model: str, key: str, provider: str, effort: str, max_tokens: int, temperature: float, max_usd: float, top_p: float | None = 1.0, top_k: int | None = None):
         self.base_url, self.model, self.key, self.provider = base_url.rstrip("/"), model, key, provider
         self.effort, self.max_tokens, self.temperature, self.max_usd = effort, max_tokens, temperature, max_usd
+        self.top_p, self.top_k = top_p, top_k
         self.spent, self.lock = 0.0, threading.Lock()
 
     def payload(self, messages: list[dict[str, str]], seed: int) -> dict[str, Any]:
         p: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature, "max_tokens": self.max_tokens, "seed": seed}
+        if self.top_p is not None:
+            p["top_p"] = self.top_p
+        if self.top_k is not None and (self.top_k == -1 or self.top_k >= 1):
+            p["top_k"] = self.top_k
         if self.key:  # OpenRouter: reasoning effort, cost in the reply, one pinned bf16 provider with no silent fallback
             p |= {"reasoning": {"effort": self.effort}, "usage": {"include": True}}
             if self.provider:
@@ -177,7 +182,10 @@ def main() -> int:
     ap.add_argument("--effort", default="low")
     ap.add_argument("--seeds", default="42")
     ap.add_argument("--max-tokens", type=int, default=4096)
+    ap.add_argument("--max-thinking-tokens", type=int, default=8192)
     ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--top-k", type=int, default=None)
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--per-family", type=int, default=0, help="only the first N tasks of each family (pilot)")
     ap.add_argument("--max-usd", type=float, default=0.0)
@@ -194,6 +202,7 @@ def main() -> int:
         print(json.dumps({"baseline": doc["baseline"][METRIC], "trained": doc["trained"][METRIC], **doc["delta"]}))
         return 0
     assert args.base_url and args.model, "--base-url and --model are required"
+    assert 0 <= args.max_thinking_tokens <= 8192 and 1 <= args.max_tokens <= 8192, "max_tokens and max_thinking_tokens must be <= 8192"
     if args.fresh_seed is not None:
         assert args.fresh_seed == FRESH_SEED, f"only the frozen fresh-seed {FRESH_SEED} split exists"
         args.eval_file = HERE / "eval_fresh_seed999.jsonl"
@@ -211,7 +220,7 @@ def main() -> int:
                 picked.append(t)
         tasks = picked
     seeds = [args.seed] if args.seed is not None else [int(s) for s in args.seeds.split(",")]
-    client = Client(args.base_url, args.model, key, args.provider, args.effort, args.max_tokens, args.temperature, args.max_usd)
+    client = Client(args.base_url, args.model, key, args.provider, args.effort, args.max_tokens, args.temperature, args.max_usd, top_p=args.top_p, top_k=args.top_k)
 
     def run(job: tuple[dict[str, Any], int]) -> dict[str, Any]:
         task, seed = job
@@ -231,7 +240,7 @@ def main() -> int:
     with ThreadPoolExecutor(args.workers) as pool:
         episodes = list(pool.map(lambda j: done.get((j[0]["task_id"], j[1])) or run(j), [(t, s) for t in tasks for s in seeds]))
     doc = {
-        "model": args.model, "provider_pin": args.provider or None, "effort": args.effort, "temperature": args.temperature, "max_tokens": args.max_tokens,
+        "model": args.model, "provider_pin": args.provider or None, "effort": args.effort, "temperature": args.temperature, "top_p": args.top_p, "top_k": args.top_k, "max_tokens": args.max_tokens, "max_thinking_tokens": args.max_thinking_tokens,
         "seeds": seeds, "eval_file": args.eval_file.name, "eval_file_sha256": hashlib.sha256(args.eval_file.read_bytes()).hexdigest(), "wall_seconds": round(time.time() - t0, 1), "aggregate": summarize(episodes), "episodes": episodes,
     }
     if args.output_json is not None:
