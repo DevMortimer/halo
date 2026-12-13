@@ -60,6 +60,8 @@ def call_openai_compat(
     temperature: float,
     max_tokens: int,
     seed: int | None,
+    top_p: float | None = 0.8,
+    top_k: int | None = 20,
 ) -> dict[str, Any]:
     url = base_url.rstrip("/") + "/chat/completions"
     payload: dict[str, Any] = {
@@ -68,6 +70,10 @@ def call_openai_compat(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if top_p is not None:
+        payload["top_p"] = top_p
+    if top_k is not None and (top_k == -1 or top_k >= 1):
+        payload["top_k"] = top_k
     if seed is not None:
         payload["seed"] = seed
     headers = {"Content-Type": "application/json"}
@@ -125,7 +131,10 @@ def main() -> int:
     ap.add_argument("--fresh-count", type=int, default=30)
     ap.add_argument("--seeds", default="42,137,2026")
     ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--top-p", type=float, default=0.8)
+    ap.add_argument("--top-k", type=int, default=20)
     ap.add_argument("--max-tokens", type=int, default=960)
+    ap.add_argument("--max-thinking-tokens", type=int, default=8192)
     ap.add_argument("--workers", "--concurrency", dest="workers", type=int, default=16)
     ap.add_argument("--max-tasks", type=int, default=0)
     ap.add_argument("--output-json", "--output", dest="output", type=Path, default=None)
@@ -141,6 +150,8 @@ def main() -> int:
         print(text)
         return 0
 
+    if args.max_thinking_tokens < 0 or args.max_thinking_tokens > 8192 or args.max_tokens <= 0 or args.max_tokens > 8192:
+        ap.error("max_tokens and max_thinking_tokens must be <= 8192")
     api_key = os.environ.get(args.api_key_env, "") if args.api_key_env else ""
     if args.fresh_seed is not None:
         tasks = generate_split(
@@ -161,7 +172,7 @@ def main() -> int:
 
     def _eval_one(item: tuple[dict[str, Any], int]) -> dict[str, Any]:
         task, seed = item
-        resp = call_openai_compat(args.base_url, args.model, task["prompt"], api_key, args.temperature, args.max_tokens, seed)
+        resp = call_openai_compat(args.base_url, args.model, task["prompt"], api_key, args.temperature, args.max_tokens, seed, top_p=args.top_p, top_k=args.top_k)
         vr = verify_template(task, resp["content"])
         return {
             "task_id": task["task_id"],
@@ -204,6 +215,10 @@ def main() -> int:
         "base_url": args.base_url,
         "seeds": seeds,
         "temperature": args.temperature,
+        "top_p": args.top_p,
+        "top_k": args.top_k,
+        "max_tokens": args.max_tokens,
+        "max_thinking_tokens": args.max_thinking_tokens,
         "n_tasks": len(tasks),
         "n_episodes": n_ep,
         "passed": n_pass,
