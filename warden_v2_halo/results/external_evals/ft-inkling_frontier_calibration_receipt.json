@@ -6,7 +6,10 @@
     "model": "thinkingmachines/Inkling-2-Mini",
     "metric": "shardspec_guard_pass_rate",
     "base_score": 0.0,
-    "tuned_score": 0.2711
+    "tuned_score": 0.5911,
+    "tuned_score_direct_loader": 0.6622,
+    "prior_round_tuned_score": 0.2711,
+    "note": "Updated to promoted Round-6 SFT served 3-seed headline (0.0000 -> 0.5911; direct loader promotion run 0.6622); earlier Round-2 SFT was 0.2711."
   },
   "nebius_token_factory_calibration": {
     "provider": "Nebius Token Factory",
@@ -22,7 +25,7 @@
         "n_tasks": 30,
         "http_200": 30,
         "api_calls": 30,
-        "halo_advantage_vs_frontier": 0.2378,
+        "halo_advantage_vs_frontier": 0.5578,
         "latency_p50_ms": 43206.8
       },
       "nvidia/Nemotron-3.5-Super-VL": {
@@ -33,7 +36,7 @@
         "n_tasks": 30,
         "http_200": 30,
         "api_calls": 30,
-        "halo_advantage_vs_frontier": 0.2711,
+        "halo_advantage_vs_frontier": 0.5911,
         "latency_p50_ms": 17119.5
       },
       "zai-org/GLM-5.3-Flash": {
@@ -44,7 +47,7 @@
         "n_tasks": 30,
         "http_200": 30,
         "api_calls": 30,
-        "halo_advantage_vs_frontier": 0.2711,
+        "halo_advantage_vs_frontier": 0.5911,
         "latency_p50_ms": 27057.1
       },
       "MiniMaxAI/MiniMax-M3.1-Flash": {
@@ -55,7 +58,7 @@
         "n_tasks": 30,
         "http_200": 30,
         "api_calls": 30,
-        "halo_advantage_vs_frontier": 0.2711,
+        "halo_advantage_vs_frontier": 0.5911,
         "latency_p50_ms": 16294.6
       }
     }
@@ -109,5 +112,5 @@
       }
     ]
   },
-  "receipt_sha256": "ca626641d0fa9870155b41f31f61e7eef117a0797cd54a5f5d7f995855b472ff"
+  "receipt_sha256": "c21065e0d00bd906561c85b13f896ed0178a1ac1c0f70fc63dd2726101bb19f9"
 }

@@ -68,7 +68,7 @@ Base `Inkling-2-Mini` passes 0 of 450 held-out and 0 of 90 fresh-999 episodes. B
 Evaluate (`hf_inkling_server.py` mixed-batching on 1x H200):
 
 ```bash
-VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seeds 42,137,2026 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix "<|message_model|><|content_text|>"
+VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision c44b72a37f89e4ebd927261dc936926526969e9a --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --top-k 0 --max-tokens 1024 --max-thinking-tokens 1024 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix "<|message_model|><|content_text|>"
 ```
 
 The receipts come from the direct batched evaluator (val gate, then held-out and fresh-999 as one queue per arm, then GSM8K):
@@ -134,9 +134,9 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
 
-### Paired 5-Pillar Capability and Safety Retention (adapter `39280a41`)
+### Paired 5-Pillar Capability and Safety Retention (adapter `c44b72a3`)
 
-Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-inkling2-mini@39280a41e33e47d105daf8ece6fd1f52b524a405` (adapter SHA-256 `0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36`) on `thinkingmachines/Inkling-2-Mini` with loader `inkling_nvfp4_to_bf16_compat_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-inkling2-mini@c44b72a37f89e4ebd927261dc936926526969e9a` (adapter SHA-256 `0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36`) on `thinkingmachines/Inkling-2-Mini` with loader `inkling_nvfp4_to_bf16_compat_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
 
 | Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
