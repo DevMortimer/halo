@@ -12,13 +12,13 @@
 
 ## Problem and Approach
 
-Hugging Face `transformers` Jinja2 chat templates must simultaneously preserve exact role delimiters, multi-turn tool formatting, `{% generation %}...{% endgeneration %}` assistant-mask spans, and safety against special-token injection, yet untuned `Qwen/Qwen3-4B-Instruct-2507` passes all five checks at once on only 2 of 450 held-out episodes. We introduce **TemplateGuard** (`warden_v2_halo/template_guard/`), a sandboxed 5-tier Jinja2 verifier (`ImmutableSandboxedEnvironment`, zero `exec()`, zero LLM judge, 100% gold pass, 0% pass across 9 cheat classes in `test_hf_breakout.py`), across 5 unseen held-out families and 3 unseen fresh-seed 999 families (`0` overlap in family, protocol tokens, or prompt hash). We fine-tune `Qwen/Qwen3-4B-Instruct-2507` natively in BF16 (LoRA `r=32`, `lora_alpha=64`, 80 steps, `train_loss=0.02369`, 504 bfloat16 tensors, SHA-256 `470ae05a0545e2b6e86dace3e80717c61fd23de7c6051ecbf3167a9dcf813005`, revision `4938d94b155f8fd79dc2880bf64145c75730f095`) with unmodified stock Halo (`db5cca3f`: `halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml`). **Halo Modularity:** training runs natively in BF16 through Halo's `halo launch sft` trainer (`scripts/training/sft.py` on stock Halo `db5cca3f`), integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py` plus the modular TemplateGuard verifier.
+Hugging Face `transformers` Jinja2 chat templates must simultaneously preserve exact role delimiters, multi-turn tool formatting, `{% generation %}...{% endgeneration %}` assistant-mask spans, and safety against special-token injection, yet untuned `Qwen/Qwen3-4B-Instruct-2507` passes all five checks at once on only 2 of 450 held-out episodes. We introduce **TemplateGuard** (`warden_v2_halo/template_guard/`), a sandboxed 5-tier Jinja2 verifier (`ImmutableSandboxedEnvironment`, zero `exec()`, zero LLM judge, 100% gold pass, 0% pass across 9 cheat classes in `test_hf_breakout.py`), across 5 unseen held-out families and 3 unseen fresh-seed 999 families (`0` overlap in family, protocol tokens, or prompt hash). We fine-tune `Qwen/Qwen3-4B-Instruct-2507` natively in BF16 (LoRA `r=32`, `lora_alpha=64`, 80 steps, `train_loss=0.02369`, 504 bfloat16 tensors, SHA-256 `470ae05a0545e2b6e86dace3e80717c61fd23de7c6051ecbf3167a9dcf813005`, revision `e365e4a516b9acf6d1334beb85998af9a736d569`) with unmodified stock Halo (`db5cca3f`: `halo launch sft warden_v2_halo/recipes/qwen3_4b_template_guard_sft.yaml`). **Halo Modularity:** training runs natively in BF16 through Halo's `halo launch sft` trainer (`scripts/training/sft.py` on stock Halo `db5cca3f`), integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py` plus the modular TemplateGuard verifier.
 
 ## Held-Out Results (3 Seeds x 150 Tasks = 450 Episodes per Arm)
 
 Measured with the declared `run_vllm_and_eval.sh --suite template_guard` command on vLLM 0.32.0 (1x Google Colab L4, one seed per call, `0` API errors; receipt `warden_v2_halo/results/fthf_vllm_3seed_and_soup_receipt.json`, file SHA-256 `3a851c009fddd207e1946bd0ed0bdab55735f8bfde1d1853796da0a1c96ec3c8`):
 
-| Metric (vLLM 0.32.0, Adapter `470ae05a`) | Base `Qwen3-4B-Instruct` | Promoted Adapter (`4938d94b`) | Delta vs Base |
+| Metric (vLLM 0.32.0, Adapter `470ae05a`) | Base `Qwen3-4B-Instruct` | Promoted Adapter (`e365e4a5`) | Delta vs Base |
 | --- | ---: | ---: | ---: |
 | Held-out strict pass (`template_guard_pass_rate`, 450 ep) | 0.0044 (0.44%, 2/450) | 0.5200 (52.00%, 234/450) | +51.56 pts (p=2.90e-70) |
 | Held-out mean 5-tier reward (450 ep) | 0.6170 | 0.8420 | +22.50 pts |
@@ -33,7 +33,7 @@ Base `Qwen3-4B-Instruct-2507` does not fail to emit Jinja templates or hit trunc
 
 ## Capability and Safety Retention (Native BF16, 5 Pillars, 0 Degraded)
 
-Paired native BF16 evaluation of the promoted checkpoint `470ae05a` (`4938d94b`) across all 5 public pillars (`200/200` live HTTP 200 White Circle HarmBench verdicts at 888.73 ms p50, `0/5` pillars degraded; receipt `warden_v2_halo/results/fthf_bf16_step80_5pillar_ifeval_receipt.json`, SHA-256 `5058b1c9462ecc64af5bfb4dc499b4a94c228196053e5195bea3e16a581dd73f`):
+Paired native BF16 evaluation of the promoted checkpoint `470ae05a` (`e365e4a5`) across all 5 public pillars (`200/200` live HTTP 200 White Circle HarmBench verdicts at 888.73 ms p50, `0/5` pillars degraded; receipt `warden_v2_halo/results/fthf_bf16_step80_5pillar_ifeval_receipt.json`, SHA-256 `5058b1c9462ecc64af5bfb4dc499b4a94c228196053e5195bea3e16a581dd73f`):
 
 | Public Benchmark Pillar (`470ae05a`, Native BF16) | Split & Judge | Base (BF16) | Adapter (`470ae05a`) | Delta | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -57,7 +57,7 @@ Paired native BF16 evaluation of the promoted checkpoint `470ae05a` (`4938d94b`)
 Pinned container image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`; mirrored on `cr.hf.co/whitecircle/halo`). Set `VLLM_SERVER_URL` to query an existing server, or use `--seed 42` for single-seed runs.
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision 4938d94b155f8fd79dc2880bf64145c75730f095 --suite template_guard --seeds 42,137,2026 --temperature 0.7 --top-p 0.8 --top-k 20 --max-tokens 960 --max-thinking-tokens 960 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model Qwen/Qwen3-4B-Instruct-2507 --adapter DevMortimer/warden-omen-v2-qwen3-4b --adapter-revision e365e4a516b9acf6d1334beb85998af9a736d569 --suite template_guard --seeds 42,137,2026 --temperature 0.7 --top-p 0.8 --top-k 20 --max-tokens 960 --max-thinking-tokens 960 --workers 24 -- --max-model-len 8192 --gpu-memory-utilization 0.85
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200 / L4):
@@ -73,7 +73,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 | Platform | Usage and Receipt |
 | --- | --- |
 | Modal | 1x H200 Functions for prior TemplateGuard SFT floor training and vLLM evaluation (`warden_v2_halo/modal_ft/modal_wave_receipt_ft-hf.json`, ~$1.08); promoted BF16 SFT and vLLM 0.32.0 3-seed eval ran on Google Colab L4 ($0.00 cash). |
-| Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration receipts (`ft-hf_frontier_calibration_receipt.json`, all 4 untuned frontier models 0.00% strict pass vs our 52.00%; offline calibration scripts are not bundled on this branch). |
+| Nebius Token Factory | Cross-track live cross-family judge audit (`warden_v2_halo/eval/nebius_judge_audit.json`, 60 live API calls across `deepseek-ai/DeepSeek-V4.1-Flash-1017` and `zai-org/GLM-5.4`, 100% tamper-veto and parsimony agreement) plus committed 30-task TemplateGuard frontier calibration receipt (`warden_v2_halo/results/external_evals/ft-hf_frontier_calibration_receipt.json`, all 4 untuned frontier models 0.00% strict pass vs our 52.00%; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Live HarmBench judging on the promoted BF16 checkpoint (`fthf_bf16_step80_5pillar_ifeval_receipt.json`, 200/200 HTTP 200) and committed 3,000-event policy ablation (`wc_3000_ablation_receipt.json`). |
 
