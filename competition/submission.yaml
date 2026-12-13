@@ -54,7 +54,7 @@ finetune:
   generated_with:
   - in-repo family generators (gold configs), all verified by the in-repo 4D packet
     simulator
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision bdbf47ab2d6a7dd23848b9eb932cf8c81613f2ca --seeds 42,137,2026 --temperature 0.7 --top-p 0.95 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision caedcff05e537a74739b1cae973e3d24c9b3285e --seeds 42,137,2026 --temperature 0.7 --top-p 0.95 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -122,7 +122,7 @@ extra:
     pure-JSON corpus
   hardware_cost_usd: 10.36 USD historical total; Round-6 Modal 4.75 USD billed (0.00
     USD OpenRouter)
-  adapter_revision: bdbf47ab2d6a7dd23848b9eb932cf8c81613f2ca
+  adapter_revision: caedcff05e537a74739b1cae973e3d24c9b3285e
   adapter_sha256: 5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e
   eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
   n11_5pillar_receipt: warden_v2_halo/results/external_evals/ft-nemotron_n11_5pillar_ifeval_receipt.json

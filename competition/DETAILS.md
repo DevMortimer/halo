@@ -56,7 +56,7 @@ vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --enable-lora --max
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision bdbf47ab2d6a7dd23848b9eb932cf8c81613f2ca --seeds 42,137,2026 --temperature 0.7 --top-p 0.95 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite netpolicy_guard --model nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --adapter DevMortimer/warden-omen-v2-nemotron-3.5-lightning --adapter-revision caedcff05e537a74739b1cae973e3d24c9b3285e --seeds 42,137,2026 --temperature 0.7 --top-p 0.95 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --trust-remote-code --mamba-ssm-cache-dtype float32 --max-model-len 8192 --gpu-memory-utilization 0.88
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -117,9 +117,9 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Baseten multi-track frontier and System One calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B 100.00%, deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast 60.00%, openai/gpt-oss-120b 60.00% plus live `decision-models/baseten-mammoth-27b-latest` System One guard probe (`40/40` HTTP 200).
 - **Public Google IFEval capability retention (100 paired prompts, `warden_v2_halo/results/external_evals/ifeval_ft_meta_nemotron_receipt.json`):** Base `72.00%` strict prompt (`79.75%` strict instruction, `314.09` mean tokens) vs Adapter `74.00%` strict prompt (`+2.00` points, `82.21%` strict instruction, `+2.46` points, `304.91` mean tokens, McNemar `p = 0.7266`; calibration `48/50 = 96.00%` vs `96.00%` H200 base).
 
-### Paired 5-Pillar Capability and Safety Retention (adapter `bdbf47ab`)
+### Paired 5-Pillar Capability and Safety Retention (adapter `caedcff0`)
 
-Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-nemotron-3.5-lightning@bdbf47ab2d6a7dd23848b9eb932cf8c81613f2ca` (adapter SHA-256 `5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e`) on `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` with loader `wave5_compact_int4_nemotron_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/3` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-nemotron-3.5-lightning@caedcff05e537a74739b1cae973e3d24c9b3285e` (adapter SHA-256 `5921845ad6028c1045afd09c89a1c2be5538617cae7e2b7799366e49b65ffe8e`) on `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` with loader `wave5_compact_int4_nemotron_peft` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/3` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
 
 | Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
