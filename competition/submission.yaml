@@ -2,22 +2,9 @@ schema: 1
 track: opt-nemotron
 partner_tracks:
 - modal
-title: 'Stacked GPU and CPU: Fused Triton Mamba-2 SSD Scan, Gated Group RMSNorm, ReLU2
-  and Multi-Tensor AdamWBF16 for Nemotron 3.5 Lightning and Hastega v12 Native Data
-  Prep'
-description: 'Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron
-  3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native
-  document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm,
-  a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell.
-  CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level
-  BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff; gigatoken is credited.
-  Stacked dual-category optimization (opt-nemotron, per Dec 10 organizer guidance to stack and
-  describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 88.4542x on nemotron-3.5-lightning-data-processing-cpu16
-  measured at commit e9ed2d48 (2,411-line revision 11 native engine); the 2,477-line Hastega v12
-  engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its
-  own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on): fused 4-stage Triton
-  Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. No receipt of
-  the branch tip on a GPU row is on this branch.'
+title: 'Stacked GPU and CPU: Fused Triton Mamba-2 SSD Scan, Gated Group RMSNorm, ReLU2 and Multi-Tensor AdamWBF16 for Nemotron 3.5 Lightning and Hastega v12 Native Data Prep'
+description: 'Two stacked layers on db5cca3f. GPU: GPU training optimization branch for Nemotron 3.5 Lightning on db5cca3f: a fused 4-stage Triton Mamba-2 state space duality scan with native document masking in place of the eager FP32 einsum chunk scan, an IEEE-754 gated group RMSNorm, a fused squared ReLU, and the multi-tensor AdamWBF16 launch on Hopper and workstation Blackwell. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff; gigatoken is credited. Stacked dual-category optimization (opt-nemotron, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 88.4542x on nemotron-3.5-lightning-data-processing-cpu16 measured at commit e9ed2d48 (2,411-line revision 11 native engine); the 2,477-line Hastega v12 engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its own;
+  (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on): fused 4-stage Triton Mamba-2 SSD scan, gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. No receipt of the branch tip on a GPU row is on this branch.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure nemotron-3.5-lightning-data-processing-cpu16
@@ -32,18 +19,7 @@ result:
   value: 326797.4
   repeats: 3
   seed: null
-  conditions: 'reference row nemotron-3.5-lightning-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml),
-    CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch,
-    one discarded warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32,
-    gain 88.4542 (+8745.42%): the geometric mean of the speedups of the 1 points both
-    sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks
-    passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds
-    from launch to exit, the median base/head and the head''s warm-up launch: whole
-    sample 51.1/24.3, 22.9. Seconds the head''s median saves in the clock and from
-    launch to exit: whole sample 26.8/26.8. The head''s warm-up launch in the clock
-    over its measured median: whole sample 1.25. CPU seconds in the clock per pinned
-    CPU and second, the median base/head: whole sample 0.69/0.67 by process tree,
-    -/- by cgroup.'
+  conditions: 'reference row nemotron-3.5-lightning-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 88.4542 (+8745.42%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s warm-up launch: whole sample 51.1/24.3, 22.9. Seconds the head''s median saves in the clock and from launch to exit: whole sample 26.8/26.8. The head''s warm-up launch in the clock over its measured median: whole sample 1.25. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.69/0.67 by process tree, -/- by cgroup.'
   points:
   - label: whole sample
     baseline: 3694.5
@@ -52,8 +28,7 @@ optimization:
   category: data-processing
   dataset: HuggingFaceFW/fineweb-edu
   subset: sample-10BT
-  dataset_reason: Reference row nemotron-3.5-lightning-data-processing-cpu16 pins
-    HuggingFaceFW/fineweb-edu (sample-10BT).
+  dataset_reason: Reference row nemotron-3.5-lightning-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
   post: ''
 finetune:
   checkpoint: ''
@@ -66,10 +41,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official
-    3-repeat compare.py CPU sweep of nemotron-3.5-lightning-data-processing-cpu16
-    (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json,
-    16 pinned CPUs, gain 88.4542x, head e9ed2d48a3b1).
+  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of nemotron-3.5-lightning-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 88.4542x, head e9ed2d48a3b1).
   url: ''
   video: ''
 final_review: false
@@ -99,25 +71,9 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: gemini-4-neon-xhigh
-notes: 'Stacked GPU and CPU (Hastega v12) optimization branch on db5cca3f. Every GPU and CPU optimization is guarded by a HALO_* flag
-  registered in halo/env.py and agent-docs/reference/configuration-reference.md. Prebuilt < 1 MB halo_native_prep_linux_x86_64.so is
-  verified by NATIVE_BUILD_MANIFEST.json. Main result: the official 3-repeat 16-CPU Modal receipt of nemotron-3.5-lightning-data-processing-cpu16
-  (88.4542x, 3,694.5 to 326,797.4 rows/s, head e9ed2d48a3b1, measured on the 2,411-line revision 11 native engine; branch tip stacks
-  the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader), in benchmarks/result.json and benchmarks/hastega_cpu_result.json. With
-  the row config unchanged, its batch_digests check matched the base''s packed input_ids and seq_lengths in every 256-row block of
-  the whole 100,000-row sample on all 3 repeats; gigatoken is credited in builds_on. GPU step-time stack committed on branch: fused
-  4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754 gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16.
-  An earlier 8x H200 offline-GRPO sweep of the superseded head fc79e2e8bb91 (1.6261x) is kept in artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt;
-  it is not the main result, and the branch tip was not measured on a GPU. Row YAMLs keep gradient checkpointing on and Halo code checkpoints
-  adaptively within measured device headroom.'
-limitations: The Triton kernels require CUDA; setting a toggle to `0` and CPU runs take the eager path.
-  Tiled tensor-core accumulation changes summation order against the eager FP32 einsum, so outputs differ
-  by rounding. Hastega v12 applies to single-process text-mode preprocessing on Linux x86_64 via the committed
-  prebuilt halo_native_prep_linux_x86_64.so (409,944 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json,
-  zero disk writes and no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls
-  back cleanly for unsupported tokenizers. The result block is the 3-repeat CPU run of nemotron-3.5-lightning-data-processing-cpu16.
-  The 1-point GPU sweep of nemotron-3.5-lightning-offline-grpo-ep8 at head fc79e2e8bb91 is an earlier measurement
-  of a superseded head, not the main result.
+notes: 'Stacked GPU and CPU (Hastega v12) optimization branch on db5cca3f. Every GPU and CPU optimization is guarded by a HALO_* flag registered in halo/env.py and agent-docs/reference/configuration-reference.md. Prebuilt < 1 MB halo_native_prep_linux_x86_64.so is verified by NATIVE_BUILD_MANIFEST.json. Main result: the official 3-repeat 16-CPU Modal receipt of nemotron-3.5-lightning-data-processing-cpu16 (88.4542x, 3,694.5 to 326,797.4 rows/s, head e9ed2d48a3b1, measured on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader), in benchmarks/result.json and benchmarks/hastega_cpu_result.json. With the row config unchanged, its batch_digests check matched the base''s packed input_ids and seq_lengths in every 256-row block of the whole 100,000-row sample on all 3 repeats; gigatoken is credited in builds_on. GPU step-time stack committed on branch: fused 4-stage Triton Mamba-2 SSD chunk scan with native document masking, IEEE-754
+  gated group RMSNorm, fused ReLU2, and multi-tensor AdamWBF16. An earlier 8x H200 offline-GRPO sweep of the superseded head fc79e2e8bb91 (1.6261x) is kept in artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt; it is not the main result, and the branch tip was not measured on a GPU. Row YAMLs keep gradient checkpointing on and Halo code checkpoints adaptively within measured device headroom.'
+limitations: The Triton kernels require CUDA; setting a toggle to `0` and CPU runs take the eager path. Tiled tensor-core accumulation changes summation order against the eager FP32 einsum, so outputs differ by rounding. Hastega v12 applies to single-process text-mode preprocessing on Linux x86_64 via the committed prebuilt halo_native_prep_linux_x86_64.so (409,944 bytes, verified by SHA-256 in NATIVE_BUILD_MANIFEST.json, zero disk writes and no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. The result block is the 3-repeat CPU run of nemotron-3.5-lightning-data-processing-cpu16. The 1-point GPU sweep of nemotron-3.5-lightning-offline-grpo-ep8 at head fc79e2e8bb91 is an earlier measurement of a superseded head, not the main result.
 extra:
   model: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
   reference_row: nemotron-3.5-lightning-data-processing-cpu16
@@ -125,5 +81,4 @@ extra:
   hastega_cpu_row: nemotron-3.5-lightning-data-processing-cpu16
   hastega_cpu_gain: '88.4542'
   post_cloud_promoted: 'true'
-  zero_dollar_fallback_promoted: 'true'
   superseded_pre_ruling_gpu_head: fc79e2e8bb91
