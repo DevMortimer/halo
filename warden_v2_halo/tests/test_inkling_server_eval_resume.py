@@ -10,9 +10,11 @@ from __future__ import annotations
 import gc
 import json
 import os
+import queue
 import subprocess
 import sys
 import threading
+import types
 import weakref
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -152,3 +154,47 @@ def test_row_top_k_top_p_filters_logits_and_preserves_default_identity() -> None
     assert torch.equal(out[0], logits[0]), "default top_p=1.0 top_k=0 must preserve logits"
     assert torch.isfinite(out[1, 0]) and torch.isfinite(out[1, 1])
     assert torch.isneginf(out[1, 2:]).all(), "top_k=2 must mask ranks beyond top 2"
+
+
+def test_forced_opening_applies_only_to_requests_without_tools() -> None:
+    pytest.importorskip("torch")
+    pytest.importorskip("fastapi")
+    pytest.importorskip("uvicorn")
+    sys.path.insert(0, str(PKG_DIR / "eval"))
+    try:
+        import hf_inkling_server as srv
+    finally:
+        sys.path.pop(0)
+
+    opening = "<|message_model|><|content_text|>"
+
+    class CharTokenizer:
+        def apply_chat_template(self, messages, tools=None, tokenize=False, reasoning_effort=None):
+            return f"[{len(messages)} messages, {len(tools or [])} tools, effort {reasoning_effort}]"
+
+        def __call__(self, text, add_special_tokens=False):
+            return types.SimpleNamespace(input_ids=[ord(c) for c in text])
+
+        def decode(self, ids, skip_special_tokens=False):
+            return "".join(map(chr, ids))
+
+    engine = object.__new__(srv.Engine)
+    engine.tok, engine.effort, engine.gen_prefix = CharTokenizer(), "none", opening
+    engine.lock, engine.inflight, engine.q = threading.Lock(), {}, queue.Queue()
+    messages = [{"role": "user", "content": "What is the weather in Paris?"}]
+    tools = [{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object", "properties": {}}}}]
+
+    plain = engine.submit("m", messages, None, {"max_tokens": 8})
+    with_tools = engine.submit("m", messages, tools, {"max_tokens": 8})
+
+    assert "".join(map(chr, plain.ids)) == "[1 messages, 0 tools, effort none]" + opening
+    assert "".join(map(chr, with_tools.ids)) == "[1 messages, 1 tools, effort none]"
+
+    row = srv.Row(with_tools)
+    row.gen = [ord(c) for c in '<|message_model|>get_weather<|content_invoke_tool_json|>{"name":"get_weather","args":{"city":"Paris"}}<|end_message|>']
+    engine._resolve(row, "stop")
+    choice = with_tools.future.result(timeout=1)["choices"][0]
+    assert choice["finish_reason"] == "tool_calls"
+    assert choice["message"]["content"] is None
+    call = choice["message"]["tool_calls"][0]["function"]
+    assert (call["name"], json.loads(call["arguments"])) == ("get_weather", {"city": "Paris"})

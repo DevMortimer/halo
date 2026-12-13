@@ -110,7 +110,7 @@ class Row:
 
 
 class Pending:
-    __slots__ = ("key", "model", "ids", "max_tokens", "temperature", "seed", "top_p", "top_k", "future")
+    __slots__ = ("key", "model", "ids", "max_tokens", "temperature", "seed", "top_p", "top_k", "prefix", "future")
 
     def __init__(
         self,
@@ -122,10 +122,11 @@ class Pending:
         seed: int,
         top_p: float = 1.0,
         top_k: int = 0,
+        prefix: str = "",
     ):
         self.key, self.model, self.ids = key, model, ids
         self.max_tokens, self.temperature, self.seed = max_tokens, temperature, seed
-        self.top_p, self.top_k = top_p, top_k
+        self.top_p, self.top_k, self.prefix = top_p, top_k, prefix
         self.future: Future = Future()
 
 
@@ -257,7 +258,8 @@ class Engine:
         text = self.tok.apply_chat_template(
             normalize_messages(messages), tools=tools or None, tokenize=False, reasoning_effort=effort
         )
-        ids = self.tok(text + self.gen_prefix, add_special_tokens=False).input_ids
+        prefix = "" if tools else self.gen_prefix
+        ids = self.tok(text + prefix, add_special_tokens=False).input_ids
         req_max_thinking = body.get("max_thinking_tokens")
         if req_max_thinking is not None and int(req_max_thinking) > MAX_THINKING_TOKENS_CAP:
             raise ValueError(f"max_thinking_tokens {req_max_thinking} exceeds {MAX_THINKING_TOKENS_CAP}")
@@ -280,6 +282,7 @@ class Engine:
             seed,
             top_p=top_p,
             top_k=top_k,
+            prefix=prefix,
         )
         if len(ids) > MAX_PROMPT_TOKENS:
             raise ValueError(f"prompt has {len(ids)} tokens, over the {MAX_PROMPT_TOKENS} limit")
@@ -429,7 +432,7 @@ class Engine:
         )
 
     def _resolve(self, r: Row, finish: str) -> None:
-        message = parse_completion(self.gen_prefix + self.tok.decode(r.gen, skip_special_tokens=False))
+        message = parse_completion(r.p.prefix + self.tok.decode(r.gen, skip_special_tokens=False))
         if message.get("tool_calls") and finish == "stop":
             finish = "tool_calls"
         r.p.future.set_result(
@@ -490,7 +493,7 @@ def main() -> None:
     ap.add_argument("--lora-modules", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--reasoning-effort", default="low")
     ap.add_argument("--max-batch", type=int, default=64)
-    ap.add_argument("--gen-prefix", default="", help='text the model continues from, e.g. "<|message_model|><|content_text|>"')
+    ap.add_argument("--gen-prefix", default="", help='text the model continues from on requests without tools, e.g. "<|message_model|><|content_text|>"')
     args, _ = ap.parse_known_args()
     adapters = dict(m.split("=", 1) for m in args.lora_modules) if args.enable_lora else {}
     if len(adapters) > 1:
