@@ -28,7 +28,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import requests
+try:
+    import requests
+except ModuleNotFoundError:  # Allow offline sandbox imports and unit tests without requests installed.
+    requests = None  # type: ignore[assignment]
 
 PARTNER_DIR = Path(__file__).resolve().parent
 PKG_DIR = PARTNER_DIR.parent
@@ -164,6 +167,8 @@ _THREAD_LOCAL = threading.local()
 
 
 def _http_session() -> requests.Session:
+    if requests is None:
+        raise RuntimeError("requests is required for live Baseten API calls")
     sess = getattr(_THREAD_LOCAL, "session", None)
     if sess is None:
         sess = requests.Session()
