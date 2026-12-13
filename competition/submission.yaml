@@ -5,8 +5,8 @@ partner_tracks:
 - modal
 - nebius
 - baseten
-title: 'ShardSpec-Guard on Inkling-2-Mini: Round-6 SFT (0.00% to 66.22%, +66.22 points on 150 unseen distributed sharding tasks x 3 seeds)'
-description: 'Post-trains thinkingmachines/Inkling-2-Mini with Round-6 SFT (text-tower attention LoRA r=32, 48 optimizer steps over 1,920 deduplicated canonical op0..opN rows on 1x NVIDIA A100-SXM4-40GB, 79 min; stock Halo db5cca3f BF16 recipe committed for reproduction) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity and HBM cap repair). Evaluated over 3 seeds x 150 unseen held-out tasks (450 ep/arm, max_new_tokens=1024): strict pass 0.00% to 66.22% (298/450, +66.22 points vs base, McNemar p=3.93e-90; +39.11 points vs Round-2 27.11%, McNemar p=3.11e-31), fresh-999 pass 0.00% to 32.22% (29/90, +32.22 points, McNemar p=3.73e-09), matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 96.50% (+0.00 points, zero forgetting).'
+title: 'ShardSpec-Guard on Inkling-2-Mini: Round-6 SFT (0.00% to 59.11%, +59.11 points on 150 unseen distributed sharding tasks x 3 seeds)'
+description: 'Post-trains thinkingmachines/Inkling-2-Mini with Round-6 SFT (text-tower attention LoRA r=32, 48 optimizer steps over 1,920 deduplicated canonical op0..opN rows on 1x NVIDIA A100-SXM4-40GB, 79 min; stock Halo db5cca3f BF16 recipe committed for reproduction) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity and HBM cap repair). Evaluated over 3 seeds x 150 unseen held-out tasks (450 ep/arm, max_new_tokens=1024): strict pass through the declared served eval_command 0.00% to 59.11% (266/450, +59.11 points vs base, McNemar p=1.69e-80; the Dec 9 in-process promotion run scored 66.22%, 298/450, +39.11 points vs Round-2 27.11%, p=3.11e-31), fresh-999 pass 0.00% to 32.22% (29/90, +32.22 points, McNemar p=3.73e-09), served general retention GSM8K 95.0% to 97.0% (190/200 to 194/200), IFEval 67.0% to 72.0%, BFCL text 92.0% to 92.0%, and BFCL native tools 86.0% to 87.0%.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml
@@ -18,10 +18,10 @@ result:
   metric: shardspec_guard_pass_rate
   unit: ratio (0-1)
   baseline: 0.0
-  value: 0.6622
+  value: 0.5911
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Strict pass 0.00% to 66.22% (298/450: s42 98/150, s137 107/150, s2026 93/150; McNemar p=3.93e-90 vs base, p=3.11e-31 vs banked Round-2 27.11%); mean reward 0.1929 to 0.7791 (+58.62 points); fresh-seed 999 (90 ep/arm) 0.00% to 32.22% (29/90, mean reward 0.6532, McNemar p=3.73e-09); matched-budget GSM8K (200 items, max_tokens=1536) 96.50% to 96.50% (+0.00 points, zero forgetting).'
+  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Through the declared eval_command (hf_inkling_server.py, top_p=1.0, top_k=0, max_tokens=1024), one seed per call on 1x NVIDIA A100-SXM4-40GB, base arm without --adapter: strict pass 0.00% to 59.11% (266/450: s42 95/150, s137 86/150, s2026 85/150; base 0/150 on each seed; McNemar p=1.69e-80 vs base); mean reward 0.2039 to 0.7335 (+52.96 points). Round-6 promotion run (direct in-process evaluator, top_p=0.95, top_k=50): strict pass 66.22% (298/450: s42 98/150, s137 107/150, s2026 93/150; p=3.11e-31 vs banked Round-2 27.11%), mean reward 0.1929 to 0.7791; fresh-seed 999 (90 ep/arm) 0.00% to 32.22% (29/90, mean reward 0.6532, McNemar p=3.73e-09). Served general retention: GSM8K 95.0% to 97.0% (190/200 to 194/200, p=0.3438), IFEval 67.0% to 72.0% (p=0.3018), BFCL text 92.0% to 92.0%, BFCL native tools 86.0% to 87.0% (direct-loader GSM8K 96.5% to 96.5%, 193/200).'
   points: []
 optimization:
   category: ''
@@ -66,6 +66,7 @@ artifacts:
 - warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json
 - warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json
 - warden_v2_halo/results/ft-inkling/ft-inkling_served_seed42_receipt.json
+- warden_v2_halo/results/ft-inkling/ft-inkling_served_3seed_receipt.json
 - warden_v2_halo/results/external_evals/ft-inkling_n11_5pillar_ifeval_receipt.json
 agents:
 - name: Pi Coding Agent
@@ -81,7 +82,7 @@ agents:
 - name: Pi Coding Agent
   model: gemini-4-neon-xhigh
 notes: 'Promoted Round-6 Stage-1 SFT (48 steps, r=32, alpha=64, 1,920 deduplicated canonical op0..opN rows built by warden_v2_halo/shardspec_guard/build_datasets_r6.py into warden_v2_halo/shardspec_guard/sft_r6.jsonl) on Inkling-2-Mini text-tower attention, selected strictly on blind validation (val_canonical_train_r6.jsonl: 53.33% vs 5.00% banked Round-2, McNemar p=2.98e-08). Promoted checkpoint 39280a41 was trained on 1x NVIDIA A100-SXM4-40GB (4719.7 s / 79 min, INT4 group-64 MoE dequantized standalone PEFT, cosine warmup=12 / horizon=150 stopped at step 48, LR ~1.26e-4) and scored at max_new_tokens=1024; the aligned stock Halo BF16 recipe warden_v2_halo/recipes/inkling2_mini_shardspec_r6_sft.yaml and --max-tokens 1024 eval wrapper are committed on this branch for 1x H200 Halo reproduction.'
-limitations: 'Task-specific gain on distributed sharding and collective-redistribution plans, measured on the unseen held-out and fresh-999 tasks only at max_new_tokens=1024; GSM8K retention is reported at matched max_tokens=1536. One Round-6 training run on one NVIDIA A100-SXM4-40GB (79 min, standalone PEFT with INT4 group-64 MoE dequantization; stock Halo BF16 1x H200 retrain and served hf_inkling_server.py verification are staged for the H200 verification window): seeds vary sampling, not training. Static verification complements but does not replace live multi-node NCCL testing.'
+limitations: 'Task-specific gain on distributed sharding and collective-redistribution plans, measured on unseen held-out (450 ep served and in-process) and fresh-999 (90 ep in-process) tasks at max_new_tokens=1024. Served 3-seed evaluation (59.11%, 266/450) ran on 1x NVIDIA A100-SXM4-40GB via hf_inkling_server.py with on-the-fly NVFP4-to-BF16 expert dequantization; full 1x H200 BF16 whole-weight served verification and stock Halo BF16 retrain remain staged. One Round-6 training run on 1x A100-40GB (79 min): seeds vary sampling, not training. Static verification complements but does not replace live multi-node NCCL testing.'
 extra:
   model: thinkingmachines/Inkling-2-Mini
   method: Round-6 SFT (48 steps, r=32, alpha=64, 1x A100-SXM4-40GB 79 min, aligned stock Halo BF16 recipe) on Inkling-2-Mini text-tower attention

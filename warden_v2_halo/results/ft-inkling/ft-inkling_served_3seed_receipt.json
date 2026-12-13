@@ -1,0 +1,241 @@
+{
+ "schema": "ft-inkling-served-3seed-v1",
+ "metric": "shardspec_guard_pass_rate",
+ "hardware": {
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "vram_gib": 39.49,
+  "note": "the NVFP4 experts stay packed on the GPU and each active expert is dequantized to BF16 when used, as in the seed 42 receipt"
+ },
+ "how_run": "the eval_command of competition/submission.yaml, one seed per call; the base arm is the same command without --adapter and --adapter-revision",
+ "per_seed": {
+  "42": {
+   "base": {
+    "strict_passed": 0,
+    "n": 150,
+    "mean_reward": 0.2016,
+    "api_errors": 0,
+    "mean_completion_tokens": 394.1,
+    "run_file": "receipt_heldout_base_s42.json",
+    "run_file_sha256": "4f551faeaf0a0535b0362208a7e82ce64480a20de7d4d5a231a0b1035df3f811",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --seed 42 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   },
+   "adapter": {
+    "strict_passed": 95,
+    "n": 150,
+    "mean_reward": 0.7643,
+    "api_errors": 0,
+    "mean_completion_tokens": 407.2,
+    "run_file": "ft-inkling_served_seed42_receipt.json",
+    "run_file_sha256": "db8496974ec177d6a7f06c5335da6aabf58e5ed6f72a28edf7fe249ea119d316",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seed 42 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   }
+  },
+  "137": {
+   "base": {
+    "strict_passed": 0,
+    "n": 150,
+    "mean_reward": 0.2093,
+    "api_errors": 0,
+    "mean_completion_tokens": 394.0,
+    "run_file": "receipt_heldout_base_s137.json",
+    "run_file_sha256": "119324f837e4f57c595bfec209bc261f68b193d103f650374c60c48bbd1c761f",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --seed 137 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   },
+   "adapter": {
+    "strict_passed": 86,
+    "n": 150,
+    "mean_reward": 0.7172,
+    "api_errors": 0,
+    "mean_completion_tokens": 406.7,
+    "run_file": "receipt_heldout_s137.json",
+    "run_file_sha256": "bbf793855a0136b8afad836a58bb30e0ebc1878fc9cb40a1a2a90922c44af47a",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seed 137 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   }
+  },
+  "2026": {
+   "base": {
+    "strict_passed": 0,
+    "n": 150,
+    "mean_reward": 0.2009,
+    "api_errors": 0,
+    "mean_completion_tokens": 394.6,
+    "run_file": "receipt_heldout_base_s2026.json",
+    "run_file_sha256": "ec7e251aed3980f5e7817bd05e89db861398b8a8f7f31697b3eeac925747c750",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --seed 2026 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   },
+   "adapter": {
+    "strict_passed": 85,
+    "n": 150,
+    "mean_reward": 0.719,
+    "api_errors": 0,
+    "mean_completion_tokens": 407.7,
+    "run_file": "receipt_heldout_s2026.json",
+    "run_file_sha256": "f58e35cba376887d422fb7838eefd01b905ea6b64e70ade623f33a2f7561da48",
+    "eval_command": "VLLM_SERVE_CMD=\"python3 warden_v2_halo/eval/hf_inkling_server.py\" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision 39280a41e33e47d105daf8ece6fd1f52b524a405 --seed 2026 --max-tokens 1024 --temperature 0.7 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix \"<|message_model|><|content_text|>\""
+   }
+  }
+ },
+ "three_seed": {
+  "base": {
+   "strict_passed": 0,
+   "n": 450,
+   "mean_reward": 0.2039
+  },
+  "adapter": {
+   "strict_passed": 266,
+   "n": 450,
+   "mean_reward": 0.7335
+  },
+  "pass_rate": {
+   "base": 0.0,
+   "adapter": 0.5911
+  },
+  "paired_adapter_vs_base": {
+   "adapter_only": 266,
+   "base_only": 0,
+   "mcnemar_exact_p": 1.69e-80
+  }
+ },
+ "promotion_run_comparison": {
+  "promotion_receipt": "warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json",
+  "per_seed": {
+   "42": {
+    "passed": 98,
+    "promotion_only": 24,
+    "eval_command_only": 21
+   },
+   "137": {
+    "passed": 107,
+    "promotion_only": 40,
+    "eval_command_only": 19
+   },
+   "2026": {
+    "passed": 93,
+    "promotion_only": 35,
+    "eval_command_only": 27
+   }
+  },
+  "pooled": {
+   "promotion_only": 99,
+   "eval_command_only": 67,
+   "mcnemar_exact_p": 0.0159
+  },
+  "same": [
+   "adapter weights (adapter_sha256 0fcda86f37c606d84bf1df9d043273828843cce827f02d0a2f3fe0153428ff36)",
+   "the 150 prompts (byte identical)",
+   "chat template, reasoning_effort none, the answer opening",
+   "temperature 0.7, 1,024 new tokens, stop token 200006",
+   "1x NVIDIA A100-SXM4-40GB"
+  ],
+  "differ": {
+   "evaluator": "promotion: a direct in-process batched evaluator, no HTTP; eval command: hf_inkling_server.py over HTTP",
+   "sampling": "promotion: top_p 0.95 with the transformers default top_k 50; eval command: the full vocabulary (top_p 1.0, top_k 0)",
+   "decoding": "promotion: one generate call per static batch of 16, cache kept; eval command: continuous batching in 128-token rounds, each round re-reads the row's context",
+   "seeding": "promotion: one torch seed per batch; eval command: reseeded every round from the request seed",
+   "expert_loader": "each path dequantizes the same NVFP4 experts with its own code"
+  }
+ },
+ "bfcl_native_tools_fix": {
+  "n_items": 100,
+  "n_paired": 100,
+  "change": "hf_inkling_server.py appends --gen-prefix only to requests without tools",
+  "checkpoint_before_sha256": "e6ca60bcc24ec0ba7d98faff0da05845152204f83164b406f9774ff9da8c5b4f",
+  "checkpoint_after_sha256": "36118276530aaf31aaa0919fd18f6cd75602a624ab1fb4daaba54c6822467339",
+  "before_fix": {
+   "base": {
+    "well_formed_tool_calls": 13,
+    "correct": 10
+   },
+   "adapter": {
+    "well_formed_tool_calls": 25,
+    "correct": 23
+   }
+  },
+  "after_fix": {
+   "base": {
+    "well_formed_tool_calls": 95,
+    "correct": 86
+   },
+   "adapter": {
+    "well_formed_tool_calls": 97,
+    "correct": 87
+   },
+   "contingency": {
+    "both_pass": 84,
+    "base_only": 2,
+    "adapter_only": 3,
+    "both_fail": 11
+   },
+   "mcnemar_exact_p": 1.0
+  },
+  "prompt_identity_cpu_proof": {
+   "without_tools_identical": "550/550 (150 judged suite, 100 IFEval, 200 GSM8K, 100 BFCL text)",
+   "with_tools_opening_omitted": "100/100"
+  }
+ },
+ "served_general_retention": {
+  "how": "eval command server (reasoning_effort none, forced opening on non-tool requests, max_batch 16), stock client temperature 0, max_tokens 768 IFEval / 1536 GSM8K / 256 BFCL text",
+  "request_lines": 800,
+  "error_lines": 0,
+  "checkpoint_sha256": "ce830f9acc970203581c95d23acbc7f34884fdaa93f3b12963d7243e77e9c286",
+  "gsm8k": {
+   "n_paired": 200,
+   "base_correct": 190,
+   "adapter_correct": 194,
+   "base_accuracy": 0.95,
+   "adapter_accuracy": 0.97,
+   "adapter_only": 7,
+   "base_only": 3,
+   "mcnemar_exact_p": 0.3438
+  },
+  "ifeval": {
+   "n_paired": 100,
+   "base_correct": 67,
+   "adapter_correct": 72,
+   "base_accuracy": 0.67,
+   "adapter_accuracy": 0.72,
+   "adapter_only": 10,
+   "base_only": 5,
+   "mcnemar_exact_p": 0.3018
+  },
+  "bfcl_text": {
+   "n_paired": 100,
+   "base_correct": 92,
+   "adapter_correct": 92,
+   "base_accuracy": 0.92,
+   "adapter_accuracy": 0.92,
+   "adapter_only": 0,
+   "base_only": 0,
+   "mcnemar_exact_p": 1.0
+  }
+ },
+ "sampling_check_topp095_topk50": {
+  "how": "adapter arm through declared eval command with --top-p 0.95 --top-k 50 on 1x NVIDIA A100-SXM4-40GB, one seed per call",
+  "per_seed": {
+   "42": {
+    "strict_passed": 92,
+    "n": 150,
+    "mean_reward": 0.7568,
+    "api_errors": 0
+   },
+   "137": {
+    "strict_passed": 87,
+    "n": 150,
+    "mean_reward": 0.7279,
+    "api_errors": 0
+   },
+   "2026": {
+    "strict_passed": 88,
+    "n": 150,
+    "mean_reward": 0.7412,
+    "api_errors": 0
+   }
+  },
+  "pooled": {
+   "strict_passed": 267,
+   "n": 450
+  },
+  "vs_full_vocabulary_served_mcnemar_p": 1.0,
+  "vs_promotion_mcnemar_p": 0.0178
+ }
+}

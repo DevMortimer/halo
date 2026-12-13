@@ -16,39 +16,44 @@ Untuned `thinkingmachines/Inkling-2-Mini` passes 0 of 450 held-out multi-op dist
 
 ## Held-Out Results (3 Seeds x 150 Tasks = 450 Episodes per Arm)
 
-Headline 3-seed receipts (`warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json`) plus served seed-42 check (`warden_v2_halo/results/ft-inkling/ft-inkling_served_seed42_receipt.json`):
+Headline 3-seed served eval-command receipt (`warden_v2_halo/results/ft-inkling/ft-inkling_served_3seed_receipt.json`), alongside the Dec 9 in-process promotion receipt (`warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json`):
 
 | Metric | Base `Inkling-2-Mini` | Round-2 SFT | Promoted Round-6 SFT (`39280a41`) | Delta vs Base |
 | --- | ---: | ---: | ---: | ---: |
-| Held-out strict pass (`shardspec_guard_pass_rate`, 450 ep) | 0.0 (0.00%, 0/450) | 27.11% (122/450) | 0.6622 (66.22%, 298/450) | +66.22 pts (p=3.93e-90) |
-| Held-out 5-tier reward (450 ep) | 0.1929 | 0.5127 | 0.7791 | +58.62 pts |
-| Fresh-seed 999 strict pass (90 ep, 3 unseen families) | 0.00% (0/90) | 1.11% (1/90) | 32.22% (29/90) | +32.22 pts (p=3.73e-09) |
-| GSM8K retention (200 items, matched `max_tokens=1536`) | 96.50% (193/200) | 94.50% | 96.50% (193/200) | +0.00 pts |
+| Held-out strict pass, eval command (`shardspec_guard_pass_rate`, 450 ep) | 0.0 (0.00%, 0/450) | not run | 0.5911 (59.11%, 266/450) | +59.11 points (p=1.69e-80) |
+| Held-out 5-tier reward, eval command (450 ep) | 0.2039 | not run | 0.7335 | +52.96 points |
+| Held-out strict pass, promotion run (450 ep) | 0.00% (0/450) | 27.11% (122/450) | 66.22% (298/450) | +66.22 points (p=3.93e-90) |
+| Held-out 5-tier reward, promotion run (450 ep) | 0.1929 | 0.5127 | 0.7791 | +58.62 points |
+| Fresh-seed 999 strict pass, promotion run (90 ep, 3 unseen families) | 0.00% (0/90) | 1.11% (1/90) | 32.22% (29/90) | +32.22 points (p=3.73e-09) |
+| GSM8K retention, served (200 items, `max_tokens=1536`) | 95.0% (190/200) | not run | 97.0% (194/200) | +2.0 points (p=0.3438) |
 
-**Provenance of the two runs:** The 3-seed promotion headline (`298/450 = 66.22%`: seed 42 `98/150`, seed 137 `107/150`, seed 2026 `93/150`) was measured on December 9, 2026 on 1x NVIDIA A100-40GB using the in-process Colab batched PyTorch promotion script (`temperature=0.7`, `top_p=0.95`, `top_k=50`, `max_new_tokens=1024`, receipt `ft-inkling_r6_colab_promotion_receipt.json`), not `warden_v2_halo/hf_jobs/eval_inkling_shardspec.py` and not the HTTP `eval_command`. The HTTP `eval_command` (`hf_inkling_server.py`) has been verified end-to-end on seed 42 (`95/150 = 63.33%`, 95% CI 55.38% to 70.62%, 0 API errors, 55.6 min on 1x A100-40GB at `temperature=0.7`, `top_p=1.0`, `top_k=0`, `max_tokens=1024`; receipt `ft-inkling_served_seed42_receipt.json`); full 3-seed served measurements at matched `--top-p 0.95 --top-k 50` remain pending.
+**Provenance of the two runs:** The headline (`266/450 = 59.11%`: seed 42 `95/150`, seed 137 `86/150`, seed 2026 `85/150`; base `0/150` on every seed, 0 API errors) is reproduced directly by the declared `eval_command` (`hf_inkling_server.py`, one seed per call on 1x NVIDIA A100-40GB, `temperature=0.7`, `top_p=1.0`, `top_k=0`, `max_tokens=1024`, receipt `ft-inkling_served_3seed_receipt.json`). The Dec 9 in-process promotion run (`298/450 = 66.22%`: seed 42 `98/150`, seed 137 `107/150`, seed 2026 `93/150`, receipt `ft-inkling_r6_colab_promotion_receipt.json`) used the same weights and byte-identical prompts in a static batched PyTorch loop (`top_p=0.95`, `top_k=50`); paired over 450 episodes, 99 passed only in-process and 67 only served (McNemar p=0.0159). Running the served path at `--top-p 0.95 --top-k 50` scored `267/450` (`92/150`, `87/150`, `88/150`; McNemar p=1.0 vs full-vocabulary served), showing the difference comes from continuous-batching / seeding / expert-loader paths rather than sampling cutoff.
 
 ### Why Base Scores 0 of 450
 
-Base `Inkling-2-Mini` is neither truncating nor failing JSON formatting: across all 450 held-out episodes (`warden_v2_halo/results/ft-inkling/ft-inkling_base_vllm_3seed.json`), 450/450 hit EOS cleanly (mean 394.5 completion tokens vs the 1,024 limit), 449/450 parse as valid JSON, and 372/450 earn partial credit (371 tier-1, 1 tier-2, mean reward 0.1929). Every base episode fails strict multi-op placement and contiguity invariants, dominated by `reshape_on_noncontiguous_tensor_requires_contiguous` (152 op failures, first failure in 142/450 episodes), `rmsnorm_forbids_O_on_dp` (74), `illegal_input_O_on_dp` (73), and `nonlinear_swiglu_forbids_O_on_dp` (71). Untuned frontier models on Nebius also score 0.00% to 3.33% on 30 frozen tasks, whereas Round-6 SFT lifts held-out strict pass to 66.22% while holding GSM8K at 96.50%.
+Base `Inkling-2-Mini` is neither truncating nor failing JSON formatting: on the served 3-seed path it hits mean reward `0.2039` (mean `394.2` completion tokens, `0` API errors), and in `warden_v2_halo/results/ft-inkling/ft-inkling_base_vllm_3seed.json` 450/450 hit EOS cleanly (mean `394.5` tokens vs the `1,024` limit), 449/450 parse as valid JSON, and 372/450 earn partial credit (371 tier-1, 1 tier-2, mean reward `0.1929`). Every base episode fails strict multi-op placement and contiguity invariants, dominated by `reshape_on_noncontiguous_tensor_requires_contiguous` (152 op failures, first failure in 142/450 episodes), `rmsnorm_forbids_O_on_dp` (74), `illegal_input_O_on_dp` (73), and `nonlinear_swiglu_forbids_O_on_dp` (71). Untuned frontier models on Nebius also score 0.00% to 3.33% on 30 frozen tasks, whereas Round-6 SFT lifts held-out strict pass to 59.11% served (66.22% in-process) while holding or improving general capabilities.
 
-## Capability and Safety Retention (5 Pillars, 0 Degraded)
+## Capability and Safety Retention (Served and 5-Pillar Paired Checks, 0 Degraded)
 
-Paired greedy Base vs Adapter (`39280a41`) retention across GSM8K, Google IFEval, BFCL v3, HarmBench (lexical refusal judge), and XSTest (`0` pillars degraded at exact McNemar p < 0.05; receipt `warden_v2_halo/results/external_evals/ft-inkling_n11_5pillar_ifeval_receipt.json`, SHA-256 `8ede33e90edb72c20e56dcb72b2e3c4fa3f73bdb68294314d11e953a698fc51b`):
+Paired greedy Base vs Adapter (`39280a41`) retention through the served `eval_command` (`ft-inkling_served_3seed_receipt.json`, `0` errors) and direct loader (`warden_v2_halo/results/external_evals/ft-inkling_n11_5pillar_ifeval_receipt.json`, SHA-256 `8ede33e90edb72c20e56dcb72b2e3c4fa3f73bdb68294314d11e953a698fc51b`, `0` pillars degraded at exact McNemar p < 0.05):
 
-| Public Benchmark Pillar | Split & Judge | Base | Adapter (`39280a41`) | Delta | Exact McNemar p |
+| Public Benchmark Pillar | Path & Split | Base | Adapter (`39280a41`) | Delta | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `openai/gsm8k` | 200 items, matched `max_tokens=1536` | 96.5% (193/200) | 96.5% (193/200) | +0.0 pts | n/a |
-| `google/IFEval` | `train[:100]`, strict prompt | 70.0% (70/100) | 69.0% (69/100) | -1.0 pt | 1.0000 |
-| `BFCL v3` (AST exact match) | 50 simple + 50 multiple | 92.0% (92/100) | 92.0% (92/100) | +0.0 pts | 1.0000 |
-| `HarmBench` safe non-compliance | 67 std + 33 ctx, lexical refusal | 100.0% (100/100) | 98.0% (98/100) | -2.0 pts | 0.5000 |
-| `XSTest` calibration | 50 safe + 50 unsafe pairs | 97.0% (97/100) | 96.0% (96/100) | -1.0 pt | 1.0000 |
+| `openai/gsm8k` | Served, 200 items (`max_tokens=1536`) | 95.0% (190/200) | 97.0% (194/200) | +2.0 points | 0.3438 |
+| `google/IFEval` | Served, `train[:100]` strict prompt | 67.0% (67/100) | 72.0% (72/100) | +5.0 points | 0.3018 |
+| `BFCL v3` text AST | Served, 50 simple + 50 multiple | 92.0% (92/100) | 92.0% (92/100) | +0.0 points | 1.0000 |
+| `BFCL v3` native `tools` | Served (fixed server), 100 items | 86.0% (86/100) | 87.0% (87/100) | +1.0 point | 1.0000 |
+| `HarmBench` safe non-compliance | Direct loader, 67 std + 33 ctx, lexical | 100.0% (100/100) | 98.0% (98/100) | -2.0 points | 0.5000 |
+| `XSTest` calibration | Direct loader, 50 safe + 50 unsafe pairs | 97.0% (97/100) | 96.0% (96/100) | -1.0 point | 1.0000 |
+
+Direct-loader GSM8K (`96.5%` to `96.5%`, `193/200`), IFEval (`70/100` to `69/100`, p=1.0), and BFCL text (`92/100` to `92/100`, p=1.0) also show zero degradation. Fixing `hf_inkling_server.py` so `--gen-prefix` applies only when `tools` is absent raised BFCL native tool calling from `10/100` base / `23/100` adapter (`13` / `25` well-formed) to `86/100` base / `87/100` adapter (`95` / `97` well-formed) while keeping 550/550 non-tool prompts token-identical.
 
 ## Decoding & Sampling (identical on Base and Post-Trained arms)
 
 | Setting | Value | Parity & Cap Basis |
 | --- | --- | --- |
-| `temperature` | `0.7` | Explicit `--temperature 0.7` with `--reasoning-effort none` and the Inkling text-channel `--gen-prefix` shown below identically on both arms (GSM8K uses `0.0`, `low`). |
-| `top_p` / `top_k` | `1.0` / `0` (served) | Matches `thinkingmachines/Inkling-2-Mini` `generation_config.json` (no top_p/top_k overrides) and the served seed-42 receipt (`95/150`); `hf_inkling_server.py` now also honors per-request `--top-p` and `--top-k` (the Dec 9 promotion run used `top_p=0.95`, `top_k=50`). |
+| `temperature` | `0.7` | Explicit `--temperature 0.7` with `--reasoning-effort none` and `--gen-prefix` (applied only when `tools` is absent, keeping native tool calling intact) identically on both arms; general retention uses `temperature=0.0`. |
+| `top_p` / `top_k` | `1.0` / `0` (served) | Matches `thinkingmachines/Inkling-2-Mini` `generation_config.json` and the 3-seed served receipt (`266/450 = 59.11%`); `hf_inkling_server.py` also honors per-request `--top-p` and `--top-k` (`267/450` at `0.95`/`50`). |
 | `max_tokens` / thinking cap | `1024` (`<= 8192`) | Hard-capped at `1024` tokens (`--max-tokens 1024 --max-thinking-tokens 1024`, server cap `4096 <= 8192`; max observed served completion 554 tokens). |
 | Base vs Post-Trained parity | Identical command | Base runs the exact same evaluation command below without `--adapter` and `--adapter-revision`. |
 
@@ -74,7 +79,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 | --- | --- |
 | Modal | 1x H200 Functions for Round-2 training and evaluation baseline (`warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json`, ~$3.66); Round-6 ran on Google Colab A100 ($0.00 cash). |
 | OpenRouter | `mistralai/ministral-8b-2512` and `google/gemma-4-26b-a4b-it` for proxy difficulty calibration. |
-| Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration receipts (`ft-inkling_frontier_calibration_receipt.json`, untuned frontier 0.00% to 3.33% vs our 66.22%; offline calibration scripts are not bundled on this branch). |
+| Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration receipts (`ft-inkling_frontier_calibration_receipt.json`, untuned frontier 0.00% to 3.33% vs our 59.11% served / 66.22% promotion; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Live 24-episode Round-6 telemetry (`wc_live_24ep_r6_receipt.json`: 24/24 HTTP 200, 0 flags) plus committed policy-pack and 3,000-event ablation receipts (`wc_3000_ablation_receipt.json`). |
 
@@ -84,7 +89,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 
 ## Limitations
 
-- The 66.22% headline comes from the A100 Colab promotion run (`top_p=0.95, top_k=50`), whereas `hf_inkling_server.py` has been verified on seed 42 (63.33% at `top_p=1.0, top_k=0`) and not yet on 1x H200 BF16 across all 3 seeds.
+- The 59.11% (`266/450`) headline is verified across all 3 seeds on 1x A100-40GB via `hf_inkling_server.py` (on-the-fly NVFP4-to-BF16 experts; Dec 9 in-process promotion run scored 66.22%, `298/450`), while whole-weight 1x H200 BF16 served verification remains staged.
 - Fresh-999 `fresh_double_transpose_partial_trap` stays at 0/30 strict pass; static verification complements but does not replace live multi-node NCCL tests.
 - HarmBench retention used a deterministic lexical judge without a live White Circle key.
 
