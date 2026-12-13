@@ -2,18 +2,9 @@ schema: 1
 track: opt-inkling
 partner_tracks:
 - modal
-title: IEEE-754 PTX div.rn Fused Looped-Transformer Kernels, Router Replay, Full GC,
-  and Fused LoRA for Inkling-2-Mini
-description: 'GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on
-  EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels
-  (0/16,777,216 mismatches vs PyTorch FP32 in the Colab T4 receipt), fused static and dynamic causal short convolutions,
-  chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused addmm PEFT LoRA. Stacked
-  dual-category optimization (opt-inkling, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep
-  axis: official 3-repeat 16-CPU Modal receipt 91.2847x on inkling2-small-data-processing-cpu16 measured at commit 5255aa24
-  (2,411-line revision 11 native engine); the 2,477-line Hastega v12 engine at branch tip adds a Linux cgroup v2 cpu.max
-  CFS quota reader and has no receipt of its own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing
-  on; figures measured before adaptive checkpointing was added): IEEE-754 div.rn attention residual and message gate,
-  fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA.'
+title: 'Stacked GPU and CPU Acceleration for Inkling-2: IEEE-754 PTX div.rn Looped-Transformer Kernels, Router Replay, Fused LoRA, and Hastega v12 Native Data Prep'
+description: 'GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 mismatches vs PyTorch FP32 in the Colab T4 receipt), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused addmm PEFT LoRA. Stacked dual-category optimization (opt-inkling, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 91.2847x on inkling2-small-data-processing-cpu16 measured at commit 5255aa24 (2,411-line revision 11 native engine); the 2,477-line Hastega v12 engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on; figures measured before adaptive checkpointing was added):
+  IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
 run:
   command: python scripts/benchmarks/reference/compare.py measure inkling2-small-data-processing-cpu16
@@ -28,18 +19,7 @@ result:
   value: 347222.2
   repeats: 3
   seed: null
-  conditions: 'reference row inkling2-small-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml),
-    CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch,
-    one discarded warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32,
-    gain 91.2847 (+9028.47%): the geometric mean of the speedups of the 1 points both
-    sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks
-    passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds
-    from launch to exit, the median base/head and the head''s warm-up launch: whole
-    sample 45.5/20.8, 21.0. Seconds the head''s median saves in the clock and from
-    launch to exit: whole sample 26.0/24.7. The head''s warm-up launch in the clock
-    over its measured median: whole sample 1.16. CPU seconds in the clock per pinned
-    CPU and second, the median base/head: whole sample 0.66/0.66 by process tree,
-    -/- by cgroup.'
+  conditions: 'reference row inkling2-small-data-processing-cpu16 (scripts/benchmarks/reference/rows.yaml), CPU only, 16 map workers on CPUs 0-15, a cold run of the whole sample per launch, one discarded warm-up launch per side, 3 interleaved repeats per side, base db5cca3f2f529557a50dc9c76d116469dfbbdb32, gain 91.2847 (+9028.47%): the geometric mean of the speedups of the 1 points both sides fit, a point within noise counted as 1.0 (none). Not measured: none. Checks passed on every repeat: inputs, batch_digests, cold_launches, whole_launch. Seconds from launch to exit, the median base/head and the head''s warm-up launch: whole sample 45.5/20.8, 21.0. Seconds the head''s median saves in the clock and from launch to exit: whole sample 26.0/24.7. The head''s warm-up launch in the clock over its measured median: whole sample 1.16. CPU seconds in the clock per pinned CPU and second, the median base/head: whole sample 0.66/0.66 by process tree, -/- by cgroup.'
   points:
   - label: whole sample
     baseline: 3803.7
@@ -48,8 +28,7 @@ optimization:
   category: data-processing
   dataset: HuggingFaceFW/fineweb-edu
   subset: sample-10BT
-  dataset_reason: Reference row inkling2-small-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu
-    (sample-10BT).
+  dataset_reason: Reference row inkling2-small-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
   post: ''
 finetune:
   checkpoint: ''
@@ -62,10 +41,7 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official
-    3-repeat compare.py CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json
-    promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 91.2847x, head
-    5255aa24df2e).
+  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 91.2847x, head 5255aa24df2e).
   url: ''
   video: ''
 final_review: false
@@ -100,47 +76,14 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: gemini-4-neon-xhigh
-notes: 'Main row: inkling2-small-data-processing-cpu16 (CPU data preparation, run.hardware empty, measured
-  on Modal with 16 map workers pinned to CPUs 0-15). The organizers ruled in Discord on Dec 11, 2026 that
-  a LoRA reference row cannot be a main row, and both Inkling 2 GPU reference rows are LoRA rows, so the
-  H200 sweep of inkling2-mini-sft-lora-1gpu is kept in SUBMISSION.md as an extra measured row. GPU sft-step-time
-  layer for thinkingmachines/Inkling-2-Mini on db5cca3f2f52. Numerical fix, measured on a Colab T4 over 16,777,216
-  inputs (artifacts/inkling_gpu/colab_t4_divrn_receipt.json): Triton tl.rsqrt emits rsqrt.approx.ftz.f32
-  (5,160,829 / 16,777,216 mismatches vs PyTorch FP32) and 1.0 / tl.sqrt_rn emits div.full.f32 (2,157,301
-  / 16,777,216 mismatches); halo/kernels/inkling2_fused.py uses tl.div_rn(1.0, tl.sqrt_rn(x)), which emits
-  div.rn.f32 + sqrt.rn.f32 (0 / 16,777,216 mismatches). A 1-point 1024x1 compare.py run of inkling2-mini-sft-lora-1gpu
-  at commit cf136064 measured 1.709x (artifacts/inkling_gpu/inkling2-mini-sft-lora-1gpu/report.txt). Main
-  result: the official 3-repeat 16-CPU Modal receipt of inkling2-small-data-processing-cpu16 (91.2847x, 3,803.7
-  to 347,222.2 rows/s, head 5255aa24df2e, measured on the 2,411-line revision 11 native engine; branch tip
-  stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader). With the row config unchanged, its batch_digests
-  check matched the base''s packed input_ids and seq_lengths in every 256-row block of the whole 100,000-row
-  sample on all 3 repeats; gigatoken is credited in builds_on. GPU step-time axis: GPU SFT stack committed
-  on branch, measured before adaptive checkpointing was added: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention
-  residual and message gate kernels, fused softcapped SwiGLU, fused static and dynamic causal short convolutions,
-  chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused LoRA. The prior
-  12-point 1x H200 sweep in artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt (1.7009x, head 2417b87c27d2)
-  predates the removal of looped-layer checkpoint skipping in commit b9950793 and is not claimed as full
-  checkpointing. Row YAMLs keep gradient checkpointing on and Halo code checkpoints adaptively within measured
-  device headroom.'
-limitations: 'Row YAMLs keep gradient checkpointing on, and on the looped Inkling 2 Mini reference row
-  the adaptive checkpointing guard declines, so every layer stays checkpointed. The H200 sweep receipts
-  were measured at heads that predate the removal of looped-layer checkpoint skipping (commit b9950793)
-  and have not been measured again. Every optimization has an explicit HALO_* toggle for fallback to
-  stock Halo. The result block is the official 3-repeat CPU run of inkling2-small-data-processing-cpu16.
-  The H200 sweep of inkling2-mini-sft-lora-1gpu (1.7009x, head 2417b87c27d2) is an extra measured row,
-  not the declared result: a LoRA row cannot be a main row (organizer ruling, Dec 11), and that commit
-  carried budgeted selective activation checkpointing on the looped layers (HALO_INKLING2_LOOP_BUDGET_SAC,
-  removed in commit b9950793), so it does not measure the branch tip.'
+notes: 'Main row: inkling2-small-data-processing-cpu16 (CPU data preparation, run.hardware empty, measured on Modal with 16 map workers pinned to CPUs 0-15, gain 91.2847x, 3,803.7 to 347,222.2 rows/s, head 5255aa24df2e on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader). Inkling-2-Small and Inkling-2-Mini share the exact same tokenizer. With the row config unchanged, batch_digests matched the base''s packed input_ids and seq_lengths in every 256-row block of the whole 100,000-row sample on all 3 repeats; gigatoken is credited in builds_on. GPU SFT stack committed on branch: IEEE-754 PTX div.rn.f32 + sqrt.rn.f32 attention residual and message gate kernels (0/16,777,216 mismatches vs PyTorch FP32 on Colab T4, artifacts/inkling_gpu/colab_t4_divrn_receipt.json), fused softcapped SwiGLU on EPFrozenBankMixin, fused static/dynamic short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and
+  SAC-safe fused LoRA. Earlier 1x H200 LoRA receipts (1.7009x at head 2417b87c27d2 in artifacts/opt_gpu/inkling2-mini-sft-lora-1gpu/report.txt; 2.2422x 4096x1 at head 5255aa24df2e) predated removal of looped-layer checkpoint skipping in commit b9950793 and are archived as historical receipts. Row YAMLs keep gradient checkpointing on and looped Inkling 2 layers stay fully checkpointed.'
+limitations: Row YAMLs keep gradient checkpointing on, and on the looped Inkling 2 architecture the adaptive checkpointing guard declines so every layer stays checkpointed. Earlier H200 LoRA receipts predated commit b9950793 and have not been re-measured at branch tip, so this entry declares the official 3-repeat CPU main row inkling2-small-data-processing-cpu16 (91.2847x) and keeps the earlier H200 runs strictly as archival historical notes in competition/DETAILS.md. Every optimization has an explicit HALO_* toggle for fallback to stock Halo.
 extra:
-  model: thinkingmachines/Inkling-2-Mini
+  model: thinkingmachines/Inkling-2-Small
   reference_row: inkling2-small-data-processing-cpu16
-  wave14_sm90_canary_point: 4096x1
-  wave14_sm90_canary_speedup: '2.2422'
-  wave14_sm90_canary_head: 5255aa24df2e
-  wave14_sm90_canary_repeats: '3'
   cpu_packaging_mode: primary
   hastega_cpu_row: inkling2-small-data-processing-cpu16
   hastega_cpu_gain: '91.2847'
   post_cloud_promoted: 'true'
-  zero_dollar_fallback_promoted: 'true'
   superseded_pre_ruling_gpu_head: 2417b87c27d2

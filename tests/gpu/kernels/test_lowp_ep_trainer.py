@@ -51,8 +51,8 @@ parser.add_argument(
 )
 parser.add_argument("--ep-size", type=int, choices=(1, 2), default=2, help="1 trains FSDP2-managed experts")
 parser.add_argument("--checkpointing", action="store_true", help="Train under gradient checkpointing")
-ARGS = parser.parse_args()
-QUANT_FORMAT = LOWP_RECIPES[ARGS.precision].quant_format
+ARGS: argparse.Namespace = argparse.Namespace()
+QUANT_FORMAT = None
 # Expert weights are stored ``[E, K, N]``.
 CONTRACTION_AXIS = 1
 
@@ -291,12 +291,7 @@ def _run_native(ctx, checkpoint: str, tokenizer) -> dict:
     return {"checks": checks, "metrics": {"native_calls": native_calls[0], "fp8_wgrad_calls": wgrad_calls[0]}}
 
 
-@gpu_test_main(
-    exact_world_size=2,
-    prefix=f"lowp_ep_trainer_{ARGS.precision}{f'_native_{ARGS.backward}' if ARGS.native else ''}_ep{ARGS.ep_size}"
-    f"{'_checkpointed' if ARGS.checkpointing else ''}",
-)
-def run(ctx):
+def _run(ctx):
     torch.cuda.set_device(ctx.device)
     pin_deterministic_ep_dispatch()
     tokenizer = AutoTokenizer.from_pretrained(QWEN3_0_6B)
@@ -304,5 +299,16 @@ def run(ctx):
     return (_run_native if ARGS.native else _run_simulated)(ctx, checkpoint, tokenizer)
 
 
+def main() -> None:
+    global ARGS, QUANT_FORMAT
+    ARGS = parser.parse_args()
+    QUANT_FORMAT = LOWP_RECIPES[ARGS.precision].quant_format
+    prefix = (
+        f"lowp_ep_trainer_{ARGS.precision}{f'_native_{ARGS.backward}' if ARGS.native else ''}_ep{ARGS.ep_size}"
+        f"{'_checkpointed' if ARGS.checkpointing else ''}"
+    )
+    gpu_test_main(exact_world_size=2, prefix=prefix)(_run)()
+
+
 if __name__ == "__main__":
-    run()
+    main()
