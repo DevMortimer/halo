@@ -38,7 +38,7 @@ finetune:
   dataset_code: warden_v2_halo/sqlite_guard/build_ft_mistral_r4_datasets.py
   generated_with:
   - 'deterministic train-only sqlite3 generator: warden_v2_halo/sqlite_guard/build_ft_mistral_r4_datasets.py (15 original r2 train families, 0 post-hoc families, 0 external API calls)'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision 36b270ba2c0cc21db0073918d23ac2041df8aef2 --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision c3844a3cac69eff7a4ff2465df431e859780966c --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -97,6 +97,6 @@ extra:
   selected_adapter: stage1_sft_lora
   method: stock Halo Stage-1 SFT LoRA (r=32, lr=6.0e-5, stage2_ran=false after 1,200/1,200 on-policy pass yielded 0 contrast groups; validated on val_hard_train_r3.jsonl)
   hardware_cost_usd: 1.37 USD (1x Modal H200, train and eval); 0.00 USD external APIs
-  adapter_revision: 36b270ba2c0cc21db0073918d23ac2041df8aef2
+  adapter_revision: c3844a3cac69eff7a4ff2465df431e859780966c
   adapter_sha256: 3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc
   eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0

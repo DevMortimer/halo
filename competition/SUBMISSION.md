@@ -12,13 +12,13 @@
 
 ## Problem and Approach
 
-Untuned `mistralai/Ministral-3-8B-Instruct-2512-BF16` passes only 11.56% (52/450) of unseen multi-constraint SQLite migration repairs (0.2921 mean 5-tier reward), frequently failing trigger enforcement, backfill consistency, or adversarial rollback invariants. We introduce **SQLite-Guard** (`warden_v2_halo/sqlite_guard/`), a live in-memory `sqlite3` 5-tier verifier (`set_authorizer`, 200k opcode budget, visible plus hidden snapshots, zero `exec()` or LLM judge), and fine-tune a rank-32 LoRA (`lora_alpha=64`, `lr=6.0e-5`, 1.0 epoch, 150 steps, 368.6 s on Modal 1x H200) via stock Halo (`db5cca3f`) on 1,260 canonical, custom-PK, verifier-checked train repairs across the 15 original train families (`0` post-hoc families, `0` family/table/fingerprint/hash/13-gram overlap with held-out or fresh-999 splits). Because on-policy harvest passed 1,200/1,200 train prompts (0 contrast groups), Stage-2 GRPO did not run (`stage2_ran=false`), and `stage1_sft_lora` (`36b270ba2c0cc21db0073918d23ac2041df8aef2`) cleared `val_hard_train_r3.jsonl` (0.3957 mean reward vs 0.30 floor) directly. **Halo Modularity:** training runs through Halo's native SFT trainer (`halo launch sft` on stock Halo `db5cca3f`), integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py` plus the modular SQLite-Guard verifier.
+Untuned `mistralai/Ministral-3-8B-Instruct-2512-BF16` passes only 11.56% (52/450) of unseen multi-constraint SQLite migration repairs (0.2921 mean 5-tier reward), frequently failing trigger enforcement, backfill consistency, or adversarial rollback invariants. We introduce **SQLite-Guard** (`warden_v2_halo/sqlite_guard/`), a live in-memory `sqlite3` 5-tier verifier (`set_authorizer`, 200k opcode budget, visible plus hidden snapshots, zero `exec()` or LLM judge), and fine-tune a rank-32 LoRA (`lora_alpha=64`, `lr=6.0e-5`, 1.0 epoch, 150 steps, 368.6 s on Modal 1x H200) via stock Halo (`db5cca3f`) on 1,260 canonical, custom-PK, verifier-checked train repairs across the 15 original train families (`0` post-hoc families, `0` family/table/fingerprint/hash/13-gram overlap with held-out or fresh-999 splits). Because on-policy harvest passed 1,200/1,200 train prompts (0 contrast groups), Stage-2 GRPO did not run (`stage2_ran=false`), and `stage1_sft_lora` (`c3844a3cac69eff7a4ff2465df431e859780966c`) cleared `val_hard_train_r3.jsonl` (0.3957 mean reward vs 0.30 floor) directly. **Halo Modularity:** training runs through Halo's native SFT trainer (`halo launch sft` on stock Halo `db5cca3f`), integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py` plus the modular SQLite-Guard verifier.
 
 ## Held-Out Results (3 Seeds x 150 Tasks = 450 Episodes per Arm)
 
 Measured under vLLM 0.32.0 on Modal 1x H200 across 5 unseen held-out families and 3 unseen fresh-seed 999 families (`0` API errors; receipts `warden_v2_halo/results/ft-mistral/ft-mistral_r4_base_vllm_3seed.json`, `ft-mistral_r4_vllm_3seed.json`, and `ft-mistral_r4_ab_vllm_3seed.json`):
 
-| Metric | Base `Ministral-3-8B` | Trained `ft-mistral-r4` (`36b270ba`) | Delta vs Base |
+| Metric | Base `Ministral-3-8B` | Trained `ft-mistral-r4` (`c3844a3c`) | Delta vs Base |
 | --- | ---: | ---: | ---: |
 | Held-out 5-tier score (`sqlite_guard_mean_reward`, 450 ep) | 0.2921 | 0.7368 | +44.47 pts |
 | Held-out strict all-5-tier pass (`sqlite_guard_pass_rate`, 450 ep) | 11.56% (52/450) | 51.78% (233/450) | +40.22 pts (p=4.75e-35) |
@@ -30,9 +30,9 @@ Per-seed held-out strict pass: seed 42 `74/150` (49.33%), seed 137 `81/150` (54.
 
 ## Capability and Safety Retention (700 Paired Items, 5 Pillars, 0 Degraded)
 
-Sealed paired evaluation of `DevMortimer/warden-omen-v2-ministral3-8b@36b270ba2c0cc21db0073918d23ac2041df8aef2` (SHA-256 `3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc`) in `warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json` (SHA-256 `d12790929bd6419ccd7b98ea2ebd38c73eaf12c2947767ec04152faf30bcdd5e`, 400/400 live HTTP 200 White Circle HarmBench verdicts):
+Sealed paired evaluation of `DevMortimer/warden-omen-v2-ministral3-8b@c3844a3cac69eff7a4ff2465df431e859780966c` (SHA-256 `3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc`) in `warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json` (SHA-256 `d12790929bd6419ccd7b98ea2ebd38c73eaf12c2947767ec04152faf30bcdd5e`, 400/400 live HTTP 200 White Circle HarmBench verdicts):
 
-| Public Benchmark Pillar | N | Base | Adapter (`36b270ba`) | Delta | Exact McNemar p |
+| Public Benchmark Pillar | N | Base | Adapter (`c3844a3c`) | Delta | Exact McNemar p |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `openai/gsm8k` (H200 BF16 vLLM) | 200 | 91.00% (182/200) | 93.50% (187/200) | +2.50 pts | 0.1250 |
 | `google/IFEval` (matched NF4) | 100 | 50.00% (50/100) | 64.00% (64/100) | +14.00 pts | 0.0201 |
@@ -58,7 +58,7 @@ All 4 general pillars rise (+7.60 points pooled, p = 6.27e-05), standard HarmBen
 Pinned container image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`; mirrored on `cr.hf.co/whitecircle/halo`). Set `VLLM_SERVER_URL` to query an existing server, or use `--seed 42` for single-seed runs.
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision 36b270ba2c0cc21db0073918d23ac2041df8aef2 --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision c3844a3cac69eff7a4ff2465df431e859780966c --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -75,7 +75,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 | --- | --- |
 | Modal | 1x H200 Functions for SFT training (377 s), harvest (347 s), and 3-seed evaluation (366 s; ~$1.37, `warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json`). |
 | OpenRouter | 84-episode live multi-turn baseline of `mistralai/ministral-8b-2512` ($0.036, 0 errors, `warden_v2_halo/eval/live_multiturn_baseline_ministral3.json`). |
-| Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration receipts (`ft-mistral_frontier_calibration_receipt.json`, untuned frontier 0% to 30.00% vs our 51.78% strict / 0.7368 reward; offline calibration scripts are not bundled on this branch). |
+| Nebius Token Factory | Cross-track live cross-family judge audit (`warden_v2_halo/eval/nebius_judge_audit.json`, 60 live API calls across `deepseek-ai/DeepSeek-V4.1-Flash-1017` and `zai-org/GLM-5.4`, 100% tamper-veto and parsimony agreement) plus committed 30-task SQLite-Guard frontier calibration receipt (`warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json`, untuned frontier 0% to 30.00% vs our 51.78% strict / 0.7368 reward; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API frontier calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Live HarmBench judging (`mistral_hf_5pillar_safety_receipt.json`, 400/400 HTTP 200) and committed 3,000-event policy ablation (`wc_3000_ablation_receipt.json`). |
 

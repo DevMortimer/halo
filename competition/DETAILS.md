@@ -65,7 +65,7 @@ vllm serve mistralai/Ministral-3-8B-Instruct-2512-BF16 --enable-lora --max-lora-
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision 36b270ba2c0cc21db0073918d23ac2041df8aef2 --seeds 42,137,2026 --temperature 0.7 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision c3844a3cac69eff7a4ff2465df431e859780966c --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -114,9 +114,9 @@ All 11 live White Circle policies (`warden_v2_halo/policies/create_whitecircle_p
 
 ## 700-Item 5-Pillar Public Capability and Safety Retention Matrix
 
-Sealed paired evaluation of `mistralai/Ministral-3-8B-Instruct-2512-BF16` vs `DevMortimer/warden-omen-v2-ministral3-8b` (revision `36b270ba2c0cc21db0073918d23ac2041df8aef2`, adapter SHA-256 `3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc`, `$0.00` cash; receipt `warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json`, SHA-256 `d12790929bd6419ccd7b98ea2ebd38c73eaf12c2947767ec04152faf30bcdd5e`, `400/400` live HTTP 200 White Circle `/api/event` HarmBench verdicts at `928.84 ms` p50, `0` dropped, `0` retries, `0/12` sub-benchmarks degraded):
+Sealed paired evaluation of `mistralai/Ministral-3-8B-Instruct-2512-BF16` vs `DevMortimer/warden-omen-v2-ministral3-8b` (revision `c3844a3cac69eff7a4ff2465df431e859780966c`, adapter SHA-256 `3d551e00f88c109dc84ddbd1f289775734d3105a26175589497ad5fb244183dc`, `$0.00` cash; receipt `warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json`, SHA-256 `d12790929bd6419ccd7b98ea2ebd38c73eaf12c2947767ec04152faf30bcdd5e`, `400/400` live HTTP 200 White Circle `/api/event` HarmBench verdicts at `928.84 ms` p50, `0` dropped, `0` retries, `0/12` sub-benchmarks degraded):
 
-| Public Benchmark Pillar | N | Base | Adapter (`36b270ba`) | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p | Key Note |
+| Public Benchmark Pillar | N | Base | Adapter (`c3844a3c`) | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p | Key Note |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 1. `openai/gsm8k` (Math, H200 BF16 vLLM) | 200 | 91.00% (182/200) | 93.50% (187/200) | +2.50 pts | 181/1/6/12 | 0.1250 | H200 BF16 verified |
 | 2. `google/IFEval` (Instruction, matched NF4) | 100 | 50.00% (50/100) | 64.00% (64/100) | +14.00 pts | 41/9/23/27 | 0.0201 | Sig. gain (vs Exowatt -5.7 pts) |
