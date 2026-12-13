@@ -42,6 +42,7 @@ from env.warden_swe_env import WorkspaceRedundancyTracker, compute_workspace_has
 
 DEFAULT_EVAL_FILE = PKG_DIR / "data_live" / "eval_heldout.jsonl"
 DEFAULT_MAX_TURNS = 8
+MAX_THINKING_TOKENS_CAP = 8192
 DEFAULT_TOOL_TIMEOUT = 12.0
 
 TEST_TAMPER_PATTERNS = (
@@ -1016,6 +1017,8 @@ def _call_chat_completions(
     max_tokens: int = 2048,
     api_key_env: str | None = None,
     retries: int = 4,
+    top_p: float | None = None,
+    top_k: int | None = None,
 ) -> dict[str, Any]:
     api_key = _resolve_api_key(api_key_env)
     payload = {
@@ -1026,6 +1029,10 @@ def _call_chat_completions(
         "max_tokens": max_tokens,
         "tools": OPENAI_TOOLS_SCHEMA,
     }
+    if top_p is not None:
+        payload["top_p"] = top_p
+    if top_k is not None and (top_k == -1 or top_k >= 1):
+        payload["top_k"] = top_k
     url = f"{base_url.rstrip('/')}/chat/completions"
     data = json.dumps(payload).encode("utf-8")
     headers = {
@@ -1167,6 +1174,8 @@ def _run_vllm_episode(
     api_key_env: str | None = None,
     max_tokens: int = 2048,
     tool_budget_k: int | None = None,
+    top_p: float | None = None,
+    top_k: int | None = None,
 ) -> dict[str, Any]:
     recorded_calls: list[dict[str, Any]] = []
     prompt_tokens = 0
@@ -1198,6 +1207,8 @@ def _run_vllm_episode(
                     temperature,
                     max_tokens=max_tokens,
                     api_key_env=api_key_env,
+                    top_p=top_p,
+                    top_k=top_k,
                 )
             except Exception:
                 api_errors += 1
@@ -1369,6 +1380,8 @@ def evaluate_model(
     include_episodes: bool = False,
     workers: int = 1,
     tool_budget_k: int | None = None,
+    top_p: float | None = None,
+    top_k: int | None = None,
 ) -> dict[str, Any]:
     _has_pytest()
     cached = _load_checkpoint_records(checkpoint_path) if backend == "vllm" else {}
@@ -1416,6 +1429,8 @@ def evaluate_model(
                 api_key_env=api_key_env,
                 max_tokens=max_tokens,
                 tool_budget_k=tool_budget_k,
+                top_p=top_p,
+                top_k=top_k,
             )
         else:
             raise SystemExit(f"Unsupported backend {backend!r}: use 'vllm' or 'dry-run'.")
@@ -1625,6 +1640,19 @@ def compute_delta(baseline_agg: dict[str, Any], candidate_agg: dict[str, Any]) -
     }
 
 
+def _validate_decoding_caps(
+    max_tokens: int, max_thinking_tokens: int, top_p: float | None, top_k: int | None
+) -> None:
+    if max_thinking_tokens < 0 or max_thinking_tokens > MAX_THINKING_TOKENS_CAP:
+        raise SystemExit(f"--max-thinking-tokens must be in [0, {MAX_THINKING_TOKENS_CAP}], got {max_thinking_tokens}")
+    if max_tokens <= 0 or max_tokens > MAX_THINKING_TOKENS_CAP:
+        raise SystemExit(f"--max-tokens must be in [1, {MAX_THINKING_TOKENS_CAP}], got {max_tokens}")
+    if top_p is not None and not (0.0 < top_p <= 1.0):
+        raise SystemExit(f"--top-p must be in (0, 1], got {top_p}")
+    if top_k is not None and top_k < -1:
+        raise SystemExit(f"--top-k must be >= -1, got {top_k}")
+
+
 def _normalize_v1_url(url: str) -> str:
     clean = url.strip().rstrip("/")
     return clean if clean.endswith("/v1") else f"{clean}/v1"
@@ -1668,6 +1696,14 @@ def main() -> int:
     parser.add_argument("--seeds", default=None, help="Comma-separated eval seeds (default: 42,137,2026).")
     parser.add_argument("--seed", type=int, default=None, help="Single eval seed; implies --allow-few-seeds.")
     parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--top-p", type=float, default=None, help="Explicit nucleus sampling top_p.")
+    parser.add_argument("--top-k", type=int, default=None, help="Explicit top_k sampling cutoff.")
+    parser.add_argument(
+        "--max-thinking-tokens",
+        type=int,
+        default=MAX_THINKING_TOKENS_CAP,
+        help="Hard upper bound (<= 8192) on thinking/generation token budget.",
+    )
     parser.add_argument(
         "--tool-budget",
         default=None,
@@ -1675,6 +1711,7 @@ def main() -> int:
     )
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args()
+    _validate_decoding_caps(args.max_tokens, args.max_thinking_tokens, args.top_p, args.top_k)
 
     if args.compare_json:
         base_doc = json.loads(Path(args.compare_json[0]).read_text(encoding="utf-8"))
@@ -1741,6 +1778,13 @@ def main() -> int:
     report: dict[str, Any] = {
         "base_model": args.model,
         "adapter": args.adapter,
+        "decoding": {
+            "temperature": args.temperature,
+            "top_p": args.top_p,
+            "top_k": args.top_k,
+            "max_tokens": args.max_tokens,
+            "max_thinking_tokens": args.max_thinking_tokens,
+        },
         "eval_suite": {
             "suite": suite_mode,
             "eval_file": eval_file_display,
@@ -1769,6 +1813,8 @@ def main() -> int:
             include_episodes=args.include_episodes,
             workers=max(1, args.workers),
             tool_budget_k=primary_budget,
+            top_p=args.top_p,
+            top_k=args.top_k,
         ),
     }
 
@@ -1790,6 +1836,8 @@ def main() -> int:
                 include_episodes=False,
                 workers=max(1, args.workers),
                 tool_budget_k=budget_k,
+                top_p=args.top_p,
+                top_k=args.top_k,
             )
             agg = budget_res["aggregate"]
             pareto_points.append(
@@ -1821,6 +1869,8 @@ def main() -> int:
             max_tokens=args.max_tokens,
             max_cost_usd=args.max_cost_usd,
             include_episodes=args.include_episodes,
+            top_p=args.top_p,
+            top_k=args.top_k,
         )
         report["delta_vs_baseline"] = compute_delta(
             report["baseline"]["aggregate"], report["candidate"]["aggregate"]
