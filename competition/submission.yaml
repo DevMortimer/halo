@@ -46,7 +46,7 @@ finetune:
   - 'nebius: nvidia/Nemotron-3.5-Super-VL'
   - 'nebius: zai-org/GLM-5.4'
   - 'firecrawl: v1/search-grounding'
-  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 2048 --max-thinking-tokens 2048 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+  eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision a3eb6499b923624c1c028b7d8389f11f06c73943 --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 2048 --max-thinking-tokens 2048 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
   post: ''
 partner:
@@ -96,6 +96,6 @@ notes: 'Recipes: warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml then wa
 limitations: 'Behavioral RL hardening is not a sandbox: pair any deployment with execution isolation. Measured on one H200 with a single training recipe per track; see SUBMISSION.md for what got worse.'
 extra:
   model: meta-models/Muse-Glimmer-30B
-  adapter_revision: 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a
+  adapter_revision: a3eb6499b923624c1c028b7d8389f11f06c73943
   adapter_sha256: 0ab98ffbb61fef5d6868d74e2d8546314f4f232bfccaa76dcb93945ab8cb3cd8
   eval_image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0

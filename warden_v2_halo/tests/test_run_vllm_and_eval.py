@@ -648,7 +648,7 @@ def test_submission_yaml_eval_command_adapter_rank128_plumbing(tmp_path: Path) -
     assert expected_adapter == "DevMortimer/warden-omen-v2-muse-glimmer-30b"
     assert "--adapter-revision" in runner_args
     expected_rev = runner_args[runner_args.index("--adapter-revision") + 1]
-    assert expected_rev == "00ac68ae3e45910ca6fa2a4190827f5a11b68a7a"
+    assert expected_rev == "a3eb6499b923624c1c028b7d8389f11f06c73943"
     assert "--chat-template" in extra_vllm_args
     chat_tmpl = extra_vllm_args[extra_vllm_args.index("--chat-template") + 1]
     assert (repo_root / chat_tmpl).is_file(), f"missing chat template: {chat_tmpl}"
@@ -658,7 +658,7 @@ def test_submission_yaml_eval_command_adapter_rank128_plumbing(tmp_path: Path) -
     state_file = tmp_path / "sub_eval_state.json"
     eval_argv_file = tmp_path / "eval_argv.json"
     hub_call_file = tmp_path / "hub_call.json"
-    fake_snapshot = tmp_path / "resolved_00ac68ae"
+    fake_snapshot = tmp_path / "resolved_a3eb6499"
     fake_snapshot.mkdir()
 
     fake_hub_dir = tmp_path / "fake_hub"

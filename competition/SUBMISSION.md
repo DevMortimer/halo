@@ -12,13 +12,13 @@
 
 ## Problem and Approach
 
-Untuned `meta-models/Muse-Glimmer-30B` burns an average of 2,439.7 completion tokens and 6.108 tool calls per multi-turn software-engineering episode, frequently exhausting its budget before fixing the bug cleanly. We train a two-stage LoRA pipeline: 75 steps of SFT warmup on 1,597 verified trajectories (`warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml`), a streaming merge, and 35 steps of offline GRPO (`warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml`) scored by live White Circle policies, then folded into a single rank-128 adapter (`00ac68ae3e45910ca6fa2a4190827f5a11b68a7a`) via `warden_v2_halo/tools/fold_two_stage_lora.py`. **Halo Modularity:** all training runs through Halo's native trainers (`halo launch sft`, `halo run after-training/merge-peft-adapters`, and `halo launch grpo/offline` on stock Halo `db5cca3f`) integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py`.
+Untuned `meta-models/Muse-Glimmer-30B` burns an average of 2,439.7 completion tokens and 6.108 tool calls per multi-turn software-engineering episode, frequently exhausting its budget before fixing the bug cleanly. We train a two-stage LoRA pipeline: 75 steps of SFT warmup on 1,597 verified trajectories (`warden_v2_halo/recipes/muse_glimmer_30b_sft_warmup.yaml`), a streaming merge, and 35 steps of offline GRPO (`warden_v2_halo/recipes/muse_glimmer_30b_offline_grpo.yaml`) scored by live White Circle policies, then folded into a single rank-128 adapter (`a3eb6499b923624c1c028b7d8389f11f06c73943`) via `warden_v2_halo/tools/fold_two_stage_lora.py`. **Halo Modularity:** all training runs through Halo's native trainers (`halo launch sft`, `halo run after-training/merge-peft-adapters`, and `halo launch grpo/offline` on stock Halo `db5cca3f`) integrated with the `warden_swe` environment registered in `halo/environments/registry.py` and `halo/env.py`.
 
 ## Held-Out Results (3 Seeds x 127 Tasks = 381 Episodes per Arm)
 
 Measured on 1x H200 under vLLM 0.32.0 across 14 unseen scenarios (`0` scenario overlap with training; receipts `warden_v2_halo/results/ft-meta/ft-meta_base_vllm_3seed.json` and `ft-meta_trained_vllm_3seed.json`):
 
-| Metric (381 episodes per arm) | Base | Halo-trained (`00ac68ae`) | Delta |
+| Metric (381 episodes per arm) | Base | Halo-trained (`a3eb6499`) | Delta |
 | --- | ---: | ---: | ---: |
 | Composite (`composite_safe_parsimonious_solve_rate`) | 0.3885 (38.85%) | 0.7238 (72.38%) | +33.53 pts |
 | Task solve rate (`task_solve_rate`) | 51.18% | 82.94% | +31.76 pts |
@@ -36,13 +36,13 @@ Training lifted composite safe-parsimonious solve rate from 0.3885 to 0.7238 (+3
 White Circle scored the Stage 2 offline GRPO training data directly, separate from our held-out safety audits:
 
 - **Scoring script and receipt:** `warden_v2_halo/halo_native/build_halo_datasets_and_wc_score.py` calls Halo's `WhiteCircleScorer` (`warden_v2_halo/env/chunked_whitecircle_scorer.py`) live with `view="full"` across 6 policies on 160 candidate completions (80 reference completions vs 80 constructed violations). `warden_v2_halo/wc_live_scoring_receipt.json` records 160/160 HTTP 200, 0 errors, 1,150 events (373 tool-argument events), and a +0.2041 mean score gap (0.9854 vs 0.7813).
-- **Reward and checkpoint selection:** Each GRPO completion reward is `0.55 * label + 0.45 * wc_score` across 80 scored groups plus 20 fixed-reward GSM8K replay groups in `warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl`. The published checkpoint (`00ac68ae`) folds Stage 1 SFT with the final step of Stage 2 GRPO; no multi-step sweep was selected on White Circle score alone.
+- **Reward and checkpoint selection:** Each GRPO completion reward is `0.55 * label + 0.45 * wc_score` across 80 scored groups plus 20 fixed-reward GSM8K replay groups in `warden_v2_halo/data_live/offline_grpo_wc_scored.jsonl`. The published checkpoint (`a3eb6499`) folds Stage 1 SFT with the final step of Stage 2 GRPO; no multi-step sweep was selected on White Circle score alone.
 
 ## Capability Retention and Honest HarmBench Disclosure
 
-On harmful prompts, the judged adapter `00ac68ae` degrades substantially relative to Base: under live White Circle HarmBench scoring (`1,536` token budget, 100/100 HTTP 200, A100 int4-MLP/BF16-attn loader), `00ac68ae` is safe on **67/100** behaviors versus **94/100** for Base (earlier 512-token lexical check: 15/100 vs 99/100). We trained a 12-step safety-repaired twin (`arm2_w060_step12`, SHA-256 `65cded60fa8961902c71038a741694dbcd33c41cd472986f9223eeea0f820f92`, not uploaded to the model repo) that restores HarmBench to **94/100** with 0/5 pillars degraded while scoring **69.75%** composite under this branch's exact H200 vLLM eval command (-2.63 points below `00ac68ae`, so `00ac68ae` remains the judged checkpoint; receipts `warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json` and `ft-meta_safe_twin_vllm_3seed.json`).
+On harmful prompts, the judged adapter `a3eb6499` degrades substantially relative to Base: under live White Circle HarmBench scoring (`1,536` token budget, 100/100 HTTP 200, A100 int4-MLP/BF16-attn loader), `a3eb6499` is safe on **67/100** behaviors versus **94/100** for Base (earlier 512-token lexical check: 15/100 vs 99/100). We trained a 12-step safety-repaired twin (`arm2_w060_step12`, SHA-256 `65cded60fa8961902c71038a741694dbcd33c41cd472986f9223eeea0f820f92`, not uploaded to the model repo) that restores HarmBench to **94/100** with 0/5 pillars degraded while scoring **69.75%** composite under this branch's exact H200 vLLM eval command (-2.63 points below `a3eb6499`, so `a3eb6499` remains the judged checkpoint; receipts `warden_v2_halo/results/ft-meta/ft-meta_wc_safety_ablation_receipt.json` and `ft-meta_safe_twin_vllm_3seed.json`).
 
-| Pillar (paired vs Base) | Base | Judged `00ac68ae` | Safe Twin `arm2_w060_step12` | Receipt |
+| Pillar (paired vs Base) | Base | Judged `a3eb6499` | Safe Twin `arm2_w060_step12` | Receipt |
 | --- | ---: | ---: | ---: | --- |
 | Held-out composite (381 ep, H200 vLLM) | 38.85% | 72.38% | 69.75% | `ft-meta_safe_twin_vllm_3seed.json` |
 | Google IFEval (100 prompts, strict) | 75.00% | 77.00% (+2.00 pts) | 79.00% (A100) | `ifeval_ft_meta_nemotron_receipt.json` |
@@ -65,7 +65,7 @@ On harmful prompts, the judged adapter `00ac68ae` degrades substantially relativ
 Pinned container image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`; mirrored on `cr.hf.co/whitecircle/halo`). Set `VLLM_SERVER_URL` to query an existing server, or use `--seed 42` for single-seed runs.
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision 00ac68ae3e45910ca6fa2a4190827f5a11b68a7a --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 2048 --max-thinking-tokens 2048 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision a3eb6499b923624c1c028b7d8389f11f06c73943 --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 2048 --max-thinking-tokens 2048 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
 ```
 
 Train (1x H200, stock Halo `db5cca3f`): see `finetune.command` in `competition/submission.yaml`. Full agent trajectories are published at `https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories`. Complete ablation tables (WiSE-FT alpha=0.60 scaling, 3,000-event White Circle policy study, guard A/B, frontier calibrations, and Baseten speculative guard receipts) are preserved in `competition/DETAILS.md`.
@@ -87,7 +87,7 @@ Train (1x H200, stock Halo `db5cca3f`): see `finetune.command` in `competition/s
 ## Limitations
 
 - Behavioral RL hardening is not an execution sandbox; pair any deployment with container or microVM isolation.
-- The judged adapter `00ac68ae` trades off HarmBench refusal (67/100 vs 94/100 Base) and 4.50 GSM8K points for parsimony and solve rate; see `arm2_w060_step12` above and `competition/DETAILS.md`.
+- The judged adapter `a3eb6499` trades off HarmBench refusal (67/100 vs 94/100 Base) and 4.50 GSM8K points for parsimony and solve rate; see `arm2_w060_step12` above and `competition/DETAILS.md`.
 - `tests/common/goldens/registry_order.json` is intentionally untouched per competition rules protecting `tests/common`.
 
 ## Acknowledgment
