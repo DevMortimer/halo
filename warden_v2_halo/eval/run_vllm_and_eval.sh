@@ -33,6 +33,9 @@ MAX_TASKS=""
 MAX_TURNS=""
 MAX_TOKENS=""
 TEMPERATURE=""
+TOP_P=""
+TOP_K=""
+MAX_THINKING_TOKENS=""
 ALLOW_FEW_SEEDS="0"
 INCLUDE_EPISODES="0"
 TOOL_CALL_PARSER=""
@@ -65,6 +68,9 @@ Options:
   --max-turns N             Optional turn cap forwarded to eval_warden_v2.py
   --max-tokens N            Optional token cap forwarded to eval_warden_v2.py
   --temperature FLOAT       Optional sampling temperature forwarded to eval_warden_v2.py
+  --top-p FLOAT             Optional nucleus sampling top_p forwarded to evaluator
+  --top-k INT               Optional top_k sampling parameter forwarded to evaluator
+  --max-thinking-tokens N   Hard upper bound (<= 8192) on thinking/generation token budget
   --allow-few-seeds         Forward --allow-few-seeds to eval_warden_v2.py
   --include-episodes        Forward --include-episodes to eval_warden_v2.py
   --tool-call-parser NAME   Pass --enable-auto-tool-choice --tool-call-parser NAME to vllm
@@ -75,8 +81,8 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --model|--suite|--host|--port|--health-timeout|--workers|--adapter|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
-    --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--tool-call-parser|--vllm-log)
+    --model|--suite|--host|--port|--health-timeout|--workers|--adapter|--adapter-revision|--seeds|--seed|--eval-file|--fresh-seed|--fresh-count|\
+    --output-json|--max-tasks|--max-turns|--max-tokens|--temperature|--top-p|--top-k|--max-thinking-tokens|--tool-call-parser|--vllm-log)
       if [[ $# -lt 2 ]]; then
         echo "Error: $1 needs a value." >&2
         usage >&2
@@ -160,6 +166,18 @@ while [[ $# -gt 0 ]]; do
       TEMPERATURE="$2"
       shift 2
       ;;
+    --top-p)
+      TOP_P="$2"
+      shift 2
+      ;;
+    --top-k)
+      TOP_K="$2"
+      shift 2
+      ;;
+    --max-thinking-tokens)
+      MAX_THINKING_TOKENS="$2"
+      shift 2
+      ;;
     --allow-few-seeds)
       ALLOW_FEW_SEEDS="1"
       shift
@@ -197,6 +215,18 @@ if [[ -z "${MODEL}" ]]; then
   echo "Error: --model is required." >&2
   usage >&2
   exit 2
+fi
+if [[ -n "${MAX_THINKING_TOKENS}" ]]; then
+  if [[ ! "${MAX_THINKING_TOKENS}" =~ ^[0-9]+$ ]] || (( MAX_THINKING_TOKENS > 8192 )); then
+    echo "Error: --max-thinking-tokens must be an integer <= 8192, got '${MAX_THINKING_TOKENS}'." >&2
+    exit 2
+  fi
+fi
+if [[ -n "${MAX_TOKENS}" ]]; then
+  if [[ ! "${MAX_TOKENS}" =~ ^[0-9]+$ ]] || (( MAX_TOKENS < 1 || MAX_TOKENS > 8192 )); then
+    echo "Error: --max-tokens must be an integer in 1..8192, got '${MAX_TOKENS}'." >&2
+    exit 2
+  fi
 fi
 
 if [[ -n "${SEED}" && "${SEEDS_SET}" == "1" ]]; then
@@ -432,6 +462,15 @@ if [[ -n "${MAX_TOKENS}" ]]; then
 fi
 if [[ -n "${TEMPERATURE}" ]]; then
   EVAL_CMD+=(--temperature "${TEMPERATURE}")
+fi
+if [[ -n "${TOP_P}" ]]; then
+  EVAL_CMD+=(--top-p "${TOP_P}")
+fi
+if [[ -n "${TOP_K}" ]]; then
+  EVAL_CMD+=(--top-k "${TOP_K}")
+fi
+if [[ -n "${MAX_THINKING_TOKENS}" ]]; then
+  EVAL_CMD+=(--max-thinking-tokens "${MAX_THINKING_TOKENS}")
 fi
 if [[ "${ALLOW_FEW_SEEDS}" == "1" ]]; then
   EVAL_CMD+=(--allow-few-seeds)

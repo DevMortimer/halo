@@ -69,6 +69,8 @@ def eval_one(
     max_tokens: int,
     disable_thinking: bool,
     timeout: int,
+    top_p: float | None = 0.95,
+    top_k: int | None = 64,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "model": model,
@@ -77,6 +79,10 @@ def eval_one(
         "max_tokens": max_tokens,
         "seed": seed,
     }
+    if top_p is not None:
+        payload["top_p"] = top_p
+    if top_k is not None and (top_k == -1 or top_k >= 1):
+        payload["top_k"] = top_k
     if disable_thinking:
         payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Content-Type": "application/json", "User-Agent": "curl/8.0"}
@@ -236,7 +242,10 @@ def main() -> int:
     ap.add_argument("--seeds", default="42,137,2026")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--top-p", type=float, default=0.95)
+    ap.add_argument("--top-k", type=int, default=64)
     ap.add_argument("--max-tokens", type=int, default=512)
+    ap.add_argument("--max-thinking-tokens", type=int, default=8192)
     ap.add_argument("--workers", type=int, default=24)
     ap.add_argument("--timeout", type=int, default=90)
     ap.add_argument("--disable-thinking", action="store_true")
@@ -253,6 +262,8 @@ def main() -> int:
         print(json.dumps({k: v for k, v in report.items() if k != "per_family"}, indent=2))
         return 0
 
+    if args.max_thinking_tokens < 0 or args.max_thinking_tokens > 8192 or args.max_tokens <= 0 or args.max_tokens > 8192:
+        ap.error("max_tokens and max_thinking_tokens must be <= 8192")
     seeds = [args.seed] if args.seed is not None else [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
     tasks = load_tasks(args.eval_file, args.fresh_seed, args.fresh_count)
     work = [(t, s) for s in seeds for t in tasks]
@@ -287,7 +298,7 @@ def main() -> int:
     def _run_pair(pair: tuple[dict[str, Any], int]) -> dict[str, Any]:
         row = eval_one(
             pair[0], pair[1], args.base_url, args.api_key, args.model,
-            args.temperature, args.max_tokens, args.disable_thinking, args.timeout,
+            args.temperature, args.max_tokens, args.disable_thinking, args.timeout, args.top_p, args.top_k,
         )
         with lock:
             done_map[(row["task_id"], int(row["seed"]))] = row
@@ -310,6 +321,10 @@ def main() -> int:
             "base_url": args.base_url,
             "seeds": seeds,
             "temperature": args.temperature,
+            "top_p": args.top_p,
+            "top_k": args.top_k,
+            "max_tokens": args.max_tokens,
+            "max_thinking_tokens": args.max_thinking_tokens,
             "disable_thinking": args.disable_thinking,
             "wall_seconds": round(time.time() - t0, 2),
         },
