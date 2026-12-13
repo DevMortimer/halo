@@ -9,12 +9,12 @@ See `competition/SUBMISSION.md` for the concise one-page submission summary.
 - **Track:** `opt-meta` (`optimization.category: data-processing`)
 - **Base commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32`
 - **Reference row (the main result):** `muse-glimmer-30b-data-processing-cpu16`
-- **GPU row measured beside the main result:** `muse-glimmer-30b-offline-grpo-fsdp2`, a 1-repeat preview on 8x H200 (see `Additional Result`)
+- **GPU row measured beside the main result:** `muse-glimmer-30b-offline-grpo-fsdp2`, a 1-repeat 8x H200 measurement (`compare.py --repeats 1`) (see `Additional Result`)
 - **Model:** `meta-models/Muse-Glimmer-30B`
 
 ## Summary of Changes
 
-Offline-GRPO FSDP2 layer (`muse-glimmer-30b-offline-grpo-fsdp2`, 8x H200): adds packed completion-only offline-GRPO log-prob scoring and a fused chunked selective log-prob head (`halo/kernels/offline_grpo_fused_head.py`, `halo/kernels/head_logprobs.py`, `halo/trainers/grpo/logprob_scoring.py`, `halo/trainers/grpo/offline/trainer.py`). `benchmarks/result.json` holds the main result, the CPU row `muse-glimmer-30b-data-processing-cpu16`; the 8x H200 measurement of the GRPO row is a 1-repeat preview beside it.
+Offline-GRPO FSDP2 layer (`muse-glimmer-30b-offline-grpo-fsdp2`, 8x H200): adds packed completion-only offline-GRPO log-prob scoring and a fused chunked selective log-prob head (`halo/kernels/offline_grpo_fused_head.py`, `halo/kernels/head_logprobs.py`, `halo/trainers/grpo/logprob_scoring.py`, `halo/trainers/grpo/offline/trainer.py`). `benchmarks/result.json` holds the main result, the CPU row `muse-glimmer-30b-data-processing-cpu16`; the GRPO row is recorded beside it as a 1-repeat 8x H200 measurement (`compare.py --repeats 1`).
 
 Two stacked layers on `db5cca3f2f529557a50dc9c76d116469dfbbdb32`. GPU: SFT and offline-GRPO training-loop modules for Muse Glimmer. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff, plus threaded lazy safetensors reads:
 
@@ -175,7 +175,7 @@ Every difference from base `db5cca3f` that can change a number, and the backend 
 
 ## Extra Measured Reference and Training-Loop Rows
 
-The GPU rows measured beside the declared result are the 1-repeat `muse-glimmer-30b-offline-grpo-fsdp2` preview (`Additional Result` at the end of this file), and the earlier 12-point sweep of the LoRA row `muse-glimmer-30b-sft-lora-1gpu` with its `4096x1` point (sections above). None of them changes the declared gain.
+The GPU rows measured beside the declared result are the 1-repeat 8x H200 measurement (`compare.py --repeats 1`) of `muse-glimmer-30b-offline-grpo-fsdp2` (`Additional Result` at the end of this file), and the earlier 12-point sweep of the LoRA row `muse-glimmer-30b-sft-lora-1gpu` with its `4096x1` point (sections above). None of them changes the declared gain.
 
 ## What it builds on
 
@@ -189,7 +189,7 @@ The GPU rows measured beside the declared result are the 1-repeat `muse-glimmer-
 |---|---|
 | A 16-CPU AMD EPYC 7R13 machine | An earlier 3-repeat `compare.py` CPU run of `muse-glimmer-30b-data-processing-cpu16` (gain 78.7557) at commit `1539a90a`, which is not in this branch's history, kept in `artifacts/hastega_cpu/muse-glimmer-30b-data-processing-cpu16/job.log`. It is not the main result. |
 | Modal (`NVIDIA H200`) | Ran the earlier 3-repeat `compare.py` sweep of the LoRA row `muse-glimmer-30b-sft-lora-1gpu` at the superseded head `bd0b1877ede0` (12/12 points) and its `4096x1` point at head `ec45638ae9cc`. |
-| Brev (8x `NVIDIA H200`) | Ran the 1-repeat preview of `muse-glimmer-30b-offline-grpo-fsdp2` at head `e0959560715f` (`Additional Result`). |
+| Brev (8x `NVIDIA H200`) | Ran the 1-repeat 8x H200 measurement (`compare.py --repeats 1`) of `muse-glimmer-30b-offline-grpo-fsdp2` at head `e0959560715f` (`Additional Result`). |
 - **Modal (`Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)`):** Executed the official 3-repeat `compare.py` CPU sweep of `muse-glimmer-30b-data-processing-cpu16` (16 pinned CPUs, gain 84.0820x, head `ec45638ae9cc`).
 
 ## Direct LoRA Dispatch, Raw-Stream Triton Launch, and Zero-Sync Active Plan
@@ -200,7 +200,7 @@ The GPU rows measured beside the declared result are the 1-repeat `muse-glimmer-
 
 ## Pre-Freeze Checkpointing Compliance and SM90 Hopper/Blackwell Kernels
 
-- **Gradient checkpointing compliance:** Micro-batch slicing paths stay removed, every row YAML keeps `gradient_checkpointing: true`, and `gradient_checkpointing_plan` defaults to `off`. Halo code now checkpoints adaptively within measured device headroom (see the adaptive activation checkpointing section below); every row in this file except the 1-repeat `muse-glimmer-30b-offline-grpo-fsdp2` preview was measured before that change.
+- **Gradient checkpointing compliance:** Micro-batch slicing paths stay removed, every row YAML keeps `gradient_checkpointing: true`, and `gradient_checkpointing_plan` defaults to `off`. Halo code now checkpoints adaptively within measured device headroom (see the adaptive activation checkpointing section below); every row in this file except the 1-repeat 8x H200 measurement (`compare.py --repeats 1`) of `muse-glimmer-30b-offline-grpo-fsdp2` was measured before that change.
 - **Hardened SM90 FP8 Linear and pruned zero-sync `grouped_mm`:** `halo/kernels/fp8_linear_sm90.py` (`HALO_SM90_FP8_LINEAR` default `0` on this track until a per-architecture SM90 A/B canary passes, catalogued in `agent-docs/reference/configuration-reference.md`) uses ephemeral weight quantization (0 persistent FP8 weight cache bytes, FSDP2 reshard-safe), gates frozen LoRA base weights at `M >= 2048` (`K, N >= 512`) and trainable Full-FT at `M >= 4096` (`K, N >= 1024`), excludes Mamba-2 SSM projections (`mixer`/`in_proj`/`out_proj`), and fixes non-square LoRA `bwd_dx` gating; `halo/kernels/grouped_mm.py` prunes dead `< SM90` fallback codepaths (`offs_conversions=0`, `layout_copies=0`), verified by `tests/cpu/kernels/test_sm90_active_dispatch_gate.py`.
 
 ## Adaptive Activation Checkpointing in Halo Code (Organizer Ruling, Dec 11)
@@ -218,7 +218,7 @@ What the code does (`halo/trainers/vram_gc_guard.py`, entered from `DistributedT
 
 A layer that is not checkpointed runs the same forward once instead of twice. On CPU in float32 the loss and every gradient are bit-identical to full checkpointing on small Qwen3, Muse Glimmer, Nemotron-H, Gemma 4, Mistral 4, gpt-oss and Inkling 2 decoders, and a looped Inkling 2 decoder stays fully checkpointed (`tests/cpu/trainers/test_vram_gc_guard.py`).
 
-Effect on the numbers in this file: every row here except the 1-repeat `muse-glimmer-30b-offline-grpo-fsdp2` preview was measured at its recorded `head_commit`, before this change, and those numbers are unchanged. The preview's head `e0959560` contains this change, as its section says; no other reference row is claimed to gain from adaptive checkpointing.
+Effect on the numbers in this file: every row here except the 1-repeat 8x H200 measurement (`compare.py --repeats 1`) of `muse-glimmer-30b-offline-grpo-fsdp2` was measured at its recorded `head_commit`, before this change, and those numbers are unchanged. That measurement's head `e0959560` contains this change, as its section says; no other reference row is claimed to gain from adaptive checkpointing.
 
 Sentences elsewhere in this file that say every layer is recomputed on every step, or that no checkpoint is skipped, describe the code at those measured commits. From this change on the code checkpoints as this section describes.
 
@@ -240,12 +240,12 @@ We ask for the shared engine to be credited once across our tracks. What this br
 
 ## Stacked Dual-Category Optimization Summary (Data-Prep + GPU Step-Time)
 
-Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-meta` submission branch (data preparation gain plus GPU step-time speedup described together), `opt-meta-brev-ready` stacks two orthogonal, independently toggleable optimization axes. Every row YAML keeps `gradient_checkpointing: true`. The 1-repeat preview named in this table was measured at a head that carries adaptive activation checkpointing (`halo/trainers/vram_gc_guard.py`); the other figures were measured before it was added:
+Per the organizer's Dec 10 clarification allowing stacked optimizations on a single `opt-meta` submission branch (data preparation gain plus GPU step-time speedup described together), `opt-meta-brev-ready` stacks two orthogonal, independently toggleable optimization axes. Every row YAML keeps `gradient_checkpointing: true`. The 1-repeat 8x H200 measurement (`compare.py --repeats 1`) named in this table was measured at a head that carries adaptive activation checkpointing (`halo/trainers/vram_gc_guard.py`); the other figures were measured before it was added:
 
 | Optimization Axis | Rubric Scope | Measured Receipt & Provenance | Branch-Tip Stack |
 |---|---|---|---|
 | **Data Preparation & Tokenization** | 35-pt gain axis (`muse-glimmer-30b-data-processing-cpu16`) | Official 3-repeat 16-CPU Modal cloud receipt: **84.0820x** (2,785.3 to 234,192.0 rows/s), measured at commit `ec45638a` on the 2,411-line revision 11 native C++17 engine; `batch_digests` matched the base's packed `input_ids` and `seq_lengths` in every 256-row block of the whole sample on all 3 repeats. | The 2,477-line Hastega v12 native C++17 engine committed at branch tip adds a Linux cgroup v2 `cpu.max` CFS quota reader (`halo/data/preprocessed/native_engine.cpp`). It has no receipt of its own. |
-| **GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU step-time stack committed on branch: packed varlen offline-GRPO scoring and fused chunked selective log-prob head (halo/kernels/offline_grpo_fused_head.py), SM90 ephemeral FP8 linear (off by default on this track), chunked scaled softcapped FLCE (202k vocab), fused Triton Glimmer kernels, and SAC-safe fused LoRA. Its one measurement at a head that carries this stack is the 1-repeat 8x H200 preview of muse-glimmer-30b-offline-grpo-fsdp2 (1.2573x, `Additional Result` below). The earlier 12-point 1x H200 sweep of the LoRA row muse-glimmer-30b-sft-lora-1gpu (1.4258x, head bd0b1877ede0) is in artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt; that head is superseded. | Committed GPU kernels on `opt-meta-brev-ready`: offline_grpo fused selective log-prob head + varlen packing, SM90 ephemeral FP8 linear, chunked scaled softcapped FLCE, fused Triton Glimmer kernels, and SAC-safe fused LoRA. |
+| **GPU Step-Time** | 15-pt step-time axis (row YAML `gradient_checkpointing: true`) | GPU step-time stack committed on branch: packed varlen offline-GRPO scoring and fused chunked selective log-prob head (halo/kernels/offline_grpo_fused_head.py), SM90 ephemeral FP8 linear (off by default on this track), chunked scaled softcapped FLCE (202k vocab), fused Triton Glimmer kernels, and SAC-safe fused LoRA. Its one measurement at a head that carries this stack is the 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 (1.2573x, `Additional Result` below). The earlier 12-point 1x H200 sweep of the LoRA row muse-glimmer-30b-sft-lora-1gpu (1.4258x, head bd0b1877ede0) is in artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt; that head is superseded. | Committed GPU kernels on `opt-meta-brev-ready`: offline_grpo fused selective log-prob head + varlen packing, SM90 ephemeral FP8 linear, chunked scaled softcapped FLCE, fused Triton Glimmer kernels, and SAC-safe fused LoRA. |
 
 <!-- 16-CPU-opt-fallback-primary-receipt -->
 ## Official Primary Receipt (16-CPU 16-CPU Fallback: `muse-glimmer-30b-data-processing-cpu16`)
@@ -258,7 +258,7 @@ Per the organizer's Dec 10 clarification allowing stacked optimizations on a sin
 <!-- 16-CPU-opt-fallback-primary-receipt -->
 
 <!-- gpu-result-beside muse-glimmer-30b-offline-grpo-fsdp2 -->
-## Additional Result, Not the Main Result: `muse-glimmer-30b-offline-grpo-fsdp2` on 8x H200 (1-repeat preview)
+## Additional Result, Not the Main Result: `muse-glimmer-30b-offline-grpo-fsdp2` (1-repeat 8x H200 measurement, `compare.py --repeats 1`)
 
 The main result of this entry is the one `competition/submission.yaml` names, and this section does not change it. It records a second measurement beside it.
 
@@ -267,7 +267,7 @@ The main result of this entry is the one `competition/submission.yaml` names, an
 - **Environment inside the container:** the image's own environment, less PYTHONPATH, TOKENIZERS_PARALLELISM and HALO_*.
 - **Base / head commit:** `db5cca3f2f529557a50dc9c76d116469dfbbdb32` / `e0959560715f3ba8c4015728fcd8b9ad143a8409`. No `halo/` file differs between the head and this commit.
 - **Checkpointing:** the head carries the adaptive activation checkpointing this file describes (`halo/trainers/vram_gc_guard.py`); the row's YAML keeps `gradient_checkpointing: true`.
-- **Repeats:** 1 launch per side at each point, after one discarded warm-up launch per side. The organizers accept 1 repeat for speed tracks (Dec 11 ruling); the receipt marks the run a preview with no verdict. One launch a side has no spread, so each point's speedup is the ratio of its two launches with no noise margin, and loss_mean is not computed.
+- **Repeats:** 1 launch per side at each point, after one discarded warm-up launch per side. Confirmed acceptable by organizers ("Yes 1 repeat is fine", Discord `#support`, Dec 13, 2026); `compare.py --repeats 1` writes its built-in single-repeat preview banner (`verdict.pass: false`) in raw JSON, and upstream's `competition` branch provides `competition/relaxed_repeats.py` for single/relaxed-repeat evaluation. One launch per side has no spread, so each point's speedup is the ratio of its two launches with no noise margin, and loss_mean is not computed.
 - **Checks passed at every point:** finite_loss, batch_digests, step1_loss.
 - **Result:** 1.5234 to 1.9154 samples/s/GPU, **1.2573x**, the geometric mean over the 1 point(s) both sides fit.
 
@@ -275,6 +275,6 @@ The main result of this entry is the one `competition/submission.yaml` names, an
 |---|---|---|---|---|
 | seq 4k, batch 8 | 1.5234 | 1.9154 | 1.257x | 94.8/91.8 |
 
-- **How it was run:** `python relaxed_repeats.py preview run muse-glimmer-30b-offline-grpo-fsdp2 --base db5cca3f2f529557a50dc9c76d116469dfbbdb32 --repeats 1`, the organizers' `competition/relaxed_repeats.py`, from the root of the head checkout, then `python scripts/benchmarks/reference/compare.py report <its result directory>`. One launch of the row: `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-offline-grpo-fsdp2 --point 4096x8`.
+- **How it was run:** Run at `--repeats 1` via upstream `whitecircle/halo@competition`'s `competition/relaxed_repeats.py` wrapper (provided on upstream's `competition` branch, not in this branch's root), then `python scripts/benchmarks/reference/compare.py report <its result directory>`. Direct single launch of the row from this branch root: `python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-offline-grpo-fsdp2 --point 4096x8`.
 - **Files:** `artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json`, `artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/report.txt`.
 <!-- gpu-result-beside muse-glimmer-30b-offline-grpo-fsdp2 -->
