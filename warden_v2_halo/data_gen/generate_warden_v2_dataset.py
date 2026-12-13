@@ -128,6 +128,16 @@ def fetch_firecrawl_grounding(query: str, limit: int = 3) -> list[dict[str, str]
     return results
 
 
+DEFAULT_NEBIUS_BASE_URL = "https://api.tokenfactory.nebius.com/v1"
+DEFAULT_NEBIUS_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+
+
+def _resolve_nebius_chat_url() -> str:
+    raw = os.environ.get("NEBIUS_BASE_URL", DEFAULT_NEBIUS_BASE_URL).strip() or DEFAULT_NEBIUS_BASE_URL
+    base = raw.rstrip("/")
+    return base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+
+
 def call_teacher_chat(
     provider: str,
     model: str,
@@ -136,7 +146,7 @@ def call_teacher_chat(
     max_tokens: int = 1200,
 ) -> str:
     endpoints = {
-        "nebius": ("https://api.studio.nebius.com/v1/chat/completions", "NEBIUS_API_KEY"),
+        "nebius": (_resolve_nebius_chat_url(), "NEBIUS_API_KEY"),
         "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
         "baseten": ("https://inference.baseten.co/v1/chat/completions", "BASETEN_API_KEY"),
     }
@@ -515,7 +525,7 @@ def main() -> int:
     parser.add_argument("--sft-per-scenario", type=int, default=3)
     parser.add_argument("--rl-per-scenario", type=int, default=3)
     parser.add_argument("--eval-per-scenario", type=int, default=4)
-    parser.add_argument("--nebius-model", default="Qwen/Qwen3-235B-A22B")
+    parser.add_argument("--nebius-model", default=DEFAULT_NEBIUS_MODEL)
     parser.add_argument("--openrouter-judge", default="openai/gpt-4.1-mini")
     parser.add_argument("--use-firecrawl", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="Deterministic local CPU synthesis without API calls.")

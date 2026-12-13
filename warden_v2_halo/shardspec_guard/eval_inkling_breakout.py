@@ -103,6 +103,8 @@ def eval_one(
     disable_thinking: bool,
     timeout: int,
     verify: Callable[[str, dict[str, Any]], dict[str, Any]] = verify_completion,
+    top_p: float | None = 1.0,
+    top_k: int | None = 0,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "model": model,
@@ -111,6 +113,10 @@ def eval_one(
         "max_tokens": max_tokens,
         "seed": seed,
     }
+    if top_p is not None:
+        payload["top_p"] = top_p
+    if top_k is not None and top_k >= 0:
+        payload["top_k"] = top_k
     if reasoning_effort is not None:
         # Compatible with both OpenRouter (reasoning.effort) and hf_inkling_server.py (reasoning_effort)
         if "127.0.0.1" in base_url or "localhost" in base_url:
@@ -294,6 +300,9 @@ def main() -> int:
     ap.add_argument("--seeds", default="42")
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--top-k", type=int, default=0)
+    ap.add_argument("--max-thinking-tokens", type=int, default=8192)
     ap.add_argument("--round", choices=("r1", "r2"), default="r1", help="r2: v2 prompts and state-trace answers scored by shardspec_v2.verify_v2")
     ap.add_argument("--max-tokens", type=int, default=512)
     ap.add_argument("--reasoning-effort", default="default")
@@ -315,6 +324,8 @@ def main() -> int:
         print(json.dumps({k: v for k, v in report.items() if k != "per_family"}, indent=2))
         return 0
 
+    if args.max_thinking_tokens < 0 or args.max_thinking_tokens > 8192 or args.max_tokens <= 0 or args.max_tokens > 8192:
+        ap.error("max_tokens and max_thinking_tokens must be <= 8192")
     dotenv = load_dotenv(args.dotenv)
     api_key = "" if ("127.0.0.1" in args.base_url or "localhost" in args.base_url) else (os.environ.get(args.api_key_env) or dotenv.get(args.api_key_env, ""))
     effort = None if args.reasoning_effort == "default" else args.reasoning_effort
@@ -359,6 +370,8 @@ def main() -> int:
             pair[0], pair[1], args.base_url, api_key, args.model,
             args.temperature, args.max_tokens, effort, args.disable_thinking, args.timeout,
             verify_v2 if args.round == "r2" else verify_completion,
+            top_p=args.top_p,
+            top_k=args.top_k,
         )
         with lock:
             done_map[(row["task_id"], int(row["seed"]))] = row
@@ -382,6 +395,10 @@ def main() -> int:
             "base_url": args.base_url,
             "seeds": seeds,
             "temperature": args.temperature,
+            "top_p": args.top_p,
+            "top_k": args.top_k,
+            "max_tokens": args.max_tokens,
+            "max_thinking_tokens": args.max_thinking_tokens,
             "reasoning_effort": effort,
             "disable_thinking": args.disable_thinking,
             "wall_seconds": round(time.time() - t0, 2),

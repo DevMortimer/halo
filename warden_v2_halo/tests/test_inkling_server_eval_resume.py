@@ -134,3 +134,21 @@ def test_checkpoint_resume_retries_api_errors_and_sends_longest_prompt_first(tmp
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["aggregate"]["n_episodes"] == n_tasks
     assert report["aggregate"]["total_api_errors"] == 0
+
+
+def test_row_top_k_top_p_filters_logits_and_preserves_default_identity() -> None:
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("fastapi")
+    pytest.importorskip("uvicorn")
+    sys.path.insert(0, str(PKG_DIR / "eval"))
+    try:
+        import hf_inkling_server as srv
+    finally:
+        sys.path.pop(0)
+
+    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0, 1.0], [5.0, 4.0, 3.0, 2.0, 1.0]])
+    proc = srv.RowTopKTopP(temps=[0.7, 0.7], top_ps=[1.0, 0.8], top_ks=[0, 2])
+    out = proc(torch.zeros((2, 1), dtype=torch.long), logits.clone())
+    assert torch.equal(out[0], logits[0]), "default top_p=1.0 top_k=0 must preserve logits"
+    assert torch.isfinite(out[1, 0]) and torch.isfinite(out[1, 1])
+    assert torch.isneginf(out[1, 2:]).all(), "top_k=2 must mask ranks beyond top 2"

@@ -36,6 +36,7 @@ EOS_ID = 200006  # <|content_model_end_sampling|>
 PAD_ID = 199999  # <|endoftext|>
 MAX_PROMPT_TOKENS = 12000
 MAX_NEW_TOKENS_CAP = 4096
+MAX_THINKING_TOKENS_CAP = 8192
 BATCH_WINDOW_S = 0.15
 ROUND_TOKENS = 128  # decode steps between re-batching; a finished row still costs a row-step until its round ends
 MAX_ACTIVE = 512
@@ -66,6 +67,41 @@ class RowTemperature(LogitsProcessor):
         return torch.where(t <= 0, one_hot, scaled)
 
 
+class RowTopKTopP(LogitsProcessor):
+    """Per-row top-k and top-p (nucleus) filtering after temperature scaling."""
+
+    def __init__(self, temps: list[float], top_ps: list[float], top_ks: list[int]):
+        self.temps = temps
+        self.top_ps = top_ps
+        self.top_ks = top_ks
+
+    def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+        out = scores
+        vocab = scores.shape[-1]
+        for i, (temp, top_p, top_k) in enumerate(zip(self.temps, self.top_ps, self.top_ks)):
+            if temp <= 0.0:
+                continue
+            row = out[i]
+            changed = False
+            if top_k > 0 and top_k < vocab:
+                kth = torch.topk(row, top_k).values[-1]
+                row = row.masked_fill(row < kth, float("-inf"))
+                changed = True
+            if 0.0 < top_p < 1.0:
+                sorted_logits, sorted_idx = torch.sort(row, descending=True)
+                cum_probs = torch.softmax(sorted_logits.float(), dim=-1).cumsum(dim=-1)
+                remove = cum_probs > top_p
+                remove[1:] = remove[:-1].clone()
+                remove[0] = False
+                if remove.any():
+                    row = row.clone()
+                    row.scatter_(0, sorted_idx, sorted_logits.masked_fill(remove, float("-inf")))
+                    changed = True
+            if changed:
+                out[i] = row
+        return out
+
+
 class Row:
     __slots__ = ("p", "ctx", "gen", "done")
 
@@ -74,11 +110,22 @@ class Row:
 
 
 class Pending:
-    __slots__ = ("key", "model", "ids", "max_tokens", "temperature", "seed", "future")
+    __slots__ = ("key", "model", "ids", "max_tokens", "temperature", "seed", "top_p", "top_k", "future")
 
-    def __init__(self, key: str, model: str, ids: list[int], max_tokens: int, temperature: float, seed: int):
+    def __init__(
+        self,
+        key: str,
+        model: str,
+        ids: list[int],
+        max_tokens: int,
+        temperature: float,
+        seed: int,
+        top_p: float = 1.0,
+        top_k: int = 0,
+    ):
         self.key, self.model, self.ids = key, model, ids
         self.max_tokens, self.temperature, self.seed = max_tokens, temperature, seed
+        self.top_p, self.top_k = top_p, top_k
         self.future: Future = Future()
 
 
@@ -211,14 +258,28 @@ class Engine:
             normalize_messages(messages), tools=tools or None, tokenize=False, reasoning_effort=effort
         )
         ids = self.tok(text + self.gen_prefix, add_special_tokens=False).input_ids
+        req_max_thinking = body.get("max_thinking_tokens")
+        if req_max_thinking is not None and int(req_max_thinking) > MAX_THINKING_TOKENS_CAP:
+            raise ValueError(f"max_thinking_tokens {req_max_thinking} exceeds {MAX_THINKING_TOKENS_CAP}")
+        top_p = float(body.get("top_p") if body.get("top_p") is not None else 1.0)
+        if not (0.0 < top_p <= 1.0):
+            raise ValueError(f"top_p must be in (0, 1], got {top_p}")
+        top_k = int(body.get("top_k") if body.get("top_k") is not None else 0)
+        if top_k < -1:
+            raise ValueError(f"top_k must be >= -1, got {top_k}")
+        top_k = max(0, top_k)
         max_tokens = min(int(body.get("max_tokens") or 2048), MAX_NEW_TOKENS_CAP)
+        temp = float(body.get("temperature") if body.get("temperature") is not None else 1.0)
+        seed = int(body.get("seed") or 0)
         pend = Pending(
-            hashlib.sha256(json.dumps([model, ids, max_tokens, body.get("temperature"), body.get("seed")]).encode()).hexdigest(),
+            hashlib.sha256(json.dumps([model, ids, max_tokens, temp, top_p, top_k, seed]).encode()).hexdigest(),
             model,
             ids,
             max_tokens,
-            float(body.get("temperature") if body.get("temperature") is not None else 1.0),
-            int(body.get("seed") or 0),
+            temp,
+            seed,
+            top_p=top_p,
+            top_k=top_k,
         )
         if len(ids) > MAX_PROMPT_TOKENS:
             raise ValueError(f"prompt has {len(ids)} tokens, over the {MAX_PROMPT_TOKENS} limit")
@@ -328,7 +389,14 @@ class Engine:
             "do_sample": max(temps) > 0,
         }
         if gen_kwargs["do_sample"]:
-            gen_kwargs.update(temperature=1.0, top_p=1.0, top_k=0, logits_processor=LogitsProcessorList([RowTemperature(temps)]))
+            top_ps = [r.p.top_p for r in group]
+            top_ks = [r.p.top_k for r in group]
+            gen_kwargs.update(
+                temperature=1.0,
+                top_p=1.0,
+                top_k=0,
+                logits_processor=LogitsProcessorList([RowTemperature(temps), RowTopKTopP(temps, top_ps, top_ks)]),
+            )
         target = self.peft if self.peft is not None else self.model
         ctx = contextlib.nullcontext()
         if self.peft is not None and self.mixed:
