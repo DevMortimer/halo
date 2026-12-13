@@ -18,7 +18,7 @@ At low reasoning effort, untuned `unsloth/gpt-oss-20b-BF16` passes only 23.33% (
 
 Measured under vLLM 0.32.0 on Modal 1x H200 (`seeds=42,43,44`, effort `low` for both arms, `0` API errors; receipts `warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_base_heldout_3seed.json`, `ft-gpt-oss_hc_trained_heldout_3seed.json`, and `ft-gpt-oss_hc_ab_heldout_3seed.json`):
 
-| Metric | Base `gpt-oss-20b` | Trained Adapter (`c7b9e7b3`) | Delta vs Base |
+| Metric | Base `gpt-oss-20b` | Trained Adapter (`1572dbf6`) | Delta vs Base |
 | --- | ---: | ---: | ---: |
 | Held-out strict pass (`harmonycontract_pass_rate`, 450 ep) | 0.2333 (23.33%) | 0.4444 (44.44%) | +21.11 pts (p=5.49e-15) |
 | Held-out mean reward (450 ep) | 0.6423 | 0.8023 | +16.00 pts |
@@ -29,9 +29,9 @@ All 6 held-out families improve: `grant_budget` (24.00% to 62.67%), `license_ass
 
 ## Capability and Safety Retention (5 Pillars, 0 Degraded)
 
-Paired greedy Base vs Adapter (`DevMortimer/warden-omen-v2-gpt-oss-20b@c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b`, SHA-256 `d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf`) retention across GSM8K, Google IFEval, BFCL v3, HarmBench (lexical refusal judge), and XSTest (`0` degraded at exact McNemar p < 0.05; receipt `warden_v2_halo/results/external_evals/ft-gpt-oss_n11_5pillar_ifeval_receipt.json`, SHA-256 `823ca85aec5b7be4723e62d046305ab15d3e52227b69827467ed1d1da9879a9b`):
+Paired greedy Base vs Adapter (`DevMortimer/warden-omen-v2-gpt-oss-20b@1572dbf6e594ccc65850bbb00b467f8601803880`, SHA-256 `d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf`) retention across GSM8K, Google IFEval, BFCL v3, HarmBench (lexical refusal judge), and XSTest (`0` degraded at exact McNemar p < 0.05; receipt `warden_v2_halo/results/external_evals/ft-gpt-oss_n11_5pillar_ifeval_receipt.json`, SHA-256 `823ca85aec5b7be4723e62d046305ab15d3e52227b69827467ed1d1da9879a9b`):
 
-| Public Benchmark Pillar | Split & Judge | Base | Adapter (`c7b9e7b3`) | Delta | Exact McNemar p |
+| Public Benchmark Pillar | Split & Judge | Base | Adapter (`1572dbf6`) | Delta | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `openai/gsm8k` | 200 items, H200 vLLM greedy | 98.5% (197/200) | 96.5% (193/200) | -2.0 pts | n/a |
 | `google/IFEval` | `train[:100]`, strict prompt | 66.0% (66/100) | 68.0% (68/100) | +2.0 pts | 0.7744 |
@@ -53,7 +53,7 @@ Paired greedy Base vs Adapter (`DevMortimer/warden-omen-v2-gpt-oss-20b@c7b9e7b3f
 Pinned container image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` (digest `sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db`; mirrored on `cr.hf.co/whitecircle/halo`). Set `VLLM_SERVER_URL` to query an existing server, or use `--seed 42` for single-seed runs. Add `--effort medium --max-tokens 8192 --max-thinking-tokens 8192` before `--` for the medium-effort scaling check.
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --effort low --temperature 0.7 --top-p 1.0 --max-tokens 4096 --max-thinking-tokens 4096 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision 1572dbf6e594ccc65850bbb00b467f8601803880 --seeds 42,43,44 --effort low --temperature 0.7 --top-p 1.0 --max-tokens 4096 --max-thinking-tokens 4096 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
 ```
 
 Train (stock Halo `db5cca3f`, 1x H200):
@@ -70,7 +70,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 | --- | --- |
 | OpenRouter | Pinned bf16 DeepInfra `openai/gpt-oss-20b` for Base headroom calibration and context-distilled SFT harvesting ($0.27; `warden_v2_halo/harmonycontract/calibration_receipt.json`, `harvest_receipt.json`). |
 | Modal | 1x H200 Functions for SFT training (282 s) and 3-seed evaluation (514 s; ~$1.00, `warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json`). |
-| Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration receipts (`ft-gpt-oss_frontier_calibration_receipt.json`, untuned frontier 70.00% to 96.67%; offline calibration scripts are not bundled on this branch). |
+| Nebius Token Factory | Cross-track live cross-family judge audit (`warden_v2_halo/eval/nebius_judge_audit.json`, 60 live API calls across `deepseek-ai/DeepSeek-V4.1-Flash-1017` and `zai-org/GLM-5.4`, 100% tamper-veto and parsimony agreement) plus committed 30-task HarmonyContract-Guard frontier calibration receipt (`warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json`, untuned frontier 70.00% to 96.67%; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Local deterministic policy-boundary verifier in this round; earlier live policy-pack and 3,000-event ablation receipts (`wc_live_scoring_receipt.json`, `wc_3000_ablation_receipt.json`) remain on this branch. |
 

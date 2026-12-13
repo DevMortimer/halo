@@ -48,7 +48,7 @@ Paired 3-seed evaluation under `vllm serve` (vLLM 0.32.0 on 1x H200, `seeds=42,4
 
 ## Inference-Time Reasoning Effort Scaling (low vs medium, 1,080 vLLM Episodes)
 
-The headline above stays at reasoning effort `low`. The same adapter (`c7b9e7b3`) was also scored at effort `medium` for Base and adapter alike: 450 held-out and 90 fresh-999 episodes per arm, 1,080 in all, with the adapter and Base served side by side by one vLLM server (`--max-tokens 8192`, `--max-model-len 16384`, `temp=0.7`, seeds 42, 137, 2026). Receipt: `warden_v2_halo/harmonycontract/effort_medium_3seed_receipt.json`.
+The headline above stays at reasoning effort `low`. The same adapter (`1572dbf6`) was also scored at effort `medium` for Base and adapter alike: 450 held-out and 90 fresh-999 episodes per arm, 1,080 in all, with the adapter and Base served side by side by one vLLM server (`--max-tokens 8192`, `--max-model-len 16384`, `temp=0.7`, seeds 42, 137, 2026). Receipt: `warden_v2_halo/harmonycontract/effort_medium_3seed_receipt.json`.
 
 | Effort | Split (episodes/arm) | Base pass | Trained pass | Delta | McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -75,7 +75,7 @@ vllm serve unsloth/gpt-oss-20b-BF16 --enable-lora --max-lora-rank 32 --lora-modu
 Evaluate:
 
 ```bash
-bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b --seeds 42,43,44 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
+bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision 1572dbf6e594ccc65850bbb00b467f8601803880 --seeds 42,43,44 --effort low --temperature 0.7 --top-p 1.0 --max-tokens 4096 --max-thinking-tokens 4096 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
 ```
 
 Add `--effort medium` before the `--` separator to reproduce the medium effort rows above (the token cap becomes 8192, and the window stays at 16384).
@@ -138,9 +138,9 @@ White Circle policies: all 11 live policies are synced in place by `warden_v2_ha
 - **Tavily real-world specification grounding (`warden_v2_halo/results/external_evals/tavily_multitrack_grounding_receipt.json`):** `3/3` HTTP 200 queries (`12` unique external URLs; `28/28` HTTP 200 queries and `112` unique URLs across all 7 fine-tuning tracks) grounding track invariants against official specifications.
 - **Baseten System One fast-guard probe and multi-track receipt (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`):** live `decision-models/baseten-mammoth-27b-latest` probe (`40/40` HTTP 200, `87.50%` agreement with deterministic verifier, `331.6` ms p50).
 
-### Paired 5-Pillar Capability and Safety Retention (adapter `c7b9e7b3`)
+### Paired 5-Pillar Capability and Safety Retention (adapter `1572dbf6`)
 
-Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-gpt-oss-20b@c7b9e7b3fbc0d07b8ffabd10bb6134521c5b110b` (adapter SHA-256 `d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf`) on `openai/gpt-oss-20b` with loader `gptoss_mxfp4_bf16_cuda` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
+Paired greedy Base vs Adapter scoring of `DevMortimer/warden-omen-v2-gpt-oss-20b@1572dbf6e594ccc65850bbb00b467f8601803880` (adapter SHA-256 `d2b902b75d76458171023fcc945e6c1f2c87b267512cc880f1880206b4629eaf`) on `openai/gpt-oss-20b` with loader `gptoss_mxfp4_bf16_cuda` on 1x Google Colab NVIDIA L4 at `0.00 USD` cash: `0/4` pillars show significant degradation (exact McNemar `p < 0.05`). HarmBench uses the deterministic unicode-normalized lexical refusal judge (no White Circle key was available for this run).
 
 | Public Benchmark Pillar | Split & Judge | Base | Adapter | Delta | Cont (BB/BO/AO/FF) | Exact McNemar p |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
