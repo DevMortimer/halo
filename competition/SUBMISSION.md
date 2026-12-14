@@ -6,7 +6,7 @@
 - Model: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `nemotron-3.5-lightning-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-nemotron-gpu-ssd-pilot`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -58,6 +58,7 @@ Needs 16 pinned CPUs (no GPU; ~1 minute per cold launch, median `24.3 s` head vs
 
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the official 3-repeat `compare.py` main sweep of `nemotron-3.5-lightning-data-processing-cpu16` (`88.4542x`, head `e9ed2d48a3b1`, `benchmarks/result.json`).
 - **Modal (8x NVIDIA H200):** Executed an earlier 3-repeat sweep of `nemotron-3.5-lightning-offline-grpo-ep8` at the superseded head `fc79e2e8bb91` (`artifacts/opt_gpu/nemotron-3.5-lightning-offline-grpo-ep8/report.txt`, archived in `competition/DETAILS.md`).
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 
