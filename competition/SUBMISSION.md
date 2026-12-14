@@ -6,7 +6,7 @@
 - Model: `Qwen/Qwen3-4B-Instruct-2507`
 - Category (optimization tracks): `other`
 - Reference row (optimization tracks): `qwen3-4b-offline-grpo-1gpu`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-hf-brev-ready`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -58,6 +58,7 @@ Needs 1 NVIDIA H200 GPU (~2 minutes per launch). Full 3-repeat sweep: `python sc
 
 - **Modal (1x NVIDIA H200 and 16 pinned vCPUs):** Executed the official 3-repeat `compare.py` main measurement of `qwen3-4b-offline-grpo-1gpu` (`2.2641x`, head `6e2fcf0fb2f8`, `verdict.pass: true`, `benchmarks/result.json`), the earlier 3-repeat full-GC H200 anchor (`1.5268x`, head `94cec3f7d8be`, `benchmarks/earlier_main_result_94cec3f7d8be.json`), the 15-step SM90 FP8 canary (`1.1274x`), the archival `1.0055x` sweep (`benchmarks/gpu_grpo_result.json`), and the 3-repeat 16-CPU tokenization sweep (`132.9374x`, head `4d961870b6b7`, `benchmarks/hastega_cpu_result.json`).
 - **NVIDIA Brev (1x NVIDIA H200):** Executed the earlier 1-repeat preview `compare.py` measurement of `qwen3-4b-offline-grpo-1gpu` (`2.3110x`, head `12c382b4c7ba`, `benchmarks/earlier_main_result_12c382b4c7ba.json`).
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 
