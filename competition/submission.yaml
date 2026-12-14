@@ -5,6 +5,7 @@ partner_tracks:
 - modal
 - nebius
 - baseten
+- lovable
 title: 'SQLite-Guard on Ministral-3-8B-Instruct-2512-BF16: Round-4 Canonical SFT LoRA (51.78% strict all-5-tier pass, 0.7368 mean reward, 64.44% fresh-999 strict pass)'
 description: 'Paired headline metrics across 450 unseen held-out episodes: 51.78% strict all-5-tier binary pass (up from 11.56% base, +40.22 points, McNemar p=4.75e-35) alongside 0.7368 continuous 5-tier mean reward (up from 0.2921 base), plus 64.44% fresh-999 strict pass and 93.50% GSM8K. Post-trains mistralai/Ministral-3-8B-Instruct-2512-BF16 with stock Halo db5cca3f (Stage-1 SFT r=32, lr=6.0e-5, 1.0 epoch on 1260 deterministic sqlite3 5-tier-verified train repairs across the exact 15 original r2 train families, 0 post-hoc families added, canonical SQL skeletons, >= 88% custom primary keys; on-policy K=4 harvest over 300 unseen train-family prompts passed 1,200/1,200 yielding 0 contrast groups so Stage-2 Offline GRPO had stage2_ran=false, and stage1_sft_lora cleared val_hard_train_r3.jsonl at 0.3957 mean reward; 0 overlap with all 150 held-out and 30 fresh-seed 999 tasks). Paired 3-seed vLLM 0.32.0 eval on 1x H200 (Modal): held-out 5-tier verification score 0.2921 to 0.7368 (+44.47 points),
   strict all-5-tier binary pass 11.56% to 51.78% (McNemar p=4.75e-35), unseen fresh-seed 999 strict pass 21.11% to 64.44% (McNemar p=8.07e-08), GSM8K 91.00% to 93.50%.'
@@ -40,17 +41,18 @@ finetune:
   - 'deterministic train-only sqlite3 generator: warden_v2_halo/sqlite_guard/build_ft_mistral_r4_datasets.py (15 original r2 train families, 0 post-hoc families, 0 external API calls)'
   eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite sqlite_guard --model mistralai/Ministral-3-8B-Instruct-2512-BF16 --adapter DevMortimer/warden-omen-v2-ministral3-8b --adapter-revision c3844a3cac69eff7a4ff2465df431e859780966c --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --max-tokens 2048 --max-thinking-tokens 2048 --workers 32 -- --max-model-len 8192 --gpu-memory-utilization 0.85
   eval_data: DevMortimer/warden-omen-v2-dataset
-  post: ''
+  post: https://x.com/devmortimer/status/2132272023611351200
 partner:
-  used: 'Modal: ran 1x H200 Functions for Round-4 SFT training, on-policy harvest, and 3-seed vLLM evaluation (1.37 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json). OpenRouter: served the 84-episode mistralai/ministral-8b-2512 live multi-turn baseline (0.036 USD, warden_v2_halo/eval/live_multiturn_baseline_ministral3.json). Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged 30-task Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: scored 400/400 live HarmBench verdicts in warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json and ran the 3,000-event policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json).'
-  url: ''
+  used: 'Modal: ran 1x H200 Functions for Round-4 SFT training, on-policy harvest, and 3-seed vLLM evaluation (1.37 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-mistral-r4.json). OpenRouter: served the 84-episode mistralai/ministral-8b-2512 live multi-turn baseline (0.036 USD, warden_v2_halo/eval/live_multiturn_baseline_ministral3.json). Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-mistral_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged 30-task Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: scored 400/400 live HarmBench verdicts in warden_v2_halo/results/external_evals/mistral_hf_5pillar_safety_receipt.json and ran the 3,000-event policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json).
+    Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-mistral.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-ft-mistral
 artifacts:
 - warden_v2_halo/results/ft-mistral/ft-mistral_r4_ab_vllm_3seed.json
 - warden_v2_halo/results/ft-mistral/ft-mistral_r4_base_vllm_3seed.json
