@@ -5,6 +5,7 @@ partner_tracks:
 - modal
 - nebius
 - baseten
+- lovable
 title: 'ShardSpec-Guard on Inkling-2-Mini: Round-6 SFT (0.00% to 59.11%, +59.11 points on 150 unseen distributed sharding tasks x 3 seeds)'
 description: 'Post-trains thinkingmachines/Inkling-2-Mini with Round-6 SFT (text-tower attention LoRA r=32, 48 optimizer steps over 1,920 deduplicated canonical op0..opN rows on 1x NVIDIA A100-SXM4-40GB, 79 min; stock Halo db5cca3f BF16 recipe committed for reproduction) on ShardSpec-Guard (distributed tensor sharding, collective redistribution, stride contiguity and HBM cap repair). Evaluated over 3 seeds x 150 unseen held-out tasks (450 ep/arm, max_new_tokens=1024): strict pass through the declared served eval_command 0.00% to 59.11% (266/450, +59.11 points vs base, McNemar p=1.69e-80; the Dec 9 in-process promotion run scored 66.22%, 298/450, +39.11 points vs Round-2 27.11%, p=3.11e-31), fresh-999 pass 0.00% to 32.22% (29/90, +32.22 points, McNemar p=3.73e-09), served general retention GSM8K 95.0% to 97.0% (190/200 to 194/200), IFEval 67.0% to 72.0%, BFCL text 92.0% to 92.0%, and BFCL native tools 86.0% to 87.0%.'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -21,7 +22,8 @@ result:
   value: 0.5911
   repeats: 3
   seed: 42
-  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Through the declared eval_command (hf_inkling_server.py, top_p=1.0, top_k=0, max_tokens=1024), one seed per call on 1x NVIDIA A100-SXM4-40GB, base arm without --adapter: strict pass 0.00% to 59.11% (266/450: s42 95/150, s137 86/150, s2026 85/150; base 0/150 on each seed; McNemar p=1.69e-80 vs base); mean reward 0.2039 to 0.7335 (+52.96 points). Round-6 promotion run (direct in-process evaluator, top_p=0.95, top_k=50): strict pass 66.22% (298/450: s42 98/150, s137 107/150, s2026 93/150; p=3.11e-31 vs banked Round-2 27.11%), mean reward 0.1929 to 0.7791; fresh-seed 999 (90 ep/arm) 0.00% to 32.22% (29/90, mean reward 0.6532, McNemar p=3.73e-09). Served general retention: GSM8K 95.0% to 97.0% (190/200 to 194/200, p=0.3438), IFEval 67.0% to 72.0% (p=0.3018), BFCL text 92.0% to 92.0%, BFCL native tools 86.0% to 87.0% (direct-loader GSM8K 96.5% to 96.5%, 193/200).'
+  conditions: '3 seeds (42, 137, 2026) x 150 held-out tasks = 450 episodes/arm (5 unseen distributed sharding families) at temp=0.7 graded by exact <0.5 ms placement/stride/small-prime multi-rank equivalence verifier (0 exec()). Through the declared eval_command (hf_inkling_server.py, top_p=1.0, top_k=0, max_tokens=1024), one seed per call on 1x NVIDIA A100-SXM4-40GB, base arm without --adapter: strict pass 0.00% to 59.11% (266/450: s42 95/150, s137 86/150, s2026 85/150; base 0/150 on each seed; McNemar p=1.69e-80 vs base); mean reward 0.2039 to 0.7335 (+52.96 points). Round-6 promotion run (direct in-process evaluator, top_p=0.95, top_k=50): strict pass 66.22% (298/450: s42 98/150, s137 107/150, s2026 93/150; p=3.11e-31 vs banked Round-2 27.11%), mean reward 0.1929 to 0.7791; fresh-seed 999 (90 ep/arm) 0.00% to 32.22% (29/90, mean reward 0.6532, McNemar p=3.73e-09). Served general retention: GSM8K 95.0% to 97.0% (190/200 to 194/200, p=0.3438), IFEval 67.0% to 72.0% (p=0.3018), BFCL text
+    92.0% to 92.0%, BFCL native tools 86.0% to 87.0% (direct-loader GSM8K 96.5% to 96.5%, 193/200).'
   points: []
 optimization:
   category: ''
@@ -40,17 +42,18 @@ finetune:
   - 'openrouter: google/gemma-4-26b-a4b-it'
   eval_command: VLLM_SERVE_CMD="python3 warden_v2_halo/eval/hf_inkling_server.py" bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite shardspec_guard --model thinkingmachines/Inkling-2-Mini --adapter DevMortimer/warden-omen-v2-inkling2-mini --adapter-revision c44b72a37f89e4ebd927261dc936926526969e9a --seeds 42,137,2026 --temperature 0.7 --top-p 1.0 --top-k 0 --max-tokens 1024 --max-thinking-tokens 1024 --workers 16 --health-timeout 900 -- --reasoning-effort none --max-batch 16 --gen-prefix "<|message_model|><|content_text|>"
   eval_data: DevMortimer/warden-omen-v2-dataset
-  post: ''
+  post: https://x.com/devmortimer/status/2132272626508996902
 partner:
-  used: 'Modal: ran 1x H200 Functions for the Round-2 baseline training and evaluation (3.66 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json); promoted Round-6 SFT ran on Google Colab A100 (0.00 USD, warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json). OpenRouter: ran mistralai/ministral-8b-2512 and google/gemma-4-26b-a4b-it for proxy difficulty calibration. Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: scored 24/24 live Round-6 episodes (warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json) and ran the 3,000-event policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json).'
-  url: ''
+  used: 'Modal: ran 1x H200 Functions for the Round-2 baseline training and evaluation (3.66 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-inkling-r2.json); promoted Round-6 SFT ran on Google Colab A100 (0.00 USD, warden_v2_halo/results/ft-inkling/ft-inkling_r6_colab_promotion_receipt.json). OpenRouter: ran mistralai/ministral-8b-2512 and google/gemma-4-26b-a4b-it for proxy difficulty calibration. Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-inkling_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: scored 24/24 live Round-6 episodes (warden_v2_halo/results/ft-inkling/wc_live_24ep_r6_receipt.json) and ran the 3,000-event
+    policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-inkling.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-ft-inkling
 artifacts:
 - warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_sft.log
 - warden_v2_halo/results/ft-inkling/ft-inkling_halo_launch_offline_grpo.log
