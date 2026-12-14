@@ -6,7 +6,7 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `gemma4-26b-a4b-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-gemma-stacked`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -58,6 +58,7 @@ Needs 16 pinned CPUs (no GPU; ~1 minute per cold launch, median `21.7 s` head vs
 
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the official 3-repeat `compare.py` main sweep of `gemma4-26b-a4b-data-processing-cpu16` (`108.1505x`, head `3daf87db3036`, `benchmarks/result.json`).
 - **Local CPU workstation:** Unit, softcap-FLCE parity, and convention checks via `pytest` and `ruff`.
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 
