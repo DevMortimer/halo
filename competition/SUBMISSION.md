@@ -7,7 +7,7 @@
 - Model: `unsloth/gpt-oss-20b-BF16`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gpt-oss-20b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: openrouter, modal, nebius, baseten
+- Best-use tracks: openrouter, modal, nebius, baseten, lovable
 - Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Problem and Approach
@@ -73,6 +73,7 @@ Full agent trajectories are published at `https://huggingface.co/datasets/DevMor
 | Nebius Token Factory | Cross-track live cross-family judge audit (`warden_v2_halo/eval/nebius_judge_audit.json`, 60 live API calls across `deepseek-ai/DeepSeek-V4.1-Flash-1017` and `zai-org/GLM-5.4`, 100% tamper-veto and parsimony agreement) plus committed 30-task HarmonyContract-Guard frontier calibration receipt (`warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json`, untuned frontier 70.00% to 96.67%; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Local deterministic policy-boundary verifier in this round; earlier live policy-pack and 3,000-event ablation receipts (`wc_live_scoring_receipt.json`, `wc_3000_ablation_receipt.json`) remain on this branch. |
+| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://warden-replay-lab.lovable.app, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 
 ## What it builds on
 

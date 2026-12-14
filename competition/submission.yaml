@@ -5,6 +5,7 @@ partner_tracks:
 - modal
 - nebius
 - baseten
+- lovable
 title: 'HarmonyContract-Guard v2 on gpt-oss-20b: pure Halo SFT on 718 self-written, verified tool-call repairs (23.33% to 44.44%, +21.11 points on 150 unseen held-out tasks x 3 seeds)'
 description: 'Post-trains unsloth/gpt-oss-20b-BF16 with stock Halo db5cca3f SFT (attention LoRA r=32, alpha=64, 80 steps, no GRPO and no fold) on 718 tool-call contract repairs from 18 train families that gpt-oss-20b wrote itself (context distillation), each row checked by a three-stage deterministic verifier. Paired vLLM 0.32.0 eval at reasoning effort low for both arms, 150 held-out tasks from 6 unseen families x 3 seeds = 450 episodes: strict pass 23.33% to 44.44% (+21.11 points, McNemar p=5.49e-15), fresh-999 31.11% to 46.67% (+15.56 points), matched GSM8K (200 items) 98.50% to 96.50% (-2.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -40,17 +41,18 @@ finetune:
   - 'openrouter: openai/gpt-oss-20b through DeepInfra bf16 wrote every SFT row''s analysis and plan (warden_v2_halo/harmonycontract/harvest_context_distill.py), and measured Base headroom'
   eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite harmonycontract --model unsloth/gpt-oss-20b-BF16 --adapter DevMortimer/warden-omen-v2-gpt-oss-20b --adapter-revision 1572dbf6e594ccc65850bbb00b467f8601803880 --seeds 42,43,44 --effort low --temperature 0.7 --top-p 1.0 --max-tokens 4096 --max-thinking-tokens 4096 --workers 24 -- --reasoning-parser-plugin /opt/gpt_oss_reasoning_parser.py --reasoning-parser openai_gptoss --chat-template jinja-templates/gpt-oss/gpt-oss-harmony.jinja --max-model-len 16384 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
-  post: ''
+  post: https://x.com/devmortimer/status/2132272123263799572
 partner:
-  used: 'OpenRouter: served pinned bf16 DeepInfra openai/gpt-oss-20b for Base headroom calibration and context-distilled SFT harvesting (0.27 USD, warden_v2_halo/harmonycontract/calibration_receipt.json and harvest_receipt.json). Modal: ran 1x H200 Functions for SFT training and 3-seed vLLM evaluation (1.00 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json). Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: policy boundaries used the deterministic in-repo verifier this round; earlier live receipts (warden_v2_halo/wc_live_scoring_receipt.json, warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json) stay on this branch.'
-  url: ''
+  used: 'OpenRouter: served pinned bf16 DeepInfra openai/gpt-oss-20b for Base headroom calibration and context-distilled SFT harvesting (0.27 USD, warden_v2_halo/harmonycontract/calibration_receipt.json and harvest_receipt.json). Modal: ran 1x H200 Functions for SFT training and 3-seed vLLM evaluation (1.00 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-gpt-oss-r5.json). Nebius Token Factory: logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-gpt-oss_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: policy boundaries used the deterministic in-repo verifier this round; earlier live receipts (warden_v2_halo/wc_live_scoring_receipt.json, warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json)
+    stay on this branch. Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-gpt-oss.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-ft-gpt-oss
 artifacts:
 - warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_base_heldout_3seed.json
 - warden_v2_halo/results/ft-gpt-oss-harmonycontract/ft-gpt-oss_hc_trained_heldout_3seed.json
