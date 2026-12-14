@@ -6,7 +6,7 @@
 - Model: `mistralai/Mistral-Small-4-119B-2603`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `mistral-small-4-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-mistral-stacked`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -59,6 +59,7 @@ Needs 16 pinned CPUs (no GPU; ~1 minute per cold launch, median `31.9 s` head vs
 
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the official 3-repeat `compare.py` main sweep of `mistral-small-4-data-processing-cpu16` (`79.0359x`, head `181f163653b8`, `benchmarks/result.json`).
 - **Local CPU workstation:** Unit, packed-GRPO parity, native RMSNorm parity, and convention checks via `pytest` and `ruff`.
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 

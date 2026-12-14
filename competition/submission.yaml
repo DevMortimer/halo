@@ -2,6 +2,7 @@ schema: 1
 track: opt-mistral
 partner_tracks:
 - modal
+- lovable
 title: 'Stacked GPU and CPU Acceleration for Mistral-Small-4: Packed Offline-GRPO, Fused MoE Router, Fused MLA RoPE and Hastega v12 Native Data Prep'
 description: 'Two stacked layers on db5cca3f. GPU: packed varlen offline-GRPO scoring with per-row restarting position_ids, direct router linear projection plus fused Triton softmax-top-k MoE router, fused Triton MLA interleaved RoPE with Llama-4 query scaling, and native F.rms_norm for Mistral4RMSNorm. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff. Stacked dual-category optimization (opt-mistral, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 79.0359x on mistral-small-4-data-processing-cpu16 measured at commit 181f1636 (2,411-line revision 11 native engine); the 2,477-line Hastega v12 engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on): packed varlen offline-GRPO, fused Triton
   MoE router, fused Triton MLA interleaved RoPE, native F.rms_norm, and SM90 ephemeral FP8 linear, off by default on this track. No receipt of a GPU row is on this branch.'
@@ -29,7 +30,7 @@ optimization:
   dataset: HuggingFaceFW/fineweb-edu
   subset: sample-10BT
   dataset_reason: Reference row mistral-small-4-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
-  post: ''
+  post: https://x.com/devmortimer/status/2132273241226101101
 finetune:
   checkpoint: ''
   recipe: ''
@@ -41,16 +42,16 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of mistral-small-4-data-processing-cpu16 (16 pinned CPUs, gain 79.0359x, head 181f163653b8).
-  url: ''
+  used: 'Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of mistral-small-4-data-processing-cpu16 (16 pinned CPUs, gain 79.0359x, head 181f163653b8). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-mistral.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-opt-mistral
 artifacts:
 - benchmarks/hastega_cpu_result.json
 - artifacts/hastega_cpu/mistral-small-4-data-processing-cpu16/job.log
