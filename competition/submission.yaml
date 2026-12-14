@@ -5,6 +5,7 @@ partner_tracks:
 - openrouter
 - modal
 - baseten
+- lovable
 title: 'ChronoPlan-Guard on Gemma 4 26B-A4B-it: On-Policy SFT-Rollout Offline GRPO (40.67% to 79.78%, +39.11 points held-out, +20.00 points fresh-999)'
 description: 'Post-trains google/gemma-4-26B-A4B-it with stock Halo db5cca3f Stage-1 SFT + Round-2 on-policy SFT-rollout hard-mined Offline GRPO (35 steps, KL 0.05, exact r=128 fold parity max_abs_diff_fp32=9.313e-10 across 115 attention modules). Matched 3-seed vLLM 0.32.0 eval (enable_thinking=False, 0 API errors): held-out strict pass 40.67% to 79.78% (+39.11 points vs Base, p=1.72e-39; +1.11 points vs Round-1 78.67%, p=0.5424), fresh-999 pass 10.00% to 30.00% (+20.00 points, p=2.77e-04), GSM8K 97.00% to 97.00% (+0.00 points).'
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -41,17 +42,18 @@ finetune:
   - 'modal: stage1_sft_lora on-policy rollouts (vllm 0.32.0)'
   eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --suite chronoplan_guard --model google/gemma-4-26B-A4B-it --adapter DevMortimer/warden-omen-v2-gemma4-26b-a4b --adapter-revision 05a3138621546e2ae440d7843cb2f06da1a23181 --seeds 42,137,2026 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 512 --max-thinking-tokens 512 --workers 24 -- --moe-backend triton --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --max-model-len 8192 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
-  post: ''
+  post: https://x.com/devmortimer/status/2132272247251542258
 partner:
-  used: 'Modal: ran 1x H200 Functions across Round-1 and Round-2 training, rollout harvest, and 3-seed vLLM evaluation (3.77 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma-r2.json). OpenRouter: ran google/gemma-4-26b-a4b-it for Round-1 offline rollout mining. Nebius Token Factory: ran google/gemma-3-27b-it cross-generation audit and logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged 30-task Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: committed policy-pack and 3,000-event ablation receipts (warden_v2_halo/wc_live_scoring_receipt.json, warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json) remain on this branch.'
-  url: ''
+  used: 'Modal: ran 1x H200 Functions across Round-1 and Round-2 training, rollout harvest, and 3-seed vLLM evaluation (3.77 USD, warden_v2_halo/modal_ft/modal_wave_receipt_ft-gemma-r2.json). OpenRouter: ran google/gemma-4-26b-a4b-it for Round-1 offline rollout mining. Nebius Token Factory: ran google/gemma-3-27b-it cross-generation audit and logged 30-task frontier calibration receipts (warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json) alongside runnable dataset synthesis in warden_v2_halo/data_gen/generate_warden_v2_dataset.py. Baseten: logged 30-task Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json) and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). White Circle: committed policy-pack and 3,000-event ablation receipts (warden_v2_halo/wc_live_scoring_receipt.json, warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json) remain on this branch. Lovable:
+    hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-gemma.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-ft-gemma
 artifacts:
 - warden_v2_halo/results/ft-gemma/ft-gemma_base_vllm_3seed.json
 - warden_v2_halo/results/ft-gemma/ft-gemma_r2_trained_vllm_3seed.json

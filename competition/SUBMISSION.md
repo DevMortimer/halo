@@ -7,7 +7,7 @@
 - Model: `google/gemma-4-26B-A4B-it`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-gemma4-26b-a4b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: nebius, openrouter, modal, baseten
+- Best-use tracks: nebius, openrouter, modal, baseten, lovable
 - Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Problem and Approach
@@ -67,6 +67,7 @@ Train (stock Halo `db5cca3f`, 1x H200): see `finetune.command` in `competition/s
 | Nebius Token Factory | Cross-track live cross-family judge audit (`warden_v2_halo/eval/nebius_judge_audit.json`, 60 live API calls across `deepseek-ai/DeepSeek-V4.1-Flash-1017` and `zai-org/GLM-5.4`, 100% tamper-veto and parsimony agreement) plus committed `google/gemma-3-27b-it` cross-generation audit and 30-task ChronoPlan-Guard frontier calibration receipt (`warden_v2_halo/results/external_evals/ft-gemma_frontier_calibration_receipt.json`; offline calibration scripts are not bundled on this branch). |
 | Baseten | Multi-track Model API calibration (`warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json`) and System One speculative guard study (`note021_speculative_guard_receipt.json`). |
 | White Circle | Committed policy-pack, guard A/B, and 3,000-event policy ablation receipts (`wc_live_scoring_receipt.json`, `wc_3000_ablation_receipt.json`); ChronoPlan-Guard rewards come from the deterministic in-repo verifier. |
+| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://warden-replay-lab.lovable.app, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 
 ## What it builds on
 
