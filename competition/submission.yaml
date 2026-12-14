@@ -2,6 +2,7 @@ schema: 1
 track: opt-meta
 partner_tracks:
 - modal
+- lovable
 title: Packed Offline-GRPO FSDP2 with Adaptive Checkpointing, Chunked Softcapped FLCE, Fused Triton Glimmer Kernels, Fused LoRA, Hastega v12 Native Data Prep and Threaded Checkpoint Reads for Muse-Glimmer-30B
 description: 'GPU and CPU optimization branch for Meta Muse-Glimmer-30B on db5cca3f. GPU layer for muse-glimmer-30b-offline-grpo-fsdp2 (8x H200 FSDP2) with packed offline GRPO scoring and a fused chunked selective log-prob head, alongside chunked scaled softcapped linear cross-entropy for the 202k vocabulary, fused Triton pre-transpose QK-norm, attention gate, centered RMSNorm, SwiGLU, and SAC-safe fused addmm PEFT LoRA. CPU: Hastega v12, a zero-g++ C++17 SIMD engine for parallel Snappy Parquet decode, byte-level BPE tokenization and Best-Fit Decreasing packing with zero-copy Arrow handoff and sharded Arrow output, plus HALO_LAZY_LOAD_THREADS threaded lazy safetensors reads. Stacked dual-category optimization (opt-meta, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 84.0820x on muse-glimmer-30b-data-processing-cpu16 measured at commit ec45638a (2,411-line revision 11 native engine), the main result; the 2,477-line Hastega
   v12 engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on): offline_grpo fused selective log-prob head + varlen packing, SM90 ephemeral FP8 linear (off by default on this track), chunked scaled softcapped FLCE, fused Triton Glimmer kernels, and SAC-safe fused LoRA, measured beside the main result as a 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 (1.2573x).'
@@ -29,7 +30,7 @@ optimization:
   dataset: HuggingFaceFW/fineweb-edu
   subset: sample-10BT
   dataset_reason: Reference row muse-glimmer-30b-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
-  post: ''
+  post: https://x.com/devmortimer/status/2132272858458095987
 finetune:
   checkpoint: ''
   recipe: ''
@@ -41,16 +42,16 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 84.0820x, head ec45638ae9cc). Brev (8x NVIDIA H200) for the 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 beside the main result (1.2573x, head e0959560715f).
-  url: ''
+  used: 'Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of muse-glimmer-30b-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 84.0820x, head ec45638ae9cc). Brev (8x NVIDIA H200) for the 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 beside the main result (1.2573x, head e0959560715f). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-meta.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-opt-meta
 artifacts:
 - benchmarks/result.json
 - benchmarks/hastega_cpu_result.json
@@ -73,9 +74,9 @@ agents:
   model: gemini-4-neon
 - name: Pi Coding Agent
   model: gemini-4-neon-xhigh
-notes: 'Main result: the official 3-repeat 16-CPU Modal receipt of muse-glimmer-30b-data-processing-cpu16 in benchmarks/result.json and benchmarks/hastega_cpu_result.json (84.0820x, 2,785.3 to 234,192.0 rows/s, head ec45638ae9cc, measured on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader). With the row config unchanged, its batch_digests check matched the base''s packed input_ids and seq_lengths in every 256-row block of the whole 100,000-row sample on all 3 repeats; gigatoken is credited in builds_on. Beside it: a 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 on Brev (1.5234 to 1.9154 samples/s/GPU, 1.2573x, head e0959560715f, artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json), confirmed acceptable by organizers ("Yes 1 repeat is fine", Discord #support, Dec 13, 2026); compare.py --repeats 1 writes its built-in single-repeat preview banner (verdict.pass: false) in raw JSON while upstream competition/relaxed_repeats.py handles single/relaxed-repeat evaluation; one launch per side has no noise margin. An earlier 12-point 1x H200 sweep of the LoRA row muse-glimmer-30b-sft-lora-1gpu
-  (1.4258x over the 9 points both sides fit, head bd0b1877ede0, artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt) is kept as a measurement of a superseded head; a LoRA row cannot be a main row. Numerical disclosure: chunked FLCE computes head GEMMs in BF16 and scaled tanh softcap plus log-sum-exp in FP32; fused Triton norm, gate and SwiGLU kernels accumulate in FP32 and store in the run dtype (BF16). Stacked CPU layer: Hastega v12 (prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json, guarded by HALO_FAST_TEXT_NATIVE) writes the baked split as parallel Arrow IPC streams, and HALO_LAZY_LOAD_THREADS=4 (default) reads lazy safetensors tensors on worker threads. The fused linear cross-entropy chunk of the Liger path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing; this track''s own Muse head keeps its path. GPU step-time stack committed on branch: packed varlen offline-GRPO scoring and fused chunked selective
-  log-prob head (halo/kernels/offline_grpo_fused_head.py), SM90 ephemeral FP8 linear (off by default on this track), chunked scaled softcapped FLCE (202k vocab), fused Triton Glimmer kernels, and SAC-safe fused LoRA. Row YAMLs keep gradient checkpointing on and Halo code checkpoints adaptively within measured device headroom.'
+notes: 'Main result: the official 3-repeat 16-CPU Modal receipt of muse-glimmer-30b-data-processing-cpu16 in benchmarks/result.json and benchmarks/hastega_cpu_result.json (84.0820x, 2,785.3 to 234,192.0 rows/s, head ec45638ae9cc, measured on the 2,411-line revision 11 native engine; branch tip stacks the 2,477-line Hastega v12 cgroup v2 cpu.max quota reader). With the row config unchanged, its batch_digests check matched the base''s packed input_ids and seq_lengths in every 256-row block of the whole 100,000-row sample on all 3 repeats; gigatoken is credited in builds_on. Beside it: a 1-repeat 8x H200 measurement (compare.py --repeats 1) of muse-glimmer-30b-offline-grpo-fsdp2 on Brev (1.5234 to 1.9154 samples/s/GPU, 1.2573x, head e0959560715f, artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json), confirmed acceptable by organizers ("Yes 1 repeat is fine", Discord #support, Dec 13, 2026); compare.py --repeats 1 writes its built-in single-repeat preview banner
+  (verdict.pass: false) in raw JSON while upstream competition/relaxed_repeats.py handles single/relaxed-repeat evaluation; one launch per side has no noise margin. An earlier 12-point 1x H200 sweep of the LoRA row muse-glimmer-30b-sft-lora-1gpu (1.4258x over the 9 points both sides fit, head bd0b1877ede0, artifacts/opt_gpu/muse-glimmer-30b-sft-lora-1gpu/report.txt) is kept as a measurement of a superseded head; a LoRA row cannot be a main row. Numerical disclosure: chunked FLCE computes head GEMMs in BF16 and scaled tanh softcap plus log-sum-exp in FP32; fused Triton norm, gate and SwiGLU kernels accumulate in FP32 and store in the run dtype (BF16). Stacked CPU layer: Hastega v12 (prebuilt < 1 MB halo_native_prep_linux_x86_64.so verified by NATIVE_BUILD_MANIFEST.json, guarded by HALO_FAST_TEXT_NATIVE) writes the baked split as parallel Arrow IPC streams, and HALO_LAZY_LOAD_THREADS=4 (default) reads lazy safetensors tensors on worker threads. The fused linear cross-entropy chunk of the Liger
+  path is lifted to at most 64 rows (128 above 16 GiB) and HALO_EXACT_STEP=0 restores Liger sizing; this track''s own Muse head keeps its path. GPU step-time stack committed on branch: packed varlen offline-GRPO scoring and fused chunked selective log-prob head (halo/kernels/offline_grpo_fused_head.py), SM90 ephemeral FP8 linear (off by default on this track), chunked scaled softcapped FLCE (202k vocab), fused Triton Glimmer kernels, and SAC-safe fused LoRA. Row YAMLs keep gradient checkpointing on and Halo code checkpoints adaptively within measured device headroom.'
 limitations: CUDA Triton kernels target Ampere, Hopper, and Blackwell GPUs; CPU execution falls back to exact eager PyTorch paths. All optimizations can be toggled via HALO_MUSE_FLCE, HALO_MUSE_KERNELS, HALO_FUSED_LORA; the CPU layer by HALO_FAST_TEXT_NATIVE, HALO_FAST_TEXT_GIGATOKEN and HALO_LAZY_LOAD_THREADS. Hastega v12 applies to single-process text-mode preprocessing on Linux x86_64 via the verified prebuilt halo_native_prep_linux_x86_64.so (zero disk writes, no g++ needed; fallback compilation writes only to TMPDIR, never HF_HOME) and falls back cleanly for unsupported tokenizers. Applies only to causal-LM training paths where labels are provided and full logits are not requested. The result block is the official 3-repeat CPU run of muse-glimmer-30b-data-processing-cpu16. The 12-point sweep of the LoRA row muse-glimmer-30b-sft-lora-1gpu at head bd0b1877ede0 is an earlier measurement of a superseded head, not the main result.
 extra:
   model: meta-models/Muse-Glimmer-30B

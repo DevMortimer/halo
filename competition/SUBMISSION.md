@@ -6,7 +6,7 @@
 - Model: `meta-models/Muse-Glimmer-30B`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `muse-glimmer-30b-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-meta-brev-ready`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -62,6 +62,7 @@ Needs 16 pinned CPUs (no GPU; ~1 minute). Full CPU comparison: `python scripts/b
 
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the 3-repeat `compare.py` main sweep of `muse-glimmer-30b-data-processing-cpu16` (`84.0820x`, head `ec45638ae9cc`, `benchmarks/result.json`) and earlier superseded LoRA receipts archived in `competition/DETAILS.md`.
 - **Brev (8x NVIDIA H200):** Executed the 1-repeat full-parameter FSDP2 offline-GRPO run of `muse-glimmer-30b-offline-grpo-fsdp2` (`1.2573x`, head `e0959560715f`, `artifacts/opt_gpu/muse-glimmer-30b-offline-grpo-fsdp2/brev_h200x8_1repeat/result.json`).
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 
