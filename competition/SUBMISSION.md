@@ -6,7 +6,7 @@
 - Model: `openai/gpt-oss-20b`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `gpt-oss-20b-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-gpt-oss-stacked`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -58,6 +58,7 @@ Needs 16 pinned CPUs (no GPU; ~2 minutes per cold launch, median `39.1 s` head v
 
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the official 3-repeat `compare.py` main sweep of `gpt-oss-20b-data-processing-cpu16` (`105.4548x`, head `e81537d9d473`, `benchmarks/result.json`).
 - **Local CPU workstation:** Unit, convention, and parity testing via `pytest` and `ruff`.
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 
