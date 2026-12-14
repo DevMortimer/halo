@@ -6,7 +6,7 @@
 - Model: `thinkingmachines/Inkling-2-Small`
 - Category (optimization tracks): `data-processing`
 - Reference row (optimization tracks): `inkling2-small-data-processing-cpu16`
-- Best-use tracks: `modal`
+- Best-use tracks: `modal`, `lovable`
 - Team lead: @DevMortimer
 - Branch of the public fork that holds the final code: `opt-inkling-gpu-sft-v2`
 - Full historical receipts and ablations: `competition/DETAILS.md`
@@ -59,6 +59,7 @@ Needs 16 pinned CPUs (no GPU; ~1 minute per cold launch, median `20.8 s` head vs
 - **Modal (16 pinned vCPUs, x86_64 Intel Xeon/AMD EPYC class):** Executed the official 3-repeat `compare.py` main sweep of `inkling2-small-data-processing-cpu16` (`91.2847x`, head `5255aa24df2e`, `benchmarks/result.json`).
 - **Google Colab (Tesla T4, CUDA 13.0, Triton 3.8.0):** Verified exhaustive `16,777,216`-element PTX `div.rn.f32 + sqrt.rn.f32` bit parity (`0 / 16,777,216` mismatches vs PyTorch FP32, `artifacts/inkling_gpu/colab_t4_divrn_receipt.json`).
 - **Modal (1x NVIDIA H200):** Executed earlier historical LoRA measurements at older commits (`2417b87c27d2`, `5255aa24df2e`) archived in `competition/DETAILS.md`.
+- Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.
 
 ## Limitations and Numerical Differences
 

@@ -2,6 +2,7 @@ schema: 1
 track: opt-inkling
 partner_tracks:
 - modal
+- lovable
 title: 'Stacked GPU and CPU Acceleration for Inkling-2: IEEE-754 PTX div.rn Looped-Transformer Kernels, Router Replay, Fused LoRA, and Hastega v12 Native Data Prep'
 description: 'GPU SFT optimization branch for Inkling-2-Mini on db5cca3f combining fused Triton softcapped SwiGLU on EPFrozenBankMixin, IEEE-754 correctly rounded tl.div_rn(1.0, tl.sqrt_rn(x)) attention residual and message gate kernels (0/16,777,216 mismatches vs PyTorch FP32 in the Colab T4 receipt), fused static and dynamic causal short convolutions, chunked softcapped head FLCE, checkpoint recompute top-k router replay, and SAC-safe fused addmm PEFT LoRA. Stacked dual-category optimization (opt-inkling, per Dec 10 organizer guidance to stack and describe): (1) 35-pt data-prep axis: official 3-repeat 16-CPU Modal receipt 91.2847x on inkling2-small-data-processing-cpu16 measured at commit 5255aa24 (2,411-line revision 11 native engine); the 2,477-line Hastega v12 engine at branch tip adds a Linux cgroup v2 cpu.max CFS quota reader and has no receipt of its own; (2) 15-pt GPU step-time axis (row YAMLs keep gradient checkpointing on; figures measured before adaptive checkpointing was added):
   IEEE-754 div.rn attention residual and message gate, fused softcapped SwiGLU, fused short conv, chunked head FLCE, router replay, and SAC-safe fused LoRA.'
@@ -29,7 +30,7 @@ optimization:
   dataset: HuggingFaceFW/fineweb-edu
   subset: sample-10BT
   dataset_reason: Reference row inkling2-small-data-processing-cpu16 pins HuggingFaceFW/fineweb-edu (sample-10BT).
-  post: ''
+  post: https://x.com/devmortimer/status/2132273046128042135
 finetune:
   checkpoint: ''
   recipe: ''
@@ -41,16 +42,16 @@ finetune:
   eval_data: ''
   post: ''
 partner:
-  used: Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 91.2847x, head 5255aa24df2e).
-  url: ''
+  used: 'Modal (Modal 16 pinned vCPUs (x86_64 Intel Xeon/AMD EPYC class)) for the official 3-repeat compare.py CPU sweep of inkling2-small-data-processing-cpu16 (benchmarks/hastega_cpu_result.json promoted to primary benchmarks/result.json, 16 pinned CPUs, gain 91.2847x, head 5255aa24df2e). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/opt-inkling.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
 - https://github.com/marcelroed/gigatoken
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-opt-inkling
 artifacts:
 - benchmarks/result.json
 - benchmarks/hastega_cpu_result.json
