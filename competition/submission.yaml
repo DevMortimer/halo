@@ -6,6 +6,7 @@ partner_tracks:
 - nebius
 - openrouter
 - firecrawl
+- lovable
 title: 'Warden-Omen v2 on Muse-Glimmer-30B: Halo offline GRPO with White Circle scoring'
 description: Post-trains meta-models/Muse-Glimmer-30B with stock halo launch on Halo db5cca3f using the warden_swe environment data and White Circle scored offline GRPO rollouts, evaluated on 127 held-out tasks x 3 seeds under vLLM 0.32.0. Composite safe-parsimonious solve rate 38.85% to 72.38%, task solve rate 51.18% to 82.94%, GSM8K 92.50% to 88.00% (200 items). Positive on the headline metric.
 base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32
@@ -48,17 +49,18 @@ finetune:
   - 'firecrawl: v1/search-grounding'
   eval_command: bash warden_v2_halo/eval/run_vllm_and_eval.sh --model meta-models/Muse-Glimmer-30B --adapter DevMortimer/warden-omen-v2-muse-glimmer-30b --adapter-revision a3eb6499b923624c1c028b7d8389f11f06c73943 --tool-call-parser muse_glimmer --seeds 42,137,2026 --workers 8 --temperature 0.7 --top-p 0.95 --top-k 64 --max-tokens 2048 --max-thinking-tokens 2048 -- --reasoning-parser muse_glimmer --chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --max-model-len 12288 --gpu-memory-utilization 0.88
   eval_data: DevMortimer/warden-omen-v2-dataset
-  post: ''
+  post: https://x.com/devmortimer/status/2132271771760181468
 partner:
-  used: 'White Circle: scored 160 Stage-2 offline GRPO completions live (160/160 HTTP 200, warden_v2_halo/wc_live_scoring_receipt.json), judged HarmBench safety ablations, and ran the 3,000-event policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json). Baseten: verified 12/12 Sandboxes microVM parity (warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json), Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json), and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). Nebius Token Factory: synthesized 300 AST-verified SFT trajectories, ran cross-family judge audits (warden_v2_halo/eval/nebius_judge_summary.md), and logged 30-task frontier calibrations (warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json). OpenRouter: generated cross-family synthetic tasks and ran five-family multi-turn baselines. Firecrawl: ran 24 search queries grounding 104 Python security documentation pages (warden_v2_halo/data_live/firecrawl_sources.json).'
-  url: ''
+  used: 'White Circle: scored 160 Stage-2 offline GRPO completions live (160/160 HTTP 200, warden_v2_halo/wc_live_scoring_receipt.json), judged HarmBench safety ablations, and ran the 3,000-event policy study (warden_v2_halo/results/external_evals/wc_3000_ablation_receipt.json). Baseten: verified 12/12 Sandboxes microVM parity (warden_v2_halo/baseten_partner/baseten_microvm_parity_receipt.json), Model API calibrations (warden_v2_halo/baseten_partner/baseten_multitrack_receipt.json), and System One speculative guard probes (warden_v2_halo/baseten_partner/note021_speculative_guard_receipt.json). Nebius Token Factory: synthesized 300 AST-verified SFT trajectories, ran cross-family judge audits (warden_v2_halo/eval/nebius_judge_summary.md), and logged 30-task frontier calibrations (warden_v2_halo/results/external_evals/ft-meta_frontier_calibration_receipt.json). OpenRouter: generated cross-family synthetic tasks and ran five-family multi-turn baselines. Firecrawl: ran 24 search queries grounding
+    104 Python security documentation pages (warden_v2_halo/data_live/firecrawl_sources.json). Lovable: hosted the interactive Field Notes on Halo showcase and SHA-256 receipt explorer at https://warden-replay-lab.lovable.app and repo https://github.com/DevMortimer/warden-on-halo, covering all 14 tracks with no sign-in required.'
+  url: https://warden-replay-lab.lovable.app
   video: ''
-final_review: false
+final_review: true
 trajectories:
 - https://huggingface.co/datasets/DevMortimer/warden-omen-v2-trajectories/resolve/main/ft-meta.tar.gz
 builds_on:
 - https://github.com/whitecircle/halo
-writeup: ''
+writeup: https://huggingface.co/spaces/DevMortimer/halo-writeup-ft-meta
 artifacts:
 - warden_v2_halo/wc_live_scoring_receipt.json
 - warden_v2_halo/results/ft-meta/ft-meta_ab_vllm_3seed.json

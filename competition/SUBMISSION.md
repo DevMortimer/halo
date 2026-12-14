@@ -7,7 +7,7 @@
 - Model: `meta-models/Muse-Glimmer-30B`
 - Checkpoint (adapter): `DevMortimer/warden-omen-v2-muse-glimmer-30b`
 - Dataset: `DevMortimer/warden-omen-v2-dataset`
-- Best-use tracks: white-circle, baseten, nebius, openrouter, firecrawl
+- Best-use tracks: white-circle, baseten, nebius, openrouter, firecrawl, lovable
 - Evaluation Container Image: `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`
 
 ## Problem and Approach
@@ -79,6 +79,7 @@ Train (1x H200, stock Halo `db5cca3f`): see `finetune.command` in `competition/s
 | Nebius Token Factory | Runnable dataset synthesis via `warden_v2_halo/data_gen/generate_warden_v2_dataset.py` (reads `NEBIUS_API_KEY` and `NEBIUS_BASE_URL`, default `deepseek-ai/DeepSeek-V4.1-Flash-1017`), plus committed 30-task frontier calibration and cross-family judge receipts (`ft-meta_frontier_calibration_receipt.json`, `nebius_judge_summary.md`). |
 | OpenRouter | Synthetic data generation (`deepseek/deepseek-chat-v3-0324`, `qwen/qwen-2.5-coder-32b-instruct`) and 5-family multi-turn baselines. |
 | Firecrawl | 24 live search queries grounding 104 Python security documentation and CVE pages (`warden_v2_halo/data_live/firecrawl_sources.json`). |
+| Lovable | Interactive Field Notes on Halo showcase and SHA-256 receipt explorer (https://warden-replay-lab.lovable.app, repo https://github.com/DevMortimer/warden-on-halo) covering all 14 tracks without sign-in. |
 
 ## What it builds on
 
